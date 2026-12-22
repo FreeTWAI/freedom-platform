@@ -10,6 +10,7 @@ import { requireCondition } from '../../packages/shared/problem.js';
 import { authRateLimit } from '../identity-membership/members.js';
 import type { Actor } from '../identity-membership/service.js';
 import { githubCoordinate } from '../opensource-marketing/github.js';
+import { repositoryPage } from './repository-cache.js';
 import { shareAdapter } from './adapters/registry.js';
 import { preparedRepositoryShare } from './adapters/repository.js';
 import { manualShareLink } from './adapters/link.js';
@@ -226,6 +227,17 @@ export async function listShares(q:PoolClient,actor:Actor,raw:unknown) {
   const rows=(await q.query<ShareRow & {readable:boolean}>(`SELECT s.*,${existingReadableSql('s','$2')} AS readable FROM shares s WHERE s.community_id=$1 AND s.state='published' AND ${feedShareSql('s')} AND ($5::uuid IS NULL OR EXISTS(SELECT 1 FROM share_endorsements e WHERE e.share_id=s.share_id AND e.user_id=$5 AND e.withdrawn_at IS NULL)) AND (s.first_sharer_user_id IS NULL OR NOT is_verification_test_account(s.first_sharer_user_id)) ORDER BY s.created_at DESC,s.share_id LIMIT $3 OFFSET $4`,[actor.community_id,actor.user_id,query.limit,query.offset,actor.agent?actor.user_id:null])).rows;
   const items=rows.filter(s=>s.readable).map(s=>({share_id:s.share_id,kind:s.kind,title:s.title,url:`/#shares/${s.share_id}`}));
   return {items,next_offset:rows.length===query.limit?query.offset+query.limit:null};
+}
+/** The share page: public fields, its sharers (first 50) and the repository card. */
+export async function sharePage(q:PoolClient,actor:Actor,id:string) {
+  const s=await visibleShare(q,actor,id);
+  const sharers=(await q.query(`SELECT u.display_name,CASE WHEN e.user_id=$2 THEN 'sharer' ELSE 'co_sharer' END AS role
+    FROM share_endorsements e JOIN users u USING(user_id) WHERE e.share_id=$1 AND e.withdrawn_at IS NULL AND NOT is_verification_test_account(e.user_id)
+    UNION ALL SELECT u.display_name,e.role FROM share_credit_events e JOIN users u USING(user_id)
+    WHERE e.share_id=$1 AND e.basis='claim_verified' AND e.units=1 AND NOT EXISTS(SELECT 1 FROM share_credit_events r WHERE r.reverses_event_id=e.event_id)
+    LIMIT 50`,[s.share_id,s.first_sharer_user_id])).rows;
+  const {editor_notes:archivedNotes,...publicFields}=s;
+  return {...publicFields,sharers,repository:s.repo_id?await repositoryPage(q,s.repo_id):null};
 }
 export async function myCredit(q:PoolClient,actor:Actor,raw:unknown={}) {
   const query=z.object({offset:z.coerce.number().int().min(0).max(10000).default(0)}).strict().parse(raw);

@@ -5,8 +5,8 @@ import type { Pool } from 'pg';
 import { Problem } from '../../../../packages/shared/problem.js';
 import { readWithMemberSession } from '../../../../packages/db/member-session.js';
 import { moduleCommand, type PlatformEnv } from '../module-context.js';
-import { createShare, previewShare, visibleShare, listShares, myCredit, retractShare, reportShare, shareLink } from '../../../../modules/shares/service.js';
-import { refreshRepository,repositoryPage } from '../../../../modules/shares/repository-cache.js';
+import { createShare, previewShare, sharePage, listShares, myCredit, retractShare, reportShare, shareLink } from '../../../../modules/shares/service.js';
+import { refreshRepository } from '../../../../modules/shares/repository-cache.js';
 import { starShare,claimShareAuthor } from '../../../../modules/shares/repository-actions.js';
 import { attachMemberRepositoryShare } from '../../../../modules/shares/repository-sources.js';
 import type { socialLoader } from './github-social.js';
@@ -24,16 +24,7 @@ export function createShareRoutes(pool:Pool,context:AdapterContext={},loadSocial
   });
   app.get('/shares',async c=>c.json(await readWithMemberSession(pool,c.get('actor'),q=>listShares(q,c.get('actor'),c.req.query()))));
   app.get('/shares/:share_id',async c=>{
-    const result=await readWithMemberSession(pool,c.get('actor'),async q=>{
-      const s=await visibleShare(q,c.get('actor'),z.uuid().parse(c.req.param('share_id')));
-      const sharers=(await q.query(`SELECT u.display_name,CASE WHEN e.user_id=$2 THEN 'sharer' ELSE 'co_sharer' END AS role
-        FROM share_endorsements e JOIN users u USING(user_id) WHERE e.share_id=$1 AND e.withdrawn_at IS NULL AND NOT is_verification_test_account(e.user_id)
-        UNION ALL SELECT u.display_name,e.role FROM share_credit_events e JOIN users u USING(user_id)
-        WHERE e.share_id=$1 AND e.basis='claim_verified' AND e.units=1 AND NOT EXISTS(SELECT 1 FROM share_credit_events r WHERE r.reverses_event_id=e.event_id)
-        LIMIT 50`,[s.share_id,s.first_sharer_user_id])).rows;
-      const {editor_notes:archivedNotes,...publicFields}=s;
-      return {...publicFields,sharers,repository:s.repo_id?await repositoryPage(q,s.repo_id):null};
-    });
+    const result=await readWithMemberSession(pool,c.get('actor'),q=>sharePage(q,c.get('actor'),z.uuid().parse(c.req.param('share_id'))));
     if(result.repo_id&&result.repository?.stale){const refresh=()=>refreshRepository(pool,result.repo_id!,context);if(afterResponse)afterResponse(refresh);else void refresh().catch(()=>{});}
     return c.json(result);
   });
