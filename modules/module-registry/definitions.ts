@@ -8,7 +8,6 @@ export const PLAN_TTL_MS = 15 * 60 * 1000;
 export const MAX_STEP_ATTEMPTS = 12;
 export const STEP_WINDOW_MS = 24 * 60 * 60 * 1000;
 export const STEP_LEASE_MS = 30 * 1000;
-export const RETRY_BASE_MS = 10 * 1000;
 
 export const WORK_CAPABILITIES = Object.freeze([
   'work:create', 'work:read', 'work:write', 'work:archive', 'work:result.write',
@@ -20,22 +19,6 @@ export const WORK_CONTRACT = Object.freeze({
   source_commit: WORK_CONTRACT_SOURCE_COMMIT,
   artifact_sha256: WORK_CONTRACT_ARTIFACT_SHA256,
   behavior_profile: 'freedom.tenant-work/v1',
-});
-
-export const MANUAL_WORKSPACE_LAUNCH_POLICY = Object.freeze({
-  policy_key: 'manual-workspace.launch',
-  version: '1',
-});
-
-export const WORK_REQUIREMENT = Object.freeze({
-  requirement_key: 'work',
-  module_key: 'work',
-  module_release_ref: WORK_MODULE_RELEASE,
-  capabilities: WORK_CAPABILITIES,
-  required: true,
-  cardinality: 'one' as const,
-  allow_reuse: true,
-  compatible_contracts: Object.freeze([WORK_CONTRACT]),
 });
 
 /** behavior_profile contains a slash, so it is not a StableKey. Zod and SQL allow that slash. */
@@ -79,10 +62,4 @@ export const STORE_CAPABILITIES = Object.freeze([...STORE_CAPABILITIES_1_0,
 export const STOREFRONT_CONTRACT = Object.freeze({
   family: 'guild-launchpad.storefront', version: '1', source_commit: STOREFRONT_CONTRACT_SOURCE_COMMIT,
   artifact_sha256: STOREFRONT_CONTRACT_ARTIFACT_SHA256, behavior_profile: 'freedom.storefront/v1',
-});
-export const HOSTED_STORE_LAUNCH_POLICY = Object.freeze({ policy_key: 'hosted-store.launch', version: '1' });
-export const STOREFRONT_REQUIREMENT = Object.freeze({
-  requirement_key: 'storefront', module_key: 'storefront', module_release_ref: STOREFRONT_MODULE_RELEASE,
-  capabilities: STORE_CAPABILITIES, required: true, cardinality: 'one' as const, allow_reuse: true,
-  compatible_contracts: Object.freeze([STOREFRONT_CONTRACT]),
 });
