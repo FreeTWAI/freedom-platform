@@ -42,6 +42,19 @@ async function bytes(path:string,member?:Store['owner'],method='GET',app=applica
   return app.request(f.h.origin+path,{method,headers:member?{Cookie:member.cookie}:{}});
 }
 
+test('appearance upload refuses unreadable bodies and accepts a subsequent normal upload',async()=>{
+  const s=await f.openStore();await enable();const app=application(),expected=(await draft(s)).version;
+  for(const afterChunk of [false,true]){
+    let pulls=0;
+    const body=new ReadableStream<Uint8Array>({pull(controller){if(afterChunk&&pulls++===0)controller.enqueue(Uint8Array.of(1,2,3));else controller.error(new Error('synthetic appearance stream failure'));}},{highWaterMark:0});
+    const request=new Request(f.h.origin+'/api/v1'+s.root+'/appearance-media/cover',{method:'POST',headers:{Origin:f.h.origin,Cookie:s.owner.cookie,
+      'X-CSRF-Token':s.owner.csrf,'Content-Type':'image/png','Idempotency-Key':randomUUID(),'If-Match':`"${expected}"`},body,duplex:'half'} as RequestInit);
+    const response=await app.request(request);assert.equal(response.status,422);
+    const data=await response.json() as any;assert.equal(data.code,'invalid_appearance_image');assert.equal(data.detail,'圖片沒有完整上傳，請再試一次。');
+  }
+  await saved(await upload(s,'cover',photoSourcePng,expected));
+});
+
 test('APPEARANCE-MEDIA-01 default policy refuses new effects; known media installation exposes metadata independently',async()=>{
   const s=await f.openStore(),r=await upload(s);assert.equal(r.status,503);
   assert.equal(f.store.puts,0);assert.equal((await f.h.pool.query('SELECT count(*)::int n FROM assets')).rows[0].n,0);
