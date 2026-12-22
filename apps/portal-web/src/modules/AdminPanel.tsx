@@ -16,6 +16,7 @@ import {AdminReports,MemberReportingProvider} from './MemberReporting';
 import {SocialAchievementReview} from './SocialAchievements';
 import {adminLabels,pendingLabels,objectPage,locationTab,placeOf,systemLabels,type AdminTab} from './admin-places';
 import type {PortalClient} from '../api';
+import type {ShareKind} from '../../../../modules/shares/types';
 
 const AdminGitHubSetup=lazy(()=>import('./AdminGitHubSetup').then(module=>({default:module.AdminGitHubSetup})));
 const AdminCommunityCertification=lazy(()=>import('./AdminCommunityCertification').then(module=>({default:module.AdminCommunityCertification})));
@@ -62,8 +63,8 @@ const groupClientErrors=(items:ClientError[]):ClientErrorGroup[]=>{
   return [...groups.values()];
 };
 type PendingEvent={event_id:string;title:string;description:string;organizer_name:string;guild_name:string|null;starts_at:string;location:string;aggregate_version:number};
-type HeldShare={share_id:string;kind:'repository'|'link'|'event'|'work'|'post'|'service';title:string;public_url:string|null;open_reports:number;reasons:string[];hidden_at:string|null};
-const shareKindLabel={repository:'儲存庫',link:'連結',event:'活動',work:'作品',post:'貼文',service:'服務'};
+type HeldShare={share_id:string;kind:ShareKind;title:string;public_url:string|null;open_reports:number;reasons:string[];hidden_at:string|null};
+const shareKindLabel:Record<ShareKind,string>={repository:'儲存庫',link:'連結',event:'活動',work:'作品',post:'貼文',service:'服務'};
 type ApplicationState='pending'|'approved'|'declined'|'all';
 type GuildReviewDraft={opened:boolean;decision:'approve'|'merge'|'reject';selectedBooks:string[];alias:string;title:string;target:string;name:string;purpose:string;firstStep:string;moduleKey:string;reviewReason:string};
 const accessLabel=(state?:AccessState)=>state==='ready'?'可登入管理頁':state==='pending'?'登入權限同步中':state==='pending_removal'?'停用同步中':state==='revoked'?'登入權限已停用':'登入權限待確認';

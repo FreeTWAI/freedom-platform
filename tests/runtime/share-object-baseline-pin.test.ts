@@ -8,6 +8,7 @@ import { Pool } from 'pg';
 import { migrate } from '../../scripts/database.js';
 import { seedLocal, DEMO_USERS, DEMO_PASSWORD } from '../../packages/testing/seed.js';
 import { createApp } from '../../apps/platform-api/src/app.js';
+import { SHARE_KINDS } from '../../modules/shares/types.js';
 
 const url = process.env.TEST_DATABASE_URL;
 assert.ok(url, 'Set an isolated TEST_DATABASE_URL');
@@ -40,6 +41,14 @@ before(async () => {
   members.push(await signIn('share-pin-1@example.com'), await signIn('share-pin-2@example.com'));
 });
 after(async () => { await pool.end(); await admin.query(`DROP SCHEMA ${schema} CASCADE`); await admin.end(); });
+
+test('the accepted share kinds exactly match the shares table CHECK constraint', async () => {
+  const constraints = (await pool.query<{ definition: string }>("SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid='shares'::regclass AND contype='c'")).rows;
+  const constraint = constraints.find(({ definition }) => /^CHECK \(\(?kind = ANY/.test(definition));
+  assert.ok(constraint, 'the shares kind CHECK constraint must exist');
+  const kinds = [...constraint.definition.matchAll(/'([^']+)'/g)].map(match => match[1]);
+  assert.deepEqual(kinds.sort(), [...SHARE_KINDS].sort());
+});
 
 test('a shared link keeps the guild its first sharer chose; an unknown guild is refused', async () => {
   const [first, second] = members;

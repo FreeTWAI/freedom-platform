@@ -17,8 +17,9 @@ import { existingTitle,existingReadableSql,feedShareSql,hiddenEventReadableSql }
 import { endorseShare, creditEventRegistrations } from './credit.js';
 import { assertPromotionTarget, createPromotionLinkRow } from '../community/promotion.js';
 import { readPublicWork } from '../opportunity-project-work/public-sharing.js';
+import { SHARE_KINDS } from './types.js';
 import type { AdapterContext, PreparedShare, RepositoryFacts, ShareRow } from './types.js';
-export const shareInput=z.object({kind:z.enum(['repository','link','event','work','post','service']).optional(),url:z.string().trim().max(2048).optional(),ref_id:z.uuid().optional(),text:z.string().trim().max(500).optional(),guild_key:z.string().max(100).optional(),event:z.record(z.string(),z.unknown()).optional(),source:z.object({tool_id:z.string().regex(/^[a-z][a-z0-9-]{0,47}$/),guild_key:z.string().regex(/^guild_[a-zA-Z0-9_]+$/),ref:z.string().max(200).optional()}).strict().optional()}).strict();
+export const shareInput=z.object({kind:z.enum(SHARE_KINDS).optional(),url:z.string().trim().max(2048).optional(),ref_id:z.uuid().optional(),text:z.string().trim().max(500).optional(),guild_key:z.string().max(100).optional(),event:z.record(z.string(),z.unknown()).optional(),source:z.object({tool_id:z.string().regex(/^[a-z][a-z0-9-]{0,47}$/),guild_key:z.string().regex(/^guild_[a-zA-Z0-9_]+$/),ref:z.string().max(200).optional()}).strict().optional()}).strict();
 const shareCreateInput=shareInput.extend({manual_title:z.string().trim().min(1).max(120).optional()}).strict();
 type ShareCommandBody=z.infer<typeof shareCreateInput>;
 async function lockEventSource(q:PoolClient,actor:Actor,id:string){
