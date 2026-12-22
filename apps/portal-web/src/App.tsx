@@ -1,3 +1,4 @@
+import {mayHaveGuestTesterProgress} from '../../../modules/tester-map/progress-storage';
 import {RecentEvents} from './share/RecentEvents';
 import {ToolShareResume} from './frame-tools/ToolShareResume';
 import {guildTool} from './guild-tools/catalog';
@@ -202,7 +203,7 @@ function MemberApp({initialGoogleCallback}:{initialGoogleCallback:GoogleCallback
   const [phase, setPhase] = useState<'boot' | 'login' | 'ready'>(initialGoogleCallback?'login':'boot')
   const [session, setSession] = useState<SessionPayload | null>(null)
   useEffect(() => {
-    if (!session) return;
+    if (!session || !mayHaveGuestTesterProgress()) return;
     let active = true; const generation = client.sessionGeneration;
     void import('./modules/tester-map/import-progress').then(({importGuestTesterProgress}) => {
       if (active && client.sessionGeneration === generation) return importGuestTesterProgress(client);
