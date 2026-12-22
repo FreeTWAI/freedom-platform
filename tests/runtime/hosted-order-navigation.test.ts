@@ -14,7 +14,8 @@ runPlace(transformPlace(readPlace(placeUrl,'utf8'),{loader:'tsx',format:'cjs',js
 const PlaceView=placeModule.exports.PlaceView;
 import type {PortalFeatureContext} from '../../apps/portal-web/src/features/types.js';
 import {Navigation, TAB_TITLES} from '../../apps/portal-web/src/Navigation.js';
-import {interfaceText, LANGUAGES} from '../../apps/portal-web/src/language.js';
+import {interfaceText, LANGUAGES,loadInterfaceLanguage} from '../../apps/portal-web/src/language.js';
+await Promise.all(LANGUAGES.map(([language])=>loadInterfaceLanguage(language)));
 import {buyerOrderNotificationAction,orderNotificationDestination,sellerOrderNotificationAction} from '../../modules/agent-commerce/checkout/notification-action.js';
 import {isOrderNotificationAction} from '../../modules/member-communications/types.js';
 import {parseSellerConsoleRoute,sellerConsoleHref,sellerSlugFallback} from '../../modules/agent-commerce/seller-console/route.js';

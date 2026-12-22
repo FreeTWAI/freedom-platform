@@ -11,6 +11,44 @@ const cases=[
   {id:'es',locale:'es-ES',create:'Únete gratis',login:'Iniciar sesión',submit:'Crear cuenta y explorar',invalid:'El correo o la contraseña no son correctos.',welcome:'Te damos la bienvenida a Freedom Workshop, Language member.',choose:'Elige tu gremio principal',join:'Unirme al gremio y empezar',home:'Inicio',settings:'Ajustes'},
 ] as const;
 
+test('stored English is the first visible sign-in heading and only the active locale is fetched',async({browser})=>{
+  const context=await browser.newContext({locale:'zh-TW'});
+  try{
+    const page=await context.newPage();await page.goto('/');
+    await expect(page.locator('#login-heading')).toBeVisible();
+    await page.evaluate(()=>localStorage.setItem('freedom-interface-language-v1','en'));
+    await context.addInitScript(()=>{
+      const evidence={texts:[] as string[],firstVisible:''};
+      Object.defineProperty(window,'interfaceHeadingEvidence',{value:evidence});
+      const poll=()=>{
+        const heading=document.querySelector<HTMLElement>('#login-heading');
+        if(heading){
+          const text=heading.textContent??'';evidence.texts.push(text);
+          if(heading.getClientRects().length&&getComputedStyle(heading).visibility!=='hidden'){evidence.firstVisible=text;return;}
+        }
+        requestAnimationFrame(poll);
+      };
+      document.addEventListener('DOMContentLoaded',poll,{once:true});
+    });
+    const locales:string[]=[];
+    page.on('request',request=>{const match=new URL(request.url()).pathname.match(/\/assets\/(en|ja|ko|es)-[^/]+\.js$/);if(match)locales.push(match[1]);});
+    await page.reload({waitUntil:'domcontentloaded'});
+    await expect(page.locator('#login-heading')).toHaveText('Sign in');
+    await expect(page.locator('#login-heading')).toBeVisible();
+    await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'interfaceHeadingEvidence').firstVisible)).toBe('Sign in');
+    const evidence=await page.evaluate(()=>Reflect.get(window,'interfaceHeadingEvidence') as {texts:string[];firstVisible:string});
+    expect(evidence.texts).not.toContain('登入');expect(evidence.texts[0]).toBe('Sign in');
+    expect(locales).toEqual(['en']);
+  }finally{await context.close();}
+  const chinese=await browser.newContext({locale:'zh-TW'});
+  try{
+    const page=await chinese.newPage(),locales:string[]=[];
+    page.on('request',request=>{if(/\/assets\/(en|ja|ko|es)-[^/]+\.js$/.test(new URL(request.url()).pathname))locales.push(request.url());});
+    await page.goto('/');await expect(page.locator('#login-heading')).toBeVisible();await expect(page.locator('#login-heading')).toHaveText('登入');
+    expect(await page.evaluate(()=>localStorage.getItem('freedom-interface-language-v1'))).toBeNull();expect(locales).toEqual([]);
+  }finally{await chinese.close();}
+});
+
 for(const language of cases)test(`${language.id}: browser language, real invalid login, registration and guild entry`,async({browser})=>{
   const context=await browser.newContext({locale:language.locale,viewport:{width:390,height:844}});
   try{
