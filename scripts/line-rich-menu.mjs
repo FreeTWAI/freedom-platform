@@ -16,13 +16,18 @@ export async function provisionLineRichMenu({apply=false,replace=false,liffId,to
    response=await transport(url,{method,headers:{Authorization:`Bearer ${token}`,...body===undefined?{}:{'Content-Type':contentType}},body,redirect:'manual',signal:AbortSignal.timeout(5000)});
    if(!response.ok){
     const answer=await response.json().catch(()=>null);
-    const message=typeof answer?.message==='string'?answer.message.replace(/\b(?:authorization|content-type)\s*:[^\r\n]*/gi,'[redacted]').replaceAll(token,'[redacted]'):'';
+    let message=typeof answer?.message==='string'?answer.message:'';
+    if(typeof body==='string')message=message.replaceAll(body,'[redacted]');
+    message=message.replaceAll(token,'[redacted]').replace(/\b(?:authorization|content-type)["']?\s*:[^\r\n]*/gi,'[redacted]').slice(0,200);
     throw new LineMenuError(`${step} HTTP ${response.status}${message?' '+JSON.stringify(message):''}`);
    }
    if(step==='create'||step==='list')return await response.json();
   }catch(error){
    if(error instanceof LineMenuError)throw error;
-   throw new LineMenuError(response?`${step} HTTP ${response.status}`:step);
+   if(response)throw new LineMenuError(`${step} HTTP ${response.status}`);
+   const code=error?.cause?.code??error?.code;
+   const safeCode=typeof code==='string'&&/^[A-Z][A-Z0-9_]{0,39}$/.test(code)&&!code.includes(token);
+   throw new LineMenuError(safeCode?`${step} ${code}`:step);
   }
  };
  const api='https://api.line.me/v2/bot',json=JSON.stringify(menu);
