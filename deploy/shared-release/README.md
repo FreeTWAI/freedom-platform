@@ -450,6 +450,19 @@ service token、image 與 config 尚未安裝，發布未啟用。
 目前沒有未結案 floor 的自動重做功能。缺漏或未知副作用先讀回對帳，不靠重跑取得成功。
 舊七階段契約的自然備份證據檢查只保留作歷史相容；不適用於一般 `independent` 發布。
 
+### Operator image 的 PostgreSQL 不得比資料庫舊
+
+Operator image 內建的 PostgreSQL 工具必須與資料庫伺服器同版或更新，目前為 18.7。
+18.7 伺服器會替新建欄位加上 `pg_attver` 欄位選項；18.6 的 `pg_dump` 會把它寫進封存，
+18.6 在隔離還原時再以 `unrecognized parameter "pg_attver"` 拒絕。收據只顯示 `backup`
+階段失敗、`backupFailure.stage=restore` 與 `snapshotDump=completed`，floor 留下未結案的
+capture-policy 與 archive 兩筆 intent。這個邊界沒有 hosted recovery：須由操作者以較新的
+PostgreSQL 實際還原同一封存通過後對帳。2026-12-23 staging 備份 run 51284615690 即停在這裡。
+
+資料庫供應商升級小版本後，先更新 `image/Dockerfile` 的 PostgreSQL base digest，重建、
+獨立下載驗證並安裝 image，再套用會新增欄位的 migration。`image-native.mjs` 會在發布
+image 前拒絕 18.7 以下的工具，並確認內建伺服器接受帶有該選項的陳述式。
+
 ### 已上傳封存，但完成紀錄的寫入結果不明
 
 備份在 `backup` 階段以 `release_control_write_unknown` 結束，且保留原 capture-policy
