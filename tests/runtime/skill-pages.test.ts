@@ -182,6 +182,9 @@ test('Editkin desktop download remains a stable author release link even without
   }
   if(cache){assert.match(start,/原作 Release（快取）/);assert.doesNotMatch(html.slice(0,html.indexOf('id="skill-start"')),/最新版本 v0\.35\.0/);}
  }
- assert.ok(!render('local-workspace-mcp').includes(latest));
- assert.ok(!skillMarkdown('local-workspace-mcp')!.includes(latest));
+ // Compare complete destinations, not a substring of arbitrary markup or a URL.
+ const hrefs=[...render('local-workspace-mcp').matchAll(/<a\b[^>]*\bhref="([^"]+)"/g)].map(match=>match[1]);
+ const markdownDestinations=[...skillMarkdown('local-workspace-mcp')!.matchAll(/https:\/\/[^\s<>，；。（）]+/g)].map(match=>match[0]);
+ assert.equal(hrefs.filter(href=>href===latest).length,0);
+ assert.equal(markdownDestinations.filter(url=>url===latest).length,0);
 });
