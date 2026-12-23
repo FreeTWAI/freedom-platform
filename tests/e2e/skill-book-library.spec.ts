@@ -40,6 +40,58 @@ async function openLibrary(page:Page){
 }
 
 
+for (const flag of [true, false, undefined] as const) test(`skill shelf reuses the resolved event outcomes setting: ${flag ?? 'unknown'}`,async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const siteBytes:number[]=[],backlinks:string[]=[];
+  await page.route(url=>url.pathname==='/api/v1/site',async route=>{
+    const response=await route.fetch();const raw=await response.text();siteBytes.push(Buffer.byteLength(raw,'utf8'));
+    const body=JSON.parse(raw);
+    if(flag===undefined&&siteBytes.length===1)delete body.event_outcomes_enabled;
+    else body.event_outcomes_enabled=flag??true;
+    await route.fulfill({response,json:body});
+  });
+  const id='11111111-1111-4111-8111-111111111111',repo='https://github.com/example/backlink-skill',title='活動來源測試技能書';
+  const item={submission_id:id,title,description:'不用等待活動來源也能閱讀的社群工具。',repository_url:repo,relationship:'curator',relationship_verification:'self_declared',official:false,project_id:'22222222-2222-4222-8222-222222222222',public_path:`/development/submissions/${id}`,cover_url:'/art/community-skills/default.webp',illustration_url:null,source:{repository_full_name:'example/backlink-skill',repository_url:repo,commit_sha:'a'.repeat(40),license_spdx:'MIT',license_evidence_url:null,is_fork:false,archived:false},published_at:'2026-09-29T10:00:00.000Z'};
+  await page.route('**/api/v1/skill-submissions/published',route=>route.fulfill({json:{items:[item]}}));
+  await page.route(`**/api/v1/skill-submissions/${id}`,route=>route.fulfill({json:{...item,use_notes:'先閱讀合成使用說明',demo_url:null}}));
+  let releaseBacklinks!:()=>void;
+  const hold=new Promise<void>(resolve=>{releaseBacklinks=resolve;});
+  await page.route(url=>url.pathname.includes('/event-outcome-backlinks/'),async route=>{
+    backlinks.push(new URL(route.request().url()).pathname);
+    await hold;
+    await route.fulfill({json:{items:[{outcome_id:'33333333-3333-4333-8333-333333333333',event_id:'44444444-4444-4444-8444-444444444444',event_title:'合成活動來源',title:'示範成果',path:'/highlights/44444444-4444-4444-8444-444444444444'}]}});
+  });
+  try{
+    const library=await openLibrary(page);
+    const before=siteBytes.length;expect(before).toBeGreaterThanOrEqual(1);
+    const catalog=library.locator('article[data-book-id="supplier-client"]');
+    await catalog.getByRole('button',{name:'預覽技能書',exact:true}).click();
+    const catalogDialog=page.locator('dialog[data-book-id="supplier-client"]');
+    await expect(catalogDialog).toBeVisible();
+    await expect(catalogDialog.locator('.skill-intro-purpose').first()).toBeVisible();
+    if(flag!==false)await expect.poll(()=>backlinks.length).toBe(1);
+    else await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+    await page.keyboard.press('Escape');
+    await page.locator(`.community-skill-library article[data-submission-id="${id}"]`).getByRole('button',{name:'閱讀技能書',exact:true}).click();
+    const dialog=page.getByRole('dialog',{name:title,exact:true});
+    await expect(dialog.locator('.skill-intro-purpose')).toHaveText(item.description);
+    await expect(dialog).toContainText('分享者自行聲明為推薦／整理者');
+    await expect(dialog).toContainText('先閱讀合成使用說明');
+    if(flag!==false){
+      await expect.poll(()=>backlinks.length).toBe(2);
+      expect(backlinks).toEqual(['/api/v1/event-outcome-backlinks/skill_book/supplier-client',`/api/v1/event-outcome-backlinks/skill_book/${id}`]);
+      releaseBacklinks();
+      await expect(dialog.getByRole('link',{name:'合成活動來源 · 示範成果',exact:true})).toBeVisible();
+    }else{
+      await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+      expect(backlinks).toEqual([]);
+      await expect(dialog.getByRole('region',{name:'來自哪場活動'})).toHaveCount(0);
+    }
+    console.log(`site setting trace ${flag??'unknown'}: boot=${before}, subsequent=${siteBytes.length-before}, decoded bytes=${siteBytes.join(',')}`);
+    expect(siteBytes.length-before,'known shell flag requires no new settings read').toBe(flag===undefined?1:0);
+  }finally{releaseBacklinks();}
+});
+
 test('guild skill book introduces a real first deliverable before external reading and stays usable on a phone',async({page})=>{
   const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
   await page.goto('/');await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');await page.getByRole('button',{name:'登入',exact:true}).click();

@@ -29,7 +29,7 @@ export type IntroBook={id?:string;book_id?:string;title:string;description:strin
 export function httpsLink(value?:string|null){
   try {const url=new URL(value??'');return url.protocol==='https:'&&!url.username&&!url.password?url.href:null;}catch{return null;}
 }
-export function SkillBookIntro({book,guildName,label='閱讀技能書',community=false,describedBy,disabled=false}:{book:IntroBook;guildName?:string;label?:string;community?:boolean;describedBy?:string;disabled?:boolean}){
+export function SkillBookIntro({book,guildName,label='閱讀技能書',community=false,describedBy,disabled=false,eventLinksEnabled}:{book:IntroBook;guildName?:string;label?:string;community?:boolean;describedBy?:string;disabled?:boolean;eventLinksEnabled?:boolean}){
   const [open,setOpen]=useState(false),[visited,setVisited]=useState(false),dialog=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLButtonElement>(null),id=useId();
   const startSection=useRef<HTMLElement>(null),practice=useRef<HTMLDetailsElement>(null),quickstartCode=useRef<HTMLPreElement>(null);
   const [cooperation,setCooperation]=useState<{purpose:string;summary:string;original_cache?:OriginalCacheData|null}|null>(null),[cooperationError,setCooperationError]=useState('');
@@ -91,7 +91,7 @@ export function SkillBookIntro({book,guildName,label='閱讀技能書',community
             <section><h3>功能與使用範圍</h3><p className="skill-intro-status">{guide.status}</p><p className="muted">{guide.audience.join('、')}</p><ul className="skill-intro-features">{guide.features.map(feature=><li key={feature}>{feature}</li>)}</ul></section>
             <div className="actions">{reading&&<a className="btn btn-ghost" href={reading} target="_blank" rel="noopener noreferrer">閱讀核對版本說明 ↗</a>}{(book.id??book.book_id)&&<a className="btn btn-ghost" href={`/development/skills/${encodeURIComponent((book.id??book.book_id)!)}`} target="_blank" rel="noopener noreferrer">完整頁面 ↗</a>}</div>
           </>}
-          {open&&bookId&&<EventOutcomeBacklinks client={client} kind="skill_book" sourceId={bookId} publicRead={!client.csrfToken}/>}
+          {open&&bookId&&<EventOutcomeBacklinks client={client} kind="skill_book" sourceId={bookId} publicRead={!client.csrfToken} enabled={eventLinksEnabled}/>}
           {open&&<SkillBookStar book={{...book,original_cache:cache}}/>}
           <div className="stack skill-intro-source">{website&&<a href={website} target="_blank" rel="noopener noreferrer">前往作者網站 ↗</a>}{guide&&/^[0-9a-f]{40}$/.test(guide.source_commit)&&<p className="field-hint">指南閱讀版本：<code>{guide.source_commit.slice(0,12)}</code> · 核對日期：{guide.reviewed_at}</p>}<SkillBookSourceAccount book={{...book,original_cache:cache}}/>{book.license_status&&<p>{book.license_status==='NOASSERTION'?'來源未明確宣告授權條款；Fork 不代表額外取得作品、素材或程式的使用權。':`來源記錄的程式授權：${book.license_status}。素材與引用內容請另外查看專案說明。`}</p>}{guide&&<><p className="field-hint">介紹核對：{guide.reviewed_at}</p><ul>{guide.source_evidence.map(evidence=>{const url=httpsLink(evidence.url);return url?<li key={evidence.path}><a href={url} target="_blank" rel="noopener noreferrer">{evidence.path} ↗</a></li>:null;})}</ul></>}{book.source_commit&&/^[0-9a-f]{40}$/.test(book.source_commit)&&<p className="field-hint">收錄版本：<code>{book.source_commit.slice(0,12)}</code></p>}{distinctCopy&&<p className="field-hint">歷史紀錄（工坊整合副本）：<a href={distinctCopy} target="_blank" rel="noopener noreferrer">{distinctCopy}</a></p>}</div>
           {bookId&&<AuthorClaimPanel key={bookId} bookId={bookId}/>}
@@ -129,7 +129,7 @@ function QuickstartCopy({commands,onSelect}:{commands:string;onSelect:()=>void})
 }
 
 // Guild books and 社群技能書 share this card; `community` only changes the type label and badge.
-export function SkillBookCard({book,className='',access,headingLevel=4,community=false}:{book:IntroBook;className?:string;access?:'unlocked'|'locked';headingLevel?:2|3|4;community?:boolean}) {
+export function SkillBookCard({book,className='',access,headingLevel=4,community=false,eventLinksEnabled}:{book:IntroBook;className?:string;access?:'unlocked'|'locked';headingLevel?:2|3|4;community?:boolean;eventLinksEnabled?:boolean}) {
   // The title follows the surrounding outline; .skill-library-title keeps one visual size at every level.
   const Title=`h${headingLevel}` as const;
   const beginner=book.guide?.beginner,discovery=useSkillDiscovery(),summaryOverride=discovery.data?.books.find(item=>item.book_id===(book.id??book.book_id))?.summary_override??book.summary_override;
@@ -141,7 +141,7 @@ export function SkillBookCard({book,className='',access,headingLevel=4,community
     <div className="skill-library-heading"><SkillBookCover book={book}/><div className="skill-library-copy"><p className="eyebrow skill-library-meta"><span>{beginner?.category??(community?'社群技能書':'公會技能書')}</span>{access&&<span className={`skill-unlock-state ${access}`}>{access==='unlocked'?'✓ 已解鎖':'未解鎖'}</span>}{cache?.ahead_of_pin&&<span className="badge">原作者有新版本</span>}</p><Title className="skill-library-title">{book.title}</Title></div></div>
     <div className="skill-library-description"><p className="skill-library-purpose multiline-text">{cardSummary}</p>{book.guide?.first_result&&<div className="skill-library-result"><span>{book.guide.reviewed_at?`使用筆記（${book.guide.reviewed_at}）`:'使用筆記'}</span><p>{book.guide.first_result}</p></div>}{guideCredit&&<p className="field-hint">{guideCredit}</p>}{originalAuthor&&<p className="field-hint">原作帳號：{originalAuthor}{typeof cache?.stars==='number'?` · ★ ${cache.stars}`:''}{cache?.latest_release?` · ${cache.latest_release.tag_name}`:''}</p>}<SkillBookBadges bookId={book.id??book.book_id} community={community}/>{book.license_status==='NOASSERTION'&&<p className="field-hint">授權待確認</p>}</div>
     <div className="skill-library-actions">
-      <SkillBookIntro book={book} label={access==='locked'?'預覽技能書':'閱讀技能書'} community={community}/>
+      <SkillBookIntro book={book} label={access==='locked'?'預覽技能書':'閱讀技能書'} community={community} eventLinksEnabled={eventLinksEnabled}/>
       <details className="skill-card-more">
         <summary>更多</summary>
         <div className="skill-card-more-body">
