@@ -5,7 +5,7 @@ export function LineAccount({client,hasPassword}:{client:PortalClient;hasPasswor
  const [status,setStatus]=useState<LineStatus|null>(null),[password,setPassword]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const live=useRef(false),locked=useRef(false),generation=client.sessionGeneration;
  useEffect(()=>{let active=true;live.current=true;setStatus(null);setPassword('');
-  void client.get<{line_enabled:boolean}>('/site',{suppressConsole:true}).then(async site=>{if(site.line_enabled){const value=await client.get<LineStatus>('/me/line',{suppressConsole:true});if(active&&generation===client.sessionGeneration)setStatus(value);}}).catch(()=>{});
+  void client.get<LineStatus>('/me/line',{suppressConsole:true}).then(value=>{if(active&&generation===client.sessionGeneration)setStatus(value);}).catch(()=>{});
   return()=>{active=false;live.current=false;};
  },[client,generation]);
  async function unlink(event:FormEvent){event.preventDefault();if(locked.current||!status?.identity_id)return;locked.current=true;setBusy(true);setError('');
