@@ -237,7 +237,7 @@ async function coCreationHost() {
   if(name==='react')return hooks;
   if(name==='react/jsx-runtime')return {jsx:(type:any,props:any)=>({type,props}),jsxs:(type:any,props:any)=>({type,props}),Fragment:'fragment'};
   if(name.endsWith('.css'))return {};
-  if(name==='./Membership')return {Status:'status'};
+  if(name==='./MemberStatus')return {Status:'status'};
   if(name.endsWith('task-categories'))return {taskCategories:[],categoriesForLabels:()=>[]};
   if(name==='../game-console-core')return {logConsoleEvent:()=>{}};
   if(name==='../game-console-routing')return {consoleChannel:(value:string)=>value};

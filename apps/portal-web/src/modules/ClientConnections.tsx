@@ -2,7 +2,7 @@ import {LegacyStoreForm} from './LegacyCommercePanels';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import type {PortalClient} from '../api';
 import {useModuleMutation} from './shared';
-import {Status} from './Membership';
+import {Status} from './MemberStatus';
 import './ModuleDiscovery.css';
 type Connection={connection_id:string;kind:'storefront'|'supplier';client_name:string;store_id:string|null;scope:string;expires_at:string;revoked_at:string|null;created_at:string;aggregate_version:number};
 type Pending={user_code:string;kind:'storefront'|'supplier';client_name:string;scope:string;expires_at:string;state:string};
