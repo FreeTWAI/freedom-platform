@@ -83,6 +83,9 @@ async function capture(page: Page, testInfo: TestInfo, state: string) {
 }
 
 test('visitor sees application cards and public release details without launch controls', async ({page}) => {
+  const commandScripts: Promise<boolean>[] = [];
+  page.on('response', response => {if (response.request().resourceType() === 'script') commandScripts.push(response.text().then(text => text.includes('不再追蹤只會讓這個分頁不再自動開啟這個操作')));});
+
   await page.route(url => !['127.0.0.1','localhost'].includes(url.hostname),route=>route.abort());
   await page.goto(`/#guilds/${GUILD}`); await openGuildSection(page, '工具目錄'); await expect(cards(page)).toContainText('可用');
   await expect(manualCard(page).locator('.application-capabilities')).toContainText('人工工作');
@@ -90,6 +93,7 @@ test('visitor sees application cards and public release details without launch c
   await expect(cards(page)).toContainText('來源提交：'); await expect(cards(page)).toContainText('成品摘要：');
   await expect(cards(page)).toContainText('人工工作：必要，允許共用既有實例');
   await expect(cards(page).getByRole('button',{name:'啟動應用',exact:true})).toHaveCount(0);
+  expect((await Promise.all(commandScripts)).some(Boolean), 'public catalogue must not download command UI').toBe(false);
   await cards(page).getByRole('button',{name:'登入查看資格',exact:true}).click(); await expect(page.getByRole('heading',{name:'登入',exact:true})).toBeVisible();
 });
 
@@ -368,9 +372,34 @@ test('stale plan preserves the draft and reloads the new installation before reu
 });
 
 test('owner creates blank work, reviews capacity, confirms and refreshes MyWork in the bound workspace', async ({page,e2eAuthPool}) => {
+  const commandScripts: Promise<boolean>[] = [];
+  page.on('response', response => {if (response.request().resourceType() === 'script') commandScripts.push(response.text().then(text => text.includes('不再追蹤只會讓這個分頁不再自動開啟這個操作')));});
+
   await member(e2eAuthPool,page); const made = await post(page,'/tenants',{display_name:'新業務空間',workspace_name:'預設區'});
   const workspace = await post(page,`/tenants/${made.tenant.tenant_id}/workspaces`,{name:'啟動區'});
-  await open(page); await begin(page); await flow(page).getByRole('button',{name:'啟動區',exact:true}).click();
+  await open(page);
+  expect((await Promise.all(commandScripts)).some(Boolean), 'member reading must not download command UI before launching').toBe(false);
+  let releaseChunk!: () => void;
+  const chunkGate = new Promise<void>(resolve => {releaseChunk = resolve;});
+  let commandWrites = 0;
+  page.on('request', request => {
+    if (request.method() === 'POST' && /\/application-(launch-plans|installations)$/.test(new URL(request.url()).pathname)) commandWrites++;
+  });
+  await page.route(/\/assets\/GuildApplicationLaunchFlow-[^/]+\.js$/, async route => {await chunkGate; await route.continue();});
+  try {
+    await manualCard(page).getByRole('button',{name:'啟動應用',exact:true}).click();
+    await expect(cards(page).getByRole('status').filter({hasText:'正在載入啟動工具'})).toBeVisible();
+    await expect(flow(page)).toHaveCount(0);
+    expect(commandWrites).toBe(0);
+    await cards(page).getByRole('button',{name:'取消',exact:true}).click();
+    await expect(cards(page).getByRole('status').filter({hasText:'正在載入啟動工具'})).toHaveCount(0);
+    releaseChunk();
+    await expect(flow(page)).toHaveCount(0);
+    expect(commandWrites).toBe(0);
+    await begin(page);
+  } finally {releaseChunk();}
+  expect((await Promise.all(commandScripts)).some(Boolean), 'explicit launch loads command UI').toBe(true);
+  await flow(page).getByRole('button',{name:'啟動區',exact:true}).click();
   await expect(flow(page).getByRole('radio',{name:'另建獨立空白的人工工作',exact:true})).toBeChecked();
   await review(page); await expect(flow(page)).toContainText('模組實例數：+1'); await expect(flow(page)).toContainText('有效期限：');
   const planReview=flow(page).getByRole('region',{name:'確認啟動方案',exact:true});

@@ -3,7 +3,7 @@ import type {Config} from '../../contracts/guild-launchpad/v2/config';
 import type {LaunchpadApplication} from '../../contracts/guild-launchpad/v1/module-registry';
 import type {PortalClient} from '../../apps/portal-web/src/api';
 import {MyStoreAction} from '../../apps/portal-web/src/modules/MyStoreAction';
-import {REASONS, startable, type LaunchRequest} from '../../apps/portal-web/src/modules/GuildLaunchpadApplications';
+import {REASONS, startable, type LaunchRequest} from '../../apps/portal-web/src/modules/application-launch-shared';
 
 /** Compatibility for already-published layouts. New guild tools are module surfaces,
  * not entries in this adapter. No business data or authority is owned here. */

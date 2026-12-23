@@ -146,6 +146,11 @@ test('unknown inline join retains the original key and membership version until 
 });
 
 test('member qualification and launch eligibility remain separate and can recover without leaving setup', async ({page, e2eAuthPool}) => {
+  const scripts: Promise<{catalog: boolean; command: boolean}>[] = [];
+  page.on('response', response => {if (response.request().resourceType() === 'script') scripts.push(response.text().then(text => ({
+    catalog: text.includes('此公會目前沒有已核准的應用'), command: text.includes('不再追蹤只會讓這個分頁不再自動開啟這個操作'),
+  })));});
+
   await member(e2eAuthPool, page, 'active');
   let blocked = true;
   await page.route('**/api/v1/applications?*', async route => {
@@ -159,10 +164,55 @@ test('member qualification and launch eligibility remain separate and can recove
   await expect(setup(page)).toContainText('尚未設定容量政策');
   await expect(setup(page).getByRole('button', {name: /加入.*並繼續/})).toHaveCount(0);
   await expect(flow(page)).toHaveCount(0);
+  expect((await Promise.all(scripts)).some(item => item.catalog || item.command), 'ineligible qualification must not load catalogue or command UI').toBe(false);
   blocked = false;
   await setup(page).getByRole('button', {name: '重新確認資格', exact: true}).click();
   await expect(flow(page)).toBeVisible();
+  const loaded = await Promise.all(scripts);
+  expect(loaded.some(item => item.command)).toBe(true);
+  expect(loaded.some(item => item.catalog), 'eligible setup uses the command UI without catalogue').toBe(false);
   await expect(page).toHaveURL(/#guilds\/guild_commerce_sales\/tools\/store\/setup$/);
+});
+
+test('saved retail launch is restored with the original receipt even when current eligibility and release change', async ({page, e2eAuthPool}) => {
+  await member(e2eAuthPool, page, 'active');
+  await openSetup(page);
+  await createSpace(page, '待確認的商店空間');
+  const attempts: {key: string; body: string | null}[] = [];
+  let blocked = false;
+  await page.route('**/api/v1/applications?*', async route => {
+    const response = await route.fetch(); const body = await response.json();
+    await route.fulfill({response, json: {...body, items: body.items.map((item: Record<string, unknown>) => item.application_key === 'hosted-store' && blocked
+      ? {...item, release_ref: 'hosted-store@9.9.9', eligibility: {...item.eligibility as object, can_launch: false, tenant_action: 'denied', reason_codes: ['policy_unconfigured']}}
+      : item)}});
+  });
+  await page.route('**/api/v1/tenants/*/application-installations', async route => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    attempts.push({key: route.request().headers()['idempotency-key'], body: route.request().postData()});
+    if (attempts.length === 1) { const response = await route.fetch(); expect(response.status()).toBe(200); await route.abort(); }
+    else await route.fallback();
+  });
+  await flow(page).getByRole('button', {name: '確認開店空間', exact: true}).click();
+  await flow(page).getByRole('button', {name: '確認建立商店空間', exact: true}).click();
+  const progress = flow(page).getByRole('region', {name: '啟動進度', exact: true});
+  await expect(progress).toContainText('結果未確認');
+  expect(attempts).toHaveLength(1);
+  expect(attempts[0].key).toBeTruthy();
+  const before = await launchInventory(page);
+  expect(before).toHaveLength(1); expect(before[0].installations).toHaveLength(1);
+
+  blocked = true;
+  await page.reload();
+  await expect(setup(page)).toContainText('公會成員身分已確認');
+  await expect(setup(page)).toContainText('目前資格不足時不能建立新的商店或商品庫');
+  await expect(progress).toContainText('結果未確認');
+  await expect(flow(page).getByRole('button', {name: '另開獨立商店', exact: true})).toBeDisabled();
+  await expect(flow(page).getByRole('button', {name: '確認開店空間', exact: true})).toHaveCount(0);
+  expect(attempts).toHaveLength(1);
+  await progress.getByRole('button', {name: '查看進度', exact: true}).click();
+  await expect(progress).toContainText('開店工具已啟用');
+  expect(attempts).toEqual([attempts[0], attempts[0]]);
+  expect(await launchInventory(page)).toEqual(before);
 });
 
 test('pure supply stays visibly distinct and an independent store can be created in the same journey', async ({page, e2eAuthPool}, info) => {

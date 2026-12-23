@@ -2,7 +2,8 @@ import {useCallback, useEffect, useRef, useState, type ReactNode} from 'react';
 import {useMyStores} from './MyStoreAction';
 import {supplySetupFlowVisible} from '../../../../modules/agent-commerce/supplier-console/ui/setup-progress';
 import {ApiError, type PortalClient} from '../api';
-import {LaunchFlow, REASONS, savedStoreLaunch, startable} from './GuildLaunchpadApplications';
+import {REASONS, savedStoreLaunch, startable} from './application-launch-shared';
+import {LazyLaunchFlow} from './LazyGuildApplicationLaunch';
 import {GuildJoinReceiptSchema, readStoreSetup, setupGuild, setupListPath, type StoreSetupPurpose} from './store-setup';
 
 type RegisterLeave = (guard: ((nextHash: string | null) => boolean) | null) => void;
@@ -101,7 +102,7 @@ function StoreSetupJourney({client, userId, registerLeave, purpose}: Required<Pr
   const restoring = Boolean(previous.current && !['succeeded', 'failed', 'cancelled'].includes(previous.current.operation?.state ?? ''));
   const launch = app && (eligible || canResume) ? <>
     {!eligible && <p className="field-hint">可以查看上次的啟動結果；目前資格不足時不能建立新的商店或商品庫。</p>}
-    <LaunchFlow key={`${app.application_key}:${app.release_ref}`} client={client} guildKey={guildKey} userId={userId} app={app} onClose={back} canLeave={canLeave} registerPendingLeave={registerFlow} restoredRow={previous.current} allowNewLaunch={allowNewLaunch} setupJourney
+    <LazyLaunchFlow key={`${app.application_key}:${app.release_ref}`} client={client} guildKey={guildKey} userId={userId} app={app} onClose={back} canLeave={canLeave} registerPendingLeave={registerFlow} restoredRow={previous.current} allowNewLaunch={allowNewLaunch} setupJourney
       onStore={(tenantId, instanceId) => {if (!canLeave()) return false; leavingForStore.current = true; window.location.hash = `#stores/${tenantId}/${instanceId}${supply ? '/supply' : ''}`; return true;}}/>
   </> : null;
   return <section className="hosted-store stack" aria-label={supply ? '開始供貨設定' : '開始開店'}>

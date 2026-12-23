@@ -85,12 +85,21 @@ test('tenant-only projection does not read workspace properties', () => withStor
 test('all four consumers preserve their bindings while Applications no longer imports the MyWork UI for storage', () => {
   const source = (file: string) => readFileSync(new URL(`../../apps/portal-web/src/modules/${file}.tsx`, import.meta.url), 'utf8');
   const settings = source('TenantSettings'), work = source('GuildLaunchpadMyWork'), applications = source('GuildLaunchpadApplications'), launchpadReading = source('GuildLaunchpadReading');
+  const writer = source('GuildApplicationLaunchFlow'), setup = source('StoreSetup'), lazyFlow = source('LazyGuildApplicationLaunch');
   assert.match(settings, /import \{ readActingTenant as readStored, rememberActing as remember \} from '\.\/acting-tenant-storage';/);
   assert.match(work, /import \{ readActing, rememberActing \} from '\.\/acting-tenant-storage';/);
   assert.match(work, /export \{ readActing, rememberActing \} from '\.\/acting-tenant-storage';/);
-  assert.match(applications, /import \{readActing, rememberActing\} from '\.\/acting-tenant-storage';/);
+  assert.match(writer, /import \{readActing, rememberActing\} from '\.\/acting-tenant-storage';/);
   assert.doesNotMatch(applications, /from ['"]\.\/GuildLaunchpadMyWork['"]/);
   assert.match(launchpadReading, /import \{MyWorkPanel, rememberActing\} from '\.\/GuildLaunchpadMyWork';/);
   for (const content of [settings, work, applications]) assert.doesNotMatch(content, /freedom-acting-tenant:/);
   for (const content of [settings, work]) assert.doesNotMatch(content, /sessionStorage\.(getItem|setItem)/);
+  assert.doesNotMatch(writer, /from ['"]\.\/GuildLaunchpadMyWork['"]/);
+  assert.doesNotMatch(writer, /freedom-acting-tenant:/);
+  assert.doesNotMatch(setup, /from ['"]\.\/GuildLaunchpadApplications['"]/);
+  for (const content of [applications, setup]) {
+    assert.doesNotMatch(content, /from ['"]\.\/GuildApplicationLaunchFlow['"]/);
+    assert.match(content, /from ['"]\.\/LazyGuildApplicationLaunch['"]/);
+  }
+  assert.match(lazyFlow, /lazy\(\(\) => import\('\.\/GuildApplicationLaunchFlow'\)/);
 });
