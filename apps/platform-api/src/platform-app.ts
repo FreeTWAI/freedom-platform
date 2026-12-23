@@ -295,17 +295,17 @@ export function createPlatformApp(pool:Pool,origin:string,freedomEnv:FreedomEnv,
       // Only the narrow Bearer-authenticated Agent endpoints accept a CLI
       // without Origin. Browser requests keep the normal same-origin checks.
       const shopMachine=c.req.path.startsWith('/shop-api/v1/');
-      const maintainerWebhook=isMaintainerWebhookPath(c.req.method,c.req.path)||isLineWebhookPath(c.req.method,c.req.path);
+      const signedWebhook=isMaintainerWebhookPath(c.req.method,c.req.path)||isLineWebhookPath(c.req.method,c.req.path);
       // A tool's backend checks a guild tool token server to server. That JSON body carries no session
       // and still goes through the bounded JSON reader below.
       const toolStatus=isGuildToolStatusPath(c.req.method,c.req.path);
       // GitHub and tool backends send no Origin. A browser Origin that is present must still match.
-      if(!commerceProviderEntry&&((!c.get('actor')?.agent&&!agentUpload&&!shopMachine&&!maintainerWebhook&&!toolStatus)||c.req.header('Origin')!==undefined))requireCondition(allowedOrigins.has(c.req.header('Origin')??''),403,'origin_rejected',freedomEnv==='local'?'操作來源不正確，請從本機工作台操作。':'操作來源不正確，請從自由工坊網站操作。');
+      if(!commerceProviderEntry&&((!c.get('actor')?.agent&&!agentUpload&&!shopMachine&&!signedWebhook&&!toolStatus)||c.req.header('Origin')!==undefined))requireCondition(allowedOrigins.has(c.req.header('Origin')??''),403,'origin_rejected',freedomEnv==='local'?'操作來源不正確，請從本機工作台操作。':'操作來源不正確，請從自由工坊網站操作。');
       if(commerceProviderEntry) {
         // The signed provider route owns form parsing and its bounded byte stream.
       } else if(agentUpload) {
         // The Agent route authenticates and consumes a bounded stream itself.
-      } else if(maintainerWebhook) {
+      } else if(signedWebhook) {
         // The route checks content type, the 2 MiB cap and the signature, then reads the raw body.
       } else if(isArUpload(c.req.method,c.req.path)) {
         requireCondition(runtime.arEnabled===true&&runtime.arAssetStore,404,'not_found','找不到這個頁面。');
