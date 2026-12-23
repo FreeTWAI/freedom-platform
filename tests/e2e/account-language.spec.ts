@@ -126,6 +126,27 @@ test('explicit language survives reload and switching preserves registration inp
   }finally{await context.close();}
 });
 
+test('device default retries a failed English chunk when the device also uses English',async({browser})=>{
+  const context=await browser.newContext({locale:'en-US'});
+  try{
+    const page=await context.newPage();
+    await page.addInitScript(()=>localStorage.setItem('freedom-interface-language-v1','zh-Hant'));
+    const english=/\/assets\/en-[^/]+\.js$/;
+    await page.route(english,route=>route.abort(),{times:1});
+    await page.goto('/');
+    const picker=page.getByRole('combobox',{name:'語言',exact:true});
+    await expect(picker).toHaveValue('zh-Hant');
+    const failed=page.waitForEvent('requestfailed',request=>english.test(request.url()));
+    await picker.selectOption('en');
+    await failed;
+    await expect(picker).toHaveValue('en');
+    await expect(page.locator('#login-heading')).toHaveText('登入');
+    await picker.selectOption('auto');
+    await expect(page.locator('#login-heading')).toHaveText('Sign in');
+    await expect(page.locator('html')).toHaveAttribute('lang','en');
+  }finally{await context.close();}
+});
+
 test('switching language during a real sign-in keeps the pending action and sends it once',async({browser})=>{
   const context=await browser.newContext({locale:'en-US'});let release=()=>{};
   try{

@@ -9,10 +9,20 @@ export const LANGUAGE_STORAGE_KEY='freedom-interface-language-v1';
 const tables:Partial<Record<InterfaceLanguage,Readonly<Record<InterfaceMessage,string>>>>={'zh-Hant':zhHant};
 const loaders={en:()=>import('./interface-locales/en'),ja:()=>import('./interface-locales/ja'),ko:()=>import('./interface-locales/ko'),es:()=>import('./interface-locales/es')};
 const loading:Partial<Record<InterfaceLanguage,Promise<void>>>={};
+const retryUrls:Partial<Record<InterfaceLanguage,string>>={};
 export function loadInterfaceLanguage(language:InterfaceLanguage):Promise<void>{
   if(language==='zh-Hant'||tables[language])return Promise.resolve();
   if(loading[language])return loading[language];
-  const pending=loaders[language]().then(({default:table})=>{tables[language]=table;}).finally(()=>{delete loading[language];});
+  const retryUrl=retryUrls[language];
+  const request:Promise<{default:typeof zhHant}>=retryUrl?import(/* @vite-ignore */ retryUrl):loaders[language]();
+  const pending=request.then(({default:table})=>{tables[language]=table;},(error:unknown)=>{
+    // Browsers can cache a failed import. Give only this locale's same-origin chunk a fresh URL on the next choice.
+    const failed=error instanceof TypeError&&error.message.match(/(?:^|\s)(https?:\/\/[^\s/]+)(\/assets\/(en|ja|ko|es)-[\w-]+\.js)(?:\?locale-retry=(\d+))?$/);
+    if(failed&&typeof location!=='undefined'&&failed[1]===location.origin&&failed[3]===language){
+      retryUrls[language]=`${location.origin}${failed[2]}?locale-retry=${Number(failed[4]??0)+1}`;
+    }
+    throw error;
+  }).finally(()=>{delete loading[language];});
   loading[language]=pending;
   return pending;
 }
@@ -53,7 +63,7 @@ export function LanguageProvider({children}:{children:ReactNode}){
     let current=true;
     void loadInterfaceLanguage(wanted).then(()=>{if(current)setLanguage(wanted);}).catch(()=>{});
     return()=>{current=false;};
-  },[wanted]);
+  },[wanted,preference]);
   useEffect(()=>{
     const sync=()=>setDetected(browserLanguage());
     const storage=(event:StorageEvent)=>{if(event.key===LANGUAGE_STORAGE_KEY||event.key===null)setPreference(storedPreference());};
