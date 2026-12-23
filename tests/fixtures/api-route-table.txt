@@ -385,6 +385,10 @@ default GET /api/v1/retail/stores
 default GET /api/v1/session
 default GET /api/v1/shares
 default GET /api/v1/shares/:share_id
+default GET /api/v1/shares/:share_id/community
+default GET /api/v1/shares/:share_id/forum/topics
+default GET /api/v1/shares/:share_id/forum/topics/:topic_id
+default GET /api/v1/shares/:share_id/group/members
 default GET /api/v1/showcases
 default GET /api/v1/site
 default GET /api/v1/skill-books/:id/editor
@@ -854,6 +858,11 @@ default POST /api/v1/retail/listings/:id{[0-9a-f-]+:request-supply}
 default POST /api/v1/retail/stores
 default POST /api/v1/shares
 default POST /api/v1/shares/:share_id/claim
+default POST /api/v1/shares/:share_id/forum/posts/:post_id/remove
+default POST /api/v1/shares/:share_id/forum/topics
+default POST /api/v1/shares/:share_id/forum/topics/:topic_id/replies
+default POST /api/v1/shares/:share_id/group/join
+default POST /api/v1/shares/:share_id/group/leave
 default POST /api/v1/shares/:share_id/links
 default POST /api/v1/shares/:share_id/report
 default POST /api/v1/shares/:share_id/retract

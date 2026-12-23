@@ -1,3 +1,5 @@
+import { objectCommunity,joinObjectGroup,leaveObjectGroup,objectGroupMembers } from '../../../../modules/shares/object-community.js';
+import { objectForumTopics,createObjectTopic,objectForumTopic,replyObjectTopic,removeObjectPost } from '../../../../modules/shares/object-forum.js';
 import { publicSharePage,publicNotFoundHtml,sharePageCss } from '../../../../modules/shares/public-page.js';
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -36,6 +38,15 @@ export function createShareRoutes(pool:Pool,context:AdapterContext={},loadSocial
     app.post('/shares/:share_id/claim',async c=>c.json(await claimShareAuthor(pool,await moduleCommand(c),z.uuid().parse(c.req.param('share_id')),await loadSocial())));
   }
   app.get('/me/credit',async c=>c.json(await readWithMemberSession(pool,c.get('actor'),q=>myCredit(q,c.get('actor'),c.req.query()))));
+  app.get('/shares/:share_id/community',async c=>c.json(await readWithMemberSession(pool,c.get('actor'),q=>objectCommunity(q,c.get('actor'),z.uuid().parse(c.req.param('share_id')),c.req.query()))));
+  app.post('/shares/:share_id/group/join',async c=>c.json(await joinObjectGroup(pool,await moduleCommand(c),z.uuid().parse(c.req.param('share_id')))));
+  app.post('/shares/:share_id/group/leave',async c=>c.json(await leaveObjectGroup(pool,await moduleCommand(c),z.uuid().parse(c.req.param('share_id')))));
+  app.get('/shares/:share_id/group/members',async c=>c.json(await readWithMemberSession(pool,c.get('actor'),q=>objectGroupMembers(q,c.get('actor'),z.uuid().parse(c.req.param('share_id')),c.req.query()))));
+  app.get('/shares/:share_id/forum/topics',async c=>c.json(await readWithMemberSession(pool,c.get('actor'),q=>objectForumTopics(q,c.get('actor'),z.uuid().parse(c.req.param('share_id')),c.req.query()))));
+  app.post('/shares/:share_id/forum/topics',async c=>c.json(await createObjectTopic(pool,await moduleCommand(c),z.uuid().parse(c.req.param('share_id'))),201));
+  app.get('/shares/:share_id/forum/topics/:topic_id',async c=>c.json(await readWithMemberSession(pool,c.get('actor'),q=>objectForumTopic(q,c.get('actor'),z.uuid().parse(c.req.param('share_id')),z.uuid().parse(c.req.param('topic_id')),c.req.query()))));
+  app.post('/shares/:share_id/forum/topics/:topic_id/replies',async c=>c.json(await replyObjectTopic(pool,await moduleCommand(c),z.uuid().parse(c.req.param('share_id')),z.uuid().parse(c.req.param('topic_id'))),201));
+  app.post('/shares/:share_id/forum/posts/:post_id/remove',async c=>c.json(await removeObjectPost(pool,await moduleCommand(c),z.uuid().parse(c.req.param('share_id')),z.uuid().parse(c.req.param('post_id')))));
   return app;
 }
 
