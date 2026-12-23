@@ -22,6 +22,10 @@ test('reviewed module surfaces produce deterministic bundled imports without a s
   assert.deepEqual(collectGuildBlocks([descriptor]), [{id: 'guild-block.sample.v1', entry: 'modules/sample/Block.tsx', module_id: 'sample-guild'}]);
   assert.match(renderRegistry(collectGuildBlocks([descriptor])), /import\("\.\.\/\.\.\/\.\.\/\.\.\/modules\/sample\/Block"\)/);
 });
+test('registry escapes HTML delimiters and line separators in both generated literals', () => {
+  const registry = renderRegistry([{id: '<\u2028>', entry: 'modules/sample/<\u2029>.tsx'}]);
+  assert.ok(registry.includes('"\\u003C\\u2028\\u003E": () => import("../../../../modules/sample/\\u003C\\u2029\\u003E")'));
+});
 test('descriptor collection rejects duplicate, unowned, unpublished, remote and wrong-authority entries', () => {
   assert.throws(() => collectGuildBlocks([descriptor, descriptor]), /Duplicate/);
   for (const change of [{entry: 'https://example.com/block.tsx'}, {entry: 'modules/sample/../../private.tsx'}, {auth_profile: 'public-anonymous-read'}, {kind: 'http'}, {operations: []}]) {
