@@ -205,12 +205,12 @@ test('an unsynced repository says sync is in progress and an unreadable one says
  const gate=blockingFetch();
  try{
   const pending=await new CollaborationGitHub(pool).read(readerRepo);
-  assert.equal(pending.unavailable_reason,'github_sync_pending');assert.deepEqual(pending.issues,[]);
+  assert.equal(pending.unavailable_reason,'github_sync_pending');assert.deepEqual(pending.issues,[]);assert.equal(pending.truncated,false);assert.equal(pending.issues_truncated,false);
   await seedSync('example/shared-project','pending',null);
   assert.equal((await new CollaborationGitHub(pool).read(readerRepo)).unavailable_reason,'github_sync_pending');
   await seedSync('example/shared-project','unreadable',activityAt);
   const unreadable=await new CollaborationGitHub(pool).read(readerRepo);
-  assert.equal(unreadable.unavailable_reason,'github_unreadable');assert.equal(unreadable.checked_at,activityAt.toISOString());
+  assert.equal(unreadable.unavailable_reason,'github_unreadable');assert.equal(unreadable.checked_at,activityAt.toISOString());assert.equal(unreadable.truncated,false);assert.equal(unreadable.issues_truncated,false);
   assert.equal(gate.calls(),0);
  }finally{gate.restore();}
 });
@@ -254,6 +254,21 @@ test('bounded activity pages expose truncation only when more than thirty rows e
  for(let number=1;number<=31;number+=1)await seedItem('example/shared-project',number,'issue','open',{body:`任務 ${number}`,created:new Date(activityAt.getTime()+number*1000).toISOString()});
  for(let number=1;number<=31;number+=1)await seedItem('example/shared-project',number+100,'pr','closed',{author:'maker',merged:new Date(activityAt.getTime()+number*1000).toISOString()});
  const activity=await new CollaborationGitHub(pool).read(readerRepo);
- assert.equal(activity.truncated,true);assert.equal(activity.issues.length,30);assert.equal(activity.contributions.length,30);
+ assert.equal(activity.truncated,true);assert.equal(activity.issues_truncated,true);assert.equal(activity.issues.length,30);assert.equal(activity.contributions.length,30);
  assert.equal(activity.issues[0].number,1);assert.equal(activity.contributions[0].number,131);
+});
+
+test('issue truncation ignores merged pull requests while the shared flag still counts both',async()=>{
+ const key='example/shared-project';await seedSync(key,'ok',activityAt);
+ const read=async()=>{const activity=await new CollaborationGitHub(pool).read(readerRepo);return [activity.issues.length,activity.truncated,activity.issues_truncated];};
+ for(let number=1;number<=31;number+=1)await seedItem(key,number+100,'pr','closed',{author:'maker',merged:mergedAt});
+ assert.deepEqual(await read(),[0,true,false]);
+ await seedItem(key,1,'issue','open');
+ assert.deepEqual(await read(),[1,true,false]);
+ for(let number=2;number<=30;number+=1)await seedItem(key,number,'issue','open');
+ assert.deepEqual(await read(),[30,true,false]);
+ await pool.query("DELETE FROM github_items WHERE repository_key=$1 AND kind='pr'",[key]);
+ assert.deepEqual(await read(),[30,false,false]);
+ await seedItem(key,31,'issue','open');
+ assert.deepEqual(await read(),[30,true,true]);
 });

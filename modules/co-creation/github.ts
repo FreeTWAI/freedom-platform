@@ -5,7 +5,7 @@ import {Problem,requireCondition} from '../../packages/shared/problem.js';
 export type Repo={repository_id:string;repository_url:string;repository_full_name:string;title:string;goal:string;contribution_notes:string;upstream_url?:string|null};
 type Issue={number:number;title:string;body:string;url:string;labels:string[];assignees:string[]};
 type Contribution={number:number;title:string;url:string;author:string;merged_at:string;merge_commit_sha:string|null};
-type Activity={repository_url:string;issues:Issue[];contributions:Contribution[];checked_at:string;truncated:boolean;stale_reason?:'github_rate_limited';unavailable_reason?:'github_sync_pending'|'github_unreadable'};
+type Activity={repository_url:string;issues:Issue[];contributions:Contribution[];checked_at:string;truncated:boolean;issues_truncated:boolean;stale_reason?:'github_rate_limited';unavailable_reason?:'github_sync_pending'|'github_unreadable'};
 
 // A starting prompt does not depend on the GitHub activity cache being available.
 export function projectBrief(repo:Repo){
@@ -40,13 +40,13 @@ export class CollaborationGitHub {
     const key=coordinate.toLowerCase(),base=`https://github.com/${coordinate}`;
     const row=(await this.pool.query<{access_status:string;last_synced_at:Date|null}>('SELECT access_status, last_synced_at FROM github_sync_repositories WHERE repository_key=$1',[key])).rows[0];
     const syncedAt=row?.last_synced_at?new Date(row.last_synced_at):null;
-    if(!row||row.access_status==='pending'||!syncedAt)return {repository_url:base,issues:[],contributions:[],checked_at:new Date(this.now()).toISOString(),truncated:false,unavailable_reason:'github_sync_pending'};
-    if(row.access_status==='unreadable')return {repository_url:base,issues:[],contributions:[],checked_at:syncedAt.toISOString(),truncated:false,unavailable_reason:'github_unreadable'};
+    if(!row||row.access_status==='pending'||!syncedAt)return {repository_url:base,issues:[],contributions:[],checked_at:new Date(this.now()).toISOString(),truncated:false,issues_truncated:false,unavailable_reason:'github_sync_pending'};
+    if(row.access_status==='unreadable')return {repository_url:base,issues:[],contributions:[],checked_at:syncedAt.toISOString(),truncated:false,issues_truncated:false,unavailable_reason:'github_unreadable'};
     const issues=(await this.pool.query<{number:number;title:string;body_excerpt:string|null;labels:string[]|null;assignees:string[]|null}>(`SELECT number, title, body_excerpt, labels, assignees FROM github_items
       WHERE repository_key=$1 AND kind='issue' AND state='open' ORDER BY created_at ASC, number ASC LIMIT 31`,[key])).rows;
     const pulls=(await this.pool.query<{number:number;title:string;author_login:string;merged_at:Date}>(`SELECT number, title, author_login, merged_at FROM github_items
       WHERE repository_key=$1 AND kind='pr' AND merged_at IS NOT NULL AND author_login IS NOT NULL ORDER BY merged_at DESC, number DESC LIMIT 31`,[key])).rows;
-    return {repository_url:base,checked_at:syncedAt.toISOString(),truncated:issues.length>30||pulls.length>30,
+    return {repository_url:base,checked_at:syncedAt.toISOString(),truncated:issues.length>30||pulls.length>30,issues_truncated:issues.length>30,
       issues:issues.slice(0,30).map(issue=>({number:issue.number,title:issue.title,body:issue.body_excerpt??'',url:`${base}/issues/${issue.number}`,labels:issue.labels??[],assignees:issue.assignees??[]})),
       contributions:pulls.slice(0,30).map(pull=>({number:pull.number,title:pull.title,url:`${base}/pull/${pull.number}`,author:pull.author_login,merged_at:new Date(pull.merged_at).toISOString(),merge_commit_sha:null})),
     };
