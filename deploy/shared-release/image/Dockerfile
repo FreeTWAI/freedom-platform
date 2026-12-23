@@ -1,7 +1,10 @@
 # Build only from a tracked-source archive after main/CI admission. These bases
 # are immutable; no credentials, checkout .git or private work enter the image.
 FROM mirror.gcr.io/library/node:24-bookworm-slim@sha256:55fb5f5a527ea2c5c4a95f963e48ef90aa38c7b346054fdc8ee9957a2b55d205 AS node
-FROM postgres:18@sha256:edb0c08dc33befd0262ab3b5cf1c4f3f8cfd8b09e88c05b45adee29d6761ddb6
+# PostgreSQL 18.7. The bundled tools must not be older than the servers they back up:
+# an 18.7 server stamps new columns with the pg_attver option, an 18.6 pg_dump copies it
+# into the archive, and 18.6 then rejects that archive in the restore check.
+FROM postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
 RUN apt-get update && apt-get install --no-install-recommends -y ca-certificates git python3 libatomic1 \
