@@ -139,6 +139,9 @@ test('AccountPanel opens only the requested deep-link section and inner tools re
 
  const notifSource=(await import('node:fs')).readFileSync('apps/portal-web/src/modules/NotificationPreferences.tsx','utf8');
  assert.equal(/btn-primary/.test(notifSource),false,'NotificationPreferences inside 帳號與安全 must not add a second btn-primary');
+
+ const lineSource=(await import('node:fs')).readFileSync('apps/portal-web/src/line/LineAccount.tsx','utf8');
+ assert.equal(/btn-primary/.test(lineSource),false,'LineAccount inside 帳號與安全 must not add a second btn-primary');
 });
 
 test('focusPublicPage opens only public page with one primary button and intra-settings links keep dirty drafts without prompting',async()=>{
@@ -195,7 +198,7 @@ test('focusPublicPage opens only public page with one primary button and intra-s
    './AccountDeactivation':stub(['AccountDeactivation']),'./EmailChange':stub(['EmailChangePanel']),'./AvatarEditor':stub(['AvatarEditor']),
    './GitHubSocial':stub(['GitHubConnectionPanel']),'./TotpSettings':stub(['TotpSettings']),'./MemberSocialLinks':stub(['MemberSocialLinks']),
    './MemberShare':stub(['MemberShare']),'./EmailVerification':stub(['EmailVerificationPanel']),'./AccountSecurity':stub(['AccountSecurity']),
-   './GoogleAccount':stub(['GoogleAccount']),'./PasswordSetup':stub(['PasswordSetup']),'./MemberReporting':stub(['OwnReports']),
+   './GoogleAccount':stub(['GoogleAccount']),'../line/LineAccount':stub(['LineAccount']),'./PasswordSetup':stub(['PasswordSetup']),'./MemberReporting':stub(['OwnReports']),
    './Membership':{MemberCard:()=>null,Status:()=>null,loadLabels:async()=>({}),identityLabels:{},contactLabels:{email:'聯絡 E-mail',discord:'Discord',github:'GitHub',line:'LINE'}},
   };
   runInNewContext(transformSync(raw,{loader:'tsx',format:'cjs',jsx:'automatic'}).code,{module:mod,exports:mod.exports,JSON,Math,Object,Array,Boolean,String,Number,Promise,Error,URLSearchParams,requestAnimationFrame:()=>1,cancelAnimationFrame(){},window:win,document:doc,console,require(name:string){

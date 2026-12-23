@@ -24,7 +24,7 @@ export function checkStorePhotoHeaders(contentType?:string,contentLength?:string
 export async function storePhotoSourceBytes(request:Request){
   requireCondition(request.body,422,'invalid_product_photo','請先選擇照片。');
   try{const bytes=await readBounded(request.body,PRODUCT_PHOTO_POLICY.input_max_bytes);requireCondition(bytes.length>0,422,'invalid_product_photo','請先選擇照片。');return Buffer.from(bytes);}
-  catch(error){if(error instanceof AssetStorageError&&error.code==='too_large')throw new Problem(413,'product_photo_too_large','照片需為 2 MB 以下的檔案。');throw error;}
+  catch(error){if(error instanceof AssetStorageError&&error.code==='too_large')throw new Problem(413,'product_photo_too_large','照片需為 2 MB 以下的檔案。');if(error instanceof AssetStorageError)throw new Problem(422,'invalid_product_photo','照片沒有完整上傳，請再試一次。');throw error;}
 }
 function imageResponse(c:Context<PlatformEnv>,bytes:Uint8Array){
   c.header('Content-Type','image/webp');c.header('X-Content-Type-Options','nosniff');c.header('Cache-Control','no-store');

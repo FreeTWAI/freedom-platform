@@ -28,6 +28,9 @@ function createHarness() {
 
   const reactStub = {
     Fragment: Symbol.for('react.fragment'),
+    Suspense: Symbol.for('react.suspense'),
+    // The page's lazy children are never rendered here: this harness only inspects the page's own tree.
+    lazy: () => function LazyStandIn() { return null; },
     createElement(type: unknown, props: Record<string, any> | null, ...children: unknown[]): VNode {
       return { type, props: { ...(props ?? {}), children: children.flat(Infinity).filter(c => c !== null && c !== undefined && c !== false && c !== true) } };
     },

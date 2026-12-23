@@ -20,7 +20,7 @@ source／plan 測試仍不等於當前候選的 hosted checks、部署或真實�
 | --- | --- |
 | `playwright.config.ts` | 單一 worker、每輪一個 `fp_e2e_` schema、本機 webServer |
 | `scripts/e2e-server.ts` | 只聽 `127.0.0.1` 的本機測試伺服器，建立並卸下該輪 schema |
-| `scripts/run-e2e.mjs` | `npm run test:e2e` 的編排：預設普通輪，加 private-AI、avatar-asset、message-image、store-photo、notification-preferences 共六輪 |
+| `scripts/run-e2e.mjs` | `npm run test:e2e` 的編排：預設普通輪，加 private-AI、avatar-asset、message-image、store-photo、notification-preferences、line-liff 共七輪 |
 | `scripts/run-e2e.test.mjs` | 編排邏輯的 Node 測試，不開瀏覽器 |
 | `tests/e2e/fixtures.ts` | 規格使用的 `test`／`expect`，並在案例之間重設該 schema 的登入限流（`public_exports`） |
 | `tests/e2e/navigation.ts` | 會員看得到的導覽與登出 helper（`public_exports`） |
@@ -35,9 +35,9 @@ source／plan 測試仍不等於當前候選的 hosted checks、部署或真實�
 
 `tests/e2e/freedom.module.json` 目前共列出 27 個 `owned_paths`；其中 `public_exports` 是四個 helper：`tests/e2e/fixtures.ts`、`tests/e2e/navigation.ts`、`tests/e2e/isolated-schema.ts`、`tests/e2e/quick-join.ts`。功能規格用 `./fixtures.js` 這類路徑 import 它們；除上述明確納入 `owned_paths` 的 4 個規格外，其餘功能規格不屬於這個模組的擁有路徑。
 
-## `npm run test:e2e` 的六輪
+## `npm run test:e2e` 的七輪
 
-`package.json` 的 `test:e2e` 是 `node scripts/run-e2e.mjs`。沒有額外參數時，`planE2e` 依序跑六個行程，每一輪都是新的 Playwright 行程與新的 schema：
+`package.json` 的 `test:e2e` 是 `node scripts/run-e2e.mjs`。沒有額外參數時，`planE2e` 依序跑七個行程，每一輪都是新的 Playwright 行程與新的 schema：
 
 1. 普通輪。參數原樣轉交，不設任何 fixture 旗標。
 2. private-AI 輪。加上 `tests/e2e/private-work-ai.spec.ts`，且只設 `FREEDOM_E2E_PRIVATE_AI_FIXTURE=1`。
@@ -46,6 +46,7 @@ source／plan 測試仍不等於當前候選的 hosted checks、部署或真實�
 5. store-photo 輪。加上 `tests/e2e/hosted-store-photo.spec.ts`，且只設 `FREEDOM_E2E_STORE_PHOTO_FIXTURE=1`。使用獨立 schema 與本機照片儲存 fixture，驗證上傳、發布、移除及未知結果重播；不開啟正式照片保存政策。
 
 6. notification-preferences 輪。加上 `tests/e2e/notification-preferences.spec.ts`，且只設 `FREEDOM_E2E_NOTIFICATION_PREFERENCES=1`。保留既有專用輪次，與目前 pinned plan 一致。
+7. line-liff 輪。加上 `tests/e2e/line-liff.spec.ts`，且只設 `FREEDOM_E2E_LINE_FIXTURE=1`。普通輪驗證入口關閉，專用輪使用本機模擬的 LIFF SDK 和驗證服務。手動設定此旗標且未指定檔案時，只跑這份規格。
 
 `first-participation.spec.ts` 與 `event-participation.spec.ts` 使用下方說明的
 `member-feature-fixture.ts`：普通輪已透過每個案例的 Node options 執行 ON／OFF，
@@ -59,16 +60,16 @@ workflow pin、測試選取、worker 數、重試或資料隔離，也不宣稱 
 
 ## Pinned CI 的容量界線（source 候選 2026-10-27）
 
-此 source 對 default 整輪給 75 分鐘；private-AI、avatar-asset、message-image、store-photo 與
-notification-preferences 各為 30 分鐘上限。`ui-e2e` job 的整體上限為 95 分鐘，容納安裝／建置、
-default、五個 fixture 輪次與收尾。這是有限的整體上限，不承諾五輪各自耗盡最大上限時仍能
+此 source 對 default 整輪給 75 分鐘；private-AI、avatar-asset、message-image、store-photo、
+notification-preferences 與 line-liff 各為 30 分鐘上限。`ui-e2e` job 的整體上限為 95 分鐘，容納安裝／建置、
+default、六個 fixture 輪次與收尾。這是有限的整體上限，不承諾六輪各自耗盡最大上限時仍能
 全部跑完。單一案例 timeout、1 worker、0 retries、完整檔案／案例選擇、預期 skip
 政策與結果驗證不變。逾時仍以 SIGINT 進入 Playwright teardown，由 webServer
 收到 SIGTERM；CLI 最多再等 20 秒後 SIGKILL。即使 child 在中斷後以 0 結束，
 仍記 `test_timeout` 並停止後續輪次，不以不完整報告算通過。
 預算是 trusted source 常數，candidate config、CLI 參數與環境不能自行調大。
 
-現行 full default 使用四片（`packages/contribution-tools/pinned-e2e.mjs` 的 `E2E_DEFAULT_SHARDS` 為 `--shard 1/4`、`2/4`、`3/4`、`4/4`，埠分別為 `14311`、`14312`、`14313`、`14314`）：在 `.github/workflows/verify.yml` 中，先由 `ui-default` matrix（`shard: [1, 2, 3, 4]`）以四個獨立 runner 與各自的 PostgreSQL 18 service（仍設 `max_connections=200`、`max_locks_per_transaction=256`）平行執行預設四片並上傳 `default-shard-<n>.json`（每片含 setup/cleanup 上限 80 分鐘，對應不變的 75 分鐘執行上限），每片有自己的隨機 `fp_e2e_*` schema、webServer 與單一 worker；再由 `ui-e2e` job 下載四份 fragment、以 `--list` 執行一次不分片 discovery 並驗證四份有序且綁定 `current/total` 的報告均有實際 exit status 與 SHA-256、互斥案例聯集等於 discovery，接著依序執行五個獨立 fixture 輪次（`ui-e2e` timeout 在使用 default shards 時為 25 分鐘，未切分片時為 95 分鐘）。完整檔案與跨輪 skip-to-pass 規則不變。診斷先保留 listing 與四份 raw report，再處理 trace；workflow 的遞迴 failure artifact 目錄已涵蓋 listing 與四片，原 128 MiB／512-entry 限制不變。
+現行 full default 使用四片（`packages/contribution-tools/pinned-e2e.mjs` 的 `E2E_DEFAULT_SHARDS` 為 `--shard 1/4`、`2/4`、`3/4`、`4/4`，埠分別為 `14311`、`14312`、`14313`、`14314`）：在 `.github/workflows/verify.yml` 中，先由 `ui-default` matrix（`shard: [1, 2, 3, 4]`）以四個獨立 runner 與各自的 PostgreSQL 18 service（仍設 `max_connections=200`、`max_locks_per_transaction=256`）平行執行預設四片並上傳 `default-shard-<n>.json`（每片含 setup/cleanup 上限 80 分鐘，對應不變的 75 分鐘執行上限），每片有自己的隨機 `fp_e2e_*` schema、webServer 與單一 worker；再由 `ui-e2e` job 下載四份 fragment、以 `--list` 執行一次不分片 discovery 並驗證四份有序且綁定 `current/total` 的報告均有實際 exit status 與 SHA-256、互斥案例聯集等於 discovery，接著依序執行六個獨立 fixture 輪次（`ui-e2e` timeout 在使用 default shards 時為 25 分鐘，未切分片時為 95 分鐘）。完整檔案與跨輪 skip-to-pass 規則不變。診斷先保留 listing 與四份 raw report，再處理 trace；workflow 的遞迴 failure artifact 目錄已涵蓋 listing 與四片，原 128 MiB／512-entry 限制不變。
 
 以下保留歷史容量推導紀錄（當時尚未改為四片獨立 runner `ui-default` matrix）：
 
@@ -173,7 +174,7 @@ descriptor 的 invariants 是下面這些 slug。沒有寫進去的，就是這�
 | slug | 程式實際做的事 |
 | --- | --- |
 | `isolated-fp-e2e-schema` | 只接受 `fp_e2e_` 加 32 hex；建立、搜尋路徑與卸下都對這個 schema |
-| `fixture-flags-never-combined` | 預設後續五個獨立 fixture 輪次各設一個旗標；伺服器在 message-image 旗標與另一個旗標同時是 `1` 時拋錯 |
+| `fixture-flags-never-combined` | 預設後續六個獨立 fixture 輪次各設一個旗標；伺服器在任兩個專用旗標同時是 `1` 時拋錯 |
 | `port-from-freedom-e2e-port` | 埠只從 `FREEDOM_E2E_PORT` 讀，未設定為 4311，拒絕 4310／4312 |
 | `browser-server-local-only` | `NODE_ENV=production` 或非 `local` 的 `FREEDOM_ENV` 直接拋錯 |
 | `github-fetch-stubbed-when-flagged` | `FREEDOM_E2E_GITHUB_FIXTURES=1` 時，伺服器行程的 `globalThis.fetch` 改成 GitHub fixture。webServer 會設這個旗標。沒設時，這行替換不會發生 |
@@ -209,7 +210,7 @@ private-AI 輪會 `readFile` `deploy/cloudflare/sql/20-runtime-grants.psql`。�
 
 `e2e.harness` 是本機固定套件。它用與其他非 runtime adapter 相同的有界 Node reporter，在 60 秒、沒有資料庫的預算內只跑 `node --test scripts/run-e2e.test.mjs`。基準檔被刪、零測試、skip、TODO、取消或失敗都不能算通過。`governance.unit` 與 `runtime.full` 不會跑這個檔，所以 descriptor 的 `tests` 只有 `e2e.harness`。
 
-這份套件證明的是編排計畫：六輪順序（預設輪加五個獨立 fixture 輪次）、旗標不疊加、失敗即停、`test:e2e` 指向這個 runner。它不開 Chromium，也不建立 PostgreSQL schema。
+這份套件證明的是編排計畫：七輪順序（預設輪加六個獨立 fixture 輪次）、旗標不疊加、失敗即停、`test:e2e` 指向這個 runner。它不開 Chromium，也不建立 PostgreSQL schema。
 
 瀏覽器規格由 CI 的 `ui-e2e` job 跑：`npm ci`、安裝 Chromium、`npm run contracts:build`、`npm run build`，然後 `npm run test:e2e`。`node scripts/freedom.mjs verify` 不會取代那個 job。沒有 `TEST_DATABASE_URL` 時，runtime 套件是 `not_run`；那不表示瀏覽器已通過。
 

@@ -532,6 +532,23 @@ test('manifest URL reader rejects unsafe hosts and oversize data without followi
  assert.throws(()=>parseManifestFile('```json\n{}\n```\n```json\n{}\n```'));
 });
 
+test('manifest URL reader maps transport and body failures to the fixed refusal',async t=>{
+ const url='https://raw.githubusercontent.com/a/b/main/shop.json';
+ const failed=(e:unknown)=>{
+  assert.ok(e instanceof Problem);assert.equal(e.status,422);assert.equal(e.code,'manifest_fetch_failed');
+  assert.equal(e.message,'無法讀取成果檔，請改用上傳。');assert.doesNotMatch(e.message,/fetch failed|operation was aborted|synthetic body failure/);return true;
+ };
+ for(const error of [new TypeError('fetch failed'),new DOMException('The operation was aborted due to timeout','TimeoutError')]){
+  await t.test(error.name,async()=>{await assert.rejects(()=>fetchManifest(url,async()=>{throw error;}),failed);});
+ }
+ for(const afterChunk of [false,true])await t.test(afterChunk?'body failure after chunk':'body failure on first pull',async()=>{
+  let pulls=0;
+  const body=new ReadableStream<Uint8Array>({pull(controller){if(afterChunk&&pulls++===0)controller.enqueue(new TextEncoder().encode('{'));else controller.error(new Error('synthetic body failure'));}},{highWaterMark:0});
+  await assert.rejects(()=>fetchManifest(url,async()=>new Response(body)),failed);
+ });
+ await assert.rejects(()=>fetchManifest(url,async()=>new Response(new Uint8Array(24001))),(e:unknown)=>e instanceof Problem&&e.status===413&&e.code==='manifest_too_large');
+});
+
 test('test/live reports cannot mix; paused shops stop new orders but can finish paid ones',async()=>{
  const f=await setup(),{o}=await order(f);
  assert.equal((await req(`/shop-api/v1/orders/${o.order_id}/payment`,paid(50000,{mode:'live'}),undefined,f.publicKey)).status,422);

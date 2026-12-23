@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import sharp from 'sharp';
 import {communityCatalog} from '../../modules/community/catalog.js';
-import {getSkillPageContent,skillPageContentIds,skillPageContentProblems,skillShareCardAlt,type SkillPageContent} from '../../modules/community/skill-page-content.js';
+import {getSkillPageContent,skillPageContentIds,skillPageContentProblems,validSkillPageContent,skillShareCardAlt,type SkillPageContent} from '../../modules/community/skill-page-content.js';
 import {getSkillShareContent} from '../../modules/community/skill-share-content.js';
 import {collaborationCss,indexHtml,pageHtml,skillMarkdown,skillPageCss} from '../../modules/development/service.js';
 import {SKILL_SHARE_CARD_SIZE,SKILL_SHARE_MANIFEST,skillShareCardSource} from '../../modules/development/skill-share-card.js';
@@ -26,6 +26,18 @@ test('every catalog book has valid authored page content and no other ids do',as
   assert.deepEqual(skillPageContentProblems(raw),[],book.id);assert.deepEqual(getSkillPageContent(book.id),raw,book.id);
  }
  assert.equal(getSkillPageContent('unknown'),null);
+});
+
+test('page content lookups reject unknown and inherited object keys',()=>{
+ for(const id of ['constructor','__proto__','toString','','unknown'])assert.equal(getSkillPageContent(id),null,id);
+});
+
+test('bundled page content is valid and memoized by identity',()=>{
+ for(const id of skillPageContentIds){
+  const content=getSkillPageContent(id);
+  assert.strictEqual(getSkillPageContent(id),content,id);
+  assert.ok(validSkillPageContent(content),id);
+ }
 });
 
 test('page content rejects anything the hero, the schematic or the share card could not show whole',()=>{

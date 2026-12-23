@@ -56,7 +56,8 @@ test('an already-cancelled home-link activation does not navigate or cancel agai
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {Navigation} from '../../apps/portal-web/src/Navigation.js';
-import {interfaceText} from '../../apps/portal-web/src/language.js';
+import {interfaceText,LANGUAGES,loadInterfaceLanguage} from '../../apps/portal-web/src/language.js';
+await Promise.all(LANGUAGES.map(([language])=>loadInterfaceLanguage(language)));
 import {TAB_TITLES} from '../../apps/portal-web/src/features/metadata.js';
 
 for (const personalContentEnabled of [false, true]) test(`personal space is the single primary personal entry, content capability ${personalContentEnabled}`, () => {

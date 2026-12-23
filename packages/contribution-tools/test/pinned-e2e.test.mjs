@@ -17,7 +17,7 @@ import { MODULE_LANE_SMOKE_FILES } from '../module-lane.mjs';
 const repoRoot = fileURLToPath(new URL('../../../', import.meta.url));
 const rootDir = '/fixture/tests/e2e';
 const configFile = '/trusted/scripts/ci/pinned-playwright.config.mjs';
-const expectedFiles = ['tests/e2e/other.spec.ts', 'tests/e2e/private-work-ai.spec.ts', 'tests/e2e/member-avatar-asset.spec.ts', 'tests/e2e/message-images.spec.ts', 'tests/e2e/hosted-store-photo.spec.ts', 'tests/e2e/notification-preferences.spec.ts'];
+const expectedFiles = ['tests/e2e/other.spec.ts', 'tests/e2e/private-work-ai.spec.ts', 'tests/e2e/member-avatar-asset.spec.ts', 'tests/e2e/message-images.spec.ts', 'tests/e2e/hosted-store-photo.spec.ts', 'tests/e2e/notification-preferences.spec.ts', 'tests/e2e/line-liff.spec.ts'];
 for (const status of ['passed', 'failed', 'timedOut', 'skipped', 'interrupted']) test(`native scheduling waits for every distinct case and never releases on ${status === 'passed' ? 'partial completion' : status}`, () => {
   const oldRoot = process.env.FREEDOM_PINNED_E2E_ROOT, oldSend = process.send, messages = [];
   process.env.FREEDOM_PINNED_E2E_ROOT = '/fixture';
@@ -62,7 +62,8 @@ function cleanPasses() {
     [suite('member-avatar-asset.spec.ts', [['asset', 'expected']])],
     [suite('message-images.spec.ts', [['image', 'expected']])],
     [suite('hosted-store-photo.spec.ts', [['photo', 'expected']])],
-    [suite('notification-preferences.spec.ts', [['preferences', 'expected']])]
+    [suite('notification-preferences.spec.ts', [['preferences', 'expected']])],
+    [suite('line-liff.spec.ts', [['line', 'expected']])]
   ];
   return E2E_PLAN.map((pass, index) => index === 0 ? {
     id: pass.id, exit_code: 0, listing: structuredClone(report(suites[0])), listing_exit_code: 0, listing_evidence_sha256: 'a'.repeat(64),
@@ -92,10 +93,10 @@ test('default shards own four distinct ports and immutable ordered host bindings
 });
 
 
-test('Six clean passes including photo and preference fixtures', () => {
+test('Seven clean passes including photo, preference and LINE fixtures', () => {
   const result = evaluate(cleanPasses());
   assert.equal(result.status, 'passed');
-  assert.equal(result.test_count, 7);
+  assert.equal(result.test_count, 8);
   assert.deepEqual(result.test_files.find(f => f.path.endsWith('private-work-ai.spec.ts')).counts, { tests: 2, passed: 2 });
   assert.ok(!JSON.stringify(result).includes('ordinary'));
 });
@@ -217,7 +218,7 @@ test('Two tests in one file exchange skipped and expected across passes', () => 
   const p = cleanPasses();
   const result = evaluate(p);
   assert.equal(result.status, 'passed');
-  assert.equal(result.test_count, 7);
+  assert.equal(result.test_count, 8);
 });
 
 test('One test skipped in both passes fails even when another in the file passes', () => {
@@ -484,7 +485,7 @@ async function baseline(root, omit) {
   for (const file of E2E_BASELINE) if (file !== omit) await writeFile(join(root, file), '// baseline fixture\n');
 }
 
-const ordinaryTests = "import { test } from '@playwright/test';\ntest('smoke', () => { if(['FREEDOM_E2E_PRIVATE_AI_FIXTURE','FREEDOM_E2E_AVATAR_ASSET_FIXTURE','FREEDOM_E2E_MESSAGE_IMAGE_FIXTURE','FREEDOM_E2E_STORE_PHOTO_FIXTURE','FREEDOM_E2E_NOTIFICATION_PREFERENCES'].filter(k=>process.env[k]==='1').length>1)throw Error('fixture contamination'); });\ntest('required', () => {});\n";
+const ordinaryTests = "import { test } from '@playwright/test';\ntest('smoke', () => { if(['FREEDOM_E2E_PRIVATE_AI_FIXTURE','FREEDOM_E2E_AVATAR_ASSET_FIXTURE','FREEDOM_E2E_MESSAGE_IMAGE_FIXTURE','FREEDOM_E2E_STORE_PHOTO_FIXTURE','FREEDOM_E2E_NOTIFICATION_PREFERENCES','FREEDOM_E2E_LINE_FIXTURE'].filter(k=>process.env[k]==='1').length>1)throw Error('fixture contamination'); });\ntest('required', () => {});\n";
 async function playwrightFixture(root, config) {
   await baseline(root);
   await writeFile(join(root, 'package.json'), '{"type":"module"}');
@@ -497,7 +498,7 @@ test('CLI reserves native game CPU, then overlaps ordinary journeys without losi
   await withFixture(async root => {
     await playwrightFixture(root, `
     const origin='http://127.0.0.1:'+process.env.FREEDOM_E2E_PORT;
-    const fixture=['PRIVATE_AI','AVATAR_ASSET','MESSAGE_IMAGE','STORE_PHOTO','NOTIFICATION_PREFERENCES'].some(name=>process.env['FREEDOM_E2E_'+name+(name==='NOTIFICATION_PREFERENCES'?'':'_FIXTURE')]==='1');
+    const fixture=['PRIVATE_AI','AVATAR_ASSET','MESSAGE_IMAGE','STORE_PHOTO','NOTIFICATION_PREFERENCES','LINE'].some(name=>process.env['FREEDOM_E2E_'+name+(name==='NOTIFICATION_PREFERENCES'?'':'_FIXTURE')]==='1');
     export default {
       testDir: './empty', testMatch: /never-matches/, testIgnore: ['**/admin*.spec.ts'],
       grep: /smoke/, grepInvert: /required/, shard: { total: 4, current: 1 }, retries: 2, forbidOnly: false,
@@ -552,15 +553,17 @@ test('CLI reserves native game CPU, then overlaps ordinary journeys without losi
     `);
     await writeFile(join(root, 'tests/e2e/zz-new-normal.spec.ts'), ordinaryTests);
     // These identities are skipped by default and must actually execute in the
-    // host-owned photo pass, even when inherited fixture flags are all enabled.
+    // host-owned fixture passes, even when inherited fixture flags are all enabled.
     await writeFile(join(root, 'tests/e2e/hosted-store-photo.spec.ts'), ordinaryTests.replace(
       "test('smoke'", "test.skip(process.env.FREEDOM_E2E_STORE_PHOTO_FIXTURE !== '1');\ntest('smoke'"));
     await writeFile(join(root, 'tests/e2e/notification-preferences.spec.ts'), ordinaryTests.replace(
       "test('smoke'", "test.skip(process.env.FREEDOM_E2E_NOTIFICATION_PREFERENCES !== '1');\ntest('smoke'"));
+    await writeFile(join(root, 'tests/e2e/line-liff.spec.ts'), ordinaryTests.replace(
+      "test('smoke'", "test.skip(process.env.FREEDOM_E2E_LINE_FIXTURE !== '1');\ntest('smoke'"));
     // A pull_request event whose base commit is not local: Playwright's git info would try to fetch it.
     await writeFile(join(root, 'event.json'), JSON.stringify({ pull_request: { title: 't', number: 1, base: { sha: '0'.repeat(40) } } }));
     const output = join(root, 'result.json');
-    const child = invoke(['--root', root, '--output', output], { GITHUB_ACTIONS: 'true', GITHUB_EVENT_PATH: join(root, 'event.json'), DEBUG_GIT_COMMIT_INFO: '1', FREEDOM_E2E_PRIVATE_AI_FIXTURE:'1', FREEDOM_E2E_AVATAR_ASSET_FIXTURE:'1', FREEDOM_E2E_MESSAGE_IMAGE_FIXTURE:'1', FREEDOM_E2E_STORE_PHOTO_FIXTURE:'1',FREEDOM_E2E_NOTIFICATION_PREFERENCES:'1' });
+    const child = invoke(['--root', root, '--output', output], { GITHUB_ACTIONS: 'true', GITHUB_EVENT_PATH: join(root, 'event.json'), DEBUG_GIT_COMMIT_INFO: '1', FREEDOM_E2E_PRIVATE_AI_FIXTURE:'1', FREEDOM_E2E_AVATAR_ASSET_FIXTURE:'1', FREEDOM_E2E_MESSAGE_IMAGE_FIXTURE:'1', FREEDOM_E2E_STORE_PHOTO_FIXTURE:'1',FREEDOM_E2E_NOTIFICATION_PREFERENCES:'1',FREEDOM_E2E_LINE_FIXTURE:'1' });
     assert.equal(child.status, 0, child.stdout + child.stderr);
     assert.doesNotMatch(child.stdout + child.stderr, /GitCommitInfo: running "git /);
     const result = JSON.parse(await readFile(output, 'utf8'));
@@ -568,7 +571,7 @@ test('CLI reserves native game CPU, then overlaps ordinary journeys without losi
     assert.equal(result.test_count, 2 * (E2E_BASELINE.length + 1) + isolatedFiles.length + 3);
     assert.equal(result.test_files.length, E2E_BASELINE.length + isolatedFiles.length + 3);
     assert.ok(result.test_files.every(file => file.counts.tests === ([...isolatedFiles,'account-native-release.spec.ts'].some(name=>file.path.endsWith('/'+name))?1:2) && file.counts.passed === file.counts.tests));
-    assert.deepEqual(result.passes.map(pass => pass.exit_code), [0, 0, 0, 0, 0, 0]);
+    assert.deepEqual(result.passes.map(pass => pass.exit_code), [0, 0, 0, 0, 0, 0, 0]);
   });
 });
 
@@ -581,7 +584,7 @@ test('zero-exit real shards with conditional inventory stop immediately and reta
       import { appendFileSync, writeFileSync, symlinkSync, existsSync, mkdirSync } from 'node:fs';
       import { dirname, join } from 'node:path';
       test('conditional inventory '+(process.env.FREEDOM_E2E_PORT??'listing'), () => {
-        const mode=['PRIVATE_AI_FIXTURE','AVATAR_ASSET_FIXTURE','MESSAGE_IMAGE_FIXTURE','STORE_PHOTO_FIXTURE','NOTIFICATION_PREFERENCES']
+        const mode=['PRIVATE_AI_FIXTURE','AVATAR_ASSET_FIXTURE','MESSAGE_IMAGE_FIXTURE','STORE_PHOTO_FIXTURE','NOTIFICATION_PREFERENCES','LINE_FIXTURE']
           .find(name=>process.env['FREEDOM_E2E_'+name]==='1')??'default';
         appendFileSync(${JSON.stringify(starts)},JSON.stringify({mode,scratch:dirname(process.env.PLAYWRIGHT_JSON_OUTPUT_FILE)})+'\\n');
         const directory=dirname(process.env.PLAYWRIGHT_JSON_OUTPUT_FILE);
@@ -884,6 +887,7 @@ test('host pass budgets are finite and only the default capacity increases', asy
     'message-image': 30 * 60 * 1000,
     'store-photo': 30 * 60 * 1000,
     'notification-preferences': 30 * 60 * 1000,
+    'line-liff': 30 * 60 * 1000,
   });
   assert.ok(Object.isFrozen(E2E_PASS_TIMEOUT_MS));
   assert.deepEqual(Object.keys(E2E_PASS_TIMEOUT_MS), E2E_PLAN.map(pass => pass.id));
@@ -1264,10 +1268,11 @@ async function fixtureFragments(directory, pass = cleanPasses()[0]) {
   return binding;
 }
 
-test('default fragments carry run identity but cannot replace the five fixture passes', async () => {
+test('default fragments carry run identity but cannot replace the six fixture passes', async () => {
   await withFixture(async root => {
     const binding = await fixtureFragments(root), pass = await readDefaultFragments(root, binding);
     assert.equal(evaluate([pass]).reason, 'invalid_pass_plan');
+    assert.equal(evaluate([pass, ...cleanPasses().slice(1, -1)]).reason, 'invalid_pass_plan');
     assert.equal(evaluate([pass, ...cleanPasses().slice(1)]).status, 'passed');
     const f = JSON.parse(await readFile(join(root, 'default-shard-1.json')));
     assert.equal(f.admission_evidence, false); assert.equal(f.status, undefined);
@@ -1392,7 +1397,7 @@ test('separate real Playwright invocations join only complete default coverage a
     const starts = join(root, 'executed.jsonl'), fragments = join(root, 'fragments');
     const observedTest = ordinaryTests + `
       import {appendFileSync} from 'node:fs';
-      test.afterAll(()=>appendFileSync(${JSON.stringify(starts)},JSON.stringify({file:import.meta.url,mode:['PRIVATE_AI_FIXTURE','AVATAR_ASSET_FIXTURE','MESSAGE_IMAGE_FIXTURE','STORE_PHOTO_FIXTURE','NOTIFICATION_PREFERENCES'].find(name=>process.env['FREEDOM_E2E_'+name]==='1')??'default'})+'\\n'));
+      test.afterAll(()=>appendFileSync(${JSON.stringify(starts)},JSON.stringify({file:import.meta.url,mode:['PRIVATE_AI_FIXTURE','AVATAR_ASSET_FIXTURE','MESSAGE_IMAGE_FIXTURE','STORE_PHOTO_FIXTURE','NOTIFICATION_PREFERENCES','LINE_FIXTURE'].find(name=>process.env['FREEDOM_E2E_'+name]==='1')??'default'})+'\\n'));
     `;
     for (const file of E2E_BASELINE) await writeFile(join(root, file), observedTest);
     const identity = ['--candidate', fragmentInput.candidate, '--event', 'push'];
@@ -1419,7 +1424,7 @@ test('separate real Playwright invocations join only complete default coverage a
     assert.deepEqual(result.passes.map(pass => pass.id), E2E_PLAN.map(pass => pass.id));
     const executions = (await readFile(starts, 'utf8')).trim().split('\n').map(JSON.parse);
     assert.equal(executions.filter(row => row.mode === 'default').length, defaultStarts.length);
-    assert.deepEqual(executions.slice(defaultStarts.length).map(row => row.mode), ['PRIVATE_AI_FIXTURE','AVATAR_ASSET_FIXTURE','MESSAGE_IMAGE_FIXTURE','STORE_PHOTO_FIXTURE','NOTIFICATION_PREFERENCES']);
+    assert.deepEqual(executions.slice(defaultStarts.length).map(row => row.mode), ['PRIVATE_AI_FIXTURE','AVATAR_ASSET_FIXTURE','MESSAGE_IMAGE_FIXTURE','STORE_PHOTO_FIXTURE','NOTIFICATION_PREFERENCES','LINE_FIXTURE']);
     // A valid hash and zero exit cannot make a successful subset complete.
     const path = join(fragments, 'default-shard-2.json'), fragment = JSON.parse(await readFile(path));
     const report = JSON.parse(fragment.report); report.suites.pop(); report.stats.expected -= 2;
@@ -1467,7 +1472,8 @@ test('module-affected and specs-affected plan exactly their narrowed files and r
         : pass.id === 'avatar-asset' ? [['asset', 'expected']]
         : pass.id === 'store-photo' ? [['photo', 'expected']]
         : pass.id === 'message-image' ? [['image', 'expected']]
-        : [['preferences', 'expected']])]),
+        : pass.id === 'notification-preferences' ? [['preferences', 'expected']]
+        : [['line', 'expected']])]),
     });
 
     const passes = makePasses(defaultSuites);
@@ -1516,6 +1522,7 @@ test('narrowed profiles split pass 0 across all four default shards even when ho
     await writeFile(join(root, 'tests/e2e/private-work-ai.spec.ts'), fixtureStub('FREEDOM_E2E_PRIVATE_AI_FIXTURE', 14));
     await writeFile(join(root, 'tests/e2e/message-images.spec.ts'), fixtureStub('FREEDOM_E2E_MESSAGE_IMAGE_FIXTURE', 1));
     await writeFile(join(root, 'tests/e2e/notification-preferences.spec.ts'), fixtureStub('FREEDOM_E2E_NOTIFICATION_PREFERENCES', 4));
+    await writeFile(join(root, 'tests/e2e/line-liff.spec.ts'), fixtureStub('FREEDOM_E2E_LINE_FIXTURE', 7));
     for (const file of MODULE_LANE_SMOKE_FILES) await writeFile(join(root, file), ordinaryTests);
     await mkdir(join(root, 'modules/example'), { recursive: true });
     await writeFile(join(root, 'modules/example/freedom.module.json'), JSON.stringify({

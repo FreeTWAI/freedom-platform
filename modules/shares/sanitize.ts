@@ -1,3 +1,4 @@
+import {escapeHtml} from '../../packages/shared/html.js';
 /** A deliberately small HTML output language. Nothing from the input is emitted as markup:
  * tokens are parsed, allowlisted and reconstructed; all text/attribute values are escaped.
  * There is no CSS, SVG/MathML, template, form, embedded document, event or arbitrary attribute output.
@@ -6,7 +7,6 @@ const tags=new Set('h1 h2 h3 h4 h5 h6 p a img pre code div span br hr ul ol li t
 const voids=new Set(['img','br','hr']);
 const rawText=new Set(['script','style','iframe','object','embed','textarea','title','xmp','plaintext','noscript','template','svg','math']);
 const imageHosts=new Set(['raw.githubusercontent.com','user-images.githubusercontent.com','avatars.githubusercontent.com','camo.githubusercontent.com']);
-export function escapeReadme(value:string){return value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');}
 function entities(value:string):string {
   return value.replace(/&(#x[0-9a-f]+|#[0-9]+|amp|quot|apos|lt|gt);?/gi,(original,key:string)=>{
     const lower=key.toLowerCase();if(lower[0]!=='#')return ({amp:'&',quot:'"',apos:"'",lt:'<',gt:'>'} as Record<string,string>)[lower]??original;
@@ -45,15 +45,15 @@ export function sanitizeReadme(html:string,repository:string,branch='main'):stri
   const output:string[]=[];const stack:string[]=[];let position=0,drop:string|null=null;
   while(position<html.length){
     const start=html.indexOf('<',position);
-    if(start<0){if(!drop)output.push(escapeReadme(entities(html.slice(position))));break;}
-    if(!drop)output.push(escapeReadme(entities(html.slice(position,start))));
+    if(start<0){if(!drop)output.push(escapeHtml(entities(html.slice(position))));break;}
+    if(!drop)output.push(escapeHtml(entities(html.slice(position,start))));
     if(html.startsWith('<!--',start)){const end=html.indexOf('-->',start+4);position=end<0?html.length:end+3;continue;}
     let end=start+1,quote='';
     for(;end<html.length;end++){const c=html[end];if(quote){if(c===quote)quote='';}else if(c==='"'||c==="'")quote=c;else if(c==='>')break;}
-    if(end===html.length){if(!drop)output.push(escapeReadme(entities(html.slice(start))));break;}
+    if(end===html.length){if(!drop)output.push(escapeHtml(entities(html.slice(start))));break;}
     const source=html.slice(start+1,end);position=end+1;
     const match=/^(\/)?([A-Za-z][A-Za-z0-9]*)([\s\S]*)$/.exec(source);
-    if(!match){if(!drop)output.push(escapeReadme('<'+source+'>'));continue;}
+    if(!match){if(!drop)output.push(escapeHtml('<'+source+'>'));continue;}
     const closing=!!match[1],tag=match[2].toLowerCase();
     if(drop){if(closing&&tag===drop&&/^\s*$/.test(match[3]))drop=null;continue;}
     if(rawText.has(tag)){if(!closing)drop=tag;continue;}
@@ -63,13 +63,13 @@ export function sanitizeReadme(html:string,repository:string,branch='main'):stri
     const out:string[]=[];
     if(tag==='a'){
       const href=attrs.get('href');const safe=href?safeUrl(href,linkBase):null;
-      if(safe)out.push(`href="${escapeReadme(safe)}" rel="nofollow noopener noreferrer"`);
+      if(safe)out.push(`href="${escapeHtml(safe)}" rel="nofollow noopener noreferrer"`);
     }
     if(tag==='img'){
       const src=attrs.get('src'),safe=src?safeUrl(src,imageBase,true):null;if(!safe)continue;
-      out.push(`src="${escapeReadme(safe)}" alt="${escapeReadme(entities(attrs.get('alt')??''))}" loading="lazy" referrerpolicy="no-referrer"`);
+      out.push(`src="${escapeHtml(safe)}" alt="${escapeHtml(entities(attrs.get('alt')??''))}" loading="lazy" referrerpolicy="no-referrer"`);
     }
-    const title=attrs.get('title');if(title)out.push(`title="${escapeReadme(entities(title))}"`);
+    const title=attrs.get('title');if(title)out.push(`title="${escapeHtml(entities(title))}"`);
     // No id/name/data-* attributes: upstream cannot clobber portal controls or create DOM capabilities.
     output.push(`<${tag}${out.length?' '+out.join(' '):''}>`);
     if(!voids.has(tag)){

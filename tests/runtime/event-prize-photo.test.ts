@@ -115,7 +115,7 @@ test('actual availability facade stays read-only, current-authorized and false w
  const clock=new Date('2030-01-01T00:00:00Z'),seen:string[]=[];
  let onboarding={onboarding_required:false,onboarding_completed_at:null as Date|null},owner=actor.user_id,prizes=[{prize_id:prizeId}],state='pending',starts=new Date(clock.getTime()+1000),live=true;
  let policyRow:Record<string,unknown>={mode:'legacy',persistence_allowed:false,policy_revision:null,retained_byte_limit:null};
- const q={release(){},async query(sql:string,values:unknown[]=[]){
+ const q={release(){},on(){},removeListener(){},async query(sql:string,values:unknown[]=[]){
   seen.push(sql);let rows:unknown[]=[];
   if(['BEGIN','COMMIT','ROLLBACK'].includes(sql)||sql.startsWith('SELECT pg_advisory_xact_lock'))return {rows,rowCount:0};
   if(sql.startsWith('SELECT user_id FROM users'))rows=[{user_id:actor.user_id}];

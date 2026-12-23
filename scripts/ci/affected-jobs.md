@@ -79,10 +79,10 @@ At baseline `f56b6c3a2` this spec has seven cases; the motivating #1160 adds an
 eighth. Both sources must keep the reviewed static imports, all baseline literal
 case names must remain, and the candidate must contain at least eight cases.
 The pinned plan executes the **whole file**, unsharded, in default mode: no grep
-and no five unrelated fixture-ON passes. Independent `--list` and execution use
+and no six unrelated fixture-ON passes. Independent `--list` and execution use
 the same fixed files/config/environment. The evaluator has an explicit one-pass
 contract for this profile, requires at least eight matching listed/executed cases,
-rejects skipped/failed/flaky/retried cases and still rejects incomplete six-pass
+rejects skipped/failed/flaky/retried cases and still rejects incomplete seven-pass
 full plans. The baseline-plus-discovered catalog integrity check still precedes
 narrowing; missing unrelated baseline files cannot be hidden by this selection.
 
@@ -399,7 +399,7 @@ Verify and CodeQL push runs on the resulting main SHA for release admission.
   - 已變更的 specs；
   - 受影響模組及其直接與遞移相依模組在 `owned_paths` 中擁有的全部 catalog specs；
   - 6 個 shell／session smoke specs（`MODULE_LANE_SMOKE_FILES`：`calm-experience.spec.ts`、`member-navigation-hierarchy.spec.ts`、`member-session-lifecycle.spec.ts`、`mobile-install.spec.ts`、`page-tools.spec.ts`、`session-recovery.spec.ts`）；
-  - 5 個 `E2E_PLAN.slice(1)` fixture specs（`private-work-ai.spec.ts`、`member-avatar-asset.spec.ts`、`message-images.spec.ts`、`hosted-store-photo.spec.ts`、`notification-preferences.spec.ts`，及各自獨立環境變數的 fixture pass）。
+  - 6 個 `E2E_PLAN.slice(1)` fixture specs（`private-work-ai.spec.ts`、`member-avatar-asset.spec.ts`、`message-images.spec.ts`、`hosted-store-photo.spec.ts`、`notification-preferences.spec.ts`、`line-liff.spec.ts`，及各自獨立環境變數的 fixture pass）。
 - **僅修改 E2E specs 的 PR（`browser_specs_only`）**：在 `pull_request`（排除單檔 `tests/e2e/store-setup-entry.spec.ts` 的 `store-setup-entry` pilot）時，改用 `profile: 'specs-affected'`，以相同 `narrowedSpecFiles`（已變更 specs + `MODULE_LANE_SMOKE_FILES` + fixture specs）與檔案分割方式執行；`push` 時仍維持完整目錄。
 
 ### `main` 仍執行完整驗證

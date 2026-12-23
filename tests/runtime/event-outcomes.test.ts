@@ -9,6 +9,7 @@ import {login,type Actor} from '../../modules/identity-membership/service.js';
 import {Problem} from '../../packages/shared/problem.js';
 import {communityCatalog} from '../../modules/community/catalog.js';
 import {createEventOutcome,updateEventOutcome,publishEventOutcome,withdrawEventOutcome,readPublishedEventOutcome,readOwnEventOutcome,listEventOutcomes,listEventOutcomeReferences,listEventOutcomeBacklinks,validateAndBindEventOutcomeMedia,readEventOutcomeMediaAuthorization} from '../../modules/community/event-outcomes.js';
+import {eventOutcomeBacklinksHtml} from '../../modules/community/event-outcomes-page.js';
 import {createApp} from '../../apps/platform-api/src/app.js';
 
 const url=process.env.TEST_DATABASE_URL??LOCAL_DATABASE_URL;
@@ -242,4 +243,12 @@ test('empty backlinks and event outcomes return 200 empty lists when enabled and
   const response=await disabledApp.request(`http://127.0.0.1:4310${path}`,path.startsWith('/api/v1/public/')?undefined:{headers});
   assert.equal(response.status,404,path);
  }
+});
+
+test('event outcome backlinks escape hostile titles',async()=>{
+ const work=await showcase(),title=`<script>"&'`;
+ await pool.query('UPDATE community_events SET title=$2 WHERE event_id=$1',[eventId,title]);
+ const entry=await createEventOutcome(pool,input('outcome-create',{title,summary:'Synthetic recap',audience:'community',refs:[{kind:'work',id:work}]}),eventId);
+ await publishEventOutcome(pool,input('publish',{consent_to_share:true},1),entry.outcome_id);
+ assert.ok((await eventOutcomeBacklinksHtml(pool,{kind:'work',id:work},viewer())).includes('&lt;script&gt;&quot;&amp;&#39; · &lt;script&gt;&quot;&amp;&#39;'));
 });

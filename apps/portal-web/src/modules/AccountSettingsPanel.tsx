@@ -15,6 +15,7 @@ import {createSettingsLeaveRegistry,initialSettingsSection,settingsMutationBlock
 import {EmailVerificationPanel} from './EmailVerification';
 import {AccountSecurity} from './AccountSecurity';
 import {GoogleAccount} from './GoogleAccount';
+import {LineAccount} from '../line/LineAccount';
 import {PasswordSetup} from './PasswordSetup';
 import {OwnReports} from './MemberReporting';
 import {MemberCard,Status,loadLabels,identityLabels,contactLabels,type IdentityLabel,type MemberCardData} from './Membership';
@@ -27,11 +28,11 @@ type Account={user_id:string;avatar:AvatarMetadata;nickname:string;identity_labe
 const audienceOptions: [Audience,string][]=[['public','平台公開'],['friends','平台好友'],['squad','小隊夥伴'],['guild','公會夥伴']];
 const fail=(e:unknown)=>e instanceof Error?e.message:'暫時無法讀取，請稍後再試。';
 
-type AccountPanelProps=ModulePanelProps&{registerLeave?:(guard:((hash:string|null)=>boolean)|null)=>void;children?:ReactNode|((registerLeave:RegisterSettingsLeave)=>ReactNode);profileExtras?:(registerLeave:RegisterSettingsLeave)=>ReactNode;focusProfileExtras?:boolean;focusConnections?:boolean;publicPage?:(register:RegisterSettingsLeave)=>ReactNode;focusPublicPage?:boolean};
+type AccountPanelProps=ModulePanelProps&{lineEnabled?:boolean;registerLeave?:(guard:((hash:string|null)=>boolean)|null)=>void;children?:ReactNode|((registerLeave:RegisterSettingsLeave)=>ReactNode);profileExtras?:(registerLeave:RegisterSettingsLeave)=>ReactNode;focusProfileExtras?:boolean;focusConnections?:boolean;publicPage?:(register:RegisterSettingsLeave)=>ReactNode;focusPublicPage?:boolean};
 export function AccountPanel(props:AccountPanelProps){
   return <AccountSettings key={`${props.session.user.user_id}:${props.client.sessionGeneration}`} {...props}/>;
 }
-function AccountSettings({client,session,registerLeave,children,profileExtras,focusProfileExtras,focusConnections,publicPage,focusPublicPage}:AccountPanelProps){
+function AccountSettings({client,session,lineEnabled,registerLeave,children,profileExtras,focusProfileExtras,focusConnections,publicPage,focusPublicPage}:AccountPanelProps){
   const [account,setAccount]=useState<Account|null>(null),[nickname,setNickname]=useState(''),[identityLabel,setIdentityLabel]=useState<IdentityLabel|''>(''),[contacts,setContacts]=useState<Account['contacts']|null>(null),[loadError,setLoadError]=useState(''),[notice,setNotice]=useState(''),[member,setMember]=useState<MemberCardData|null>(null),[labels,setLabels]=useState<Record<string,string>>({});
   const mutationScope={userId:session.user.user_id,type:'account-settings'};
   const {mutate,busy,error,lastFailureUnknown}=useModuleMutation(client,mutationScope);
@@ -227,6 +228,7 @@ function AccountSettings({client,session,registerLeave,children,profileExtras,fo
       <div className="stack account-settings-body">
         {account&&<EmailVerificationPanel client={client} email={account.login_email} verified={account.email_verified}/>}
         {account&&<GoogleAccount client={client} hasPassword={account.has_password!==false}/>}
+        {account&&lineEnabled&&<LineAccount client={client} hasPassword={account.has_password!==false}/>}
         {account?.has_password===false&&<PasswordSetup client={client} email={account.login_email}/>}
         <AccountSecurity client={client} hasPassword={account?account.has_password!==false:false} secondary={Boolean(loadError)} onAccountChanged={refreshSecurityVersion}/>
         <details className="account-settings-more"><summary>兩步驟驗證</summary>{account&&account.has_password!==false&&<TotpSettings key={session.user.user_id} client={client} email={account.login_email}/>}</details>
