@@ -59,6 +59,26 @@ test('external readers can read and reach signup without running JavaScript',asy
   }finally{await context.close();}
 });
 
+test('signed-out mobile readers can reach the pinned ChatGPT draft guide without account setup',async({browser,baseURL})=>{
+  const context=await browser.newContext({baseURL,javaScriptEnabled:false,viewport:{width:390,height:844}});
+  try{
+    const page=await context.newPage();await page.goto(path);
+    await page.getByRole('link',{name:/^開始用(?: ↓)?$/}).click();
+    const start=page.locator('#skill-start');
+    const draft=start.getByRole('link',{name:'先在 ChatGPT 練習寫一篇草稿 ↗',exact:true});
+    await expect(draft).toBeInViewport();
+    await page.screenshot({path:'test-results/social-post-draft-mobile.png'});
+    await expect(draft).toHaveAttribute('href','https://github.com/Hao0321/claude-skill-social-post/blob/c2641ba5ac7d7f722f1cef54b03fbfe553502c7b/chatgpt-socialpost/SKILL.md');
+    await expect(draft).toHaveAttribute('target','_blank');
+    await expect(draft).toHaveAttribute('rel','noopener noreferrer');
+    await expect(start.getByRole('link',{name:'完整 Codex／Claude Code 版 ↗',exact:true})).toHaveAttribute('href','https://github.com/Hao0321/claude-skill-social-post/blob/c2641ba5ac7d7f722f1cef54b03fbfe553502c7b/social-post/SKILL.md');
+    await expect(start.getByText(/未校準初稿/)).toBeVisible();
+    await expect(panel(page).getByRole('link',{name:'免費加入，探索更多資源',exact:true})).toBeVisible();
+    expect((await draft.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  }finally{await context.close();}
+});
+
 test('join opens the registration form even when general discovery is off, with a reading exit',async({page})=>{
   await siteWithoutDiscovery(page);await page.goto(path+'?intro=7');
   await panel(page).getByRole('link',{name:'免費加入，探索更多資源',exact:true}).click();

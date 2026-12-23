@@ -82,6 +82,7 @@ export function skillMarkdown(id:string,editorial?:SkillEditorial|null,originalC
   ...(originalCache?.ahead_of_pin&&originalCache.latest_version_url?[`原作者有新版本：${markdownHttpsUrl(originalCache.latest_version_url)}（${escapeMarkdownText(originalCache.latest_version_label??'最新版本')}）`]:[]),
   '## 原作簡介',
   escapeMarkdownText(originalCache?.description??book.description),
+  ...(guide.chat_draft_guide?['## 先在 ChatGPT 練習寫一篇草稿',guide.chat_draft_guide.note,`精簡 ChatGPT 版：${markdownHttpsUrl(guide.chat_draft_guide.url)}`,`完整 Codex／Claude Code 版：${markdownHttpsUrl(guide.reading_url)}`]:[]),
   ...(originalCache?.quick_start?['## 開始用（原作起步指令）',markdownCodeFence(originalCache.quick_start)]:[]),
   ...(readmeText?['## 原作 README（快取摘要）',escapeMarkdownText(readmeText)]:[]),
   '## 動作與數據',
@@ -241,7 +242,9 @@ export function pageHtml(title:string,markdown:string,markdownUrl:string,metrics
    originalCache?.latest_release?'<div class="sp-result"><div><h3>最新 Release</h3><p>'+escape(originalCache.latest_release.name||originalCache.latest_release.tag_name)+'（'+escape(originalCache.latest_release.tag_name)+'）</p></div></div>':'',
    originalCache?.readme_html?'<div class="sp-readme-cache"><h3>原作 README（快取）</h3><div class="sp-readme-body">'+originalCache.readme_html+'</div></div>':'<p>尚未快取原作說明，請看下方「使用筆記」。</p>',
   ].join('');
-  const startSection='<section class="sp-band sp-start" id="skill-start" aria-labelledby="skill-start-title"><div class="sp-wrap"><h2 id="skill-start-title">開始用</h2>'+startBody+'</div></section>';
+  const chatDraft=book.guide.chat_draft_guide;
+  const chatDraftStart=chatDraft?'<ul class="public-skill-destinations"><li><a href="'+escape(chatDraft.url)+'" target="_blank" rel="noopener noreferrer">先在 ChatGPT 練習寫一篇草稿 ↗</a><p>'+escape(chatDraft.note)+'</p></li><li><a href="'+escape(book.guide.reading_url)+'" target="_blank" rel="noopener noreferrer">完整 Codex／Claude Code 版 ↗</a><p>依原作規則設定本機工具與完整工作流程；單寫草稿可以先走上面的精簡版。</p></li></ul>':'';
+  const startSection='<section class="sp-band sp-start" id="skill-start" aria-labelledby="skill-start-title"><div class="sp-wrap"><h2 id="skill-start-title">開始用</h2>'+chatDraftStart+startBody+'</div></section>';
   const page=getSkillPageContent(book.id);
   const cooperation=getSkillCollaboration(book.id,editorial);
   const content=shareContentFor(book.id),selected=shareIntroNumber(intro,content.introductions.length),selectedText=selected?content.introductions[selected-1]:null;

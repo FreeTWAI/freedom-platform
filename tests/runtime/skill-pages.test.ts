@@ -156,6 +156,24 @@ test('UX-V-09: public skill page has one btn-primary, no inline style, no duplic
  assert.ok(cached.includes('加星 42'));
 });
 
+test('Social Post draft-only guide is pinned, appears in start before setup, and is not a contributor guide',()=>{
+ const book=communityCatalog.skill_books.find(book=>book.id==='social-post')!;
+ const draft=`https://github.com/Hao0321/claude-skill-social-post/blob/${book.guide!.source_commit}/chatgpt-socialpost/SKILL.md`;
+ const full=`https://github.com/Hao0321/claude-skill-social-post/blob/${book.guide!.source_commit}/social-post/SKILL.md`;
+ const html=render(book.id),start=html.slice(html.indexOf('id="skill-start"'),html.indexOf('id="skill-usage-notes"'));
+ const hrefs=[...start.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g)].map(match=>match[1]);
+ assert.deepEqual(hrefs.slice(0,2),[draft,full]);
+ assert.match(start,/未校準初稿/);assert.match(start,/不必先安裝 Codex／Claude Code 或連結社群帳號/);
+ const markdown=skillMarkdown(book.id)!;
+ const links=[...markdown.matchAll(/https:\/\/[^\s<>，；。（）]+/g)].map(match=>match[0]);
+ assert.equal(links.filter(link=>link===draft).length,1);
+ assert.match(markdown,/完整 Codex／Claude Code 版/);
+ for(const other of communityCatalog.skill_books.filter(book=>book.id!=='social-post')){
+  assert.equal(other.guide?.chat_draft_guide,undefined);
+  assert.doesNotMatch(render(other.id),/先在 ChatGPT 練習寫一篇草稿/);
+ }
+});
+
 test('social-post page shows the FreeTWAI copy in history while its first repository link is the original',()=>{
  const html=render('social-post');
  const repoLinks=[...html.matchAll(/<a\b[^>]*\bhref="(https:\/\/github\.com\/[^/"#?]+\/[^/"#?]+)(?:\/[^"]*)?"/g)].map(m=>m[1]!);

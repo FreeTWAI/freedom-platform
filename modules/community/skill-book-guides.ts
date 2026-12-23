@@ -13,6 +13,7 @@ export type SkillBookGuide = {
   first_steps:string[]; first_result:string; contribution:string; contribution_url:string; reading_url:string;
   source_commit:string; reviewed_at:string; source_evidence:{path:string;url:string}[];
   quickstart?:{commands:string;context:string}; website_url?:string;
+  chat_draft_guide?:{url:string;note:string};
 };
 export const skillBookGuides:Record<string,SkillBookGuide> = {
   ...memberSkillBookGuides,
@@ -577,8 +578,12 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
       "Codex、Claude Code 或閱讀精簡規則的 ChatGPT 使用者",
       "自己的公開或已授權貼文樣本；需要發文才另外設定帳號與確認"
     ],
+    "chat_draft_guide": {
+      "url": "https://github.com/Hao0321/claude-skill-social-post/blob/c2641ba5ac7d7f722f1cef54b03fbfe553502c7b/chatgpt-socialpost/SKILL.md",
+      "note": "將精簡規則貼進 ChatGPT，提供一篇有權使用的同平台貼文樣本與這次的真實資訊，先練習一篇未發布的草稿。沒有樣本時標為未校準初稿；不必先安裝 Codex／Claude Code 或連結社群帳號。"
+    },
     "first_steps": [
-      "閱讀 social-post/SKILL.md，先用自己的方向填聲線與內容 brief。",
+      "選擇精簡 ChatGPT 版，或閱讀 social-post/SKILL.md 使用完整 Codex／Claude Code 版，先用自己的方向填聲線與內容 brief。",
       "選一個主題，請 AI 產出一篇符合自己口吻的草稿。",
       "自己核對事實與語氣，保留修改紀錄；第一輪可以只完成草稿。"
     ],
