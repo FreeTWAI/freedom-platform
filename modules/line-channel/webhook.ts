@@ -19,7 +19,7 @@ export async function receiveLineWebhook(pool:Pool,request:Request,line:LineOpti
  let parsed:unknown;try{parsed=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}catch{throw new Problem(400,'invalid_line_webhook','LINE 事件格式不正確。');}
  const {events}=z.object({events:z.array(eventSchema).max(1000)}).parse(parsed);
  const replies=await transaction(pool,async q=>{
-  await q.query("DELETE FROM line_webhook_events WHERE received_at<now()-interval '7 days'");
+  await q.query("DELETE FROM line_webhook_events WHERE event_id IN (SELECT event_id FROM line_webhook_events WHERE received_at<now()-interval '7 days' ORDER BY received_at LIMIT 500)");
   const tokens:string[]=[];
   for(const event of events){const saved=await q.query('INSERT INTO line_webhook_events(event_id) VALUES($1) ON CONFLICT DO NOTHING RETURNING event_id',[event.webhookEventId]);
    // Only a one-to-one chat gets the entry link; a group or a room is never answered.

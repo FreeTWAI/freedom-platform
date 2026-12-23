@@ -34,6 +34,17 @@ test('follow and text events each reply once with LIFF URL, duplicates handled o
  for(const call of calls){assert.equal(call.url,'https://api.line.me/v2/bot/message/reply');assert.equal(call.init.redirect,'manual');assert.ok(call.init.signal);assert.deepEqual(JSON.parse(String(call.init.body)),{replyToken:'synthetic-reply-token',messages:[{type:'text',text:'https://liff.line.me/test-liff'}]});}
  assert.equal((await send(body)).status,200);await flush();assert.equal(calls.length,2);assert.equal((await pool.query("SELECT 1 FROM line_webhook_events WHERE event_id='old'")).rowCount,0);
 });
+test('migration indexes LINE webhook retention by received_at',async()=>{
+ const index=await pool.query("SELECT indexdef FROM pg_indexes WHERE schemaname=current_schema() AND tablename='line_webhook_events' AND indexname='line_webhook_events_received_at_idx'");
+ assert.equal(index.rowCount,1);assert.match(index.rows[0].indexdef,/USING btree \(received_at\)$/);
+});
+test('one delivery prunes only the 500 oldest expired webhook events',async()=>{
+ await pool.query("INSERT INTO line_webhook_events SELECT 'expired-'||i,now()-interval '8 days'-i*interval '1 second' FROM generate_series(1,501) i");
+ await pool.query("INSERT INTO line_webhook_events(event_id) SELECT 'fresh-'||i FROM generate_series(1,3) i");
+ assert.equal((await send(JSON.stringify({events:[]}))).status,200);
+ const remaining=await pool.query('SELECT event_id FROM line_webhook_events ORDER BY event_id');
+ assert.deepEqual(remaining.rows.map(row=>row.event_id),['expired-1','fresh-1','fresh-2','fresh-3']);
+});
 test('concurrent duplicate deliveries claim each event once',async()=>{
  const body=JSON.stringify({events:[event()]});assert.deepEqual((await Promise.all([send(body),send(body)])).map(r=>r.status),[200,200]);await flush();assert.equal(calls.length,1);
 });

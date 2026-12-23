@@ -5,3 +5,5 @@ CREATE TABLE line_webhook_events (
   event_id text PRIMARY KEY,
   received_at timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE INDEX IF NOT EXISTS line_webhook_events_received_at_idx ON line_webhook_events (received_at);
