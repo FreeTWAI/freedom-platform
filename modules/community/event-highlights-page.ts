@@ -1,9 +1,9 @@
+import {escapeHtml as escape} from '../../packages/shared/html.js';
 import type {Pool} from 'pg';
 import {highlightShareImage, listHighlightEvents, readHighlightCursor, readHighlightEvent, readHighlightMode} from './event-highlights.js';
 import {PUBLIC_REVALIDATION_MARKUP} from '../../packages/shared/public-revalidation.js';
 import {listEventOutcomes} from './event-outcomes.js';
 
-const escape = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 const modeLabel: Record<string, string> = {online: '線上', in_person: '實體', hybrid: '線上＋實體'};
 const kindLabel: Record<string, string> = {reading_group: '線上讀書會', meetup: '聚會', guild_skill_exchange: '公會技能交流', other: '其他活動'};
 const platformLabel: Record<string, string> = {youtube: 'YouTube', facebook: 'Facebook', instagram: 'Instagram', threads: 'Threads', tiktok: 'TikTok', x: 'X', vimeo: 'Vimeo', google_drive: 'Google 雲端硬碟', google_photos: 'Google 相簿', other: '連結'};

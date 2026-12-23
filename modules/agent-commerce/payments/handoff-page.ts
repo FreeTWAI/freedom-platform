@@ -1,14 +1,14 @@
+import {escapeHtml} from '../../../packages/shared/html.js';
 import type { CreditCheckoutForm } from '../providers/ecpay/aio-credit/index.js';
-export const escapePaymentHtml = (value: string) => value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]!));
 function document(title: string, body: string, script = false): string {
-  return `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapePaymentHtml(title)}｜自由工坊</title><link rel="stylesheet" href="/pay/ecpay/handoff.css">${script ? '<script src="/pay/ecpay/handoff.js" defer></script>' : ''}</head><body><main><h1>${escapePaymentHtml(title)}</h1>${body}</main></body></html>`;
+  return `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}｜自由工坊</title><link rel="stylesheet" href="/pay/ecpay/handoff.css">${script ? '<script src="/pay/ecpay/handoff.js" defer></script>' : ''}</head><body><main><h1>${escapeHtml(title)}</h1>${body}</main></body></html>`;
 }
 export function handoffErrorPage(message: string, back?: string): string {
-  return document('付款連結', `<p>${escapePaymentHtml(message)}</p><a href="${escapePaymentHtml(back ?? '/')}">${back ? '返回訂單' : '返回首頁'}</a>`);
+  return document('付款連結', `<p>${escapeHtml(message)}</p><a href="${escapeHtml(back ?? '/')}">${back ? '返回訂單' : '返回首頁'}</a>`);
 }
 export function handoffFormPage(form: CreditCheckoutForm, action: string, attemptId: string): string {
-  const fields = form.fields.map(([name, value]) => `<input type="hidden" name="${escapePaymentHtml(name)}" value="${escapePaymentHtml(value)}">`).join('');
-  return document('前往付款', `<p id="handoff-status" role="status">正在前往綠界付款頁…</p><form method="post" action="${escapePaymentHtml(action)}">${fields}<button id="handoff-manual" type="submit" hidden>前往綠界付款</button><noscript><button type="submit">前往綠界付款</button></noscript></form><p id="handoff-help" hidden>如果畫面一直沒有變化，請按「前往綠界付款」。</p><a id="handoff-back" href="/pay/ecpay/back/${escapePaymentHtml(attemptId)}" hidden>返回訂單</a>`, true);
+  const fields = form.fields.map(([name, value]) => `<input type="hidden" name="${escapeHtml(name)}" value="${escapeHtml(value)}">`).join('');
+  return document('前往付款', `<p id="handoff-status" role="status">正在前往綠界付款頁…</p><form method="post" action="${escapeHtml(action)}">${fields}<button id="handoff-manual" type="submit" hidden>前往綠界付款</button><noscript><button type="submit">前往綠界付款</button></noscript></form><p id="handoff-help" hidden>如果畫面一直沒有變化，請按「前往綠界付款」。</p><a id="handoff-back" href="/pay/ecpay/back/${escapeHtml(attemptId)}" hidden>返回訂單</a>`, true);
 }
 export const HANDOFF_SCRIPT = `(() => {
   const form = document.querySelector('form');

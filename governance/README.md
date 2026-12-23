@@ -328,6 +328,21 @@ under `governance_current`; the older organization workflow pins are historical.
 Changes to CI controls still require an eligible non-author code owner. See
 [GitHub's code owner rules](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners).
 
+The 2026-12-23 05:56 UTC readback supersedes two points of the paragraph above.
+The repository owner decided to manage merges alone, so the ruleset's bypass list
+changed from empty to one entry: organization administrators, in `pull_request`
+mode. An organization administrator can merge a pull request without the code
+owner review; nobody can push to `main` directly, and the deletion and
+non-fast-forward rules are unchanged. Every other rule of the ruleset is
+unchanged, including `require_code_owner_review` and the strict App-bound
+`verify`/`CodeQL` checks, which still apply to everyone without the bypass; the
+required approval count read 0 both before and after (the ruleset's previous
+update was on 2026-11-16). All five collaborators of this repository are organization
+administrators, so the entry covers all of them. The working rule that goes with
+it: a bypass merge happens only after `verify` and `CodeQL` are green on the
+pull request head. The `governance_current` record stays as the dated 2026-10-14
+observation.
+
 This provides review enforcement for changes to CI controls. Required check
 names and the reviewed runner's `job.workflow_sha` checkout do not restore the
 old Enterprise organization rule that required a workflow from a fixed source.

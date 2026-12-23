@@ -4,6 +4,7 @@ import {randomUUID} from 'node:crypto';
 import {Pool} from 'pg';
 import {migrate} from '../../scripts/database.js';
 import {createPool,type Command} from '../../packages/db/index.js';
+import {publicSquadOutcomeHtml} from '../../modules/identity-membership/squad-outcomes-page.js';
 import {Problem} from '../../packages/shared/problem.js';
 import {tokenHash,type Actor} from '../../modules/identity-membership/service.js';
 import {createSquadOutcomeDraft,updateOwnSquadOutcome,publishOwnSquadOutcome,withdrawOwnSquadOutcome,readPublishedSquadOutcome,readOwnSquadOutcome,readSquadOutcome,listSquadOutcomes,listOwnSquadOutcomes} from '../../modules/identity-membership/squad-outcomes.js';
@@ -126,4 +127,11 @@ test('editing withdrawn content resets sharing consent and replay rechecks accou
  await assert.rejects(withdrawOwnSquadOutcome(pool,withdraw,row.outcome_id),status(404));
  await pool.query('UPDATE users SET onboarding_required=false,active=false WHERE user_id=$1',[owner.user_id]);
  await assert.rejects(withdrawOwnSquadOutcome(pool,withdraw,row.outcome_id),status(401));
+});
+
+test('public squad outcome HTML escapes hostile titles',async()=>{
+ const owner=await member(),sid=await squad(owner),body={...draftBody,title:`<script>"&'`};
+ const row=await createSquadOutcomeDraft(pool,input(owner,'draft',body),sid);
+ await publish(owner,row.outcome_id,'public');
+ assert.ok((await publicSquadOutcomeHtml(pool,row.outcome_id,'https://example.com',false)).includes('<h1>&lt;script&gt;&quot;&amp;&#39;</h1>'));
 });

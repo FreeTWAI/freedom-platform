@@ -9477,6 +9477,14 @@
                     "service"
                   ]
                 },
+                "link_type": {
+                  "type": "string",
+                  "enum": [
+                    "event",
+                    "game",
+                    "product"
+                  ]
+                },
                 "url": {
                   "type": "string",
                   "maxLength": 2048
@@ -9552,6 +9560,14 @@
                 "service"
               ]
             },
+            "link_type": {
+              "type": "string",
+              "enum": [
+                "event",
+                "game",
+                "product"
+              ]
+            },
             "url": {
               "type": "string",
               "maxLength": 2048
@@ -9618,6 +9634,14 @@
                       "work",
                       "post",
                       "service"
+                    ]
+                  },
+                  "link_type": {
+                    "type": "string",
+                    "enum": [
+                      "event",
+                      "game",
+                      "product"
                     ]
                   },
                   "url": {
@@ -9922,6 +9946,14 @@
                     "service"
                   ]
                 },
+                "link_type": {
+                  "type": "string",
+                  "enum": [
+                    "event",
+                    "game",
+                    "product"
+                  ]
+                },
                 "url": {
                   "type": "string",
                   "maxLength": 2048
@@ -9997,6 +10029,14 @@
                 "service"
               ]
             },
+            "link_type": {
+              "type": "string",
+              "enum": [
+                "event",
+                "game",
+                "product"
+              ]
+            },
             "url": {
               "type": "string",
               "maxLength": 2048
@@ -10063,6 +10103,14 @@
                       "work",
                       "post",
                       "service"
+                    ]
+                  },
+                  "link_type": {
+                    "type": "string",
+                    "enum": [
+                      "event",
+                      "game",
+                      "product"
                     ]
                   },
                   "url": {

@@ -25,7 +25,7 @@ export function checkStoreAppearanceHeaders(type?:string,length?:string){
 async function sourceBytes(request:Request){
   requireCondition(request.body,422,'invalid_appearance_image','請先選擇圖片。');
   try{const bytes=await readBounded(request.body,2097152);requireCondition(bytes.length>0,422,'invalid_appearance_image','請先選擇圖片。');return Buffer.from(bytes);}
-  catch(error){if(error instanceof AssetStorageError&&error.code==='too_large')throw new Problem(413,'appearance_image_too_large','圖片需為 2 MB 以下的檔案。');throw error;}
+  catch(error){if(error instanceof AssetStorageError&&error.code==='too_large')throw new Problem(413,'appearance_image_too_large','圖片需為 2 MB 以下的檔案。');if(error instanceof AssetStorageError)throw new Problem(422,'invalid_appearance_image','圖片沒有完整上傳，請再試一次。');throw error;}
 }
 function imageResponse(c:Context<PlatformEnv>,bytes:Uint8Array,privateImage=false){
   c.header('Content-Type','image/webp');c.header('Content-Length',String(bytes.length));c.header('X-Content-Type-Options','nosniff');

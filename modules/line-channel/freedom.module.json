@@ -1,0 +1,32 @@
+{
+  "format": "freedom.module/v1",
+  "module_id": "line-channel",
+  "owner_role": "foundation",
+  "owned_paths": [
+    "modules/line-channel/**",
+    "apps/platform-api/src/routes/line.ts",
+    "apps/portal-web/src/line/**",
+    "migrations/219_line_identities.sql",
+    "scripts/line-rich-menu.mjs",
+    "scripts/render-line-rich-menu.ts",
+    "tests/runtime/line-identity.test.ts",
+    "tests/runtime/line-webhook.test.ts",
+    "tests/runtime/line-rich-menu.test.ts",
+    "tests/runtime/line-liff-policy.test.ts",
+    "tests/e2e/line-liff.spec.ts"
+  ],
+  "public_exports": ["modules/line-channel/identity.ts", "modules/line-channel/webhook.ts", "modules/line-channel/rich-menu.ts"],
+  "dependencies": ["assets", "command-core", "member-card", "shared"],
+  "contract_families": [],
+  "client_profiles": ["member"],
+  "instructions": ["modules/line-channel/README.md"],
+  "invariants": ["current-authority-before-replay", "no-secrets-in-artifacts"],
+  "tests": ["runtime.full", "ui.default"],
+  "surfaces": [{
+    "surface_id": "member.line.channel",
+    "kind": "http",
+    "entry": "apps/platform-api/src/routes/line.ts",
+    "operations": ["member.line.session", "member.line.link", "member.line.unlink", "member.line.webhook"],
+    "auth_profile": "member-session"
+  }]
+}

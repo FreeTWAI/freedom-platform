@@ -1,9 +1,9 @@
+import {escapeHtml} from '../../packages/shared/html.js';
 import {PUBLIC_REVALIDATION_MARKUP} from '../../packages/shared/public-revalidation.js';
 import {communityCatalog} from './catalog.js';
 import {getSkillCollaboration} from './skill-collaboration.js';
 import type {PublicSocialPostPage} from './public-social-posts.js';
 
-const escapeHtml = (value: string) => value.replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]!));
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const login = (id: string) => `/?post_return=${id}#account`;
 const join = (id: string) => `/?post_return=${id}&join=1#account`;
