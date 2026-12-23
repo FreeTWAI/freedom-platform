@@ -6,7 +6,7 @@ import {useLanguage} from '../language';
 import {INBOX_UPDATED,announceInboxChange,useReadAllInbox,type InboxUnread} from './member-inbox';
 import {PageLoadBoundary} from '../LazyPage';
 import {isOrderNotificationAction,type OrderNotificationAction} from '../../../../modules/member-communications/types';
-const Notifications=lazy(()=>import('./MemberMessages').then(module=>({default:module.Notifications})));
+const Notifications=lazy(()=>import('./Notifications').then(module=>({default:module.Notifications})));
 import './NotificationBell.css';
 
 type LegacyBellAction={tab:'members'|'squads'|'guilds'|'guild-workspace'|'messages'|'events'|'social';resource_id:string|null};

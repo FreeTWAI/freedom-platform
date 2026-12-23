@@ -30,7 +30,7 @@ function harness(mode:'bell'|'history'){
   };
   state.scope={current:{client:state.client,session:1,preferencesEnabled:false}};
   const name=mode==='bell'?'choose':'markRead';
-  const invoke=runInNewContext(`${sourceFunction(mode==='bell'?'NotificationBell.tsx':'MemberMessages.tsx',name)};${name}`,state);
+  const invoke=runInNewContext(`${sourceFunction(mode==='bell'?'NotificationBell.tsx':'Notifications.tsx',name)};${name}`,state);
   return {state,calls,events,navigations,counts,invoke};
 }
 for(const mode of ['bell','history'] as const){
@@ -70,12 +70,12 @@ test('history: acknowledgement fences a pre-write pagination snapshot',async()=>
   const h=harness('history'),pending=h.invoke(item);h.calls[0].resolve(ack);await pending;assert.equal(h.state.generation.current,1);
 });
 test('history: stale and old-session count reads cannot overwrite a newer authoritative count',async()=>{
-  const h=harness('history');const refresh=runInNewContext(`${sourceFunction('MemberMessages.tsx','refreshUnread')};refreshUnread`,h.state);
+  const h=harness('history');const refresh=runInNewContext(`${sourceFunction('Notifications.tsx','refreshUnread')};refreshUnread`,h.state);
   const old=refresh(),fresh=refresh();h.calls[1].resolve({unread_count:2});await fresh;h.calls[0].resolve({unread_count:0});await old;assert.deepEqual(h.counts,[2]);
   const switched=refresh();h.state.client.sessionGeneration++;h.calls[2].resolve({unread_count:0});await switched;assert.deepEqual(h.counts,[2]);
 });
 test('history: a failed count refresh reports unknown without resending an acknowledged write',async()=>{
-  const h=harness('history');const refresh=runInNewContext(`${sourceFunction('MemberMessages.tsx','refreshUnread')};refreshUnread`,h.state);
+  const h=harness('history');const refresh=runInNewContext(`${sourceFunction('Notifications.tsx','refreshUnread')};refreshUnread`,h.state);
   const pending=refresh();h.calls[0].reject(new Error('offline'));await pending;assert.deepEqual(h.counts,[null]);assert.equal(h.calls[0].key,undefined);
 });
 
@@ -97,13 +97,13 @@ test('history: a refusal after an unknown acknowledgement retains the original i
 
 test('history: delayed pagination cannot undo a confirmed read or replace its total',async()=>{
   const h=harness('history');Object.assign(h.state,{nextOffset:20,more:{loading:false},PAGE:20,setNextOffset:()=>{},merge:(a:any[],b:any[],id:(x:any)=>string)=>[...a,...b.filter(x=>!a.some(y=>id(x)===id(y)))]});
-  const more=runInNewContext(`${sourceFunction('MemberMessages.tsx','loadMore')};loadMore`,h.state);
+  const more=runInNewContext(`${sourceFunction('Notifications.tsx','loadMore')};loadMore`,h.state);
   const old=more(),write=h.invoke(item);h.calls[1].resolve(ack);await write;
   h.calls[0].resolve({items:[{...item,notification_id:'older'}],unread_count:99,next_offset:null});await old;
   assert.equal(h.state.items.length,1);assert.equal(h.state.items[0].read_at,ack.read_at);assert.deepEqual(h.counts,[]);
 });
 for(const outcome of ['success','failure'] as const)test(`history: old account count ${outcome} is discarded`,async()=>{
-  const h=harness('history');const refresh=runInNewContext(`${sourceFunction('MemberMessages.tsx','refreshUnread')};refreshUnread`,h.state);
+  const h=harness('history');const refresh=runInNewContext(`${sourceFunction('Notifications.tsx','refreshUnread')};refreshUnread`,h.state);
   const pending=refresh();h.state.client.sessionGeneration++;if(outcome==='success')h.calls[0].resolve({unread_count:0});else h.calls[0].reject(new Error('old failure'));await pending;assert.deepEqual(h.counts,[]);
 });
 
@@ -159,13 +159,13 @@ test('bell: confirmed preference and inbox events each start one fresh read, foc
 });
 
 function historyLoad(state:any){
-  const source=readFileSync(new URL('../../apps/portal-web/src/modules/MemberMessages.tsx',import.meta.url),'utf8');
+  const source=readFileSync(new URL('../../apps/portal-web/src/modules/Notifications.tsx',import.meta.url),'utf8');
   const marker='const load=useCallback(',begin=source.indexOf(marker,source.indexOf('export function Notifications('))+marker.length,end=source.indexOf(',[client,onUnread,sessionGeneration]);',begin);assert.ok(end>begin);
   return runInNewContext(transformSync(`(${source.slice(begin,end)})`,{loader:'ts',format:'cjs'}).code,state);
 }
 for(const mode of ['initial','pagination'] as const)test(`history: latest ${mode} failure reports unknown, then retry restores a real count`,async()=>{
   const h=harness('history');Object.assign(h.state,{PAGE:20,nextOffset:20,more:{loading:false},setNextOffset:()=>{},setStatus:()=>{},setRefresh:()=>{},merge:(a:any[],b:any[])=>[...a,...b]});
-  const read=mode==='initial'?historyLoad(h.state):runInNewContext(`${sourceFunction('MemberMessages.tsx','loadMore')};loadMore`,h.state);
+  const read=mode==='initial'?historyLoad(h.state):runInNewContext(`${sourceFunction('Notifications.tsx','loadMore')};loadMore`,h.state);
   const first=read();h.calls[0].reject(new Error('offline'));await first;assert.deepEqual(h.counts,[null]);
   const retry=read();h.calls[1].resolve({items:[],unread_count:2,next_offset:null});await retry;assert.deepEqual(h.counts,[null,2]);
 });
@@ -256,11 +256,11 @@ for(const close of ['navigation','manual-after-ack','manual-before-ack'] as cons
   history.state.onUnread=bell.begin;
   let shell:Promise<void>|undefined,count:Promise<void>|undefined;
   history.state.announceInboxChange=()=>{shell=bell.refresh(true);};
-  const refreshCount=runInNewContext(`${sourceFunction('MemberMessages.tsx','refreshUnread')};refreshUnread`,history.state);
+  const refreshCount=runInNewContext(`${sourceFunction('Notifications.tsx','refreshUnread')};refreshUnread`,history.state);
   history.state.refreshUnread=()=>{count=refreshCount();};
   const closeList=()=>{history.state.alive.current=false;history.state.lifetime.current++;history.state.unreadGeneration.current++;};
   history.state.go=closeList;
-  const mark=runInNewContext(`${sourceFunction('MemberMessages.tsx','markRead')};markRead`,history.state);
+  const mark=runInNewContext(`${sourceFunction('Notifications.tsx','markRead')};markRead`,history.state);
   const write=mark(item,close==='navigation'?item.action:undefined);
   if(close==='manual-before-ack')closeList();
   bell.calls[0].resolve(ack);await write;
@@ -308,9 +308,9 @@ test('bell: fresh read proof before a lost initial acknowledgement preserves the
 
 function historyReconciliation(){
   const h=harness('history');Object.assign(h.state,{PAGE:20,nextOffset:20,more:{loading:false},setNextOffset:()=>{},setStatus:()=>{},setRefresh:()=>{},merge:(a:any[],b:any[],id:(x:any)=>string)=>[...a,...b.filter(x=>!a.some(y=>id(x)===id(y)))]});
-  h.state.reconcileReads=runInNewContext(`${sourceFunction('MemberMessages.tsx','reconcileReads')};reconcileReads`,h.state);
-  h.state.keepReadProofs=runInNewContext(`${sourceFunction('MemberMessages.tsx','keepReadProofs')};keepReadProofs`,h.state);
-  return {...h,load:historyLoad(h.state),more:runInNewContext(`${sourceFunction('MemberMessages.tsx','loadMore')};loadMore`,h.state),count:runInNewContext(`${sourceFunction('MemberMessages.tsx','refreshUnread')};refreshUnread`,h.state)};
+  h.state.reconcileReads=runInNewContext(`${sourceFunction('Notifications.tsx','reconcileReads')};reconcileReads`,h.state);
+  h.state.keepReadProofs=runInNewContext(`${sourceFunction('Notifications.tsx','keepReadProofs')};keepReadProofs`,h.state);
+  return {...h,load:historyLoad(h.state),more:runInNewContext(`${sourceFunction('Notifications.tsx','loadMore')};loadMore`,h.state),count:runInNewContext(`${sourceFunction('Notifications.tsx','refreshUnread')};refreshUnread`,h.state)};
 }
 for(const read of ['load','more','count'] as const)for(const unknown of [true,false])test(`history: fresh ${read} exact proof clears ${unknown?'unknown':'definite'} failure without another command`,async()=>{
   const h=historyReconciliation();h.state.unconfirmed=()=>unknown;

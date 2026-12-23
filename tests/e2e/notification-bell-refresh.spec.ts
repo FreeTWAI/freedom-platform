@@ -327,3 +327,29 @@ test('offline visibility-only resume waits for online before updating the bell',
   await page.evaluate(()=>{Object.defineProperty(navigator,'onLine',{configurable:true,value:true});window.dispatchEvent(new Event('online'));});
   await expect(bell).toHaveAccessibleName('通知，2 則未讀');expect(reads-before).toBe(1);
 });
+
+test('notification history loads independently of the chat workspace',async({page},info)=>{
+  const scripts=new Set<string>();
+  page.on('request',request=>{
+    const path=new URL(request.url()).pathname;
+    if(path.startsWith('/assets/')&&path.endsWith('.js'))scripts.add(path);
+  });
+  // Shared chunks can already be used by the home page; guard the actual workspace entry modules.
+  const chatEntry=()=>[...scripts].filter(path=>/\/assets\/(?:MemberMessages|MemberChannels)-[^/]+\.js$/.test(path));
+  await page.route(preview,route=>route.fulfill({json:payload()}));
+  await page.route('**/api/v1/me/notifications?limit=20&offset=0',route=>route.fulfill({json:{...payload(),next_offset:null}}));
+  await login(page);
+  await page.locator('.notification-bell-trigger').click();
+  await page.getByRole('button',{name:'查看所有通知',exact:true}).click();
+  const panel=page.getByRole('region',{name:'最近通知'});
+  await expect(panel.getByRole('heading',{name:'最新通知',exact:true})).toBeVisible();
+  await expect(panel.getByText(notice.body,{exact:true})).toBeVisible();
+  expect(chatEntry()).toEqual([]);
+  expect([...scripts].some(path=>/\/assets\/Notifications-[^/]+\.js$/.test(path))).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await page.locator('.floating-messages').click();
+  await expect(page.getByRole('tab',{name:/私人訊息/})).toBeVisible();
+  expect(chatEntry().some(path=>/\/assets\/MemberMessages-[^/]+\.js$/.test(path))).toBe(true);
+  await info.attach('notification-chat-boundary',{body:JSON.stringify({chatEntryAfterOpeningChat:chatEntry()}),contentType:'application/json'});
+});

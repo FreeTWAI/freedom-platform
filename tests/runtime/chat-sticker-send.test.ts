@@ -1,3 +1,4 @@
+import {merge as mergeCommunicationList} from '../../apps/portal-web/src/modules/communication-list-utils.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -294,9 +295,12 @@ for(const variant of ['direct-text','direct-image','direct-caption','channel-tex
 // deliberately lag behind completed reads and local retractions.
 function historyHarness(mode:'direct'|'channel',queued=false){
   const h=harness(mode),s=h.state,updates:{field:string;update:any}[]=[];
-  const source=readFileSync(new URL(`../../apps/portal-web/src/modules/${mode==='direct'?'MemberMessages.tsx':'MemberChannels.tsx'}`,import.meta.url),'utf8');
-  const mergeLine=source.split('\n').find(line=>line.startsWith('const merge='));assert.ok(mergeLine);
-  s.merge=runInNewContext(transformSync(`${mergeLine};globalThis.extracted=merge`,{loader:'tsx',target:'es2023'}).code+';extracted');
+  if(mode==='direct')s.merge=mergeCommunicationList;
+  else{
+    const source=readFileSync(new URL('../../apps/portal-web/src/modules/MemberChannels.tsx',import.meta.url),'utf8');
+    const mergeLine=source.split('\n').find(line=>line.startsWith('const merge='));assert.ok(mergeLine);
+    s.merge=runInNewContext(transformSync(`${mergeLine};globalThis.extracted=merge`,{loader:'tsx',target:'es2023'}).code+';extracted');
+  }
   s.newestMessages=(rows:any[])=>rows;s.newestFirst=(rows:any[])=>rows;
   s.messageImagesEnabled=false;s.selections.current.clear();
   s.visibleThread={participant:{user_id:h.target,display_name:'Peer'},can_send:true,items:[],next_offset:20,retraction_count:'0'};

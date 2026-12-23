@@ -42,6 +42,8 @@
     "modules/member-communications/types.ts",
     "modules/member-communications/notifications.ts",
     "apps/portal-web/src/modules/MemberMessages.tsx",
+    "apps/portal-web/src/modules/Notifications.tsx",
+    "apps/portal-web/src/modules/communication-list-utils.ts",
     "apps/portal-web/src/modules/NotificationBell.tsx",
     "migrations/151_interaction_notifications.sql",
     "tests/e2e/interaction-notifications.spec.ts",
