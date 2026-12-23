@@ -4,6 +4,8 @@ import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { transformSync } from 'esbuild';
+import type { ReactElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { ApiError } from '../../apps/portal-web/src/api.js';
 
 const sharePagePath = new URL('../../apps/portal-web/src/share/SharePage.tsx', import.meta.url);
@@ -197,6 +199,54 @@ function repoPageFixture(id = '11111111-1111-4111-8111-111111111111') {
     },
   };
 }
+
+async function renderCommunityWithDirectory(directory: () => Promise<unknown>) {
+  const harness = createHarness();
+  const source = readFileSync(new URL('./ObjectCommunity.tsx', sharePagePath), 'utf8');
+  const mod = { exports: {} as Record<string, any> };
+  runInNewContext(transformSync(source, { loader: 'tsx', format: 'cjs', jsx: 'automatic' }).code, {
+    module: mod, exports: mod.exports,
+    require(specifier: string) {
+      if (specifier === 'react') return harness.reactStub;
+      if (specifier === '../modules/shared') return { useModuleMutation: () => ({}) };
+      return sharePageRequire(specifier);
+    },
+  });
+  const id = crypto.randomUUID();
+  const client = {
+    sessionGeneration: 1,
+    async get(path: string) {
+      if (path === '/guilds/directory') return directory();
+      if (path === `/shares/${id}/community`) return {
+        guild_key: 'guild_marketing', can_categorize: true, can_uncategorize: true,
+        leader: { user_id: crypto.randomUUID(), display_name: '測試員' },
+        group: { member_count: 1, joined: true, is_leader: true }, forum: { topic_count: 0 },
+      };
+      assert.equal(path, `/shares/${id}/forum/topics?offset=0`);
+      return { items: [], next_offset: null };
+    },
+  };
+  const tree = await harness.flush(() => mod.exports.default({ client, id }));
+  return renderToStaticMarkup(tree as ReactElement);
+}
+
+test('object community keeps the stored category and discussion when the directory fails', async () => {
+  const html = await renderCommunityWithDirectory(async () => { throw new Error('directory unavailable'); });
+  assert.match(html, /目前沒有討論。/);
+  assert.doesNotMatch(html, /role="alert"/);
+  assert.match(html, /<span class="muted">guild_marketing<\/span>/);
+  assert.match(html, /<select[^>]*aria-label="分享分類"[^>]*><option value="">不分類<\/option><option value="guild_marketing" selected="">guild_marketing<\/option><\/select>/);
+});
+
+test('object community shows a stored category the loaded directory does not list as plain text and keeps it selected', async () => {
+  const html = await renderCommunityWithDirectory(async () => ({ items: [{ guild_key: 'guild_design', name: '設計公會' }] }));
+  assert.match(html, /目前沒有討論。/);
+  assert.doesNotMatch(html, /role="alert"/);
+  assert.doesNotMatch(html, /公會分類載入中/);
+  assert.match(html, /<span class="muted">guild_marketing<\/span>/);
+  assert.doesNotMatch(html, /href="#guilds\/guild_marketing/);
+  assert.match(html, /<select[^>]*aria-label="分享分類"[^>]*><option value="">不分類<\/option><option value="guild_design">設計公會<\/option><option value="guild_marketing" selected="">guild_marketing<\/option><\/select>/);
+});
 
 test('UX-F-02: renders plain secondary 在 GitHub 查看 link when star cannot be recorded and keeps connect flow when configured', async () => {
   const harness = createHarness();

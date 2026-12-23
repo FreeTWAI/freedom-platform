@@ -200,6 +200,7 @@ test('UX-F-03: AgentTokens hides 複製連線設定 without a token and keeps on
   assert.equal(ui.buttons('複製連線設定').length, 0);
   assert.equal(ui.primaryButtons().length, 1);
   assert.equal(ui.primaryButtons()[0].textContent, '建立金鑰');
+  assert.ok(ui.nodes().some(n => n.nodeName === 'P' && n.textContent.startsWith('預覽：') && n.textContent.includes('通用 Agent 執行授權尚未開放') && n.textContent.includes('不能付款或修改憑證')));
 
   await ui.submit();
   assert.equal(ui.textareas().length, 1);

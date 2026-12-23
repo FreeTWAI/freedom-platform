@@ -61,6 +61,7 @@ class HostNode {
   setAttribute(key: string, value: string) {
     this.attributes[key] = String(value);
     if (key === 'open') this.open = true;
+    if (this.nodeName === 'OPTION' && key === 'value') this.value = String(value);
   }
   getAttribute(key: string) { return this.attributes[key] ?? null; }
   removeAttribute(key: string) {
@@ -249,6 +250,28 @@ function makeContext(client: PortalClient, locationHash: string, selectCalls: Ar
     registerPageLeave: () => () => {},
   };
 }
+
+test('the bare #explore picker selects the rendered view with community search off and on', async () => {
+  for (const [enabled, tab, title] of [[false, 'skills', '資源'], [true, 'community-search', '搜尋']] as const) {
+    const doc = installDom('#explore');
+    const container = doc.createElement('div');
+    doc.body.appendChild(container);
+    const root = createRoot(container);
+    const ctx = makeContext(makeClient(), '#explore');
+    ctx.site.community_search_enabled = enabled;
+    await act(async () => {
+      root.render(createElement(PlaceView, {
+        context: ctx as any,
+        defaultTab: 'community-search',
+        render: view => createElement('section', {'data-view': view}),
+      }));
+    });
+    const picker = findAll(container, n => n.getAttribute('aria-label') === '探索檢視')[0];
+    assert.equal(findAll(container, n => n.getAttribute('data-view') === tab).length, 1);
+    assert.equal(picker.options.find(option => option.selected)?.textContent, title);
+    await act(async () => { root.unmount(); });
+  }
+});
 
 test('UX-M-04: #explore renders one search field, one primary 搜尋, one closed 篩選 disclosure, and 5 content rows + 更多', async () => {
   const doc = installDom('#explore');

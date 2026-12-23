@@ -205,6 +205,7 @@ export function MyCredit({client}: {client: PortalClient}) {
         </button>
       )}
       {items.length > 0 && <p className="hint">點閱：每位訪客每天最多算一次，自己點的不算。</p>}
+      {items.length > 0 && <p className="hint">點閱與分享數只供參考，不會換成分數、XP、報酬或權限。</p>}
       <AgentHandoff screen="credit" task="查看我的貢獻"/>
     </section>
   );

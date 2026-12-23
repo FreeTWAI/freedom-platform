@@ -134,7 +134,8 @@ test('submit creates a draft with the key, uploads with the one-time grant, and 
     assert.equal(r.code, 0, r.all);
     assert.match(r.stdout, new RegExp(`submission_id: ${id}`));
     assert.match(r.stdout, /status: ready_for_review/);
-    assert.match(r.stdout, new RegExp(`review_url: ${origin.replace(/[.]/g, '\\.')}/#skills`));
+    const line = r.stdout.split(/\r?\n/).find(line => line.startsWith('review_url:'));
+    assert.equal(line, `review_url: ${origin}/#skills`);
     for (const secret of [key, grant]) assert.equal(r.all.includes(secret), false);
     assert.equal(requests.length, 2);
     const [create, upload] = requests;

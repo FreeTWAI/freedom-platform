@@ -79,6 +79,27 @@ test('public share HTML keeps canonical metadata and cooperation in collapsed de
  const script=await app.request(origin+'/development-share.js');assert.equal(script.status,200);assert.match(script.headers.get('content-type')??'',/javascript/);
 });
 
+test('a failed optional skill reader logs only its name and leaves the public page intact',async()=>{
+ const url=origin+'/development/skills/video-autopilot';
+ const fallback=await (await createDevelopmentRoutes().request(url)).text();
+ const fail=async()=>{throw Error('private connection details');};
+ const original=console.error,logs:unknown[][]=[];
+ console.error=(...args)=>{logs.push(args);};
+ try{
+  for(const [reader,app] of [
+   ['original_cache',createDevelopmentRoutes(undefined,undefined,undefined,undefined,undefined,false,undefined,fail)],
+   ['metrics',createDevelopmentRoutes(fail)],
+   ['discovery',createDevelopmentRoutes(undefined,undefined,fail)],
+   ['author_claim',createDevelopmentRoutes(undefined,undefined,undefined,undefined,fail)],
+  ] as const){
+   const response=await app.request(url);
+   assert.equal(response.status,200);
+   assert.equal(await response.text(),fallback);
+   assert.deepEqual(logs.splice(0),[['development_optional_read_failed',reader]]);
+  }
+ }finally{console.error=original;}
+});
+
 test('maintainer editorial changes cannot redirect the original fork or take ownership of upstream credit',async()=>{
  const app=createDevelopmentRoutes(undefined,async()=>editorial);
  const response=await app.request(origin+'/api/v1/skills/video-autopilot/collaboration');
