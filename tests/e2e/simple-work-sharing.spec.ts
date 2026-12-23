@@ -391,3 +391,39 @@ test('unfinished structured page saves privately, reloads intact and requires co
  await expect(page.getByRole('button',{name:'重試公開投稿',exact:true})).toBeDisabled();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+// Track actual JavaScript bodies, not chunk names (hashes and shared chunks
+// can change). Both markers are unique to their respective entry points.
+const privateEditorMarker='結果尚未確認。重試會使用同一份內容、版本與請求代號，不會另建草稿。';
+const privateStateMarker='showcase:editor:new-id';
+const galleryMarker='只顯示你是提出者或作品作者的商機。';
+for(const first of ['private','gallery'] as const)test(`cold ${first} entry loads only its own work module; the other remains reachable`,async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const scripts:Promise<string>[]=[];
+  page.on('response',response=>{if(response.request().resourceType()==='script')scripts.push(response.text());});
+  const seen=async()=>{await page.waitForLoadState('networkidle');return (await Promise.all(scripts)).join('\n');};
+  await login(page);
+  const openPrivate=async()=>{
+    await navigate(page,'我的內容');
+    await page.getByRole('link',{name:'新增作品草稿'}).click();
+    await expect(page.getByRole('region',{name:'私人作品編輯'})).toBeVisible();
+    await expect(page.getByLabel('作品標題',{exact:true})).toBeVisible();
+  };
+  const openGallery=async()=>{
+    await navigate(page,'作品與合作');
+    await expect(page.getByRole('heading',{name:'與你相關的商機',exact:true})).toBeVisible();
+  };
+  await (first==='private'?openPrivate():openGallery());
+  const initial=await seen();
+  expect(initial.includes(first==='private'?privateEditorMarker:galleryMarker),'own entry script is loaded').toBe(true);
+  expect(initial.includes(first==='private'?galleryMarker:privateEditorMarker),'unrelated entry script is not loaded').toBe(false);
+  expect(initial.includes(privateStateMarker),'private editor command state is only loaded by its entry').toBe(first==='private');
+  if(first==='private'){
+    await page.getByRole('button',{name:'回到內容清單'}).click();
+    await openGallery();
+  }else await openPrivate();
+  const both=await seen();
+  expect(both.includes(privateEditorMarker)).toBe(true);
+  expect(both.includes(privateStateMarker)).toBe(true);
+  expect(both.includes(galleryMarker)).toBe(true);
+});

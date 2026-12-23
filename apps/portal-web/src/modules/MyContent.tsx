@@ -7,7 +7,7 @@ import { PageLoadBoundary } from '../LazyPage';
 import './WorkSharing.css';
 
 // Keep authoring code off the initial shell and personal-content list paths.
-const ShowcaseDraftEditor = lazy(() => import('./ShowcasePanel').then(module => ({default: module.ShowcaseDraftEditor})));
+const ShowcaseDraftEditor = lazy(() => import('./ShowcaseDraftEditor').then(module => ({default: module.ShowcaseDraftEditor})));
 
 export type PersonalContentItem = { kind: 'showcase' | 'skill_submission' | 'event' | 'social_post'; id: string; title: string; status: string; version: string | number | null; path: string; manage_path?: string; visibility: string; actions: string[] };
 const actionLabels: Record<string, string> = { manage: '管理作品', continue: '繼續', edit: '編輯', view: '查看', withdraw: '撤下', cancel: '取消活動', cancel_review: '取消審核', publish: '檢查並發布' };

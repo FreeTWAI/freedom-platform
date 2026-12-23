@@ -2,7 +2,8 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { ApiError, type PortalClient } from '../../apps/portal-web/src/api.js';
 import { authoringDraftState, setSharingDraftAccount } from '../../apps/portal-web/src/modules/authoring-drafts.js';
-import { showcaseEditorState, performShowcaseRequest, showcaseBody, reconcilePublishedShowcase, type PersonalShowcase, type ShowcaseRequest } from '../../apps/portal-web/src/modules/showcase-drafts.js';
+import { showcaseEditorState, performShowcaseRequest, showcaseBody, type PersonalShowcase, type ShowcaseRequest } from '../../apps/portal-web/src/modules/showcase-drafts.js';
+import { reconcilePublishedShowcase } from '../../apps/portal-web/src/modules/showcase-publication.js';
 import type { Showcase } from '../../apps/portal-web/src/types.js';
 
 let generation = 0;
