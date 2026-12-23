@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Pool, PoolClient } from 'pg';
 import { command, type Command } from '../../packages/db/index.js';
+import { legacyMemberReceiptPorts, memberReceiptOperation } from '../../packages/db/member-command.js';
 import { requireCondition } from '../../packages/shared/problem.js';
 import type { Actor } from '../identity-membership/service.js';
 import { visibleShare } from './service.js';
@@ -28,12 +29,22 @@ async function currentGuildOfficer(q: PoolClient, actor: Actor, guild: string | 
 }
 export async function categorizeObject(pool: Pool, input: Command, id: string) {
   const body = z.object({ guild_key: z.string().max(100).nullable() }).strict().parse(input.body);
+  let canWrite = false;
   return command(pool, input, async q => {
     const share = await communityShare(q, input.actor, id, true);
     const isLeader = share.first_sharer_user_id === input.actor.user_id;
-    requireCondition(isLeader || (body.guild_key === null && await currentGuildOfficer(q, input.actor, share.guild_key, true)), 403, 'object_leader_required', '只有這個分享的公會長可以調整分類。');
+    canWrite = isLeader || (body.guild_key === null && await currentGuildOfficer(q, input.actor, share.guild_key, true));
+    if (!canWrite) {
+      // Clearing the guild can revoke the officer's own authority. Admit only a prior clear
+      // to the command core's normal digest check and replay, never a new write.
+      const receipts = legacyMemberReceiptPorts<{ share_id: string; guild_key: string | null }>({ ...input, operation: memberReceiptOperation(input) });
+      const prior = await receipts.readReceipt(q);
+      requireCondition(prior?.response?.share_id === id && prior.response.guild_key === null, 403, 'object_leader_required', '只有這個分享的公會長可以調整分類。');
+      return;
+    }
     if (body.guild_key !== null) requireCondition((await q.query('SELECT 1 FROM positioning_guild_catalog WHERE guild_key=$1', [body.guild_key])).rowCount, 422, 'guild_not_found', '找不到公會。');
   }, async q => {
+    requireCondition(canWrite, 403, 'object_leader_required', '只有這個分享的公會長可以調整分類。');
     await q.query('UPDATE shares SET guild_key=$2 WHERE share_id=$1 AND community_id=$3 AND guild_key IS DISTINCT FROM $2', [id, body.guild_key, input.actor.community_id]);
     return { share_id: id, guild_key: body.guild_key };
   });

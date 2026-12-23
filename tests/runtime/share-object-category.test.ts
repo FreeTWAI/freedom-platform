@@ -75,6 +75,34 @@ test('object leader sets, changes, repeats and clears without rewriting recorded
   assert.deepEqual((await pool.query('SELECT * FROM share_credit_events WHERE share_id=$1 ORDER BY event_id', [id])).rows, credit);
 });
 
+test('an officer can replay a clear only with the same actor, object, key and body', async () => {
+  const id = await object(), [leader, officer, member] = members;
+  const path = category(id), key = randomUUID(), clear = { guild_key: null };
+  await appoint(officer, G);
+  const first = await req(officer, path, clear, key);
+  assert.equal(first.status, 200);
+  assert.deepEqual(first.data, { share_id: id, guild_key: null });
+  const replay = await req(officer, path, clear, key);
+  assert.equal(replay.status, 200);
+  assert.deepEqual(replay.data, first.data);
+  const conflict = await req(officer, path, { guild_key: H }, key);
+  assert.equal(conflict.status, 409);
+  assert.equal(conflict.data.code, 'idempotency_conflict');
+  await expectStatus(officer, path, clear, 403, 'object_leader_required');
+  const denied = await req(member, path, clear, key);
+  assert.equal(denied.status, 403);
+  assert.equal(denied.data.code, 'object_leader_required');
+
+  await expectStatus(leader, path, { guild_key: H });
+  assert.deepEqual(await req(officer, path, clear, key), first);
+  assert.equal((await expectStatus(leader, `/shares/${id}`, undefined)).guild_key, H);
+  const another = await object();
+  await expectStatus(leader, category(another), { guild_key: H });
+  assert.equal((await req(officer, category(another), clear, key)).status, 403);
+  await pool.query("UPDATE shares SET state='hidden' WHERE share_id=$1", [id]);
+  assert.equal((await req(officer, path, clear, key)).status, 404);
+});
+
 test('only an active officer of the current guild may clear; officers cannot set', async () => {
   const id = await object(), [leader, officer, other] = members;
   await appoint(officer, G); await appoint(other, H);
