@@ -169,3 +169,31 @@ test('PlaceView hides unavailable automation tabs and routes direct hidden hashe
     render: () => null,
   })), /data-stub="ModelSettings"/);
 });
+
+test('PlaceView lists shared objects on the Explore landing and leaves every Explore view as it was', async () => {
+  const PlaceView = await loadPlaceView();
+  const html = (hash: string, site: SiteConfig | null) => renderToStaticMarkup(createElement(PlaceView, {
+    context: placeContext(hash, site),
+    defaultTab: 'private-ai',
+    render: tab => createElement('section', { 'data-view': tab }),
+  }));
+  const landings = ['#explore', '#explore?q=abc', '#community-search'];
+  const views = [
+    '#explore/people', '#explore/resources', '#explore/works', '#explore/events', '#explore/events/results', '#explore/services',
+    '#members', '#skills', '#showcase', '#events', '#highlights', '#services',
+    '#explore/events/00000000-0000-4000-8000-000000000001',
+  ];
+
+  for (const site of [null, baseSite(), { ...baseSite(), community_search_enabled: true }]) {
+    for (const hash of landings) {
+      const landing = html(hash, site);
+      assert.match(landing, /<section class="card stack" aria-label="大家的分享"><h2>大家的分享<\/h2>/, `${hash} lists shared objects`);
+      assert.equal(landing.split('data-stub="ObjectList"').length - 1, 1, `${hash} renders the object list once`);
+    }
+    for (const hash of views) {
+      const view = html(hash, site);
+      assert.equal(view.includes('大家的分享'), false, `${hash} keeps its own layout`);
+      assert.equal(view.includes('data-stub="ObjectList"'), false, `${hash} does not load the object list`);
+    }
+  }
+});
