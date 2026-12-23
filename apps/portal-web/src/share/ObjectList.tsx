@@ -2,16 +2,23 @@ import { useEffect, useRef, useState } from 'react';
 import type { ShareObjectType } from '../../../../modules/shares/types';
 import type { PortalClient } from '../api';
 import { shareKindLabel } from './share-labels';
-import { GuildChip, type ObjectGuild } from './object-guilds';
+import { GuildChip, objectGuilds, type ObjectGuild } from './object-guilds';
 
 type Item = { share_id: string; title: string; object_type: ShareObjectType; guild_key: string | null };
 type Page = { items: Item[]; next_offset: number | null };
+function validPage(page: Page) {
+  return Array.isArray(page?.items) && (page.next_offset === null || Number.isSafeInteger(page.next_offset))
+    && page.items.every(item => typeof item?.share_id === 'string' && typeof item.title === 'string'
+      && typeof item.object_type === 'string' && Object.hasOwn(shareKindLabel, item.object_type)
+      && (item.guild_key === null || typeof item.guild_key === 'string'));
+}
+
 export default function ObjectList({ client, type, guild_key, filters = false }: {
   client: PortalClient; type?: ShareObjectType; guild_key?: string; filters?: boolean;
 }) {
   const generation = client.sessionGeneration;
   const [selectedType, setType] = useState(''), [selectedGuild, setGuild] = useState(''), [offset, setOffset] = useState(0);
-  const [guilds, setGuilds] = useState<ObjectGuild[]>([]), [page, setPage] = useState<(Page & { key: string }) | null>(null);
+  const [guilds, setGuilds] = useState<ObjectGuild[] | null>(null), [page, setPage] = useState<(Page & { key: string }) | null>(null);
   const [loading, setLoading] = useState(false), [error, setError] = useState(''), [retry, setRetry] = useState(0);
   const sequence = useRef(0);
   const objectType = type ?? (filters ? selectedType : ''), guildKey = guild_key ?? (filters ? selectedGuild : '');
@@ -26,10 +33,11 @@ export default function ObjectList({ client, type, guild_key, filters = false }:
     if (guildKey) query.set('guild_key', guildKey);
     void Promise.all([
       client.get<Page>('/shares?' + query, { signal: controller.signal }),
-      client.get<{ items: ObjectGuild[] }>('/guilds/directory', { signal: controller.signal }),
+      objectGuilds(client).catch(() => null),
     ]).then(([result, catalog]) => {
       if (controller.signal.aborted || ticket !== sequence.current || generation !== client.sessionGeneration) return;
-      setGuilds(catalog.items);
+      if (!validPage(result)) throw new Error('暫時無法載入分享。');
+      setGuilds(catalog);
       setPage(previous => ({ ...result, key, items: offset > 0 && previous?.key === key
         ? [...previous.items, ...result.items.filter(item => !previous.items.some(old => old.share_id === item.share_id))] : result.items }));
     }).catch(cause => {
@@ -45,7 +53,7 @@ export default function ObjectList({ client, type, guild_key, filters = false }:
         <option value="">全部</option>{Object.entries(shareKindLabel).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
       </select></label>
       <label>分享公會<select aria-label="分享公會" value={selectedGuild} onChange={event => { setGuild(event.target.value); setOffset(0); }}>
-        <option value="">全部</option>{guilds.map(guild => <option value={guild.guild_key} key={guild.guild_key}>{guild.name}</option>)}
+        <option value="">全部</option>{guilds?.map(guild => <option value={guild.guild_key} key={guild.guild_key}>{guild.name}</option>)}
       </select></label>
     </div>}
     {error && <div><p role="alert">{error}</p><button className="btn btn-secondary btn-small" disabled={loading} onClick={() => setRetry(value => value + 1)}>重新載入分享</button></div>}
@@ -53,7 +61,8 @@ export default function ObjectList({ client, type, guild_key, filters = false }:
     {visible && <>
       {!visible.items.length && <p className="muted">目前沒有分享。</p>}
       <ul>{visible.items.map(item => <li key={item.share_id}>
-        <a href={`#shares/${item.share_id}`}>{item.title}</a>{' · '}<span>{shareKindLabel[item.object_type]}</span>{' · '}<GuildChip guildKey={item.guild_key} guilds={guilds} />
+        <a href={`#shares/${item.share_id}`}>{item.title}</a>{' · '}<span>{shareKindLabel[item.object_type]}</span>{' · '}
+        {!guilds && item.guild_key ? <span className="muted">{item.guild_key}</span> : <GuildChip guildKey={item.guild_key} guilds={guilds ?? []} />}
       </li>)}</ul>
       {visible.next_offset !== null && <button className="btn btn-secondary btn-small" disabled={loading} onClick={() => setOffset(visible.next_offset!)}>載入更多</button>}
     </>}

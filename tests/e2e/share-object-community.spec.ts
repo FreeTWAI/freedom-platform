@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures.js';
 import type { Page } from '@playwright/test';
+import type { Pool } from 'pg';
 import { DEMO_USERS, DEMO_PASSWORD } from '../../packages/testing/seed.js';
 
 async function signIn(page: Page, index: number) {
@@ -10,6 +11,96 @@ async function signIn(page: Page, index: number) {
   await page.getByRole('button', { name: '登入', exact: true }).click();
   await expect(page.getByRole('button', { name: '建立貼文', exact: true })).toBeVisible();
 }
+
+async function createObject(pool: Pool) {
+  const id = crypto.randomUUID();
+  await pool.query(`INSERT INTO shares(share_id,community_id,kind,canonical_key,canonical_url,title,first_sharer_user_id)
+    SELECT $1,community_id,'link',$2,$3,$4,user_id FROM users WHERE user_id=$5`,
+    [id, id, `https://example.com/${id}`, `合成分享 ${id}`, DEMO_USERS[0].user_id]);
+  return id;
+}
+
+test('a failed category save reloads the stored selection once', async ({ page, e2eAuthPool }) => {
+  const id = await createObject(e2eAuthPool);
+  await signIn(page, 0);
+  let reads = 0;
+  await page.route(`**/shares/${id}/community`, route => { reads++; return route.continue(); });
+  await page.route(`**/shares/${id}/category`, route => route.fulfill({ status: 403, contentType: 'application/problem+json',
+    json: { status: 403, code: 'object_leader_required', detail: '只有這個分享的公會長可以調整分類。' } }));
+  await page.goto('/#shares/' + id);
+  const control = page.getByLabel('分享分類', { exact: true });
+  await control.selectOption('guild_marketing');
+  await page.getByRole('button', { name: '儲存分類', exact: true }).click();
+  await expect(control).toHaveValue('');
+  expect(reads).toBe(2);
+});
+
+test('object list shows bare guild keys when the directory fails and retries on the next read', async ({ page }) => {
+  await signIn(page, 0);
+  const item = { share_id: crypto.randomUUID(), title: '合成分類遊戲', guild_key: 'guild_marketing', object_type: 'game' };
+  await page.route(url => url.pathname === '/api/v1/shares', route => route.fulfill({ json: { items: [item], next_offset: null } }));
+  await page.route('**/api/v1/guilds/directory', route => route.fulfill({ status: 500, json: {} }), { times: 1 });
+  await page.goto('/#explore');
+  const list = page.getByRole('region', { name: '大家的分享', exact: true });
+  await expect(list.getByRole('link', { name: item.title })).toBeVisible();
+  await expect(list.getByText(item.guild_key, { exact: true })).toBeVisible();
+  await expect(list.getByRole('alert')).toHaveCount(0);
+  await list.getByLabel('分享類型', { exact: true }).selectOption('game');
+  await expect(list.locator('a[href="#guilds/guild_marketing/start"]')).toBeVisible();
+});
+
+test('object list rejects a malformed item with its read error', async ({ page }) => {
+  await signIn(page, 0);
+  const item = { share_id: crypto.randomUUID(), title: {}, guild_key: null, object_type: 'game' };
+  await page.route(url => url.pathname === '/api/v1/shares', route => route.fulfill({ json: { items: [item], next_offset: null } }));
+  await page.goto('/#explore');
+  const list = page.getByRole('region', { name: '大家的分享', exact: true });
+  await expect(list.getByRole('alert')).toHaveText('暫時無法載入分享。');
+});
+
+test('object community rejects a malformed overview with its read error', async ({ page, e2eAuthPool }) => {
+  const id = await createObject(e2eAuthPool);
+  await signIn(page, 0);
+  await page.route(`**/shares/${id}/community`, async route => {
+    const response = await route.fetch(), info = await response.json();
+    info.group.member_count = {};
+    await route.fulfill({ response, json: info });
+  });
+  await page.goto('/#shares/' + id);
+  const community = page.getByRole('region', { name: '分享社群', exact: true });
+  await expect(community.getByRole('alert')).toHaveText('暫時無法載入討論。');
+});
+
+test('object community rejects a directory key that cannot form a guild link', async ({ page, e2eAuthPool }) => {
+  const id = await createObject(e2eAuthPool);
+  await signIn(page, 0);
+  const guild_key = 'invalid/key';
+  await page.route('**/api/v1/guilds/directory', route =>
+    route.fulfill({ json: { items: [{ guild_key, name: '合成公會' }] } }));
+  await page.route(`**/shares/${id}/community`, async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), guild_key } });
+  });
+  await page.goto('/#shares/' + id);
+  const community = page.getByRole('region', { name: '分享社群', exact: true });
+  await expect(community.getByRole('alert')).toHaveText('暫時無法載入討論。');
+});
+
+test('two object communities and the list share a single directory read', async ({ page, e2eAuthPool }) => {
+  const ids = [await createObject(e2eAuthPool), await createObject(e2eAuthPool)];
+  await signIn(page, 0);
+  let reads = 0;
+  await page.route('**/api/v1/guilds/directory', route => { reads++; return route.continue(); });
+  for (const id of ids) {
+    await page.goto('/#shares/' + id);
+    await expect(page.getByRole('heading', { name: `合成分享 ${id}` })).toBeVisible();
+    await expect(page.getByLabel('分享分類', { exact: true })).toBeVisible();
+  }
+  expect(reads).toBe(1);
+  await page.goto('/#explore');
+  await expect(page.getByLabel('分享公會', { exact: true }).locator('option[value="guild_marketing"]')).toHaveCount(1);
+  expect(reads).toBe(1);
+});
 
 test('shared object leader, group and forum work for two members on mobile and desktop', async ({ page, browser }) => {
   await page.setViewportSize({ width: 390, height: 844 });

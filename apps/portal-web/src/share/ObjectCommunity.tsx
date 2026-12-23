@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, type PortalClient } from '../api';
 import { useModuleMutation } from '../modules/shared';
-import { GuildChip, type ObjectGuild } from './object-guilds';
+import { GuildChip, objectGuilds, type ObjectGuild } from './object-guilds';
 
 type Author = { user_id: string; display_name: string };
 type Overview = { guild_key: string | null; can_categorize: boolean; can_uncategorize: boolean; leader: Author; group: { member_count: number; joined: boolean; is_leader: boolean }; forum: { topic_count: number } };
@@ -11,6 +11,23 @@ type Reply = { post_id: string; body: string; author: Author; created_at: string
 type Page<T> = { items: T[]; next_offset: number | null };
 type Detail = Reply & { title: string; replies: Page<Reply> };
 const date = (value: string) => new Date(value).toLocaleString('zh-TW');
+
+function validOverview(info: Overview) {
+  return typeof info?.leader?.display_name === 'string' && (info.guild_key === null || typeof info.guild_key === 'string')
+    && typeof info.can_categorize === 'boolean' && typeof info.can_uncategorize === 'boolean'
+    && Number.isSafeInteger(info.group?.member_count) && typeof info.group.joined === 'boolean'
+    && typeof info.group.is_leader === 'boolean' && Number.isSafeInteger(info.forum?.topic_count);
+}
+function validPage<T>(page: Page<T> | null, valid: (item: T) => boolean) {
+  return Array.isArray(page?.items) && (page.next_offset === null || Number.isSafeInteger(page.next_offset))
+    && page.items.every(valid);
+}
+function validPost(post: Topic | Reply) {
+  return typeof post?.post_id === 'string' && typeof post.author?.display_name === 'string' && typeof post.created_at === 'string';
+}
+function validReply(reply: Reply) {
+  return validPost(reply) && typeof reply.body === 'string' && typeof reply.can_remove === 'boolean';
+}
 
 export default function ObjectCommunity({ client, id }: { client: PortalClient; id: string }) {
   const base = `/shares/${id}`, generation = client.sessionGeneration;
@@ -41,10 +58,17 @@ export default function ObjectCommunity({ client, id }: { client: PortalClient; 
         client.get<Page<Topic>>(base + `/forum/topics?offset=${topicsAt}`),
         showMembers ? client.get<Page<Member>>(base + `/group/members?offset=${membersAt}`) : null,
         topic ? client.get<Detail>(base + `/forum/topics/${topic}?offset=${repliesAt}`) : null,
-        client.get<{ items: ObjectGuild[] }>('/guilds/directory'),
+        objectGuilds(client),
       ]);
       if (!current() || ticket !== sequence.current) return;
-      setGuilds(catalog.items); setCategory(info.guild_key ?? '');
+      if (!validOverview(info)
+        || !validPage(list, item => validPost(item) && typeof item.title === 'string' && Number.isSafeInteger(item.reply_count))
+        || (showMembers && !validPage(people, member => typeof member?.user_id === 'string' && typeof member.display_name === 'string'
+          && (member.role === 'leader' || member.role === 'member')))
+        || (topic && (!post || !validReply(post) || typeof post.title !== 'string' || !validPage(post.replies, validReply)))) {
+        throw new Error('暫時無法載入討論。');
+      }
+      setGuilds(catalog); setCategory(info.guild_key ?? '');
       setUnavailable(false); setOverview(info); setTopics(list); setMembers(people); setDetail(post);
       setSelected(topic); setTopicOffset(topicsAt); setReplyOffset(repliesAt); setMemberOffset(membersAt);
     } catch (cause) {
@@ -63,7 +87,11 @@ export default function ObjectCommunity({ client, id }: { client: PortalClient; 
   async function change<T>(path: string, payload: unknown, success: (result: T) => Promise<void>) {
     retry.current = () => change(path, payload, success);
     const result = await mutate<T>(path, payload);
-    if (result === undefined || !current()) return;
+    if (!current()) return;
+    if (result === undefined) {
+      if (path === base + '/category') await load();
+      return;
+    }
     retry.current = null; await success(result);
   }
   async function membership() {
