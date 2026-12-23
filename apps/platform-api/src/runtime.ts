@@ -1,3 +1,4 @@
+import type {LineOptions} from '../../../modules/line-channel/identity.js';
 import type { AgentPingFetch } from '../../../modules/client-connections/agent-pings.js';
 import type { GuildToolFetch } from '../../../modules/guild-tools/transport.js';
 import type {GoogleLoginOptions} from '../../../modules/identity-membership/google/service.js';
@@ -47,6 +48,8 @@ export type PlatformRuntime = {
   agentPingsDisabled?: boolean;
   /** Optional Google login; false/absent is OFF. Secrets never enter public config. */
   googleLogin?: GoogleLoginOptions;
+  /** Present only when the LINE flag and both public settings are configured. */
+  line?: LineOptions;
   afterResponse?:(work:()=>Promise<void>)=>void;
   commerceQueryTransport?:PaymentQueryTransport;
   commercePayments?:{gateway?:EcpayPaymentGateway;journal:EffectJournalPort;profiles:readonly string[]};

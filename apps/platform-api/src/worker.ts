@@ -156,6 +156,11 @@ export interface WorkerEnv extends GuildReviewBindings,WorkerPrivateAiBindings,G
   FREEDOM_ADMIN_CSRF_SECRET?: string;
   GITHUB_SOCIAL_TOKEN_KEY?: string;
   TOTP_ENCRYPTION_KEY?: string;
+  FREEDOM_LINE_ENABLED?: string;
+  LINE_LOGIN_CHANNEL_ID?: string;
+  LINE_LIFF_ID?: string;
+  LINE_MESSAGING_CHANNEL_SECRET?: string;
+  LINE_MESSAGING_CHANNEL_ACCESS_TOKEN?: string;
   FREEDOM_GOOGLE_LOGIN_ENABLED?: string;
   GOOGLE_LOGIN_CLIENT_ID?: string;
   GOOGLE_LOGIN_CLIENT_SECRET?: string;
@@ -340,6 +345,7 @@ export function workerRuntime(env: WorkerEnv, config: WorkerConfig,options:{quer
     registrationCommunityId: () => community,
     githubTokenKey: () => tokenKey,
     totpEncryptionKey: () => env.TOTP_ENCRYPTION_KEY,
+    line:env.FREEDOM_LINE_ENABLED==='true'&&env.LINE_LOGIN_CHANNEL_ID&&env.LINE_LIFF_ID?{channelId:env.LINE_LOGIN_CHANNEL_ID,liffId:env.LINE_LIFF_ID,channelSecret:env.LINE_MESSAGING_CHANNEL_SECRET,accessToken:env.LINE_MESSAGING_CHANNEL_ACCESS_TOKEN}:undefined,
     googleLogin:env.FREEDOM_GOOGLE_LOGIN_ENABLED==='true'&&env.GOOGLE_LOGIN_CLIENT_ID&&env.GOOGLE_LOGIN_CLIENT_SECRET?{enabled:true,clientId:env.GOOGLE_LOGIN_CLIENT_ID,clientSecret:env.GOOGLE_LOGIN_CLIENT_SECRET}:undefined,
     githubMetricsToken: () => metricsToken,
     maintainerWebhookSecret: () => maintainerWebhookSecret,

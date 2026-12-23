@@ -4,6 +4,7 @@
   ],
   "contract_families": [],
   "dependencies": [
+    "line-channel",
     "agent-commerce",
     "co-creation",
     "community",

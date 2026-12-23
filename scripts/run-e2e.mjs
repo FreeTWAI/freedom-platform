@@ -15,6 +15,7 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+export const LINE_SPEC = 'tests/e2e/line-liff.spec.ts';
 export const PRIVATE_AI_SPEC = 'tests/e2e/private-work-ai.spec.ts';
 export const AVATAR_ASSET_SPEC = 'tests/e2e/member-avatar-asset.spec.ts';
 export const STORE_PHOTO_SPEC = 'tests/e2e/hosted-store-photo.spec.ts';
@@ -77,6 +78,9 @@ function terminalFlag(argv) {
 
 export function planE2e(argv, env = {}) {
   const args = [...argv];
+  if (env.FREEDOM_E2E_LINE_FIXTURE === '1' && !terminalFlag(args)) {
+    return [{ args: explicitFileArgs(args).length ? args : [...args, LINE_SPEC], env }];
+  }
   // An explicit opt-in runs only this feature's pass, in its own schema.
   if (env.FREEDOM_E2E_EVENT_PARTICIPATION === '1' && !terminalFlag(args)) {
     return [{ args: explicitFileArgs(args).length ? args : [...args, EVENT_PARTICIPATION_SPEC], env }];

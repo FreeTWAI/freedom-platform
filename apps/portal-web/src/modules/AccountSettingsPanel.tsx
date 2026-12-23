@@ -15,6 +15,7 @@ import {createSettingsLeaveRegistry,initialSettingsSection,settingsMutationBlock
 import {EmailVerificationPanel} from './EmailVerification';
 import {AccountSecurity} from './AccountSecurity';
 import {GoogleAccount} from './GoogleAccount';
+import {LineAccount} from '../line/LineAccount';
 import {PasswordSetup} from './PasswordSetup';
 import {OwnReports} from './MemberReporting';
 import {MemberCard,Status,loadLabels,identityLabels,contactLabels,type IdentityLabel,type MemberCardData} from './Membership';
@@ -227,6 +228,7 @@ function AccountSettings({client,session,registerLeave,children,profileExtras,fo
       <div className="stack account-settings-body">
         {account&&<EmailVerificationPanel client={client} email={account.login_email} verified={account.email_verified}/>}
         {account&&<GoogleAccount client={client} hasPassword={account.has_password!==false}/>}
+        {account&&<LineAccount client={client} hasPassword={account.has_password!==false}/>}
         {account?.has_password===false&&<PasswordSetup client={client} email={account.login_email}/>}
         <AccountSecurity client={client} hasPassword={account?account.has_password!==false:false} secondary={Boolean(loadError)} onAccountChanged={refreshSecurityVersion}/>
         <details className="account-settings-more"><summary>兩步驟驗證</summary>{account&&account.has_password!==false&&<TotpSettings key={session.user.user_id} client={client} email={account.login_email}/>}</details>

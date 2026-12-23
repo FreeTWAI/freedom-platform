@@ -21,6 +21,7 @@
     "apps/platform-api/src/features/work.ts"
   ],
   "dependencies": [
+    "line-channel",
     "agent-commerce",
     "assets",
     "command-core",

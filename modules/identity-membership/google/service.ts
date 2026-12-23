@@ -74,7 +74,7 @@ async function currentLinkedUser(q:PoolClient,identity:GoogleIdentity,stateHash:
   if(!candidate)return null;
   // All authenticated mutations use user -> identity ordering, never the reverse.
   const user=(await q.query('SELECT * FROM users WHERE user_id=$1 FOR UPDATE',[candidate.user_id])).rows[0];
-  const linked=(await q.query('SELECT identity_id FROM member_login_identities WHERE identity_id=$1 AND user_id=$2 AND revoked_at IS NULL AND created_at <= (SELECT created_at FROM google_login_states WHERE state_hash=$3) FOR UPDATE',[candidate.identity_id,candidate.user_id,stateHash])).rows[0];
+  const linked=(await q.query('SELECT identity_id FROM member_login_identities WHERE provider=\'google\' AND identity_id=$1 AND user_id=$2 AND revoked_at IS NULL AND created_at <= (SELECT created_at FROM google_login_states WHERE state_hash=$3) FOR UPDATE',[candidate.identity_id,candidate.user_id,stateHash])).rows[0];
   requireCondition(user?.active&&linked,409,'google_account_unavailable','這個 Google 連結目前不可使用，請使用帳號復原。');
   return {user,identityId:linked.identity_id as string};
 }
@@ -131,7 +131,7 @@ export async function finishGoogleTotp(pool:Pool,options:GoogleLoginOptions|unde
     const user=(await q.query('SELECT * FROM users WHERE user_id=$1 AND active FOR UPDATE',[candidate.user_id])).rows[0];
     const row=(await q.query('SELECT * FROM google_login_challenges WHERE challenge_hash=$1 FOR UPDATE',[tokenHash(input.challenge)])).rows[0];
     if(!user||!row||row.browser_hash!==tokenHash(input.verifier)||row.original_session_hash!==hashCookie(input.rawSession)||row.credential_hash!==credential(user.password_hash))throw invalid();
-    const linked=await q.query('SELECT 1 FROM member_login_identities WHERE identity_id=$1 AND user_id=$2 AND revoked_at IS NULL FOR SHARE',[row.identity_id,user.user_id]);
+    const linked=await q.query('SELECT 1 FROM member_login_identities WHERE provider=\'google\' AND identity_id=$1 AND user_id=$2 AND revoked_at IS NULL FOR SHARE',[row.identity_id,user.user_id]);
     if(!linked.rowCount)throw invalid();
     await assertDeadline(q,row.expires_at);
     const factor=await lockTotp(q,user.user_id);
@@ -155,13 +155,13 @@ export async function finishGoogleTotp(pool:Pool,options:GoogleLoginOptions|unde
   if('invalid' in result)throw new Problem(401,'invalid_totp','驗證碼不正確或已使用。');
   return result;
 }
-export async function googleIdentityStatus(pool:Pool,actor:Actor){return readWithMemberSession(pool,actor,async q=>{const row=(await q.query('SELECT identity_id FROM member_login_identities WHERE user_id=$1 AND community_id=$2 AND revoked_at IS NULL',[actor.user_id,actor.community_id])).rows[0];return {linked:Boolean(row),identity_id:row?.identity_id??null};});}
+export async function googleIdentityStatus(pool:Pool,actor:Actor){return readWithMemberSession(pool,actor,async q=>{const row=(await q.query('SELECT identity_id FROM member_login_identities WHERE provider=\'google\' AND user_id=$1 AND community_id=$2 AND revoked_at IS NULL',[actor.user_id,actor.community_id])).rows[0];return {linked:Boolean(row),identity_id:row?.identity_id??null};});}
 export async function unlinkGoogleIdentity(pool:Pool,actor:Actor,password:string,identityId:string){
   requireCondition(typeof identityId==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(identityId),422,'google_identity_required','請重新讀取目前 Google 連結後再操作。');
   return transaction(pool,async q=>{
   await lockMemberSession(q,actor,true);
   requireCondition(await verifyMemberPassword(q,actor.user_id,password),403,'password_verification_failed','請先透過帳號信箱設定真正的密碼，再解除連結。');
-  const changed=await q.query('UPDATE member_login_identities SET revoked_at=clock_timestamp() WHERE identity_id=$3 AND user_id=$1 AND community_id=$2 AND revoked_at IS NULL',[actor.user_id,actor.community_id,identityId]);
+  const changed=await q.query('UPDATE member_login_identities SET revoked_at=clock_timestamp() WHERE provider=\'google\' AND identity_id=$3 AND user_id=$1 AND community_id=$2 AND revoked_at IS NULL',[actor.user_id,actor.community_id,identityId]);
   requireCondition(changed.rowCount===1,409,'google_identity_changed','Google 連結已變更，請重新讀取目前狀態；不會解除較新的連結。');
   await q.query('DELETE FROM google_login_challenges WHERE user_id=$1',[actor.user_id]);
   // Same user lock as activation; removing dormant sessions cascades their proof.
@@ -192,7 +192,7 @@ export async function activateGoogleLogin(pool:Pool,options:GoogleLoginOptions|u
     if(!session||session.revoked_at||session.created_at!==null||session.last_seen_at!==null)throw invalid();
     const proof=(await q.query('SELECT * FROM google_login_activations WHERE activation_hash=$1 FOR UPDATE',[proofHash])).rows[0];
     if(!proof||proof.revoked_at||proof.session_hash!==sessionHash||proof.browser_hash!==tokenHash(input.verifier)||proof.credential_hash!==credential(user.password_hash))throw invalid();
-    const linked=await q.query('SELECT 1 FROM member_login_identities WHERE identity_id=$1 AND user_id=$2 AND community_id=$3 AND revoked_at IS NULL FOR SHARE',[proof.identity_id,user.user_id,user.community_id]);if(!linked.rowCount)throw invalid();
+    const linked=await q.query('SELECT 1 FROM member_login_identities WHERE provider=\'google\' AND identity_id=$1 AND user_id=$2 AND community_id=$3 AND revoked_at IS NULL FOR SHARE',[proof.identity_id,user.user_id,user.community_id]);if(!linked.rowCount)throw invalid();
     const version=(await q.query('SELECT aggregate_version FROM member_accounts WHERE user_id=$1',[user.user_id])).rows[0]?.aggregate_version??0;
     if(String(version)!==String(proof.account_version))throw invalid();
     // No sliding lifetime: the normal absolute cap starts at provisional issuance.

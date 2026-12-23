@@ -168,6 +168,7 @@ flag GET /api/v1/applications
 flag GET /api/v1/applications/:application_key/releases/:release_ref
 default GET /api/v1/assessment-definition
 default GET /api/v1/auth/google/config
+flag GET /api/v1/auth/line/config
 default GET /api/v1/career-tracks
 default GET /api/v1/client-connections/:code
 default GET /api/v1/co-creation/projects
@@ -283,6 +284,7 @@ flag GET /api/v1/me/guild-preferences/v2
 default GET /api/v1/me/hosted-orders
 default GET /api/v1/me/hosted-orders/:order_id
 default GET /api/v1/me/hosted-orders/by-intent/:client_order_id
+flag GET /api/v1/me/line
 default GET /api/v1/me/member-card-share
 flag GET /api/v1/me/notification-preferences
 flag GET /api/v1/me/notification-preferences/channel-reminders
@@ -625,6 +627,7 @@ default POST /api/v1/auth/google/cancel
 default POST /api/v1/auth/google/complete
 default POST /api/v1/auth/google/start
 default POST /api/v1/auth/google/totp
+flag POST /api/v1/auth/line/session
 default POST /api/v1/auth/login
 default POST /api/v1/auth/logout
 default POST /api/v1/auth/register
@@ -720,6 +723,7 @@ flag POST /api/v1/hosted-stores/:slug/orders
 flag POST /api/v1/hosted-stores/:slug/quotes
 flag POST /api/v1/hosted-stores/:slug/reservation-orders
 flag POST /api/v1/hosted-stores/:slug/reservation-quotes
+flag POST /api/v1/line/webhook
 default POST /api/v1/maintainer/github/webhook
 default POST /api/v1/marketing/campaigns
 default POST /api/v1/marketing/campaigns/:id/shares
@@ -784,6 +788,8 @@ flag POST /api/v1/me/guild-preferences/v2/set
 flag POST /api/v1/me/high-risk-verifications
 default POST /api/v1/me/hosted-orders/:order_id/cancel
 default POST /api/v1/me/inbox/read-all
+flag POST /api/v1/me/line/link
+flag POST /api/v1/me/line/unlink
 default POST /api/v1/me/member-card-share
 default POST /api/v1/me/notifications/:id/read
 default POST /api/v1/me/onboarding/answers

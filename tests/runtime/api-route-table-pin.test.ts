@@ -13,7 +13,7 @@ const FLAGS = [
   'arEnabled', 'commerceDropShipEnabled', 'commerceOrderNotificationsEnabled', 'commerceSelfShipEnabled',
   'communityCertificationEnabled', 'communityDiscoveryEnabled', 'communityRelationsEnabled', 'communitySearchEnabled',
   'distributionPhotosEnabled', 'eventOutcomesEnabled', 'eventParticipationEnabled', 'firstParticipationEnabled',
-  'guildLaunchpadEnabled', 'hostedReservationsEnabled', 'memberBlockingEnabled', 'memberReportingEnabled',
+  'guildLaunchpadEnabled', 'hostedReservationsEnabled', 'lineEnabled', 'memberBlockingEnabled', 'memberReportingEnabled',
   'notificationPreferencesEnabled', 'participationMetricsEnabled', 'personalContentEnabled', 'shortVideosEnabled',
   'skillBookStarGateEnabled', 'socialAchievementsEnabled', 'squadOutcomesEnabled', 'storeAppearanceEnabled',
   'storeCategoriesEnabled', 'storeGalleryEnabled', 'storePhotoUploadsEnabled', 'storePoliciesEnabled',
@@ -21,6 +21,7 @@ const FLAGS = [
   'unifiedSharingEnabled',
 ] as const satisfies readonly (keyof Options)[];
 const everyFlag: Options = {
+  line:{channelId:'route-table-channel',liffId:'route-table-liff',channelSecret:'route-table-secret'},
   ...Object.fromEntries(FLAGS.map(flag => [flag, true])),
   commerceSettings: { checkoutEnabled: true, quarantine: false, providerProfiles: [] },
 };
