@@ -111,6 +111,7 @@ test('UX-M-09: ClientConnections uses Traditional Chinese heading 連接你的�
   const primaryButtons = () => nodes().filter(n => n.nodeName === 'BUTTON' && (n.attributes.class ?? '').split(' ').includes('btn-primary'));
   assert.equal(container.textContent.includes('CONNECT YOUR CLIENT'), false);
   assert.equal(container.textContent.includes('連接你的工具'), true);
+  assert.ok(nodes().some(n => n.nodeName === 'P' && n.textContent === '預覽：尚未開放買家結帳，平台不代收款。'));
   assert.equal(primaryButtons().length, 1);
   assert.equal(primaryButtons()[0].textContent, '查看連線請求');
 

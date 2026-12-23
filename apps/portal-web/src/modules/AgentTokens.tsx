@@ -71,6 +71,7 @@ function AgentTokenSession({client}:{client:PortalClient}){
    <form className="stack" onSubmit={e=>{e.preventDefault();void action('/me/agent-tokens',{name,scopes},true);}}>
     <label className="field">名稱<input value={name} onChange={e=>setName(e.target.value)} maxLength={80} required disabled={busy}/></label>
     <fieldset className="agent-scopes"><legend>允許操作</legend>{(Object.keys(labels) as Scope[]).map(scope=><label key={scope}><input type="checkbox" checked={scopes.includes(scope)} disabled={busy} onChange={e=>setScopes(current=>e.target.checked?[...current,scope]:current.filter(s=>s!==scope))}/>{labels[scope]}</label>)}</fieldset>
+    <p className="muted">預覽：金鑰只能做勾選的操作，第一次公開仍要你本人在這頁確認；通用 Agent 執行授權尚未開放，Agent 不能付款或修改憑證。</p>
     <button className="btn btn-primary" disabled={busy||!scopes.length}>建立金鑰</button>
    </form>}
   {!secret&&hasActiveToken&&<button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={()=>void copyConnection()}>複製連線設定</button>}
