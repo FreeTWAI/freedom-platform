@@ -4,7 +4,7 @@
 // FREEDOM_E2E_PRIVATE_AI_FIXTURE=1, then the shared-asset avatar spec with
 // FREEDOM_E2E_AVATAR_ASSET_FIXTURE=1, then the direct-message image spec with
 // FREEDOM_E2E_MESSAGE_IMAGE_FIXTURE=1, then hosted-store photos with
-// FREEDOM_E2E_STORE_PHOTO_FIXTURE=1, then notification preferences enabled.
+// FREEDOM_E2E_STORE_PHOTO_FIXTURE=1, then notification preferences, then LINE LIFF.
 // First/event participation select both modes through per-test member feature
 // hosts in the ordinary pass; they need no duplicate server/schema pass.
 // Each extra pass is a new process and
@@ -93,6 +93,7 @@ export function planE2e(argv, env = {}) {
     { args: [...args, MESSAGE_IMAGE_SPEC], env: { ...env, FREEDOM_E2E_MESSAGE_IMAGE_FIXTURE: '1' } },
     { args: [...args, STORE_PHOTO_SPEC], env: { ...env, FREEDOM_E2E_STORE_PHOTO_FIXTURE: '1' } },
     { args: [...args, NOTIFICATION_PREFERENCES_SPEC], env: { ...env, FREEDOM_E2E_NOTIFICATION_PREFERENCES: '1' } },
+    { args: [...args, LINE_SPEC], env: { ...env, FREEDOM_E2E_LINE_FIXTURE: '1' } },
   ];
 }
 

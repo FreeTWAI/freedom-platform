@@ -111,7 +111,7 @@ async function stop(code=0){
 process.on('SIGTERM',()=>{releaseOwnedResources();void stop();});process.on('SIGINT',()=>{releaseOwnedResources();void stop();});
 process.on('SIGHUP',()=>{releaseOwnedResources();void stop();});
 try{
-  if(['FREEDOM_E2E_AVATAR_ASSET_FIXTURE','FREEDOM_E2E_PRIVATE_AI_FIXTURE','FREEDOM_E2E_MESSAGE_IMAGE_FIXTURE','FREEDOM_E2E_STORE_PHOTO_FIXTURE'].filter(key=>process.env[key]==='1').length>1)throw Error('Browser asset fixture passes are mutually exclusive.');
+  if(['FREEDOM_E2E_AVATAR_ASSET_FIXTURE','FREEDOM_E2E_PRIVATE_AI_FIXTURE','FREEDOM_E2E_MESSAGE_IMAGE_FIXTURE','FREEDOM_E2E_STORE_PHOTO_FIXTURE','FREEDOM_E2E_NOTIFICATION_PREFERENCES','FREEDOM_E2E_LINE_FIXTURE'].filter(key=>process.env[key]==='1').length>1)throw Error('Browser asset fixture passes are mutually exclusive.');
   await migrate(pool);
   await seedLocal(pool);
   // This local harness seeds DEMO; foreign fixtures must not change where new members register.

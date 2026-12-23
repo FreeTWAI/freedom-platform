@@ -293,6 +293,7 @@ async function main() {
   delete baseEnv.FREEDOM_E2E_MESSAGE_IMAGE_FIXTURE;
   delete baseEnv.FREEDOM_E2E_STORE_PHOTO_FIXTURE;
   delete baseEnv.FREEDOM_E2E_NOTIFICATION_PREFERENCES;
+  delete baseEnv.FREEDOM_E2E_LINE_FIXTURE;
   const controller = new AbortController();
   const onSignal = () => controller.abort();
   process.on('SIGINT', onSignal);
