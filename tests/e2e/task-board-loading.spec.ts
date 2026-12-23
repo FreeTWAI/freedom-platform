@@ -194,3 +194,22 @@ test('permission loss on a later page clears retained data and never spins indef
   await expect(workSection(page).getByText('目前沒有符合條件的工坊工作。',{exact:true})).toHaveCount(0);
   await expect(workSection(page).getByRole('button',{name:'重新載入工坊工作',exact:true})).toBeVisible();
 });
+
+test('manual refresh also re-reads accepted contribution outcomes',async({page})=>{
+  let outcomeReads=0;
+  await page.route(url=>url.pathname===worksPath,route=>route.fulfill({json:emptyPage}));
+  await page.route(url=>url.pathname===projectsPath,route=>route.fulfill({json:{items:[]}}));
+  await page.route(url=>url.pathname==='/api/v1/me/contribution-outcomes',route=>{
+    outcomeReads++;
+    const entries=outcomeReads>1?[{work_item_id:'w1',title:'新驗收的工作',accepted_at:'2026-10-21T00:00:00Z',accepted_by_name:'合成驗收者',delivery_ref:null,roles:[]}]:[];
+    return route.fulfill({json:{accepted_count:entries.length,entries,next_offset:null}});
+  });
+  await login(page);await navigate(page,'社群任務');
+  const outcomes=page.getByRole('region',{name:'我的成果紀錄',exact:true});
+  await expect(outcomes.getByText('尚無已驗收合作紀錄。',{exact:true})).toBeVisible();
+  const baseline=outcomeReads;
+  await page.getByRole('button',{name:'重新整理',exact:true}).click();
+  await expect.poll(()=>outcomeReads).toBe(baseline+1);
+  await expect(outcomes.getByRole('heading',{name:'新驗收的工作',exact:true})).toBeVisible();
+  await expect(outcomes.getByText('1 件已驗收工作',{exact:true})).toBeVisible();
+});

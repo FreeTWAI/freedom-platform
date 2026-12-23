@@ -111,7 +111,7 @@ function TaskBoardContent({client,onNavigate}: Props) {
   function refresh() {
     if (composition.current) return;
     stopSearchTimer();
-    void loadWorks();void loadProjects();
+    void loadWorks();void loadProjects();setOutcomeRevision(value=>value+1);
     if (selectedProject) void loadActivity(selectedProject.project_id);
   }
   const term=search.toLocaleLowerCase();
