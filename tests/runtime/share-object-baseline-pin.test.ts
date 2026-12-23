@@ -83,7 +83,7 @@ test('the share page returns exactly the pinned fields', async () => {
   assert.equal(response.headers.get('cache-control'), 'private, no-store');
   const page = await response.json() as Record<string, unknown>;
   assert.deepEqual(Object.keys(page).sort(), ['canonical_key', 'canonical_url', 'community_id', 'created_at', 'first_sharer_user_id', 'guild_key', 'kind',
-    'legacy_ref', 'ref_id', 'ref_table', 'repo_id', 'reports_confirmed_at', 'repository', 'share_id', 'sharers', 'state', 'title']);
+    'legacy_ref', 'link_type', 'object_type', 'ref_id', 'ref_table', 'repo_id', 'reports_confirmed_at', 'repository', 'share_id', 'sharers', 'state', 'title']);
   assert.deepEqual({ kind: page.kind, canonical_url: page.canonical_url, title: page.title, state: page.state, guild_key: page.guild_key, repo_id: page.repo_id,
     ref_table: page.ref_table, ref_id: page.ref_id, repository: page.repository, sharers: page.sharers },
   { kind: 'link', canonical_url: address, title: 'Pinned page', state: 'published', guild_key: null, repo_id: null,
@@ -100,10 +100,10 @@ test('the feed lists newest first, pages by offset and refuses unknown query fie
   const whole = await page('?limit=50');
   assert.deepEqual(Object.keys(whole).sort(), ['items', 'next_offset']);
   assert.equal(whole.next_offset, null);
-  for (const item of whole.items) assert.deepEqual(Object.keys(item).sort(), ['kind', 'share_id', 'title', 'url']);
+  for (const item of whole.items) assert.deepEqual(Object.keys(item).sort(), ['guild_key', 'kind', 'object_type', 'share_id', 'title', 'url']);
   const mine = whole.items.filter(item => ids.includes(item.share_id as string));
   assert.deepEqual(mine.map(item => item.title), [...titles].reverse());
-  assert.deepEqual(mine[0], { share_id: ids[2], kind: 'link', title: 'Feed three', url: `/#shares/${ids[2]}` });
+  assert.deepEqual(mine[0], { share_id: ids[2], kind: 'link', object_type: 'link', guild_key: null, title: 'Feed three', url: `/#shares/${ids[2]}` });
 
   // Walking one item at a time returns every item once, in the same order as the whole page.
   const walked: unknown[] = [];

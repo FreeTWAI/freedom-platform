@@ -59,7 +59,7 @@ after(async () => { await pool.end(); await admin.query(`DROP SCHEMA ${schema} C
 test('leader overview, idempotent membership, leader-first paging and rejoin order', async () => {
   const id = await object(), base = `/shares/${id}`, [leader, second, third] = members;
   const overview = await expectStatus(leader, base + '/community', undefined);
-  assert.deepEqual(overview, { share_id: id, leader: { user_id: leader.user_id, display_name: '合成會員 0' }, guild_key: 'guild_marketing', group: { member_count: 1, joined: true, is_leader: true }, forum: { topic_count: 0 } });
+  assert.deepEqual(overview, { share_id: id, object_type: 'link', leader: { user_id: leader.user_id, display_name: '合成會員 0' }, guild_key: 'guild_marketing', group: { member_count: 1, joined: true, is_leader: true }, forum: { topic_count: 0 } });
   assert.deepEqual(await expectStatus(leader, base + '/group/join', {}), { joined: true, member_count: 1 });
   assert.equal((await pool.query('SELECT * FROM share_group_members WHERE share_id=$1', [id])).rowCount, 0);
   for (let i = 0; i < 2; i++) assert.deepEqual(await expectStatus(second, base + '/group/join', {}), { joined: true, member_count: 2 });

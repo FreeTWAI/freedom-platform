@@ -18,9 +18,9 @@ import { existingTitle,existingReadableSql,feedShareSql,hiddenEventReadableSql }
 import { endorseShare, creditEventRegistrations } from './credit.js';
 import { assertPromotionTarget, createPromotionLinkRow } from '../community/promotion.js';
 import { readPublicWork } from '../opportunity-project-work/public-sharing.js';
-import { SHARE_KINDS } from './types.js';
+import { SHARE_KINDS, SHARE_LINK_TYPES, SHARE_OBJECT_TYPES } from './types.js';
 import type { AdapterContext, PreparedShare, RepositoryFacts, ShareRow } from './types.js';
-export const shareInput=z.object({kind:z.enum(SHARE_KINDS).optional(),url:z.string().trim().max(2048).optional(),ref_id:z.uuid().optional(),text:z.string().trim().max(500).optional(),guild_key:z.string().max(100).optional(),event:z.record(z.string(),z.unknown()).optional(),source:z.object({tool_id:z.string().regex(/^[a-z][a-z0-9-]{0,47}$/),guild_key:z.string().regex(/^guild_[a-zA-Z0-9_]+$/),ref:z.string().max(200).optional()}).strict().optional()}).strict();
+export const shareInput=z.object({kind:z.enum(SHARE_KINDS).optional(),link_type:z.enum(SHARE_LINK_TYPES).optional(),url:z.string().trim().max(2048).optional(),ref_id:z.uuid().optional(),text:z.string().trim().max(500).optional(),guild_key:z.string().max(100).optional(),event:z.record(z.string(),z.unknown()).optional(),source:z.object({tool_id:z.string().regex(/^[a-z][a-z0-9-]{0,47}$/),guild_key:z.string().regex(/^guild_[a-zA-Z0-9_]+$/),ref:z.string().max(200).optional()}).strict().optional()}).strict();
 const shareCreateInput=shareInput.extend({manual_title:z.string().trim().min(1).max(120).optional()}).strict();
 type ShareCommandBody=z.infer<typeof shareCreateInput>;
 async function lockEventSource(q:PoolClient,actor:Actor,id:string){
@@ -72,6 +72,7 @@ function repositoryUrlKey(url?:string):string|null {
 }
 async function prepare(pool:Pool,input:Command,context:AdapterContext,allowManual=false,reusePreview=false) {
   const body=(allowManual&&!input.actor.agent?shareCreateInput:shareInput).parse(input.body) as ShareCommandBody,adapter=shareAdapter(body);
+  requireCondition(body.link_type===undefined||adapter.kind==='link',422,'link_type_not_allowed','只有外部連結可以標示類型。');
   requireCondition(body.manual_title===undefined||(allowManual&&!input.actor.agent&&(!body.kind||body.kind==='link')),422,'invalid_share_url','請貼上公開 HTTPS 網址。');
   const urlKey=body.manual_title===undefined&&adapter.kind==='repository'?repositoryUrlKey(body.url):null;
   let cached:RepositoryFacts|null=null;
@@ -88,6 +89,7 @@ async function prepare(pool:Pool,input:Command,context:AdapterContext,allowManua
   const prepared=body.manual_title===undefined
     ?(cached?preparedRepositoryShare(cached):await adapter.prepare(body,context))
     :manualShareLink(body.url??'',body.manual_title);
+  requireCondition(body.link_type===undefined||prepared.kind==='link',422,'link_type_not_allowed','只有外部連結可以標示類型。');
   if(adapter.authorize)await readWithMemberSession(pool,input.actor,q=>adapter.authorize!(q,input.actor,prepared));
   return {prepared,urlKey};
 }
@@ -114,6 +116,7 @@ async function saveRepository(q:PoolClient,p:PreparedShare) {
 }
 export async function createShare(pool:Pool,input:Command,context:AdapterContext={},onRepositoryPrepared?:(facts:RepositoryFacts)=>void) {
   const body=(input.actor.agent?shareInput:shareCreateInput).parse(input.body) as ShareCommandBody;
+  requireCondition(body.link_type===undefined||shareAdapter(body).kind==='link',422,'link_type_not_allowed','只有外部連結可以標示類型。');
   requireCondition(body.manual_title===undefined||!body.kind||body.kind==='link',422,'invalid_share_url','請貼上公開 HTTPS 網址。');
   if(body.kind==='event'&&body.event){const e=await createEvent(pool,input,{...body.event,...(body.url?{source_url:body.url}:{})});return {...(input.actor.agent?{via_agent:true}:{}),share_id:e.share_id,created:true,url:`/events/${e.event_id}`};}
   requireCondition(body.kind!=='event'||body.ref_id,422,'event_details_required','請確認活動名稱、時間和地點。');
@@ -140,8 +143,8 @@ export async function createShare(pool:Pool,input:Command,context:AdapterContext
     if(!s){
       await requireSharePublicationQuota(q,input.actor.user_id);
       const repoId=await saveRepository(q,p);
-      s=(await q.query<ShareRow>(`INSERT INTO shares(community_id,kind,canonical_key,canonical_url,repo_id,ref_table,ref_id,title,first_sharer_user_id,guild_key,editor_notes)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,[input.actor.community_id,p.kind,p.canonical_key,p.canonical_url,repoId,p.ref_table??null,p.ref_id??null,p.title,input.actor.user_id,body.guild_key??null,JSON.stringify(body.text?{intro:body.text}:{})])).rows[0];
+      s=(await q.query<ShareRow>(`INSERT INTO shares(community_id,kind,canonical_key,canonical_url,repo_id,ref_table,ref_id,title,first_sharer_user_id,guild_key,editor_notes,link_type)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,[input.actor.community_id,p.kind,p.canonical_key,p.canonical_url,repoId,p.ref_table??null,p.ref_id??null,p.title,input.actor.user_id,body.guild_key??null,JSON.stringify(body.text?{intro:body.text}:{}),body.link_type??null])).rows[0];
     }
     requireCondition(s.state!=='hidden',409,'share_unavailable','這份分享已停止公開。');
     if(!created&&p.repository){
@@ -223,9 +226,9 @@ export async function shareLink(pool:Pool,input:Command,id:string,publicCommunit
   });
 }
 export async function listShares(q:PoolClient,actor:Actor,raw:unknown) {
-  const query=z.object({limit:z.coerce.number().int().min(1).max(50).default(20),offset:z.coerce.number().int().min(0).max(10000).default(0)}).strict().parse(raw);
-  const rows=(await q.query<ShareRow & {readable:boolean}>(`SELECT s.*,${existingReadableSql('s','$2')} AS readable FROM shares s WHERE s.community_id=$1 AND s.state='published' AND ${feedShareSql('s')} AND ($5::uuid IS NULL OR EXISTS(SELECT 1 FROM share_endorsements e WHERE e.share_id=s.share_id AND e.user_id=$5 AND e.withdrawn_at IS NULL)) AND (s.first_sharer_user_id IS NULL OR NOT is_verification_test_account(s.first_sharer_user_id)) ORDER BY s.created_at DESC,s.share_id LIMIT $3 OFFSET $4`,[actor.community_id,actor.user_id,query.limit,query.offset,actor.agent?actor.user_id:null])).rows;
-  const items=rows.filter(s=>s.readable).map(s=>({share_id:s.share_id,kind:s.kind,title:s.title,url:`/#shares/${s.share_id}`}));
+  const query=z.object({type:z.enum(SHARE_OBJECT_TYPES).optional(),limit:z.coerce.number().int().min(1).max(50).default(20),offset:z.coerce.number().int().min(0).max(10000).default(0)}).strict().parse(raw);
+  const rows=(await q.query<ShareRow & {readable:boolean}>(`SELECT s.*,${existingReadableSql('s','$2')} AS readable FROM shares s WHERE s.community_id=$1 AND s.state='published' AND ($6::text IS NULL OR COALESCE(s.link_type,s.kind)=$6) AND ${feedShareSql('s')} AND ($5::uuid IS NULL OR EXISTS(SELECT 1 FROM share_endorsements e WHERE e.share_id=s.share_id AND e.user_id=$5 AND e.withdrawn_at IS NULL)) AND (s.first_sharer_user_id IS NULL OR NOT is_verification_test_account(s.first_sharer_user_id)) ORDER BY s.created_at DESC,s.share_id LIMIT $3 OFFSET $4`,[actor.community_id,actor.user_id,query.limit,query.offset,actor.agent?actor.user_id:null,query.type??null])).rows;
+  const items=rows.filter(s=>s.readable).map(s=>({share_id:s.share_id,kind:s.kind,object_type:s.link_type??s.kind,guild_key:s.guild_key,title:s.title,url:`/#shares/${s.share_id}`}));
   return {items,next_offset:rows.length===query.limit?query.offset+query.limit:null};
 }
 /** The share page: public fields, its sharers (first 50) and the repository card. */
@@ -237,7 +240,7 @@ export async function sharePage(q:PoolClient,actor:Actor,id:string) {
     WHERE e.share_id=$1 AND e.basis='claim_verified' AND e.units=1 AND NOT EXISTS(SELECT 1 FROM share_credit_events r WHERE r.reverses_event_id=e.event_id)
     LIMIT 50`,[s.share_id,s.first_sharer_user_id])).rows;
   const {editor_notes:archivedNotes,...publicFields}=s;
-  return {...publicFields,sharers,repository:s.repo_id?await repositoryPage(q,s.repo_id):null};
+  return {...publicFields,object_type:s.link_type??s.kind,sharers,repository:s.repo_id?await repositoryPage(q,s.repo_id):null};
 }
 export async function myCredit(q:PoolClient,actor:Actor,raw:unknown={}) {
   const query=z.object({offset:z.coerce.number().int().min(0).max(10000).default(0)}).strict().parse(raw);

@@ -9478,6 +9478,14 @@ export const agentContract = {
                     "service"
                   ]
                 },
+                "link_type": {
+                  "type": "string",
+                  "enum": [
+                    "event",
+                    "game",
+                    "product"
+                  ]
+                },
                 "url": {
                   "type": "string",
                   "maxLength": 2048
@@ -9553,6 +9561,14 @@ export const agentContract = {
                 "service"
               ]
             },
+            "link_type": {
+              "type": "string",
+              "enum": [
+                "event",
+                "game",
+                "product"
+              ]
+            },
             "url": {
               "type": "string",
               "maxLength": 2048
@@ -9619,6 +9635,14 @@ export const agentContract = {
                       "work",
                       "post",
                       "service"
+                    ]
+                  },
+                  "link_type": {
+                    "type": "string",
+                    "enum": [
+                      "event",
+                      "game",
+                      "product"
                     ]
                   },
                   "url": {
@@ -9923,6 +9947,14 @@ export const agentContract = {
                     "service"
                   ]
                 },
+                "link_type": {
+                  "type": "string",
+                  "enum": [
+                    "event",
+                    "game",
+                    "product"
+                  ]
+                },
                 "url": {
                   "type": "string",
                   "maxLength": 2048
@@ -9998,6 +10030,14 @@ export const agentContract = {
                 "service"
               ]
             },
+            "link_type": {
+              "type": "string",
+              "enum": [
+                "event",
+                "game",
+                "product"
+              ]
+            },
             "url": {
               "type": "string",
               "maxLength": 2048
@@ -10064,6 +10104,14 @@ export const agentContract = {
                       "work",
                       "post",
                       "service"
+                    ]
+                  },
+                  "link_type": {
+                    "type": "string",
+                    "enum": [
+                      "event",
+                      "game",
+                      "product"
                     ]
                   },
                   "url": {

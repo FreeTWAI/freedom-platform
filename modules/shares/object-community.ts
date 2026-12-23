@@ -28,7 +28,7 @@ export async function objectCommunity(q: PoolClient, actor: Actor, id: string, r
   const joined = isLeader || Boolean((await q.query("SELECT 1 FROM share_group_members WHERE share_id=$1 AND user_id=$2 AND state='active'", [id, actor.user_id])).rowCount);
   const topics = (await q.query(`SELECT count(*)::int AS n FROM share_forum_posts WHERE share_id=$1 AND parent_post_id IS NULL
     AND removed_at IS NULL AND NOT is_verification_test_account(author_user_id)`, [id])).rows[0].n;
-  return { share_id: id, leader, guild_key: share.guild_key, group: { member_count: await memberCount(q, id, leader.user_id), joined, is_leader: isLeader }, forum: { topic_count: topics } };
+  return { share_id: id, object_type: share.link_type??share.kind, leader, guild_key: share.guild_key, group: { member_count: await memberCount(q, id, leader.user_id), joined, is_leader: isLeader }, forum: { topic_count: topics } };
 }
 export async function joinObjectGroup(pool: Pool, input: Command, id: string) {
   emptyBody.parse(input.body);

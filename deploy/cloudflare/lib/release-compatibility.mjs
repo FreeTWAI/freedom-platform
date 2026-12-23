@@ -276,6 +276,8 @@ const FOUNDATION_NAMES = [
   '216_community_journal_member_submissions.sql',
   // Two tables for a shared object's community: share_group_members tracks joins and share_forum_posts stores forum topics and replies.
   '217_share_object_community.sql',
+  // Add nullable shares.link_type with a CHECK for outside-link events, games or products.
+  '218_share_link_types.sql',
 ];
 // Not in SHAPES or CAPABILITIES: candidate enablement and host arrays cannot name it.
 export const INTERNAL_V2_SHAPE = Object.freeze({
