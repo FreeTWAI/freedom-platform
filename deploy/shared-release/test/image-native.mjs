@@ -23,6 +23,17 @@ const openCluster = async label => {
   const cluster = await openIsolatedPostgres({ workRoot, binDirectory, Pool }); clusters.push(cluster); return cluster;
 };
 try {
+  // A server on PostgreSQL 18.7 or newer stamps new columns with the pg_attver option. An 18.6 pg_dump copies
+  // it into the archive and 18.6 rejects it on restore (22023), which leaves a backup unsettled at its restore
+  // stage. The image's own tools must be 18.7 or newer and accept the statement such an archive carries.
+  const postgresMinor = ['postgres', 'pg_dump', 'pg_restore'].map(tool => Number(/ \(PostgreSQL\) 18\.(\d+)\b/
+    .exec(execFileSync(join(binDirectory, tool), ['--version'], { encoding: 'utf8' }))?.[1]));
+  assert(postgresMinor.every(minor => minor >= 7), 'release_operator_postgres_older_than_18_7');
+  const columnVersion = await openCluster('column-version');
+  await columnVersion.pool.query('CREATE SCHEMA release_probe');
+  await columnVersion.pool.query('CREATE TABLE release_probe.item (value integer)');
+  await columnVersion.pool.query('ALTER TABLE ONLY release_probe.item ALTER COLUMN value SET (pg_attver=206999416504)');
+  await columnVersion.dispose();
   const smokeRoot = join(root, 'smoke'); await mkdir(smokeRoot, { mode: 0o700 });
   const smoke = await verifySmoke({ root: smokeRoot, sourceRoot: '/opt/freedom' });
   const backup = await verifyBackup({ root, openCluster, execute });
@@ -43,7 +54,7 @@ try {
   assert(contract.tablePrivileges.length > 600);
   assert.deepEqual(contract.materialPolicyAdditions, []);
   for (const cluster of clusters) await assert.rejects(stat(cluster.root), { code: 'ENOENT' });
-  console.log(JSON.stringify({ status: 'passed', imageNativePostgres18: true, imageNativeR2: true, uid: 1001,
+  console.log(JSON.stringify({ status: 'passed', imageNativePostgres18: true, postgresMinor, columnVersionOption: 'accepted', imageNativeR2: true, uid: 1001,
     network: 'none', readonlyRoot: true, backup, migration, smoke, candidateContractFromIsolatedDatabase: true,
     remoteDeployment: 'not_run' }));
 } finally { for (const cluster of clusters) await cluster.dispose(); }
