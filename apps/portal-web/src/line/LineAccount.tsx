@@ -1,14 +1,15 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import type {PortalClient} from '../api';
+type LineStatus={enabled:boolean;linked:boolean;identity_id:string|null};
 export function LineAccount({client,hasPassword}:{client:PortalClient;hasPassword:boolean}){
- const [status,setStatus]=useState<{enabled:boolean;linked:boolean}|null>(null),[password,setPassword]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [status,setStatus]=useState<LineStatus|null>(null),[password,setPassword]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const live=useRef(false),locked=useRef(false),generation=client.sessionGeneration;
  useEffect(()=>{let active=true;live.current=true;setStatus(null);setPassword('');
-  void client.get<{line_enabled:boolean}>('/site',{suppressConsole:true}).then(async site=>{if(site.line_enabled){const value=await client.get<{enabled:boolean;linked:boolean}>('/me/line',{suppressConsole:true});if(active&&generation===client.sessionGeneration)setStatus(value);}}).catch(()=>{});
+  void client.get<{line_enabled:boolean}>('/site',{suppressConsole:true}).then(async site=>{if(site.line_enabled){const value=await client.get<LineStatus>('/me/line',{suppressConsole:true});if(active&&generation===client.sessionGeneration)setStatus(value);}}).catch(()=>{});
   return()=>{active=false;live.current=false;};
  },[client,generation]);
- async function unlink(event:FormEvent){event.preventDefault();if(locked.current)return;locked.current=true;setBusy(true);setError('');
-  try{await client.post('/me/line/unlink',{password},{skipAuthHandler:true,suppressConsole:true});const fresh=await client.get<{enabled:boolean;linked:boolean}>('/me/line',{suppressConsole:true});if(live.current&&generation===client.sessionGeneration)setStatus(fresh);}
+ async function unlink(event:FormEvent){event.preventDefault();if(locked.current||!status?.identity_id)return;locked.current=true;setBusy(true);setError('');
+  try{await client.post('/me/line/unlink',{password,identity_id:status.identity_id},{skipAuthHandler:true,suppressConsole:true});const fresh=await client.get<LineStatus>('/me/line',{suppressConsole:true});if(live.current&&generation===client.sessionGeneration)setStatus(fresh);}
   catch{if(live.current&&generation===client.sessionGeneration)setError('解除連結尚未確認，請檢查目前密碼並重新讀取。');}
   finally{locked.current=false;if(live.current&&generation===client.sessionGeneration){setBusy(false);setPassword('');}}
  }

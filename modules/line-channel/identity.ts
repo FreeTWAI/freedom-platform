@@ -54,7 +54,10 @@ export async function lineSession(pool:Pool,line:LineOptions,idToken:string,code
  if('totpInvalid' in result)throw new Problem(401,'invalid_totp','驗證碼不正確或已使用。');
  return result;
 }
-export async function lineIdentityStatus(pool:Pool,actor:Actor){return readWithMemberSession(pool,actor,async q=>({enabled:true,linked:Boolean((await q.query("SELECT 1 FROM member_login_identities WHERE provider='line' AND user_id=$1 AND community_id=$2 AND revoked_at IS NULL",[actor.user_id,actor.community_id])).rowCount)}));}
+export async function lineIdentityStatus(pool:Pool,actor:Actor){return readWithMemberSession(pool,actor,async q=>{
+ const row=(await q.query("SELECT identity_id FROM member_login_identities WHERE provider='line' AND user_id=$1 AND community_id=$2 AND revoked_at IS NULL",[actor.user_id,actor.community_id])).rows[0];
+ return {enabled:true,linked:Boolean(row),identity_id:row?.identity_id??null};
+});}
 export async function linkLineIdentity(pool:Pool,line:LineOptions,actor:Actor,idToken:string,password:string){
  const subject=await verifyLineIdentity(line,idToken);
  try{return await transaction(pool,async q=>{
@@ -70,7 +73,9 @@ export async function linkLineIdentity(pool:Pool,line:LineOptions,actor:Actor,id
   await assertCurrentSessionClock(q,actor);return {linked:true};
  });}catch(error){if((error as {code?:string}).code==='23505')throw new Problem(409,'line_identity_in_use','這個 LINE 已連結其他會員。');throw error;}
 }
-export async function unlinkLineIdentity(pool:Pool,actor:Actor,password:string){return transaction(pool,async q=>{
+export async function unlinkLineIdentity(pool:Pool,actor:Actor,password:string,identityId:string){return transaction(pool,async q=>{
  await lockMemberSession(q,actor,true);requireCondition(await verifyMemberPassword(q,actor.user_id,password),403,'password_verification_failed','目前密碼不正確。');
- await q.query("UPDATE member_login_identities SET revoked_at=clock_timestamp() WHERE provider='line' AND user_id=$1 AND community_id=$2 AND revoked_at IS NULL",[actor.user_id,actor.community_id]);await assertCurrentSessionClock(q,actor);return {unlinked:true};
+ const changed=await q.query("UPDATE member_login_identities SET revoked_at=clock_timestamp() WHERE provider='line' AND identity_id=$3 AND user_id=$1 AND community_id=$2 AND revoked_at IS NULL",[actor.user_id,actor.community_id,identityId]);
+ requireCondition(changed.rowCount===1,409,'line_identity_changed','LINE 連結已變更，請重新讀取目前狀態；不會解除較新的連結。');
+ await assertCurrentSessionClock(q,actor);return {unlinked:true};
 });}

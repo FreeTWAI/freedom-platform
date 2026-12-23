@@ -45,14 +45,36 @@ test('non-200 verifier, transport failure, oversized and malformed answers are b
 test('link requires current password and CSRF, conflicts retain revoked ownership; unlink and status',async()=>{
  const a=await member(),b=await member(1);assert.equal((await req('/me/line/link',{id_token:'opaque',password:DEMO_PASSWORD},{Cookie:a.Cookie})).status,403);
  assert.equal((await req('/me/line/link',{id_token:'opaque',password:'wrong'},a)).status,403);
- assert.equal((await req('/me/line/link',{id_token:'opaque',password:DEMO_PASSWORD},a)).status,200);assert.deepEqual((await req('/me/line',undefined,a)).data,{enabled:true,linked:true});
+ assert.equal((await req('/me/line/link',{id_token:'opaque',password:DEMO_PASSWORD},a)).status,200);
+ const {identity_id}=(await pool.query("SELECT identity_id FROM member_login_identities WHERE provider='line' AND revoked_at IS NULL")).rows[0];
+ assert.deepEqual((await req('/me/line',undefined,a)).data,{enabled:true,linked:true,identity_id});
  assert.equal((await req('/me/line/link',{id_token:'opaque',password:DEMO_PASSWORD},a)).status,409);assert.equal((await req('/me/line/link',{id_token:'opaque',password:DEMO_PASSWORD},b)).data.code,'line_identity_in_use');
- assert.equal((await req('/me/line/unlink',{password:'wrong'},a)).status,403);assert.equal((await req('/me/line/unlink',{password:DEMO_PASSWORD},a)).status,200);assert.equal((await req('/me/line',undefined,a)).data.linked,false);assert.equal((await req('/me/line/link',{id_token:'opaque',password:DEMO_PASSWORD},b)).status,409);assert.equal((await req('/auth/line/session',{id_token:'opaque'})).status,404);
+ assert.equal((await req('/me/line/unlink',{password:'wrong',identity_id},a)).status,403);assert.equal((await req('/me/line/unlink',{password:DEMO_PASSWORD,identity_id},a)).status,200);assert.deepEqual((await req('/me/line',undefined,a)).data,{enabled:true,linked:false,identity_id:null});assert.equal((await req('/me/line/link',{id_token:'opaque',password:DEMO_PASSWORD},b)).status,409);assert.equal((await req('/auth/line/session',{id_token:'opaque'})).status,404);
+});
+test('replaying a LINE unlink cannot revoke the replacement identity',async()=>{
+ const headers=await member(),password=DEMO_PASSWORD;
+ const status=async()=>(await req('/me/line',undefined,headers)).data;
+ const link=async()=>{
+  assert.equal((await req('/me/line/link',{id_token:'opaque',password},headers)).status,200);
+  const current=await status();assert.ok(current.identity_id);return current;
+ };
+ const first=await link(),body={password,identity_id:first.identity_id};
+ assert.equal((await req('/me/line/unlink',body,headers)).status,200);
+ payload.sub='U'+'b'.repeat(32);
+ const second=await link();assert.notEqual(second.identity_id,first.identity_id);
+ const stale=await req('/me/line/unlink',body,headers);
+ assert.equal(stale.status,409);
+ assert.deepEqual(stale.data,{type:'about:blank',title:'line_identity_changed',status:409,code:'line_identity_changed',detail:'LINE 連結已變更，請重新讀取目前狀態；不會解除較新的連結。'});
+ assert.deepEqual(await status(),second);
+ const missing=await req('/me/line/unlink',{password},headers);
+ assert.equal(missing.status,422);assert.equal(missing.data.code,'validation_failed');
+ assert.equal((await req('/me/line/unlink',{password,identity_id:second.identity_id},headers)).status,200);
+ assert.deepEqual(await status(),{enabled:true,linked:false,identity_id:null});
 });
 test('LINE and Google lookups/unlink are isolated by provider at every identity read',async()=>{
  const a=await login(pool,DEMO_USERS[0].email,DEMO_PASSWORD),lineId=await identity();assert.equal((await googleIdentityStatus(pool,a.actor)).linked,false);
  await assert.rejects(unlinkGoogleIdentity(pool,a.actor,DEMO_PASSWORD,lineId),{code:'google_identity_changed'});assert.equal((await req('/auth/line/session',{id_token:'opaque'})).status,200);
- await pool.query('DELETE FROM member_login_identities');await identity('google');assert.equal((await req('/auth/line/session',{id_token:'opaque'})).status,404);const headers=await member();assert.equal((await req('/me/line',undefined,headers)).data.linked,false);await req('/me/line/unlink',{password:DEMO_PASSWORD},headers);assert.equal((await googleIdentityStatus(pool,a.actor)).linked,true);
+ await pool.query('DELETE FROM member_login_identities');const googleId=await identity('google');assert.equal((await req('/auth/line/session',{id_token:'opaque'})).status,404);const headers=await member();assert.equal((await req('/me/line',undefined,headers)).data.linked,false);assert.equal((await req('/me/line/unlink',{password:DEMO_PASSWORD,identity_id:googleId},headers)).status,409);assert.equal((await googleIdentityStatus(pool,a.actor)).linked,true);
 });
 test('Google MFA and activation proofs cannot promote a LINE identity generation',async()=>{
  const identityId=await identity(),userId=DEMO_USERS[0].user_id;

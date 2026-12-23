@@ -21,7 +21,13 @@ test.describe('LINE fixture',()=>{
  });
  test('not-linked visitor uses demo password, links, lands and can unlink in account settings',async({page,e2eAuthPool})=>{
   await sdk(page,'line-e2e-b');await page.goto('/liff?to=me');await expect(page.getByRole('link',{name:'還沒有帳號？開啟自由工坊'})).toHaveAttribute('href','/');await page.getByLabel('Email',{exact:true}).fill(DEMO_USERS[0].email);await page.getByLabel('密碼',{exact:true}).fill(DEMO_PASSWORD);await page.getByRole('button',{name:'登入並連結 LINE'}).click();await expect(page).toHaveURL(/\/#me$/);expect((await e2eAuthPool.query("SELECT 1 FROM member_login_identities WHERE provider='line' AND subject=$1 AND user_id=$2 AND revoked_at IS NULL",['U'+'b'.repeat(32),DEMO_USERS[0].user_id])).rowCount).toBe(1);
-  await page.goto('/#me/settings?view=connections');const section=page.getByRole('region',{name:'LINE 登入'});await expect(section.getByText('已連結 LINE',{exact:true})).toBeVisible();await section.getByLabel('目前工坊密碼').fill(DEMO_PASSWORD);await section.getByRole('button',{name:'解除連結',exact:true}).click();await expect(section.getByText('尚未連結 LINE，請從 LINE 的自由工坊入口登入並連結。',{exact:true})).toBeVisible();
+  await expect(page.locator('.nav-primary [aria-current]')).toBeVisible();
+  const lineStatus=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/v1/me/line');
+  await page.goto('/#me/settings?view=connections');const section=page.getByRole('region',{name:'LINE 登入'});await expect(section.getByText('已連結 LINE',{exact:true})).toBeVisible();
+  const {identity_id}=await (await lineStatus).json();
+  const unlink=page.waitForRequest(request=>new URL(request.url()).pathname==='/api/v1/me/line/unlink');
+  await section.getByLabel('目前工坊密碼').fill(DEMO_PASSWORD);await section.getByRole('button',{name:'解除連結',exact:true}).click();await expect(section.getByText('尚未連結 LINE，請從 LINE 的自由工坊入口登入並連結。',{exact:true})).toBeVisible();
+  expect((await unlink).postDataJSON().identity_id).toBe(identity_id);
  });
  test('entry does not alter URL before init resolves and rejects arbitrary destinations',async({page,e2eAuthPool})=>{
   await e2eAuthPool.query("INSERT INTO member_login_identities(provider,subject,user_id,community_id) SELECT 'line',$1,user_id,community_id FROM users WHERE user_id=$2",['U'+'a'.repeat(32),DEMO_USERS[0].user_id]);await sdk(page,'line-e2e-a',true,false,true);

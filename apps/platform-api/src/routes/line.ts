@@ -27,6 +27,6 @@ export function registerLineMemberRoutes(app:PlatformFeatureApp,{pool,runtime,au
  });
  app.post('/api/v1/me/line/unlink',async c=>{
   await authRateLimit(pool,'line-unlink-network',authNetwork(c),20);
-  const body=z.object({password}).strict().parse(await c.req.json());return c.json(await unlinkLineIdentity(pool,c.get('actor'),body.password));
+  const body=z.object({password,identity_id:z.uuid()}).strict().parse(await c.req.json());return c.json(await unlinkLineIdentity(pool,c.get('actor'),body.password,body.identity_id));
  });
 }
