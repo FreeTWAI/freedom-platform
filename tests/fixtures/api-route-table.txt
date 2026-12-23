@@ -857,6 +857,7 @@ default POST /api/v1/retail/listings
 default POST /api/v1/retail/listings/:id{[0-9a-f-]+:request-supply}
 default POST /api/v1/retail/stores
 default POST /api/v1/shares
+default POST /api/v1/shares/:share_id/category
 default POST /api/v1/shares/:share_id/claim
 default POST /api/v1/shares/:share_id/forum/posts/:post_id/remove
 default POST /api/v1/shares/:share_id/forum/topics

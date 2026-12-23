@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, type PortalClient } from '../api';
 import { useModuleMutation } from '../modules/shared';
+import { GuildChip, type ObjectGuild } from './object-guilds';
 
 type Author = { user_id: string; display_name: string };
-type Overview = { leader: Author; group: { member_count: number; joined: boolean; is_leader: boolean }; forum: { topic_count: number } };
+type Overview = { guild_key: string | null; can_categorize: boolean; can_uncategorize: boolean; leader: Author; group: { member_count: number; joined: boolean; is_leader: boolean }; forum: { topic_count: number } };
 type Member = Author & { role: 'leader' | 'member'; joined_at: string };
 type Topic = { post_id: string; title: string; author: Author; created_at: string; reply_count: number };
 type Reply = { post_id: string; body: string; author: Author; created_at: string; can_remove: boolean };
@@ -15,6 +16,7 @@ export default function ObjectCommunity({ client, id }: { client: PortalClient; 
   const base = `/shares/${id}`, generation = client.sessionGeneration;
   const live = useRef(false), sequence = useRef(0);
   const [overview, setOverview] = useState<Overview | null>(null), [unavailable, setUnavailable] = useState(false);
+  const [guilds, setGuilds] = useState<ObjectGuild[]>([]), [category, setCategory] = useState('');
   const [members, setMembers] = useState<Page<Member> | null>(null), [memberOffset, setMemberOffset] = useState(0);
   const [topics, setTopics] = useState<Page<Topic> | null>(null), [topicOffset, setTopicOffset] = useState(0);
   const [selected, setSelected] = useState<string | null>(null), [detail, setDetail] = useState<Detail | null>(null), [replyOffset, setReplyOffset] = useState(0);
@@ -34,13 +36,15 @@ export default function ObjectCommunity({ client, id }: { client: PortalClient; 
     const ticket = ++sequence.current;
     setReading(true); setReadError('');
     try {
-      const [info, list, people, post] = await Promise.all([
+      const [info, list, people, post, catalog] = await Promise.all([
         client.get<Overview>(base + '/community'),
         client.get<Page<Topic>>(base + `/forum/topics?offset=${topicsAt}`),
         showMembers ? client.get<Page<Member>>(base + `/group/members?offset=${membersAt}`) : null,
         topic ? client.get<Detail>(base + `/forum/topics/${topic}?offset=${repliesAt}`) : null,
+        client.get<{ items: ObjectGuild[] }>('/guilds/directory'),
       ]);
       if (!current() || ticket !== sequence.current) return;
+      setGuilds(catalog.items); setCategory(info.guild_key ?? '');
       setUnavailable(false); setOverview(info); setTopics(list); setMembers(people); setDetail(post);
       setSelected(topic); setTopicOffset(topicsAt); setReplyOffset(repliesAt); setMemberOffset(membersAt);
     } catch (cause) {
@@ -89,6 +93,18 @@ export default function ObjectCommunity({ client, id }: { client: PortalClient; 
     {notice && <p role="status">{notice}</p>}
     {!overview ? <><p role="status">正在載入分享社群…</p><button className="btn btn-secondary btn-small" disabled={reading} onClick={() => void load()}>重新載入</button></> : <>
       <p>公會長：{overview.leader.display_name}</p>
+      <div className="share-actions"><GuildChip guildKey={overview.guild_key} guilds={guilds} /></div>
+      {overview.can_categorize ? <form className="share-actions" onSubmit={event => {
+        event.preventDefault();
+        if (!frozen) void change(base + '/category', { guild_key: category || null }, async () => { await load(); if (current()) setNotice('分類已更新。'); });
+      }}>
+        <label>分享分類<select aria-label="分享分類" value={category} disabled={frozen} onChange={event => setCategory(event.target.value)}>
+          <option value="">不分類</option>{guilds.map(guild => <option key={guild.guild_key} value={guild.guild_key}>{guild.name}</option>)}
+        </select></label>
+        <button className="btn btn-secondary btn-small" disabled={frozen}>儲存分類</button>
+      </form> : overview.can_uncategorize && <button className="btn btn-secondary btn-small" disabled={frozen} onClick={() => {
+        if (!frozen) void change(base + '/category', { guild_key: null }, async () => { await load(); if (current()) setNotice('已移出公會。'); });
+      }}>移出公會</button>}
       <section className="object-community-panel stack" aria-label="分享群組">
         <h3>群組</h3>
         <div className="share-actions"><span>成員 {overview.group.member_count} 人</span>

@@ -20,6 +20,24 @@ async function memberCount(q: PoolClient, id: string, leader: string) {
   return 1 + (await q.query(`SELECT count(*)::int AS n FROM share_group_members
     WHERE share_id=$1 AND user_id<>$2 AND state='active' AND NOT is_verification_test_account(user_id)`, [id, leader])).rows[0].n;
 }
+async function currentGuildOfficer(q: PoolClient, actor: Actor, guild: string | null, lock = false) {
+  if (guild === null) return false;
+  return Boolean((await q.query(`SELECT 1 FROM positioning_guild_officers o
+    JOIN positioning_profession_memberships m ON m.community_id=o.community_id AND m.guild_key=o.guild_key AND m.user_id=o.user_id AND m.state='active'
+    WHERE o.community_id=$1 AND o.guild_key=$2 AND o.user_id=$3${lock ? ' FOR SHARE OF m,o' : ''}`, [actor.community_id, guild, actor.user_id])).rowCount);
+}
+export async function categorizeObject(pool: Pool, input: Command, id: string) {
+  const body = z.object({ guild_key: z.string().max(100).nullable() }).strict().parse(input.body);
+  return command(pool, input, async q => {
+    const share = await communityShare(q, input.actor, id, true);
+    const isLeader = share.first_sharer_user_id === input.actor.user_id;
+    requireCondition(isLeader || (body.guild_key === null && await currentGuildOfficer(q, input.actor, share.guild_key, true)), 403, 'object_leader_required', '只有這個分享的公會長可以調整分類。');
+    if (body.guild_key !== null) requireCondition((await q.query('SELECT 1 FROM positioning_guild_catalog WHERE guild_key=$1', [body.guild_key])).rowCount, 422, 'guild_not_found', '找不到公會。');
+  }, async q => {
+    await q.query('UPDATE shares SET guild_key=$2 WHERE share_id=$1 AND community_id=$3 AND guild_key IS DISTINCT FROM $2', [id, body.guild_key, input.actor.community_id]);
+    return { share_id: id, guild_key: body.guild_key };
+  });
+}
 export async function objectCommunity(q: PoolClient, actor: Actor, id: string, raw: unknown) {
   communityPageInput.parse(raw);
   const share = await communityShare(q, actor, id);
@@ -28,7 +46,7 @@ export async function objectCommunity(q: PoolClient, actor: Actor, id: string, r
   const joined = isLeader || Boolean((await q.query("SELECT 1 FROM share_group_members WHERE share_id=$1 AND user_id=$2 AND state='active'", [id, actor.user_id])).rowCount);
   const topics = (await q.query(`SELECT count(*)::int AS n FROM share_forum_posts WHERE share_id=$1 AND parent_post_id IS NULL
     AND removed_at IS NULL AND NOT is_verification_test_account(author_user_id)`, [id])).rows[0].n;
-  return { share_id: id, object_type: share.link_type??share.kind, leader, guild_key: share.guild_key, group: { member_count: await memberCount(q, id, leader.user_id), joined, is_leader: isLeader }, forum: { topic_count: topics } };
+  return { share_id: id, object_type: share.link_type??share.kind, leader, guild_key: share.guild_key, can_categorize: isLeader, can_uncategorize: isLeader || await currentGuildOfficer(q, actor, share.guild_key), group: { member_count: await memberCount(q, id, leader.user_id), joined, is_leader: isLeader }, forum: { topic_count: topics } };
 }
 export async function joinObjectGroup(pool: Pool, input: Command, id: string) {
   emptyBody.parse(input.body);
