@@ -7,7 +7,7 @@ import {useSeasonalTheme} from './seasonal/useSeasonalTheme';
 import {parseProfileRoute,canOpenGuestProfile} from './modules/profile-publication-route';
 import {skillAcquisitionFromSearch,skillReadingPath,validateSkillReturn} from '../../../packages/shared/skill-acquisition';
 import {activateHomeLink} from './brand-home-link';
-import {requestHomeJournalOpen} from './modules/member-home-loading';
+import {isPlainHomeEntry, startupCardHandoff, requestHomeJournalOpen} from './modules/member-home-loading';
 import {PasswordField} from './modules/auth/PasswordField';
 import {GoogleSignIn,GoogleCallback,captureGoogleCallback,type GoogleCallbackEntry} from './modules/GoogleSignIn';
 import {parseSellerConsoleRoute} from '../../../modules/agent-commerce/seller-console/route';
@@ -241,14 +241,15 @@ function MemberApp({initialGoogleCallback}:{initialGoogleCallback:GoogleCallback
   useEffect(()=>{const changed=()=>{setSharedCardToken(memberCardFromLocation());setMemberLoginRequested(false)};window.addEventListener('popstate',changed);return()=>window.removeEventListener('popstate',changed)},[])
   useEffect(()=>{const changed=()=>setResetToken(resetTokenFromHash());window.addEventListener('hashchange',changed);return()=>window.removeEventListener('hashchange',changed)},[])
   useEffect(()=>{const changed=()=>setEmailVerificationToken(/^#verify-email\/([A-Za-z0-9_-]{43})$/.exec(window.location.hash)?.[1]??null);window.addEventListener('hashchange',changed);return()=>window.removeEventListener('hashchange',changed)},[]);
-  useEffect(()=>{const changed=()=>{setLocationHash(legacyHash(replaceLegacyAddress()));setEntryIntent(entryIntentFromHash());setPublicEventId(eventIdFromLocation());setEventLoginRequested(eventLoginFromLocation());setTesterLoginRequested(false);setLaunchpadLoginRequested(false)};window.addEventListener('hashchange',changed);window.addEventListener('popstate',changed);return()=>{window.removeEventListener('hashchange',changed);window.removeEventListener('popstate',changed)}},[])
+  const plainCardSessionEntry=useRef(false)
+  useEffect(()=>{const changed=()=>{if(!isPlainHomeEntry(window.location)){plainCardSessionEntry.current=false;startupCardHandoff.clear(client)}setLocationHash(legacyHash(replaceLegacyAddress()));setEntryIntent(entryIntentFromHash());setPublicEventId(eventIdFromLocation());setEventLoginRequested(eventLoginFromLocation());setTesterLoginRequested(false);setLaunchpadLoginRequested(false)};window.addEventListener('hashchange',changed);window.addEventListener('popstate',changed);return()=>{window.removeEventListener('hashchange',changed);window.removeEventListener('popstate',changed)}},[])
   const sessionGeneration = useRef(0)
   const pendingMemberReturnRef = useRef<string | null>(null)
   const loadOnboarding = useCallback(async () => {
     const generation = sessionGeneration.current
     setGateError('')
-    try { const value=await client.get<OnboardingView>('/me/onboarding');if(generation===sessionGeneration.current)setOnboarding(value) }
-    catch (error) { if(generation===sessionGeneration.current)setGateError(describeError(error).message) }
+    try { const value=await client.get<OnboardingView>('/me/onboarding');if(generation===sessionGeneration.current){if(value.required&&!value.completed)plainCardSessionEntry.current=false;setOnboarding(value)} }
+    catch (error) { if(generation===sessionGeneration.current){plainCardSessionEntry.current=false;setGateError(describeError(error).message)} }
   }, [])
   useEffect(() => { void client.get<SiteConfig>('/site').then(value => { setSite(value); setSiteLoaded(true) }).catch(() => { setSite(null); setSiteLoaded(true) }) }, [])
   useEffect(() => { if (session) void loadOnboarding(); else setOnboarding(null) }, [session, loadOnboarding])
@@ -263,6 +264,8 @@ function MemberApp({initialGoogleCallback}:{initialGoogleCallback:GoogleCallback
   }, [session, onboarding, entryIntent])
 
   const applySession = useCallback((next: SessionPayload) => {
+    plainCardSessionEntry.current=isPlainHomeEntry(window.location)
+    startupCardHandoff.clear(client)
     // Public reading can resume before the member workspace's onboarding gate.
     const postReturn=window.location.pathname==='/'&&currentLegacyHash()==='#account'?publicPostReturn(window.location.search):null
     if(postReturn){window.location.replace(postReturn);return}
@@ -296,6 +299,8 @@ function MemberApp({initialGoogleCallback}:{initialGoogleCallback:GoogleCallback
   }, [])
 
   const toLogin = useCallback((notice?: string) => {
+    plainCardSessionEntry.current=false
+    startupCardHandoff.clear(client)
     window.dispatchEvent(new Event('freedom-game-console-session-end'))
     sessionGeneration.current += 1
     client.csrfToken = null
@@ -341,6 +346,8 @@ function MemberApp({initialGoogleCallback}:{initialGoogleCallback:GoogleCallback
   useEffect(() => {
     client.onUnauthorized = () => {
       if (client.accessExpired) {
+        plainCardSessionEntry.current=false
+        startupCardHandoff.clear(client)
         window.dispatchEvent(new Event('freedom-game-console-session-end'))
         sessionGeneration.current += 1
         client.csrfToken = null
@@ -473,6 +480,7 @@ function MemberApp({initialGoogleCallback}:{initialGoogleCallback:GoogleCallback
     : sharedCardToken ? <PublicMemberPage client={client} token={sharedCardToken} session={session} onLogin={()=>{}} onReturn={returnToWorkshop} onEdit={editOwnCard}/> : <>
     <AuthorClaimProvider client={client}><DevelopmentAccessProvider client={client} session={session}>
     <Workspace key={`${session.user.user_id}:${client.sessionGeneration}`}
+      allowStartupCard={!initialGoogleCallback&&plainCardSessionEntry.current&&isPlainHomeEntry(window.location)}
       site={site}
       session={session}
       onLoggedOut={() => finishExplicitSignOut()}
@@ -806,11 +814,13 @@ export function LoginView({
 }
 
 function Workspace({
+  allowStartupCard,
   site,
   session,
   onLoggedOut,
   onSessionExpired,
 }: {
+  allowStartupCard: boolean
   site: SiteConfig | null
   session: SessionPayload
   onLoggedOut: () => void
@@ -839,7 +849,22 @@ function Workspace({
     refresh(true);window.addEventListener('focus',onFocus);window.addEventListener('freedom-profile-updated',onProfileUpdated);
     return()=>{active=false;generation++;window.removeEventListener('focus',onFocus);window.removeEventListener('freedom-profile-updated',onProfileUpdated)};
   },[session.user.user_id])
-  useEffect(()=>{let active=true,generation=0;const refresh=()=>{const current=++generation;void client.get<MemberCardData>(`/members/${session.user.user_id}`).then(value=>{if(active&&current===generation)setHeaderMember(value)}).catch(()=>{})};refresh();window.addEventListener('freedom-profile-updated',refresh);return()=>{active=false;generation++;window.removeEventListener('freedom-profile-updated',refresh)}},[session.user.user_id])
+  useEffect(()=>{
+    let active=true,generation=0;
+    const ownerGeneration=client.sessionGeneration;
+    const refresh=(initial=false)=>{
+      const current=++generation;
+      if(!initial)startupCardHandoff.clear(client);
+      const offer=initial&&allowStartupCard&&isPlainHomeEntry(window.location)?startupCardHandoff.begin(client,session.user.user_id):undefined;
+      void client.get<MemberCardData>(`/members/${session.user.user_id}`).then(value=>{
+        if(active&&current===generation&&ownerGeneration===client.sessionGeneration){setHeaderMember(value);if(isPlainHomeEntry(window.location))offer?.(value);}
+      }).catch(()=>{});
+    };
+    const update=()=>refresh();
+    refresh(true);
+    window.addEventListener('freedom-profile-updated',update);
+    return()=>{active=false;generation++;startupCardHandoff.clear(client);window.removeEventListener('freedom-profile-updated',update)};
+  },[session.user.user_id])
   // Admin navigation follows only this workspace's latest confirmed member session.
   useEffect(()=>{
     let active=true,sequence=0,lastVisibleAt=-Infinity,lastFocusAt=-Infinity,sawHidden=false;

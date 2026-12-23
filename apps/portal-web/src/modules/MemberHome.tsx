@@ -15,7 +15,7 @@ import {SkillBookIntro, type IntroBook} from './SkillBookIntro';
 import {openMemberChat} from './chat-entry';
 import {SocialZone} from './SocialZone';
 import {SECTION_LABELS} from '../../../../contracts/guild-launchpad/v1/guild-preferences';
-import {consumeHomeJournalIntent, createHomeReadCycle, loadHomeNextSteps, observeHomeReturns, resolveHomeJournalUrl, type HomeRefreshReason} from './member-home-loading';
+import {consumeHomeJournalIntent, createHomeReadCycle, loadHomeNextSteps, observeHomeReturns, resolveHomeJournalUrl, isPlainHomeEntry, startupCardHandoff, type HomeRefreshReason} from './member-home-loading';
 
 // Open the public aiSNS journal only when the member asks to read it.
 const journalEnv = (import.meta as ImportMeta & {env?: Record<string, string | undefined>}).env;
@@ -136,7 +136,11 @@ export function MemberHome({ client, session, onNavigate, openHomeJournal, first
     setLoadState(previous => ({scope, loading: true, error: previous?.scope === scope ? previous.error : null}));
     // Automatic reads retain normal client diagnostics; only home UI errors are quiet.
     const options = {signal: ticket.signal};
-    void client.get<MemberCardData>(`/members/${session.user.user_id}`, options).then(data => {
+    // Never wait for the header. A still-pending snapshot is consumed as a miss;
+    // the original independently cancellable Home request starts immediately.
+    const initial=reason==='initial'&&isPlainHomeEntry(window.location)?startupCardHandoff.take(client,session.user.user_id):undefined;
+    const memberRead=initial?Promise.resolve(initial):client.get<MemberCardData>(`/members/${session.user.user_id}`,options);
+    void memberRead.then(data => {
       if (!ticket.isCurrent()) return;
       const priorFocus = document.activeElement;
       const retrying = reason === 'manual' && alertRef.current?.contains(priorFocus);

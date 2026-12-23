@@ -1,5 +1,5 @@
 import {test, expect, type Page} from './fixtures.js';
-import {expandHomeSections, openHomeGuide,openHomeLearning} from './navigation.js';
+import {expandHomeSections, openHomeGuide,openHomeLearning,navigate,signOut} from './navigation.js';
 
 const memberId = '20000000-0000-4000-8000-000000000001';
 const guild = {guild_key: 'guild_security', name: '測試資安公會'};
@@ -330,4 +330,103 @@ test('leaving and returning to the primary guild discards the old suggestions un
   } finally { held.release(); }
   await expect(openBook).toBeVisible();
   await expect(resume).toBeVisible();
+});
+
+const realOwnCardPath = '/api/v1/members/'+memberId;
+async function signInNormally(page:Page) {
+  await page.goto('/');
+  await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');
+  await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');
+  await page.getByRole('button',{name:'登入',exact:true}).click();
+}
+
+test('390px Home reuses a completed header card but reads afresh when revisited',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  let reads=0;
+  page.on('request',r=>{if(r.method()==='GET'&&new URL(r.url()).pathname===realOwnCardPath)reads++;});
+  const headerReady=page.waitForResponse(r=>r.ok()&&new URL(r.url()).pathname===realOwnCardPath);
+  // Delay only the lazy Home module, not the card request, to prove a completed snapshot.
+  await page.route('**/assets/MemberHome-*.js',async route=>{
+    const header=await headerReady;await header.body();
+    return route.continue();
+  });
+  await signInNormally(page);
+  await expect(page.locator('.member-home')).toBeVisible();
+  await page.locator('.home-personal > summary').click();
+  await expect(page.locator('.home-member-name')).toHaveText('示範創作者');
+  await page.waitForLoadState('networkidle');
+  expect(reads).toBe(1);
+  await navigate(page,'職業公會');
+  await expect(page.locator('.member-home')).toHaveCount(0);
+  const refreshed=page.waitForResponse(r=>r.ok()&&new URL(r.url()).pathname===realOwnCardPath);
+  await navigate(page,'會員首頁');
+  await expect(page.locator('.member-home')).toBeVisible();
+  expect((await refreshed).status()).toBe(200);
+  expect(reads).toBe(2);
+  await signOut(page);
+  await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');
+  await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');
+  const newRead=page.waitForResponse(r=>r.ok()&&new URL(r.url()).pathname===realOwnCardPath);
+  await page.getByRole('button',{name:'登入',exact:true}).click();
+  await expect(page.locator('.member-home')).toBeVisible();
+  expect((await newRead).status()).toBe(200);
+  await page.waitForLoadState('networkidle');
+  expect(reads).toBeGreaterThanOrEqual(3);
+});
+
+test('390px held header never delays the independent Home card request',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  let reads=0,release!:()=>void;
+  const held=new Promise<void>(resolve=>{release=resolve;});
+  await page.route(url=>url.pathname===realOwnCardPath,async route=>{
+    if(++reads===1)await held;
+    return route.continue();
+  });
+  try{
+    await signInNormally(page);
+    await expect(page.locator('.member-home')).toBeVisible();
+    await page.locator('.home-personal > summary').click();
+    await expect(page.locator('.home-member-name')).toHaveText('示範創作者');
+    expect(reads).toBe(2);
+  }finally{release();}
+  await page.waitForLoadState('networkidle');
+  expect(reads).toBe(2);
+});
+
+test('a profile update before Home mounts invalidates the completed startup card',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  let reads=0,releaseHome!:()=>void;
+  const held=new Promise<void>(resolve=>{releaseHome=resolve;});
+  await page.route('**/assets/MemberHome-*.js',async route=>{await held;return route.continue();});
+  page.on('request',r=>{if(r.method()==='GET'&&new URL(r.url()).pathname===realOwnCardPath)reads++;});
+  const first=page.waitForResponse(r=>r.ok()&&new URL(r.url()).pathname===realOwnCardPath);
+  try{
+    await signInNormally(page);await (await first).body();
+    const updated=page.waitForResponse(r=>r.ok()&&new URL(r.url()).pathname===realOwnCardPath);
+    await page.evaluate(()=>window.dispatchEvent(new Event('freedom-profile-updated')));
+    await (await updated).body();
+  }finally{releaseHome();}
+  await expect(page.locator('.member-home')).toBeVisible();
+  await page.locator('.home-personal > summary').click();
+  await expect(page.locator('.home-member-name')).toHaveText('示範創作者');
+  await page.waitForLoadState('networkidle');
+  expect(reads).toBe(3);
+});
+
+test('a direct non-Home entry cannot hand its header card to a later Home visit',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  let reads=0;
+  page.on('request',r=>{if(r.method()==='GET'&&new URL(r.url()).pathname===realOwnCardPath)reads++;});
+  await page.goto('/#guilds');
+  await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');
+  await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');
+  const first=page.waitForResponse(r=>r.ok()&&new URL(r.url()).pathname===realOwnCardPath);
+  await page.getByRole('button',{name:'登入',exact:true}).click();
+  await (await first).body();
+  await expect(page.locator('.member-home')).toHaveCount(0);
+  const home=page.waitForResponse(r=>r.ok()&&new URL(r.url()).pathname===realOwnCardPath);
+  await navigate(page,'會員首頁');
+  await expect(page.locator('.member-home')).toBeVisible();
+  expect((await home).status()).toBe(200);
+  expect(reads).toBe(2);
 });

@@ -1,6 +1,60 @@
-/** Read-only homepage coordination. No cache, polling, write retry or credentials. */
+import type {MemberCardData} from './Membership';
+
+/** Read-only homepage coordination. No persistent cache, polling, write retry or credentials. */
 export type HomeRefreshReason = 'initial' | 'manual' | 'automatic';
 export type HomeTaskAction = 'resume' | 'tasks' | 'showcase';
+
+/** Only the plain member home entry, never a public or action-bearing URL. */
+export function isPlainHomeEntry(location: {pathname: string; search: string; hash: string}): boolean {
+  return location.pathname === '/' && location.search === ''
+    && ['', '#', '#home'].includes(location.hash);
+}
+
+type CardOwner = {readonly sessionGeneration: number; readonly accessExpired: boolean};
+type CardEntry = {memberId:string; generation:number; start:number; consumed:boolean; card?:MemberCardData; expiry?:ReturnType<typeof setTimeout>};
+/** A single, short-lived, completed display snapshot. Pending means no handoff. */
+export function createStartupCardHandoff(now:()=>number=()=>performance.now()) {
+  const entries=new WeakMap<CardOwner,CardEntry>();
+  const consume=(entry:CardEntry)=>{
+    clearTimeout(entry.expiry);
+    const card=entry.card;
+    entry.card=undefined; entry.consumed=true;
+    return card;
+  };
+  const same=(entry:CardEntry,client:CardOwner,memberId:string)=>
+    entry.memberId===memberId && entry.generation===client.sessionGeneration;
+  return {
+    begin(client:CardOwner,memberId:string):(card:MemberCardData)=>void {
+      const previous=entries.get(client);
+      if(previous&&same(previous,client,memberId))return ()=>{};
+      if(previous)consume(previous);
+      const entry:CardEntry={memberId,generation:client.sessionGeneration,start:now(),consumed:false};
+      entries.set(client,entry);
+      entry.expiry=setTimeout(()=>consume(entry),2_000);
+      return card=>{
+        if(entries.get(client)!==entry||entry.consumed||!same(entry,client,memberId)||client.accessExpired)return;
+        const age=now()-entry.start;
+        if(age<0||age>=2_000||card.user_id!==memberId||card.is_self!==true){consume(entry);return;}
+        entry.card=structuredClone(card);
+      };
+    },
+    take(client:CardOwner,memberId:string):MemberCardData|undefined {
+      const entry=entries.get(client);
+      if(!entry||!same(entry,client,memberId)){
+        if(entry)consume(entry);
+        // A Home that starts before the header still owns its independent read.
+        entries.set(client,{memberId,generation:client.sessionGeneration,start:now(),consumed:true});
+        return;
+      }
+      const age=now()-entry.start;
+      const card=consume(entry);
+      if(!client.accessExpired&&age>=0&&age<2_000)return card;
+    },
+    clear(client:CardOwner){const entry=entries.get(client);if(entry)consume(entry);entries.delete(client);},
+  };
+}
+export const startupCardHandoff=createStartupCardHandoff();
+
 
 /** Fixed public embed destination; an explicit empty setting disables the entry. */
 export function resolveHomeJournalUrl(value: unknown = 'https://aisns.evitina.tw/'): string | null {

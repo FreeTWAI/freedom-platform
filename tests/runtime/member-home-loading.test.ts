@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {PortalClient} from '../../apps/portal-web/src/api.js';
 import {
-  createHomeReadCycle, observeHomeReturns, loadHomeNextSteps, resolveHomeJournalUrl, requestHomeJournalOpen,
+  createStartupCardHandoff,isPlainHomeEntry,createHomeReadCycle, observeHomeReturns, loadHomeNextSteps, resolveHomeJournalUrl, requestHomeJournalOpen,
   type HomeReadClient, type HomeTaskAction,
 } from '../../apps/portal-web/src/modules/member-home-loading.js';
 
@@ -375,4 +375,40 @@ test('automatic suggestion failures still reach PortalClient error reporting', a
   assert.equal(fetcher.mock.callCount(), 4);
   assert.deepEqual(reported.mock.calls.map(call => call.arguments),
     paths.map(path => [`GET ${path}`, 'http_503', 503]));
+});
+
+test('startup header card offers only a completed own display snapshot, once and without waiting',()=>{
+ const client={sessionGeneration:1,accessExpired:false},other={sessionGeneration:1,accessExpired:false};
+ const card={user_id:'member',nickname:'First',is_self:true,last_seen_at:null,is_online:false,positioning_title:null,primary_guild:null,secondary_guilds:[],capabilities:[],equipment:[],contacts:{},friendship:{state:'self'}};
+ let now=0;const h=createStartupCardHandoff(()=>now);
+ const complete=h.begin(client,'member');complete(card);card.nickname='Changed after offer';
+ assert.equal(h.take(other,'member'),undefined);
+ assert.equal(h.take(client,'member')?.nickname,'First');
+ assert.equal(h.take(client,'member'),undefined);
+ h.clear(client);
+ const late=h.begin(client,'member');
+ assert.equal(h.take(client,'member'),undefined,'pending must immediately miss');
+ late(card);assert.equal(h.take(client,'member'),undefined,'late header cannot re-arm consumed handoff');
+ h.clear(client);assert.equal(h.take(client,'member'),undefined);
+ h.begin(client,'member')(card);assert.equal(h.take(client,'member'),undefined,'Home already read independently');
+ h.clear(client);h.clear(other);
+});
+
+test('startup header card rejects wrong member, stale generation, expiry, route clearing and access loss',()=>{
+ const client={sessionGeneration:2,accessExpired:false};
+ const card={user_id:'member',nickname:'Own',is_self:true,last_seen_at:null,is_online:false,positioning_title:null,primary_guild:null,secondary_guilds:[],capabilities:[],equipment:[],contacts:{},friendship:{state:'self'}};
+ let now=0;const h=createStartupCardHandoff(()=>now);
+ for(const invalidate of ['foreign','not-self','generation','expiry','route','access'] as const){
+  h.clear(client);now=0;client.accessExpired=false;
+  const complete=h.begin(client,'member');
+  complete(invalidate==='foreign'?{...card,user_id:'other'}:invalidate==='not-self'?{...card,is_self:false}:card);
+  if(invalidate==='generation')client.sessionGeneration++;
+  if(invalidate==='expiry')now=2000;
+  if(invalidate==='route')h.clear(client);
+  if(invalidate==='access')client.accessExpired=true;
+  assert.equal(h.take(client,'member'),undefined,invalidate);
+ }
+ h.clear(client);
+ for(const hash of ['', '#', '#home'])assert.equal(isPlainHomeEntry({pathname:'/',search:'',hash}),true);
+ for(const location of [{pathname:'/',search:'?return_to=anything',hash:''},{pathname:'/',search:'',hash:'#home?line-share=1'},{pathname:'/admin',search:'',hash:''},{pathname:'/development/skills/social-post',search:'',hash:''}])assert.equal(isPlainHomeEntry(location),false);
 });
