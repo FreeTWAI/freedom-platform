@@ -37,6 +37,7 @@ async function loadPlaceView() {
     '../modules/ClientConnections': { ClientConnections: stub('ClientConnections') },
     '../modules/DeviceConnections': { DeviceConnections: stub('DeviceConnections') },
     '../modules/ModelSettings': { ModelSettings: stub('ModelSettings') },
+    '../share/ObjectList': { default: stub('ObjectList') },
   };
   const code = transformSync(readFileSync(placeUrl, 'utf8'), { loader: 'tsx', format: 'cjs', jsx: 'automatic' })
     .code.replace(/\bimport\(/g, '__import(');
