@@ -145,9 +145,14 @@ export function skillPageContentProblems(value:unknown):string[]{
  return problems;
 }
 export const validSkillPageContent=(value:unknown):value is SkillPageContent=>skillPageContentProblems(value).length===0;
-const contents=new Map(Object.entries(sources).filter(([,value])=>validSkillPageContent(value)) as [string,SkillPageContent][]);
+const checked=new Map<string,SkillPageContent|null>();
 export const skillPageContentIds=Object.freeze(Object.keys(sources));
-export function getSkillPageContent(id:string){return contents.get(id)??null;}
+export function getSkillPageContent(id:string){
+ if(!Object.hasOwn(sources,id))return null;
+ let content=checked.get(id);
+ if(content===undefined){const value=sources[id];content=validSkillPageContent(value)?value:null;checked.set(id,content);}
+ return content;
+}
 /** Alt text for the rendered share image: the book name, the headline and the three step titles it shows. */
 export function skillShareCardAlt(title:string,content:SkillPageContent){
  return '「'+title.split('：')[0]+'」分享圖：'+content.headline+'流程：'+content.flow.steps.map(step=>step.title).join('→')+'。';

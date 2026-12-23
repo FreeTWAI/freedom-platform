@@ -19,6 +19,7 @@ import type {GuildEntryAction} from './guild-launchpad-route';
 import {BLOCK_LABEL, GuildLaunchpadReading, INFO_KINDS, MyWorkUnavailable, asConfig, blockSection, httpsUrl, type AnnouncementRef, type BookRef, type ConfigProblem} from './GuildLaunchpadReading';
 export {MyWorkUnavailable};
 
+const ObjectList = lazy(() => import('../share/ObjectList'));
 const GuildLaunchpadEditor = lazy(() => import('./GuildLaunchpadEditor').then(m => ({default: m.GuildLaunchpadEditor})));
 const EMPTY_BLOCK_LOADERS: GuildBlockLoaders = Object.freeze({});
 
@@ -332,5 +333,6 @@ export function GuildLaunchpad({client, guildKey, mode, onBack, onLogin, userId,
     </Suspense>}
     </div>
     </div>
+    {mode === 'member' && userId && <section className="card stack" aria-label="這個公會的分享"><h2>這個公會的分享</h2><Suspense fallback={<p role="status">正在載入分享…</p>}><ObjectList key={`${guildKey}:${userId}:${client.sessionGeneration}`} client={client} guild_key={guildKey}/></Suspense></section>}
   </section>;
 }

@@ -15,7 +15,7 @@ import { createFixturePaymentGateway, paymentGatewayUrls } from '../modules/agen
 import { readProviderForm } from '../modules/agent-commerce/payments/provider-input.js';
 import { loadServiceCredentials } from '../modules/agent-commerce/payments/accounts.js';
 import type { CommerceCredentialKeyring } from '../modules/agent-commerce/payments/credentials.js';
-import { escapePaymentHtml as escape } from '../modules/agent-commerce/payments/handoff-page.js';
+import { escapeHtml as escape } from '../packages/shared/html.js';
 import { parseForm, verifySignedForm, signFields, encodeForm, ECPAY_ACK, ECPAY_ORIGINS, type FormFields } from '../modules/agent-commerce/providers/ecpay/index.js';
 import { formatTaipeiDateTime } from '../modules/agent-commerce/providers/ecpay/aio-credit/index.js';
 /** Local browser harness only. No fetch, outbound request or provider client is installed. */

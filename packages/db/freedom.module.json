@@ -5,6 +5,7 @@
   "owned_paths": [
     "packages/db/**",
     "tests/runtime/command-core.test.ts",
+    "tests/runtime/db-client-errors.test.ts",
     "scripts/database.ts",
     "scripts/migrate-installed.mjs",
     "deploy/cloudflare/migration-operator.mjs",

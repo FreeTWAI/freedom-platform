@@ -1,12 +1,13 @@
 import {useEffect, useState} from 'react';
 import type {PortalClient} from '../api';
+import type {ShareKind} from '../../../../modules/shares/types';
 import {useLocalAction} from '../useLocalAction';
 import {MemberAvatar} from './MemberAvatar';
 import {promotionLink, ShareButton} from '../share/ShareButton';
 import './PromotionBoards.css';
 
 type Period = 'week' | 'month' | 'all';
-type BoardKind = 'all' | 'repository' | 'link' | 'event' | 'work' | 'post' | 'service';
+type BoardKind = 'all' | ShareKind;
 type LinkKind = 'member_card' | 'platform' | 'skill_book' | 'social_post' | 'member_service' | 'event' | 'share';
 type Item = {rank: number; user_id: string; display_name: string; avatar_url: string | null; points: number};
 type Board = {kind: BoardKind; items: Item[]; me: {rank: number; points: number} | null};

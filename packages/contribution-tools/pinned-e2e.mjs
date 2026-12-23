@@ -29,7 +29,7 @@ member-services.spec.ts member-session-lifecycle.spec.ts member-settings-real.sp
 message-images.spec.ts member-settings.spec.ts member-todos-real.spec.ts member-todos.spec.ts model-settings.spec.ts
 modules-beginners.spec.ts navigation-audit.spec.ts newcomer-guides.spec.ts
 notification-bell-actions.spec.ts onboarding-members.spec.ts onboarding-recovery.spec.ts
-notification-preferences.spec.ts
+notification-preferences.spec.ts line-liff.spec.ts
 opensource-modules.spec.ts page-issue-recovery.spec.ts page-tools-notification.spec.ts
 page-tools.spec.ts password-recovery.spec.ts positioning-modules.spec.ts private-work-ai.spec.ts
 repo-author-claims.spec.ts session-recovery.spec.ts share-promotion.spec.ts sidebar-refine.spec.ts
@@ -47,6 +47,7 @@ export const E2E_PASS_TIMEOUT_MS = Object.freeze({
   'message-image': 30 * 60 * 1000,
   'store-photo': 30 * 60 * 1000,
   'notification-preferences': 30 * 60 * 1000,
+  'line-liff': 30 * 60 * 1000,
 });
 
 // One default mode, four isolated single-worker processes under its original bound.
@@ -63,7 +64,8 @@ export const E2E_PLAN = Object.freeze([
   { id: 'avatar-asset', env: { FREEDOM_E2E_AVATAR_ASSET_FIXTURE: '1' }, files: ['tests/e2e/member-avatar-asset.spec.ts'] },
   { id: 'message-image', env: { FREEDOM_E2E_MESSAGE_IMAGE_FIXTURE: '1' }, files: ['tests/e2e/message-images.spec.ts'] },
   { id: 'store-photo', env: { FREEDOM_E2E_STORE_PHOTO_FIXTURE: '1' }, files: ['tests/e2e/hosted-store-photo.spec.ts'] },
-  { id: 'notification-preferences', env: { FREEDOM_E2E_NOTIFICATION_PREFERENCES: '1' }, files: ['tests/e2e/notification-preferences.spec.ts'] }
+  { id: 'notification-preferences', env: { FREEDOM_E2E_NOTIFICATION_PREFERENCES: '1' }, files: ['tests/e2e/notification-preferences.spec.ts'] },
+  { id: 'line-liff', env: { FREEDOM_E2E_LINE_FIXTURE: '1' }, files: ['tests/e2e/line-liff.spec.ts'] }
 ]);
 
 // App composition is an actual reverse dependent of the globally mounted guide.

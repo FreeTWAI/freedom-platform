@@ -23,7 +23,8 @@ const tools=agentOperations.filter(op=>op.granted!==false).map(op=>{
  const success=(responses['201']??responses['200'])?.content?.['application/json']?.schema;
  const pending=responses['202']?.content?.['application/json']?.schema;
  const outputSchema=success?(op.publicItem&&pending?{anyOf:[success,pending]}:success):undefined;
- return {op,validator:z.fromJSONSchema(definition['x-input-schema']),tool:{name:op.id,title:op.title,description:op.title,
+ let compiled:ReturnType<typeof z.fromJSONSchema>|undefined;
+ return {op,validator:()=>compiled??=z.fromJSONSchema(definition['x-input-schema']),tool:{name:op.id,title:op.title,description:op.title,
   inputSchema:definition['x-input-schema'],...(outputSchema?{outputSchema}:{}),annotations:{readOnlyHint:op.method==='GET',destructiveHint:['shares.retract','events.rsvp','events.waitlist','posts.delete','services.delete'].includes(op.id),idempotentHint:op.id!=='tools.identity',openWorldHint:true}}};
 });
 function available(op:AgentOperation,runtime:PlatformRuntime,registered:(op:AgentOperation)=>boolean){
@@ -104,7 +105,7 @@ export function agentMcp(pool:Pool,options:{origin:string;origins:ReadonlySet<st
    const entry=tools.find(({op})=>op.id===input.data.name);
    if(!entry)return error(id,-32602,'Unknown tool');
    const args=input.data.arguments??{};
-   if(!entry.validator.safeParse(args).success)return error(id,-32602,'Invalid tool arguments');
+   if(!entry.validator().safeParse(args).success)return error(id,-32602,'Invalid tool arguments');
    if(!available(entry.op,options.runtime,options.registered)){
     accountStatus=403;const problem={code:'scope_required',detail:'Agent 沒有這項操作權限。',status:403};
     return c.json({jsonrpc:'2.0',id,result:{isError:true,content:[{type:'text',text:JSON.stringify(problem)}],structuredContent:problem}});

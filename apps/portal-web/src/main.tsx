@@ -13,6 +13,7 @@ import './GameConsoleThemes.css'
 import './CalmExperience.css'
 
 import {initializeExperienceProfile} from './experience-profiles'
+import {prepareInterfaceLanguage} from './language'
 import './dragon-theme.css'
 import './WorkspaceCompanionLayout.css'
 // The deferred composer optimizer relies on its styles in the initial CSS graph.
@@ -53,6 +54,6 @@ show(<main className="card" role="status">正在開啟{arcade?'遊樂場':'自�
 // Resolve the entry before rendering it. An initial Suspense reveal depends on
 // a timer even after its import resolves, and froze clock-controlled journeys.
 const entry=arcade
-  ? fetch('/api/v1/public/guilds/guild_games/tools',{credentials:'omit'}).then(r=>r.ok?r.json():{items:[]}).catch(()=>({items:[]})).then(async registry=>{if(registry.items.some((t:{tool_id:string})=>t.tool_id==='arcade')){history.replaceState(null,'',location.pathname+location.search+'#guilds/guild_games/tools/arcade');const {App}=await import('./App');return <App/>;}const {AbsurdDaily}=await import('./games/AbsurdDaily');return <AbsurdDaily/>;})
-  : import('./App').then(({App})=><App/>)
+  ? fetch('/api/v1/public/guilds/guild_games/tools',{credentials:'omit'}).then(r=>r.ok?r.json():{items:[]}).catch(()=>({items:[]})).then(async registry=>{if(registry.items.some((t:{tool_id:string})=>t.tool_id==='arcade')){history.replaceState(null,'',location.pathname+location.search+'#guilds/guild_games/tools/arcade');const [{App}]=await Promise.all([import('./App'),prepareInterfaceLanguage()]);return <App/>;}const {AbsurdDaily}=await import('./games/AbsurdDaily');return <AbsurdDaily/>;})
+  : Promise.all([import('./App'),prepareInterfaceLanguage()]).then(([{App}])=><App/>)
 void entry.then(show).catch(()=>show(<StartupFailure/>))

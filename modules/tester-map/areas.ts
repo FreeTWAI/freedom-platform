@@ -45,6 +45,7 @@ export const TESTER_FLAGS = {
   // Local candidate default only; not part of the dated public-site observation.
   social_achievements_enabled: 'off',
   community_certification_enabled: 'off',
+  line_enabled: 'off',
   community_search_enabled: 'on',
   community_relations_enabled: 'off',
   unified_sharing_enabled: 'off',
@@ -168,6 +169,7 @@ export const TESTER_AREAS: readonly TesterArea[] = [
       { id: 'profile.card', pages: ['account'], href: '#account', name: ['我的名片、頭像與公開範圍', 'Profile card, avatar and visibility', '名刺・アバター・公開範囲', '프로필 카드 · 아바타 · 공개 범위', 'Tarjeta, avatar y visibilidad'] },
       { id: 'profile.community-certification', pages: ['account'], flag: 'community_certification_enabled', name: ['人工社群認證（非實名查驗；未啟用候選）', 'Manual community review (not identity verification; disabled candidate)', '手動のコミュニティ認証（本人確認ではない・無効の候補）', '수동 커뮤니티 인증(본인 확인 아님 · 비활성 후보)', 'Revisión comunitaria manual (no verifica identidad; candidato desactivado)'] },
       { id: 'profile.social-titles', pages: ['account'], flag: 'social_achievements_enabled', name: ['自願累積社群稱號（未啟用候選）', 'Opt-in social titles (disabled candidate)', '任意参加の称号（無効の候補）', '선택 참여 칭호(비활성 후보)', 'Títulos voluntarios (candidato desactivado)'] },
+      { id: 'profile.line', pages: ['account'], flag: 'line_enabled', name: ['LINE 入口與帳號連結（未啟用候選）', 'LINE entry and account link (disabled candidate)', 'LINE 入口とアカウント連携（無効の候補）', 'LINE 입구와 계정 연결(비활성 후보)', 'Entrada por LINE y vínculo de cuenta (candidato desactivado)'] },
       { id: 'profile.security', pages: ['account'], href: '#account', name: ['兩步驟驗證、更換 Email 與停用帳號', 'Two-step verification, email change and deactivation', '2段階認証・メール変更・アカウント停止', '2단계 인증 · 이메일 변경 · 계정 비활성화', 'Verificación en dos pasos, cambio de email y desactivación'] },
       { id: 'profile.content', pages: ['my-content'], href: '#my-content', flag: 'personal_content_enabled', name: ['我的內容：草稿與發布狀態', 'My content: drafts and publishing status', '自分のコンテンツ：下書きと公開状況', '내 콘텐츠: 초안과 게시 상태', 'Mi contenido: borradores y estado'] },
       { id: 'profile.todos', pages: ['todos'], href: '#todos', name: ['入門指南', 'Getting started', 'はじめに', '시작 안내', 'Primeros pasos'] },

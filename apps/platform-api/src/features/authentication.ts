@@ -28,6 +28,17 @@ export async function cancelOtherGoogleFlow(pool:PlatformFeatureContext['pool'],
 export function setGoogleFlowCookie(c:Context,origin:string,verifier:string){setCookie(c,flowCookieName(origin),verifier,{path:'/',httpOnly:true,secure:origin.startsWith('https:'),sameSite:'Strict',maxAge:600});}
 export function clearGoogleFlowCookie(c:Context,origin:string){deleteCookie(c,flowCookieName(origin),{path:'/',httpOnly:true,secure:origin.startsWith('https:'),sameSite:'Strict'});}
 
+/** Password and verified LINE logins share the same session-cookie response path. */
+export async function completeLoginResponse(c:Context,context:PlatformFeatureContext,result:Awaited<ReturnType<typeof login>>) {
+  const {pool,origin,freedomEnv}=context;
+  const old=readSessionCookie(c.req.header('Cookie'),origin);
+  if(old) { const {tokenHash}=await import('../../../../modules/identity-membership/service.js');await pool.query('UPDATE sessions SET revoked_at=now() WHERE token_hash=$1',[tokenHash(old)]); }
+  await cancelOtherGoogleFlow(pool,c,origin);
+  setCookie(c,sessionCookieName(origin),result.token,{httpOnly:true,sameSite:'Strict',secure:freedomEnv!=='local',path:'/',maxAge:SESSION_LIFETIME_SECONDS});
+  clearGoogleFlowCookie(c,origin);
+  return c.json(sessionView(result.actor));
+}
+
 /** Registered at its original position; common request boundaries stay in the host. */
 export function registerAuthenticationRoutes(app: PlatformFeatureApp, context: PlatformFeatureContext) {
   const { pool, origin, freedomEnv, runtime, authNetwork } = context;
@@ -88,14 +99,7 @@ export function registerAuthenticationRoutes(app: PlatformFeatureApp, context: P
     await authRateLimit(pool,'login-global','global',240,60);
     const body=z.object({email:z.email().max(200),password:z.string().min(1).max(200),code:z.string().min(1).max(64).optional()}).strict().parse(await c.req.json());
     const result=await login(pool,body.email,body.password,body.code,runtime.totpEncryptionKey?.());
-    // Replace any old session on login, so changing accounts never keeps an active old cookie.
-    const old=readSessionCookie(c.req.header('Cookie'),origin);
-    if(old) { const {tokenHash}=await import('../../../../modules/identity-membership/service.js');await pool.query('UPDATE sessions SET revoked_at=now() WHERE token_hash=$1',[tokenHash(old)]); }
-    await cancelOtherGoogleFlow(pool,c,origin);
-    setCookie(c,COOKIE,result.token,{httpOnly:true,sameSite:'Strict',secure:secureCookies,path:'/',maxAge:SESSION_LIFETIME_SECONDS});
-    // Append only the Google deletion, including OFF/no-marker queued requests.
-    clearGoogleFlowCookie(c,origin);
-    return c.json(sessionView(result.actor));
+    return completeLoginResponse(c,context,result);
   });
   app.post('/api/v1/auth/reset/request',async c=>{
     requireCondition(runtime.passwordEmailSender,503,'password_recovery_unavailable','忘記密碼服務尚未設定完成。');

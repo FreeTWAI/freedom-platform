@@ -22,6 +22,3 @@ export async function lockStorefrontPhotoBoundary(q: PoolClient, context: Tenant
   await assertCurrentSessionClock(q, actor);
   return p;
 }
-
-/** Same locked boundary is re-read after receipt/lease waits. */
-export const revalidateStorefrontPhotoBoundary = lockStorefrontPhotoBoundary;
