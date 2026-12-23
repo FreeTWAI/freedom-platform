@@ -34,11 +34,11 @@ function fixture(file: string, edit: (code: string) => string = code => code) {
     useId: () => 'synthetic-home',
   };
   const doc = {visibilityState: 'visible', addEventListener() {}, removeEventListener() {}};
-  const win = {...doc, location: {pathname: '/', hash: '#home'}, matchMedia: () => ({matches: true, addEventListener() {}, removeEventListener() {}})};
+  const win = {...doc, location: {pathname: '/', search: '', hash: '#home'}, matchMedia: () => ({matches: true, addEventListener() {}, removeEventListener() {}})};
   const compile = (code: string, require: (name: string) => unknown) => {
     const module = {exports: {} as any};
     runInNewContext(transformSync(code, {loader: 'tsx', format: 'cjs', jsx: 'automatic', logLevel: 'silent'}).code,
-      {module, exports: module.exports, require, window: win, document: doc, navigator: {onLine: true}, AbortController, URL, performance,
+      {module, exports: module.exports, require, window: win, document: doc, navigator: {onLine: true}, AbortController, URL, performance, queueMicrotask, setTimeout, clearTimeout, structuredClone,
         requestAnimationFrame: () => 1, cancelAnimationFrame() {}});
     return module.exports;
   };
@@ -91,7 +91,7 @@ function fixture(file: string, edit: (code: string) => string = code => code) {
 }
 function client() {
   const calls: {path: string; signal: AbortSignal; resolve(value: unknown): void; reject(reason: unknown): void}[] = [];
-  return {sessionGeneration: 0, calls, get(path: string, options: {signal: AbortSignal}) {
+  return {sessionGeneration: 0, accessExpired: false, calls, get(path: string, options: {signal: AbortSignal}) {
     return new Promise((resolve, reject) => calls.push({path, signal: options.signal, resolve, reject}));
   }};
 }
