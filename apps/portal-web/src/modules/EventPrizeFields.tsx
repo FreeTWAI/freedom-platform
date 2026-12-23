@@ -5,14 +5,11 @@ import {EventPrizeIcon} from './EventPrizeIcon';
 import {EventPrizeIconPicker} from './EventPrizeIconPicker';
 import './EventPrizeDetails.css';
 
-export type EventPrizeDraft=Omit<EventPrizeDetail,'quantity'>&{quantity:string};
+import type {EventPrizeDraft} from './event-prize-draft';
+export {eventPrizeDrafts,eventPrizePayload,type EventPrizeDraft} from './event-prize-draft';
 export function newEventPrize():EventPrizeDraft {
   return {prize_id:crypto.randomUUID(),name:'',description:'',quantity:'1',icon_id:DEFAULT_EVENT_PRIZE_ICON_ID,completion_rule:'',claim_note:''};
 }
-export const eventPrizeDrafts=(items:readonly EventPrizeDetail[]):EventPrizeDraft[]=>items.map(item=>({...item,quantity:String(item.quantity)}));
-export const eventPrizePayload=(items:readonly EventPrizeDraft[]):EventPrizeDetail[]=>items.map(item=>({...item,
-  name:item.name.trim(),description:item.description.trim(),quantity:Number(item.quantity),completion_rule:item.completion_rule.trim(),claim_note:item.claim_note.trim()}));
-
 export function EventPrizeDraftPreview({value}:{value:readonly EventPrizeDraft[]}) {
   if(!value.length)return null;
   return <section className="event-prize-details" aria-label="獎品預覽"><h4>活動獎品</h4>

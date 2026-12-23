@@ -55,6 +55,12 @@ test('submitting masks a revealed password and a failed response keeps editable 
 });
 
 test('newcomer sections arrive independently and reuse one guild-directory read',async({page})=>{
+  const eventScripts: Promise<{management:boolean;fields:boolean}>[]=[];
+  page.on('response', response=>{
+    if(response.request().resourceType()==='script')eventScripts.push(response.text().then(text=>({
+      management:text.includes('重試確認保存'),fields:text.includes('提交後不能更換主辦公會、形式或類型'),
+    })));
+  });
   const held=barrier();let directories=0,events=0,tasks=0,books=0;
   await page.route(url=>url.pathname==='/api/v1/guilds/directory',async route=>{directories++;await held.promise;return route.continue();});
   await page.route(url=>url.pathname==='/api/v1/events',route=>{if(route.request().method()==='GET')events++;return route.continue();});
@@ -62,6 +68,7 @@ test('newcomer sections arrive independently and reuse one guild-directory read'
   await page.route(url=>url.pathname==='/api/v1/community',route=>{if(route.request().method()==='GET')books++;return route.continue();});
   try{
     await createAccount(page);const preview=page.locator('.welcome-preview'),quick=preview.getByRole('region',{name:'快速加入公會',exact:true});
+    expect((await Promise.all(eventScripts)).some(item=>item.management||item.fields),'registration preview must not load closed event form or management workspace').toBe(false);
     await expect(quick.getByRole('status')).toHaveText('正在載入全部公會…');
     await expect(preview.locator('.welcome-optional summary')).toHaveText('想先探索其他參與方式？');
     await preview.locator('.welcome-optional summary').click();
@@ -72,8 +79,39 @@ test('newcomer sections arrive independently and reuse one guild-directory read'
     const selected=quick.locator('.quick-guild-option input').first();await selected.check();
     await preview.getByRole('button',{name:'提交公開活動',exact:true}).click();
     await expect(preview.getByRole('heading',{name:'提交公開活動',exact:true})).toBeVisible();
+    await expect(preview.getByLabel('活動名稱',{exact:true})).toBeVisible();
+    const scripts=await Promise.all(eventScripts);
+    expect(scripts.some(item=>item.fields),'opening the event form loads the actual fields').toBe(true);
+    expect(scripts.some(item=>item.management),'optional event form must not load the full management workspace').toBe(false);
     await preview.getByRole('button',{name:'返回',exact:true}).click();
     expect(directories).toBe(1);expect(events).toBe(0);expect(tasks).toBe(0);expect(books).toBe(0);await expect(selected).toBeChecked();
+  }finally{held.release();}
+});
+
+test('a slow optional event form can be cancelled and reopened without losing the newcomer choice or posting',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const held=barrier();let writes=0;
+  page.on('request',request=>{if(request.method()==='POST'&&new URL(request.url()).pathname==='/api/v1/events')writes++;});
+  await page.route(/\/assets\/EventFields-[^/]+\.js$/,async route=>{await held.promise;await route.continue();});
+  try{
+    await createAccount(page);
+    const preview=page.locator('.welcome-preview'),quick=preview.getByRole('region',{name:'快速加入公會',exact:true});
+    const selected=quick.locator('.quick-guild-option input').first();await selected.check();
+    await preview.locator('.welcome-optional summary').click();
+    await preview.getByRole('button',{name:'提交公開活動',exact:true}).click();
+    await expect(preview.getByRole('status').filter({hasText:'正在載入活動表單…'})).toBeVisible();
+    await expect(preview.getByRole('button',{name:'發布',exact:true})).toHaveCount(0);
+    await preview.getByRole('button',{name:'返回',exact:true}).click();
+    await expect(preview.getByRole('status').filter({hasText:'正在載入活動表單…'})).toHaveCount(0);
+    held.release();
+    await expect(preview.getByRole('heading',{name:'提交公開活動',exact:true})).toHaveCount(0);
+    await expect(selected).toBeChecked();
+    await preview.getByRole('button',{name:'提交公開活動',exact:true}).click();
+    await preview.getByLabel('活動名稱',{exact:true}).fill('未發布的新人活動草稿');
+    await preview.getByRole('button',{name:'返回',exact:true}).click();
+    await preview.getByRole('button',{name:'提交公開活動',exact:true}).click();
+    await expect(preview.getByLabel('活動名稱',{exact:true})).toHaveValue('未發布的新人活動草稿');
+    await expect(selected).toBeChecked();expect(writes).toBe(0);
   }finally{held.release();}
 });
 

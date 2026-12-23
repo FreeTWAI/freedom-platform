@@ -1,14 +1,16 @@
 import {createTaskRead} from './task-board-loading';
 import type {GuildSummary} from './Onboarding';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { lazy,Suspense,useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import {ApiError,requireItems,type PortalClient} from '../api';
 import { BrandPoster } from './CommunityBrand';
-import {EventFields,blankEvent,eventPayload,type EventDraft} from './EventsPanel';
+import {blankEvent,eventPayload,type EventDraft} from './event-draft';
 import {PreviewProfileMenu} from './PreviewProfileMenu';
 import {announceInboxChange} from './member-inbox';
 import './MemberExperience.css';
 import {QuickStart} from './QuickStart';
 import {useLanguage} from '../language';
+
+const EventFields=lazy(()=>import('./EventFields').then(module=>({default:module.EventFields})));
 
 type WelcomeProps={client:PortalClient;name:string;entryLabel?:string;onStart:()=>void;onCompleted:()=>void;onLogout:()=>void};
 const isGuildRow=(row:unknown):row is GuildSummary=>{
@@ -53,7 +55,7 @@ function WelcomePreviewContent({client,name,entryLabel,onStart,onCompleted,onLog
       error:guildRead.state.status==='error'?t('page.unavailable',{label:t('quick.choose')}):'',reload:guildRead.reload,
     }}/>
     <details className="welcome-optional"><summary>{t('welcome.optional')}</summary><div className="experience-actions"><button type="button" className="btn btn-ghost" onClick={onStart}>{t('welcome.assessment')}</button><button type="button" className="btn btn-ghost" onClick={()=>setShowForm(value=>!value)}>{t('welcome.event')}</button></div><p className="field-hint">{t('welcome.intro')}</p><p className="field-hint">{t('welcome.assessmentOptional')}</p><p className="welcome-preview-note">{t('welcome.note')}</p></details>
-    {showForm&&<form className="card experience-editor" onSubmit={e=>void submit(e)}><h2>提交公開活動</h2><p>填好名稱、時間和地點即可發布。</p><EventFields progressive value={draft} onChange={setDraft} guilds={guilds}/><div className="experience-actions"><button className="btn btn-primary" disabled={saving}>發布</button><button type="button" className="btn btn-ghost" onClick={()=>setShowForm(false)}>返回</button></div></form>}
+    {showForm&&<Suspense fallback={<div className="card stack"><p role="status">正在載入活動表單…</p><button type="button" className="btn btn-ghost" onClick={()=>setShowForm(false)}>返回</button></div>}><form className="card experience-editor" onSubmit={e=>void submit(e)}><h2>提交公開活動</h2><p>填好名稱、時間和地點即可發布。</p><EventFields progressive value={draft} onChange={setDraft} guilds={guilds}/><div className="experience-actions"><button className="btn btn-primary" disabled={saving}>發布</button><button type="button" className="btn btn-ghost" onClick={()=>setShowForm(false)}>返回</button></div></form></Suspense>}
     {notice&&<p className="banner banner-info" role="status">{notice}</p>}
     {error&&<p role="status" className="banner banner-info">{language==='zh-Hant'?error:t('error.generic')}</p>}
     {language!=='zh-Hant'&&<p className="field-hint">{t('language.scope')}</p>}

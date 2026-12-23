@@ -8,6 +8,7 @@ import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 import {ApiError} from '../../apps/portal-web/src/api.js';
 import * as prizeRules from '../../modules/community/event-prize-details.js';
+import * as prizeDrafts from '../../apps/portal-web/src/modules/event-prize-draft.js';
 import * as prizeIcons from '../../modules/community/event-prize-icons.js';
 import * as shareUrl from '../../packages/shared/share-url.js';
 const {transformSync}=createRequire(resolve(process.cwd(),'package.json'))('esbuild');
@@ -15,11 +16,14 @@ const {transformSync}=createRequire(resolve(process.cwd(),'package.json'))('esbu
 // This proves handler behavior, not React DOM, browser, real mail or hosted CI.
 const source=readFileSync('apps/portal-web/src/modules/EventsPanel.tsx','utf8');
 const compiled=transformSync(source,{loader:'tsx',format:'cjs',jsx:'automatic'}).code;
+const draftCompiled=transformSync(readFileSync('apps/portal-web/src/modules/event-draft.ts','utf8'),{loader:'ts',format:'cjs'}).code;
+const fieldsCompiled=transformSync(readFileSync('apps/portal-web/src/modules/EventFields.tsx','utf8'),{loader:'tsx',format:'cjs',jsx:'automatic'}).code;
 const shared=transformSync(readFileSync('apps/portal-web/src/modules/shared.tsx','utf8'),{loader:'tsx',format:'cjs'}).code;
 // Actual prize draft/payload helpers are loaded through the existing source-model port.
 // Prize controls themselves are exercised by the separate real ReactDOM suite.
 const prizeFields={exports:{} as any};
 runInNewContext(transformSync(readFileSync('apps/portal-web/src/modules/EventPrizeFields.tsx','utf8'),{loader:'tsx',format:'cjs',jsx:'automatic'}).code,{module:prizeFields,exports:prizeFields.exports,crypto:webcrypto,require(name:string){
+ if(name==='./event-prize-draft')return prizeDrafts;
  if(name.includes('event-prize-details'))return prizeRules;if(name.includes('event-prize-icons'))return prizeIcons;
  if(name==='react'||name==='react/jsx-runtime'||name.endsWith('.css'))return {};
  if(name==='./EventPrizeIcon'||name==='./EventPrizeIconPicker')return {};throw Error(name);
@@ -46,7 +50,15 @@ function harness(options:{deferPassiveCleanup?:boolean;deferPrepare?:boolean;pre
     useSyncExternalStore:(_subscribe:any,snapshot:any)=>{scope.index++;return snapshot();}};
   const jsx=(type:any,props:any,key?:string)=>({type,props,key});const module={exports:{} as any},mutation={exports:{} as any};
   runInNewContext(shared,{module:mutation,exports:mutation.exports,crypto:webcrypto,Error,require:(name:string)=>name==='react'?react:name==='../api'?{ApiError}:{}});
+  const extracted=new Map<string,{exports: any}>();
   const require=(name:string)=>{
+    if(name==='./event-prize-draft')return prizeDrafts;
+    if(name==='./event-draft'||name==='./EventFields'){
+      const present=extracted.get(name);if(present)return present.exports;
+      const actual={exports:{} as any};extracted.set(name,actual);
+      runInNewContext(name==='./event-draft'?draftCompiled:fieldsCompiled,{module:actual,exports:actual.exports,require,Date,Intl,crypto:webcrypto});
+      return actual.exports;
+    }
     if(name==='../portal-route')return {currentLegacyHash:()=>'#events'};if(name==='./AgentHandoff')return {AgentHandoff:()=>null};if(name==='react')return react;if(name==='react/jsx-runtime')return {jsx,jsxs:jsx};if(name==='../api')return {ApiError};if(name==='./shared')return mutation.exports;
     if(name==='../format')return {formatIsoLocal:(v:string)=>v,hoursFromNowLocalInput:(n:number)=>n===24?'2030-01-01T12:00':'2030-01-01T13:00',localInputToIso:(v:string)=>new Date(v).toISOString()};
     if(name==='./member-inbox')return {announceInboxChange:()=>notices.push('inbox')};if(name==='./social-image')return {prepareSocialImage:async(file:any)=>file};
@@ -207,4 +219,15 @@ test('failed explicit readback preserves the upload and never replays until anot
   h.click('重試確認保存');const reads=h.reads.filter(call=>call.path===`/events/${id}`);assert.equal(reads.length,2);
   reads[1].resolve(stored({aggregate_version:9,video_url:'/another-writer-video'}));await settle();assert.equal(h.media[1].command,original);
   h.media[1].resolve(stored({aggregate_version:2,video_url:'/saved-video'}));await settle();h.view();assert.equal(h.leave(),true);assert.equal(h.notices.filter(value=>value==='inbox').length,1);h.cleanup();
+});
+
+test('newcomer reads never import the event management workspace or eager event fields',()=>{
+  const file=(name:string)=>readFileSync('apps/portal-web/src/modules/'+name,'utf8');
+  const welcome=file('WelcomePreview.tsx'),draft=file('event-draft.ts'),prizeDraft=file('event-prize-draft.ts'),fields=file('EventFields.tsx');
+  assert.doesNotMatch(welcome,/from ['"]\.\/(EventsPanel|EventFields)['"]/);
+  assert.match(welcome,/lazy\(\(\)=>import\('\.\/EventFields'\)/);
+  assert.match(welcome,/from ['"]\.\/event-draft['"]/);
+  for(const content of [draft,prizeDraft,fields])assert.doesNotMatch(content,/from ['"]\.\/EventsPanel['"]/);
+  assert.doesNotMatch(draft,/from ['"]\.\/(EventFields|EventPrizeFields)['"]/);
+  assert.doesNotMatch(prizeDraft,/^\s*import\s+(?!type\b)/m);
 });
