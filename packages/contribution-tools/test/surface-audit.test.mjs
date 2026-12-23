@@ -53,12 +53,14 @@ test('actual avatar/private routes and real mounts map twelve baseline+candidate
   // (registerPublicWorks, registerPublicWorkPage, registerMemberWorkSharing) and
   // two MCP adapter receiver accesses (app.routes and app.request inside /api/v1/mcp) and
   // one share-attachment delegate (registerShareAttachments: after-response middleware on
-  // POST /api/v1/opensource/projects and /api/v1/me/skill-submissions/:id/publish, no new route)
+  // POST /api/v1/opensource/projects and /api/v1/me/skill-submissions/:id/publish, no new route) and
+  // two LINE delegates (registerLinePublicRoutes ahead of the member session boundary and
+  // registerLineMemberRoutes behind it; both are mounted only while the LINE settings are present)
   // remain explicitly unaudited receiver escapes.
   // This narrow avatar/private-work syntax profile never claims their authorization has been audited.
-  assert.equal(report.issues.filter(x => x.revision === 'candidate' && x.code === 'registration_receiver_escape').length, 26);
+  assert.equal(report.issues.filter(x => x.revision === 'candidate' && x.code === 'registration_receiver_escape').length, 28);
   const withoutProfile = run(changed(root, source => source.replace('  registerPublicMemberProfiles(app, featureContext);', '')));
-  assert.equal(withoutProfile.issues.filter(x => x.revision === 'candidate' && x.code === 'registration_receiver_escape').length, 25);
+  assert.equal(withoutProfile.issues.filter(x => x.revision === 'candidate' && x.code === 'registration_receiver_escape').length, 27);
   assert.equal(withoutProfile.status, 'unavailable');
   assert.equal(withoutProfile.behavior_checked, false);
   assert.equal(withoutProfile.merge_authorized, false); assert.equal(withoutProfile.execution_authorized, false);
