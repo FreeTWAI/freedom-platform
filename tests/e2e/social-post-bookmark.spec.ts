@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto';
-import {test as base, expect, type Page} from './fixtures.js';
+import {test as base, expect, type Page, type Request} from './fixtures.js';
 import {DEMO_COMMUNITY, DEMO_USERS} from '../../packages/testing/seed.js';
 import {e2eSchema} from '../../packages/testing/e2e-auth-isolation.js';
 import {navigate, signOut} from './navigation.js';
@@ -23,18 +23,26 @@ const test=base.extend<{bookmarkAccount:BookmarkAccount}>({
         VALUES($1,$2,$3,'guild_ai_vibe','active','full')`,[randomUUID(),DEMO_COMMUNITY,account.id]);
       await setup.query('COMMIT');
     }catch(error){await setup.query('ROLLBACK');throw error;}finally{setup.release();}
+    const pending=new Set<Request>();
+    page.on('request',request=>{if(new URL(request.url()).pathname.startsWith('/api/'))pending.add(request);});
+    page.on('response',response=>pending.delete(response.request()));
+    page.on('requestfailed',request=>pending.delete(request));
     try{await use(account);}finally{
-      // Stop this case's browser first; cleanup touches only its newly minted owner.
-      if(!page.isClosed())await page.close();
+      // API writes commit before responding. The client-error reporter leaves its response body unread.
+      if(!page.isClosed()){
+        await expect.poll(()=>pending.size,{message:'Pending API requests before bookmark cleanup'}).toBe(0);
+        await page.close();
+      }
       const cleanup=await e2eAuthPool.connect();
       try{
         await cleanup.query('BEGIN');
         expect((await cleanup.query('SELECT current_schema() AS schema')).rows[0].schema).toBe(schema);
+        // Match lockMemberSession then activePost, even if a read races page.close().
+        await cleanup.query('UPDATE users SET active=false WHERE user_id=$1 AND community_id=$2 AND email=$3',[account.id,DEMO_COMMUNITY,account.email]);
+        await cleanup.query('UPDATE sessions SET revoked_at=now() WHERE user_id=$1',[account.id]);
         await cleanup.query('DELETE FROM community_content_bookmarks WHERE owner_user_id=$1 AND community_id=$2',[account.id,DEMO_COMMUNITY]);
         await cleanup.query('DELETE FROM community_social_posts WHERE author_user_id=$1 AND community_id=$2',[account.id,DEMO_COMMUNITY]);
-        await cleanup.query('UPDATE sessions SET revoked_at=now() WHERE user_id=$1',[account.id]);
         await cleanup.query("UPDATE positioning_profession_memberships SET state='left' WHERE user_id=$1 AND community_id=$2",[account.id,DEMO_COMMUNITY]);
-        await cleanup.query('UPDATE users SET active=false WHERE user_id=$1 AND community_id=$2 AND email=$3',[account.id,DEMO_COMMUNITY,account.email]);
         expect((await cleanup.query('SELECT count(*)::int AS n FROM community_social_posts WHERE author_user_id=$1',[DEMO_USERS[0].user_id])).rows[0].n).toBe(makerPosts);
         await cleanup.query('COMMIT');
         // Account and audit rows remain only in the run-specific schema, which the runner drops.
