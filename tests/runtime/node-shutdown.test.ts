@@ -1,9 +1,13 @@
 // Graceful stop of the Node host (apps/platform-api/src/shutdown.ts), exercised against a real HTTP server.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { runInNewContext } from 'node:vm';
+import { transformSync } from 'esbuild';
 import { createShutdown } from '../../apps/platform-api/src/shutdown.js';
+import { runAfterResponseWork } from '../../modules/agent-commerce/operations/due-work.js';
 
 const pause = (ms: number) => new Promise<void>(resolve => { setTimeout(resolve, ms); });
 function deferred() {
@@ -85,6 +89,42 @@ test('work that a response left running finishes before the pool ends', async ()
     work.resolve();
     await stopped;
     assert.deepEqual(h.events, ['pool end', 'exit 0']);
+  } finally { h.cleanup(); }
+});
+
+// Exercise the host's actual callback without starting the app or opening its database pool.
+function runUntilWrapperTimeout(shutdown: Pick<ReturnType<typeof createShutdown>, 'track'>, work: () => Promise<void>) {
+  const source = readFileSync(new URL('../../apps/platform-api/src/server.ts', import.meta.url), 'utf8');
+  const callback = source.slice(source.indexOf('const afterResponse ='), source.indexOf('const app = createApp'));
+  let wrapper!: Promise<void>;
+  runInNewContext(transformSync(callback + '\nafterResponse(work);', { loader: 'ts' }).code, {
+    shutdown, work, console,
+    runAfterResponseWork: (task: typeof work) => wrapper = runAfterResponseWork(task, 10),
+  });
+  return wrapper;
+}
+
+test('the Node host keeps the pool open for work that outlives its response wrapper', async () => {
+  const h = await host(1000);
+  try {
+    await runUntilWrapperTimeout(h, async () => { await h.gate.promise; h.events.push('work finished'); });
+    const stopped = h.stop();
+    await pause(20);
+    assert.deepEqual(h.events, [], 'the wrapper timeout must not release the pool');
+    h.gate.resolve();
+    await stopped;
+    assert.deepEqual(h.events, ['work finished', 'pool end', 'exit 0']);
+  } finally { h.cleanup(); }
+});
+
+test('the Node host shutdown deadline cuts off work that never settles after the wrapper timeout', async () => {
+  const h = await host(50);
+  try {
+    await runUntilWrapperTimeout(h, () => h.gate.promise);
+    void h.stop();
+    await pause(100);
+    assert.deepEqual(h.events, ['exit 1']);
+    assert.deepEqual(h.errors, [['shutdown_deadline_exceeded']]);
   } finally { h.cleanup(); }
 });
 
