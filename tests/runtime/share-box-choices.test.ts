@@ -347,6 +347,24 @@ function loadShareModules(harness: ReturnType<typeof createHookHarness>) {
   };
 }
 
+test('link drafts restore only allowed link types for the current member', () => {
+  for (const [stored, expected] of [['unknown', ''], ['product', 'product']]) {
+    const harness = createHookHarness();
+    const { ShareBoxLauncher, openShareComposer, storage } = loadShareModules(harness);
+    const client = new PortalClient();
+    storage.set('share-draft:user-1', 'https://example.com/draft');
+    storage.set('share-link-type:user-1', stored);
+    storage.set('share-link-type:user-2', 'event');
+    const render = () => harness.render(() =>
+      harness.reactStub.createElement(ShareBoxLauncher, { client, userId: 'user-1', onChoose() {} }));
+    render();
+    void openShareComposer();
+    const nodes = collectNodes(render());
+    assert.equal(nodes.find(node => node.type === 'select')!.props.value, expected);
+    nodes.find(node => node.type === 'button' && nodeText(node) === '關閉')!.props.onClick();
+  }
+});
+
 test('UX-M-03: 作品 and 服務 live as links behind 更多 and preserve typed draft on return', async () => {
   const harness = createHookHarness();
   const { ShareBox, ShareBoxLauncher, openShareComposer, storage } = loadShareModules(harness);

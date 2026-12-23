@@ -222,6 +222,30 @@ test('title-only share succeeds from preview 422 and renders title and host on s
  await expect(page.getByText('example.com',{exact:true})).toBeVisible();
 });
 
+test('a reloaded game draft publishes with the stored link type',async({page,e2eAuthPool})=>{
+ await page.route(url=>!['127.0.0.1','localhost'].includes(url.hostname),route=>route.abort());
+ await page.route('**/api/v1/shares/preview',route=>route.fulfill({status:422,contentType:'application/problem+json',json:previewProblem}));
+ await signInHome(page);
+ const box=await openBox(page);
+ const url='https://example.com/draft-'+crypto.randomUUID();
+ await box.getByLabel('貼上連結',{exact:true}).fill(url);
+ await box.getByLabel('連結類型',{exact:true}).selectOption('game');
+ await box.getByLabel('分享標題',{exact:true}).fill('合成遊戲草稿');
+ await page.reload();
+ const restored=await openBox(page);
+ await expect(restored.getByLabel('貼上連結',{exact:true})).toHaveValue(url);
+ await expect(restored.getByLabel('分享標題',{exact:true})).toHaveValue('合成遊戲草稿');
+ const published=page.waitForResponse(response=>response.url().endsWith('/api/v1/shares')&&response.request().method()==='POST');
+ await restored.getByRole('button',{name:'發布',exact:true}).click();
+ const response=await published;
+ expect(response.status()).toBe(200);
+ const {share_id}=await response.json();
+ expect((await e2eAuthPool.query('SELECT link_type FROM shares WHERE share_id=$1',[share_id])).rows[0].link_type).toBe('game');
+ await expect(restored).toHaveCount(0);
+ await page.reload();
+ await expect((await openBox(page)).getByLabel('連結類型',{exact:true})).toHaveValue('');
+});
+
 test('an outside game link shows its type on the object page',async({page})=>{
  await page.setViewportSize({width:390,height:844});
  await page.route(url=>!['127.0.0.1','localhost'].includes(url.hostname),route=>route.abort());
