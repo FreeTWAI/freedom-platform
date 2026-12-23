@@ -15,7 +15,7 @@ import {SkillBookIntro, type IntroBook} from './SkillBookIntro';
 import {openMemberChat} from './chat-entry';
 import {SocialZone} from './SocialZone';
 import {SECTION_LABELS} from '../../../../contracts/guild-launchpad/v1/guild-preferences';
-import {consumeHomeJournalIntent, createHomeReadCycle, loadHomeNextSteps, observeHomeReturns, resolveHomeJournalUrl, type HomeRefreshReason} from './member-home-loading';
+import {consumeHomeJournalIntent, createHomeReadCycle, loadHomeNextSteps, observeHomeReturns, resolveHomeJournalUrl, homeOnboardingHandoff, isPlainHomeEntry, type HomeOnboarding, type HomeRefreshReason} from './member-home-loading';
 
 // Open the public aiSNS journal only when the member asks to read it.
 const journalEnv = (import.meta as ImportMeta & {env?: Record<string, string | undefined>}).env;
@@ -61,7 +61,6 @@ const taskActions = {
   showcase: { tab: 'showcase', label: '分享作品與需求', hint: null },
 } satisfies Record<string, { tab: TabId; label: string; hint: string | null }>;
 
-type HomeOnboarding = { entry_mode?: string; assessment_completed?: boolean };
 type HomeScope = ReturnType<typeof createHomeReadCycle>;
 type HomeValue<T> = {scope: HomeScope; value: T};
 type HomeMember = HomeValue<MemberCardData> & {reason: HomeRefreshReason};
@@ -165,10 +164,18 @@ export function MemberHome({ client, session, onNavigate, openHomeJournal, first
     if (withLabels) void loadLabels(client).then(data => {
       if (ticket.isCurrent()) setLabelValue({scope, value: data});
     }).catch(() => {});
-    void client.get<HomeOnboarding>('/me/onboarding', options).then(data => {
-      if (ticket.isCurrent()) setOnboardingValue({scope, value: data});
-    }).catch(() => {
-      if (ticket.isCurrent() && reason !== 'automatic') setOnboardingValue({scope, value: null});
+    queueMicrotask(() => {
+      // A discarded StrictMode mount must not consume the one-use entry.
+      if (!ticket.isCurrent()) return;
+      const initial = reason === 'initial' && isPlainHomeEntry(window.location)
+        ? homeOnboardingHandoff.take(client, session.user.user_id) : undefined;
+      if (initial) { setOnboardingValue({scope, value: initial}); return; }
+      homeOnboardingHandoff.clear(client);
+      void client.get<HomeOnboarding>('/me/onboarding', options).then(data => {
+        if (ticket.isCurrent()) setOnboardingValue({scope, value: data});
+      }).catch(() => {
+        if (ticket.isCurrent() && reason !== 'automatic') setOnboardingValue({scope, value: null});
+      });
     });
   }, [client, session.user.user_id, scope]);
 

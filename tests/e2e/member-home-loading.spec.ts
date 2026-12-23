@@ -1,5 +1,5 @@
 import {test, expect, type Page} from './fixtures.js';
-import {expandHomeSections, openHomeGuide,openHomeLearning} from './navigation.js';
+import {expandHomeSections, openHomeGuide,openHomeLearning,navigate,signOut} from './navigation.js';
 
 const memberId = '20000000-0000-4000-8000-000000000001';
 const guild = {guild_key: 'guild_security', name: '測試資安公會'};
@@ -330,4 +330,82 @@ test('leaving and returning to the primary guild discards the old suggestions un
   } finally { held.release(); }
   await expect(openBook).toBeVisible();
   await expect(resume).toBeVisible();
+});
+
+test('390px regular member login reads onboarding once, but Home revisit reads again', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  let onboardingReads = 0;
+  page.on('request', request => {
+    if (request.method() === 'GET' && new URL(request.url()).pathname === '/api/v1/me/onboarding') onboardingReads++;
+  });
+  await page.goto('/');
+  await page.getByLabel('電子郵件', {exact:true}).fill('maker@local.test');
+  await page.getByLabel('密碼', {exact:true}).fill('freedom-local-demo');
+  await page.getByRole('button',{name:'登入',exact:true}).click();
+  await expect(page.locator('.member-home')).toBeVisible();
+  await expect(page.locator('.social-zone')).toHaveAttribute('aria-busy','false');
+  await page.waitForLoadState('networkidle');
+  expect(onboardingReads).toBe(1);
+  await navigate(page,'職業公會');
+  await expect(page.locator('.member-home')).toHaveCount(0);
+  const refreshed = page.waitForResponse(response => response.request().method()==='GET'
+    && new URL(response.url()).pathname==='/api/v1/me/onboarding');
+  await navigate(page,'會員首頁');
+  await expect(page.locator('.member-home')).toBeVisible();
+  expect((await refreshed).status()).toBe(200);
+  expect(onboardingReads).toBe(2);
+  await signOut(page);
+  await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');
+  await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');
+  await page.getByRole('button',{name:'登入',exact:true}).click();
+  await expect(page.locator('.member-home')).toBeVisible();
+  await expect(page.locator('.social-zone')).toHaveAttribute('aria-busy','false');
+  await page.waitForLoadState('networkidle');
+  expect(onboardingReads).toBe(3);
+});
+
+test('failed gate read and explicit retry retain the independent Home read', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  let reads=0;
+  await page.route(url=>url.pathname==='/api/v1/me/onboarding',route=>{
+    if (++reads===1)return route.fulfill({status:503,json:{}});
+    return route.continue();
+  });
+  await page.goto('/');
+  await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');
+  await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');
+  await page.getByRole('button',{name:'登入',exact:true}).click();
+  await expect(page.getByRole('button',{name:'重新載入定位進度'})).toBeVisible();
+  await expect(page.locator('.member-home')).toHaveCount(0);
+  await page.getByRole('button',{name:'重新載入定位進度'}).click();
+  await expect(page.locator('.member-home')).toBeVisible();
+  await expect(page.locator('.social-zone')).toHaveAttribute('aria-busy','false');
+  await expect.poll(()=>reads).toBe(3);
+});
+
+test('leaving and returning to Home while the gate is held invalidates its handoff', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  const held=barrier();
+  let reads=0;
+  await page.route(url=>url.pathname==='/api/v1/me/onboarding',async route=>{
+    if (++reads===1)await held.promise;
+    return route.continue();
+  });
+  try {
+    await page.goto('/');
+    await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');
+    await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');
+    await page.getByRole('button',{name:'登入',exact:true}).click();
+    await expect.poll(()=>reads).toBe(1);
+    await page.evaluate(async()=>{
+      for(const hash of ['#guilds','#home']){
+        const changed=new Promise<void>(resolve=>window.addEventListener('hashchange',()=>resolve(),{once:true}));
+        window.location.hash=hash;
+        await changed;
+      }
+    });
+  } finally {held.release();}
+  await expect(page.locator('.member-home')).toBeVisible();
+  await expect(page.locator('.social-zone')).toHaveAttribute('aria-busy','false');
+  await expect.poll(()=>reads).toBe(2);
 });

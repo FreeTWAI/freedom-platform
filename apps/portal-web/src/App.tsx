@@ -7,7 +7,7 @@ import {useSeasonalTheme} from './seasonal/useSeasonalTheme';
 import {parseProfileRoute,canOpenGuestProfile} from './modules/profile-publication-route';
 import {skillAcquisitionFromSearch,skillReadingPath,validateSkillReturn} from '../../../packages/shared/skill-acquisition';
 import {activateHomeLink} from './brand-home-link';
-import {requestHomeJournalOpen} from './modules/member-home-loading';
+import {homeOnboardingHandoff, isPlainHomeEntry, requestHomeJournalOpen} from './modules/member-home-loading';
 import {PasswordField} from './modules/auth/PasswordField';
 import {GoogleSignIn,GoogleCallback,captureGoogleCallback,type GoogleCallbackEntry} from './modules/GoogleSignIn';
 import {parseSellerConsoleRoute} from '../../../modules/agent-commerce/seller-console/route';
@@ -241,17 +241,29 @@ function MemberApp({initialGoogleCallback}:{initialGoogleCallback:GoogleCallback
   useEffect(()=>{const changed=()=>{setSharedCardToken(memberCardFromLocation());setMemberLoginRequested(false)};window.addEventListener('popstate',changed);return()=>window.removeEventListener('popstate',changed)},[])
   useEffect(()=>{const changed=()=>setResetToken(resetTokenFromHash());window.addEventListener('hashchange',changed);return()=>window.removeEventListener('hashchange',changed)},[])
   useEffect(()=>{const changed=()=>setEmailVerificationToken(/^#verify-email\/([A-Za-z0-9_-]{43})$/.exec(window.location.hash)?.[1]??null);window.addEventListener('hashchange',changed);return()=>window.removeEventListener('hashchange',changed)},[]);
-  useEffect(()=>{const changed=()=>{setLocationHash(legacyHash(replaceLegacyAddress()));setEntryIntent(entryIntentFromHash());setPublicEventId(eventIdFromLocation());setEventLoginRequested(eventLoginFromLocation());setTesterLoginRequested(false);setLaunchpadLoginRequested(false)};window.addEventListener('hashchange',changed);window.addEventListener('popstate',changed);return()=>{window.removeEventListener('hashchange',changed);window.removeEventListener('popstate',changed)}},[])
+  const homeEntryEpoch = useRef(0)
+  const plainSessionEntry = useRef(false)
+  useEffect(()=>{const changed=()=>{if(!isPlainHomeEntry(window.location)){homeEntryEpoch.current++;homeOnboardingHandoff.clear(client)}setLocationHash(legacyHash(replaceLegacyAddress()));setEntryIntent(entryIntentFromHash());setPublicEventId(eventIdFromLocation());setEventLoginRequested(eventLoginFromLocation());setTesterLoginRequested(false);setLaunchpadLoginRequested(false)};window.addEventListener('hashchange',changed);window.addEventListener('popstate',changed);return()=>{window.removeEventListener('hashchange',changed);window.removeEventListener('popstate',changed)}},[])
   const sessionGeneration = useRef(0)
   const pendingMemberReturnRef = useRef<string | null>(null)
-  const loadOnboarding = useCallback(async () => {
+  const loadOnboarding = useCallback(async (entryUserId?: string) => {
     const generation = sessionGeneration.current
+    const clientGeneration = client.sessionGeneration
+    const entryEpoch = homeEntryEpoch.current
+    const plainEntry = !!entryUserId && plainSessionEntry.current && !initialGoogleCallback && isPlainHomeEntry(window.location)
+    homeOnboardingHandoff.clear(client)
     setGateError('')
-    try { const value=await client.get<OnboardingView>('/me/onboarding');if(generation===sessionGeneration.current)setOnboarding(value) }
+    try {
+      const value=await client.get<OnboardingView>('/me/onboarding')
+      if(generation!==sessionGeneration.current||clientGeneration!==client.sessionGeneration)return
+      if(plainEntry && entryUserId && entryEpoch===homeEntryEpoch.current && isPlainHomeEntry(window.location)
+        && (value.required===false||value.completed===true))homeOnboardingHandoff.offer(client,entryUserId,value)
+      setOnboarding(value)
+    }
     catch (error) { if(generation===sessionGeneration.current)setGateError(describeError(error).message) }
-  }, [])
+  }, [initialGoogleCallback])
   useEffect(() => { void client.get<SiteConfig>('/site').then(value => { setSite(value); setSiteLoaded(true) }).catch(() => { setSite(null); setSiteLoaded(true) }) }, [])
-  useEffect(() => { if (session) void loadOnboarding(); else setOnboarding(null) }, [session, loadOnboarding])
+  useEffect(() => { if (session) void loadOnboarding(session.user.user_id); else setOnboarding(null) }, [session, loadOnboarding])
   useEffect(() => {
     if (!session || !onboarding || onboarding.required && !onboarding.completed || !entryIntent) return
     // Only a chosen entry is forwarded, after the server confirms that the joining gate is complete.
@@ -263,6 +275,7 @@ function MemberApp({initialGoogleCallback}:{initialGoogleCallback:GoogleCallback
   }, [session, onboarding, entryIntent])
 
   const applySession = useCallback((next: SessionPayload) => {
+    plainSessionEntry.current = isPlainHomeEntry(window.location)
     // Public reading can resume before the member workspace's onboarding gate.
     const postReturn=window.location.pathname==='/'&&currentLegacyHash()==='#account'?publicPostReturn(window.location.search):null
     if(postReturn){window.location.replace(postReturn);return}
@@ -284,6 +297,7 @@ function MemberApp({initialGoogleCallback}:{initialGoogleCallback:GoogleCallback
     if(window.history.state?.freedomProfileLogin){const state={...window.history.state};delete state.freedomProfileLogin;window.history.replaceState(state,'');}
     setProfileLoginRequested(false);setTesterLoginRequested(false);
     sessionGeneration.current += 1
+    homeOnboardingHandoff.clear(client)
     client.csrfToken = next.csrf_token
     setSharingDraftAccount(next.user.user_id, client.sessionGeneration)
     setOnboarding(null)
@@ -298,6 +312,7 @@ function MemberApp({initialGoogleCallback}:{initialGoogleCallback:GoogleCallback
   const toLogin = useCallback((notice?: string) => {
     window.dispatchEvent(new Event('freedom-game-console-session-end'))
     sessionGeneration.current += 1
+    homeOnboardingHandoff.clear(client)
     client.csrfToken = null
     setSharingDraftAccount(null, client.sessionGeneration)
     setOnboarding(null)
@@ -343,6 +358,7 @@ function MemberApp({initialGoogleCallback}:{initialGoogleCallback:GoogleCallback
       if (client.accessExpired) {
         window.dispatchEvent(new Event('freedom-game-console-session-end'))
         sessionGeneration.current += 1
+        homeOnboardingHandoff.clear(client)
         client.csrfToken = null
         setSharingDraftAccount(null, client.sessionGeneration)
         setOnboarding(null)

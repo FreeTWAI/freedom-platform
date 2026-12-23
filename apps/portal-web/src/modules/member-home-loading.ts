@@ -1,6 +1,35 @@
-/** Read-only homepage coordination. No cache, polling, write retry or credentials. */
+/** Read-only homepage coordination. No persistent cache, polling, write retry or credentials. */
 export type HomeRefreshReason = 'initial' | 'manual' | 'automatic';
 export type HomeTaskAction = 'resume' | 'tasks' | 'showcase';
+export type HomeOnboarding = {entry_mode?: string; assessment_completed?: boolean};
+type HomeOnboardingOwner = {readonly sessionGeneration: number};
+
+/** Only the plain member home entry, never a public or action-bearing URL. */
+export function isPlainHomeEntry(location: {pathname: string; search: string; hash: string}): boolean {
+  return location.pathname === '/' && location.search === ''
+    && ['', '#', '#home'].includes(location.hash);
+}
+
+/** Transfer only two display fields, once, within the same short-lived member entry. */
+export function createHomeOnboardingHandoff(now: () => number = () => performance.now()) {
+  const entries = new WeakMap<HomeOnboardingOwner, {userId: string; generation: number; time: number; view: HomeOnboarding}>();
+  return {
+    offer(client: HomeOnboardingOwner, userId: string, view: HomeOnboarding) {
+      entries.set(client, {userId, generation: client.sessionGeneration, time: now(),
+        view: {entry_mode: view.entry_mode, assessment_completed: view.assessment_completed}});
+    },
+    take(client: HomeOnboardingOwner, userId: string): HomeOnboarding | undefined {
+      const entry = entries.get(client);
+      entries.delete(client);
+      if (!entry || entry.userId !== userId || entry.generation !== client.sessionGeneration) return;
+      const age = now() - entry.time;
+      if (age >= 0 && age < 5_000) return entry.view;
+    },
+    clear(client: HomeOnboardingOwner) { entries.delete(client); },
+  };
+}
+export const homeOnboardingHandoff = createHomeOnboardingHandoff();
+
 
 /** Fixed public embed destination; an explicit empty setting disables the entry. */
 export function resolveHomeJournalUrl(value: unknown = 'https://aisns.evitina.tw/'): string | null {

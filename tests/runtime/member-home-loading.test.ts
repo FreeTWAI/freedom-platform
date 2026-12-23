@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {PortalClient} from '../../apps/portal-web/src/api.js';
 import {
-  createHomeReadCycle, observeHomeReturns, loadHomeNextSteps, resolveHomeJournalUrl, requestHomeJournalOpen,
+  createHomeOnboardingHandoff, isPlainHomeEntry, createHomeReadCycle, observeHomeReturns, loadHomeNextSteps, resolveHomeJournalUrl, requestHomeJournalOpen,
   type HomeReadClient, type HomeTaskAction,
 } from '../../apps/portal-web/src/modules/member-home-loading.js';
 
@@ -375,4 +375,43 @@ test('automatic suggestion failures still reach PortalClient error reporting', a
   assert.equal(fetcher.mock.callCount(), 4);
   assert.deepEqual(reported.mock.calls.map(call => call.arguments),
     paths.map(path => [`GET ${path}`, 'http_503', 503]));
+});
+
+test('plain Home handoff does not include action, public or callback locations', () => {
+  for (const hash of ['', '#', '#home']) assert.equal(isPlainHomeEntry({pathname:'/',search:'',hash}),true);
+  for (const location of [
+    {pathname:'/',search:'?return=post',hash:''},
+    {pathname:'/',search:'',hash:'#home?line-share=1'},
+    {pathname:'/',search:'',hash:'#guilds'},
+    {pathname:'/',search:'',hash:'#join/supplier'},
+    {pathname:'/github/callback',search:'',hash:''},
+    {pathname:'/development/skills/social-post',search:'',hash:''},
+    {pathname:'/admin',search:'',hash:''},
+  ]) assert.equal(isPlainHomeEntry(location),false);
+});
+
+test('onboarding handoff moves two display fields only once to the exact member and client generation', () => {
+  let now = 100;
+  const handoff = createHomeOnboardingHandoff(() => now);
+  const client = {sessionGeneration: 1}, otherClient = {sessionGeneration: 1};
+  const view = {entry_mode: 'quick', assessment_completed: false, draft: {private: 'not transferred'}};
+  handoff.offer(client,'member-a',view);
+  assert.equal(handoff.take(otherClient,'member-a'),undefined);
+  assert.deepEqual(handoff.take(client,'member-a'),{entry_mode:'quick',assessment_completed:false});
+  assert.equal(handoff.take(client,'member-a'),undefined);
+  handoff.offer(client,'member-a',view);
+  assert.equal(handoff.take(client,'member-b'),undefined);
+  assert.equal(handoff.take(client,'member-a'),undefined);
+  handoff.offer(client,'member-a',view);
+  client.sessionGeneration++;
+  assert.equal(handoff.take(client,'member-a'),undefined);
+  handoff.offer(client,'member-a',view);
+  now+=5000;
+  assert.equal(handoff.take(client,'member-a'),undefined);
+  handoff.offer(client,'member-a',view);
+  now--;
+  assert.equal(handoff.take(client,'member-a'),undefined);
+  handoff.offer(client,'member-a',view);
+  handoff.clear(client);
+  assert.equal(handoff.take(client,'member-a'),undefined);
 });
