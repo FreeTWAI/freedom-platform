@@ -120,6 +120,7 @@ function compileModule(relPath: string, windowObj: any, document: HostDocument, 
     if (id === './GuildLaunchpadApplications') return {GuildLaunchpadApplications: () => React.createElement('div'), startable: () => true};
     if (id === '../guild-blocks/runtime') return {GuildBlock: () => React.createElement('div')};
     if (id === '../guild-repositories/GuildRepositoryFrame') return {GuildRepositoryFrame: () => React.createElement('div')};
+    if (id === '../share/ObjectList') return {__esModule: true, default: () => React.createElement('div')};
     if (id === '../guild-tools/catalog') return {GUILD_TOOLS: []};
     if (id === './guild-launchpad-route') return {guildRoute: (g: string, s?: string) => s ? `#guilds/${g}/${s}` : `#guilds/${g}`};
     if (id === '../api') return {ApiError: class ApiError extends Error { code = ''; status = 0; }};
