@@ -458,7 +458,7 @@ jobs:
           if-no-files-found: warn
   ui-e2e:
     runs-on: ubuntu-24.04
-    # Full plan: validate four fragments, then five fixture passes; narrow plans retain their existing bound.
+    # Full plan: validate four fragments, then six fixture passes; narrow plans retain their existing bound.
     timeout-minutes: ${{ needs.select.outputs.ui_default_shards == 'false' && 95 || 25 }}
     needs: [select, ui-default]
     if: ${{ !cancelled() && (needs.select.result != 'success' || needs.select.outputs.ui_e2e == 'true') }}
