@@ -7,8 +7,21 @@ export { transaction } from './transaction.js';
 export { memberCommand, memberCommand as command, type Command } from './member-command.js';
 
 export const LOCAL_DATABASE_URL = 'postgresql://freedom_local:local-development-only@127.0.0.1:54339/freedom_local';
+/**
+ * pg-pool emits `error` when an idle client dies (PostgreSQL restarted, the
+ * connection dropped) and has already discarded that client. With no listener
+ * Node treats the event as fatal and the whole process exits. Log fixed text
+ * and the driver code only: the error itself can name the host, role or database.
+ */
+function surviveIdleClientErrors(pool: Pool): Pool {
+  pool.on('error', error => {
+    const code = (error as { code?: unknown }).code;
+    console.error('database_idle_client_error', typeof code === 'string' && /^[A-Za-z0-9_]{1,32}$/.test(code) ? code : 'unknown');
+  });
+  return pool;
+}
 export function createPool(connectionString = process.env.DATABASE_URL ?? LOCAL_DATABASE_URL) {
-  return new Pool({ connectionString, max: 12, connectionTimeoutMillis: 5000 });
+  return surviveIdleClientErrors(new Pool({ connectionString, max: 12, connectionTimeoutMillis: 5000 }));
 }
 /**
  * One pool per Worker request, built from the explicit Hyperdrive connection
@@ -18,7 +31,7 @@ export function createPool(connectionString = process.env.DATABASE_URL ?? LOCAL_
  */
 export function createRequestPool(connectionString: string) {
   if (!connectionString) throw new Error('A request database connection is required.');
-  return new Pool({ connectionString, max: 5, connectionTimeoutMillis: 5000 });
+  return surviveIdleClientErrors(new Pool({ connectionString, max: 5, connectionTimeoutMillis: 5000 }));
 }
 export async function journal(q: PoolClient, actor: Actor, type: string, id: string, version: string | number, operation: string, data: unknown = {}, eventType?: string) {
   const transition = randomUUID();

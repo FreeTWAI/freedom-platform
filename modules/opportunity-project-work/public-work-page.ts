@@ -1,13 +1,6 @@
+import {escapeHtml} from '../../packages/shared/html.js';
 import type { PublicWorkView } from './public-sharing.js';
 
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
-}
 
 function safeOriginUrl(origin: string): string {
   try {

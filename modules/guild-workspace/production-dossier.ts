@@ -77,8 +77,3 @@ export function parseProductionDossier(content: string, workId: string): Product
     return { kind: 'dossier', value };
   } catch { return blocked('製作資料欄位或版本引用無效，請保留原始版本。'); }
 }
-
-/** Compare by the exact immutable reference, never by material label or latest Result. */
-export function sameProductionReference(a: ProductionReference, b: ProductionReference): boolean {
-  return JSON.stringify(ProductionReferenceSchema.parse(a)) === JSON.stringify(ProductionReferenceSchema.parse(b));
-}

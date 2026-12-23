@@ -332,7 +332,7 @@ for(const participationEnabled of [false,true])for(const previouslyConfirmed of 
   let providerCalls=0,returnedAfterStart=false,connects=0,releases=0,providerClient:PoolClient|undefined;
   const providerPool={async connect(){
     const client=await pool.connect();connects++;providerClient=client;
-    return {query:client.query.bind(client),release(destroy?:boolean){providerClient=undefined;releases++;client.release(destroy);}};
+    return {query:client.query.bind(client),release(destroy?:boolean){providerClient=undefined;releases++;client.release(destroy);},on:client.on.bind(client),removeListener:client.removeListener.bind(client)};
   }} as unknown as Pool;
   await assert.rejects(registerPublicEvent(providerPool,eventId,guest,async()=>{
     providerCalls++;

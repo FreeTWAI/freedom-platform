@@ -97,6 +97,34 @@ async function waitForAdvisoryBlocker(pid: number) {
   assert.fail('Expected operation to wait on the shared admin-role advisory lock.');
 }
 
+test('streamed provider answer over the byte cap is cancelled without writes or revision changes',async()=>{
+  const initial=await revisions(),methods:string[]=[];let cancelled=false,pulls=0;
+  const content=new TextEncoder().encode(JSON.stringify({success:true,result:app}).padEnd(262145,' '));
+  const body=new ReadableStream<Uint8Array>({pull(controller){if(pulls++===0)controller.enqueue(content);else controller.close();},cancel(){cancelled=true;}},{highWaterMark:0});
+  const fetcher:typeof fetch=async(_input,init)=>{methods.push(init?.method??'GET');assert.equal(methods.length,1,'Unexpected subsequent provider request');return new Response(body);};
+  await assert.rejects(()=>syncAdminAccess(pool,config,{fetcher}),/answer is too large/);
+  assert.equal(cancelled,true);assert.deepEqual(methods,['GET']);assert.deepEqual(await revisions(),initial);
+});
+
+test('declared provider answer over the byte cap is cancelled before reading',async()=>{
+  const initial=await revisions(),methods:string[]=[];let pulls=0,cancelled=false;
+  const body=new ReadableStream<Uint8Array>({pull(controller){pulls++;controller.enqueue(new TextEncoder().encode(JSON.stringify({success:true,result:app})));controller.close();},cancel(){cancelled=true;}},{highWaterMark:0});
+  const fetcher:typeof fetch=async(_input,init)=>{methods.push(init?.method??'GET');assert.equal(methods.length,1,'Unexpected subsequent provider request');return new Response(body,{headers:{'Content-Length':'262145'}});};
+  await assert.rejects(()=>syncAdminAccess(pool,config,{fetcher}),/answer is too large/);
+  assert.equal(pulls,0);assert.equal(cancelled,true);assert.deepEqual(methods,['GET']);assert.deepEqual(await revisions(),initial);
+});
+
+test('provider answer exactly at the byte cap is accepted and synchronization completes',async()=>{
+  const remote=provider(updateSteps()),content=new TextEncoder().encode(JSON.stringify({success:true,result:app}).padEnd(262144,' '));
+  assert.equal(content.byteLength,262144);let first=true;
+  const fetcher:typeof fetch=async(input,init)=>{
+    const response=await remote.fetcher(input,init);if(!first)return response;first=false;
+    return new Response(new ReadableStream<Uint8Array>({start(controller){controller.enqueue(content);controller.close();}}),{headers:{'Content-Length':String(content.byteLength)}});
+  };
+  assert.deepEqual(await syncAdminAccess(pool,config,{fetcher}),{checked:true,updated:true,active_admins:2});remote.complete();
+  for(const row of await revisions())assert.equal(row.access_synced_version,row.aggregate_version);
+});
+
 test('only exact active-admin emails are allowed; ready/revoked acknowledgments wait for provider read-back', async () => {
   const initial = await revisions(), reading = deferred(), release = deferred(), steps = updateSteps();
   steps[3].before = async () => { reading.resolve(); await release.promise; };

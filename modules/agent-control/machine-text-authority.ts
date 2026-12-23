@@ -63,10 +63,6 @@ const bindingColumns=`jsonb_build_object('ownerUserId',a.owner_user_id::text,'pr
  * its owning command creates that Step/Attempt in this SAME transaction.
  * No member Actor/session is fabricated and no private context is returned. */
 export function createMachineTextAuthority(pool:Pool,rawHost:MachineTextHost,signingKey:CryptoKey){return machineTextAuthority(pool,rawHost,signingKey);}
-/** Main-side cryptographic/current SQL inspection has no token minting key. */
-export function createMachineTextInspection(pool:Pool,rawHost:MachineTextHost){
-  const {inspectActivation,inspectAccess}=machineTextAuthority(pool,rawHost);return Object.freeze({inspectActivation,inspectAccess});
-}
 function machineTextAuthority(pool:Pool,rawHost:MachineTextHost,signingKey?:CryptoKey){
   const host=parseMachineTextHost(rawHost),verifier=createMachineTextProofVerifier(host);
   async function lockDevice(q:PoolClient,connectionId:string,familyId:string):Promise<DeviceRow>{

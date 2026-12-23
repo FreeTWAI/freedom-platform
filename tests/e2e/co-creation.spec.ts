@@ -131,9 +131,12 @@ for(const theme of ['light','dark','versefolk','guide-dragon','guide-ai-sister']
     await expect(panel.locator('.expedition-issue summary').first()).toBeVisible();
     const summaries=panel.locator('.cocreation-detail details:visible > summary');
     expect(await summaries.count()).toBeGreaterThanOrEqual(4);
-    for(const summary of await summaries.all()){
+    const controls=await summaries.all();
+    for(const summary of controls){
       expect((await summary.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       expect(await summary.evaluate(node=>getComputedStyle(node).listStyleType)).not.toBe('none');
+      // On mobile the task search briefly hides the next tab stop after the last summary.
+      if(summary===controls.at(-1))await expect(page.locator('.floating-messages')).toBeVisible();
       await summary.focus();await page.keyboard.press('Tab');await page.keyboard.press('Shift+Tab');
       await expect(summary).toBeFocused();
       expect(await summary.evaluate(node=>getComputedStyle(node).outlineStyle)).not.toBe('none');

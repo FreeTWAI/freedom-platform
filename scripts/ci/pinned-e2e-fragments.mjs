@@ -74,6 +74,6 @@ export async function readDefaultFragments(directory, binding) {
       report: parse(part.report), evidence_sha256: part.evidence_sha256 });
   }
   // The existing full evaluator must still prove config, inventory union,
-  // every case outcome, and all five dedicated fixture passes.
+  // every case outcome, and all six dedicated fixture passes.
   return { id: 'default', exit_code: 0, partitions, listing, listing_exit_code: 0, listing_evidence_sha256 };
 }

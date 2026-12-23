@@ -236,7 +236,7 @@ test('a superseding edit between claim and delivery skips the old claim and pres
    if(String(args[0]).includes("SET status='unknown',attempted_at")&&result.rowCount)claimed=true;
    if(claimed&&args[0]==='COMMIT'&&!intercepted){intercepted=true;await editNotice(id,{location:'私人會議室最新版'});}
    return result;
-  },release:()=>client.release()};return wrapper;
+  },release:()=>client.release(),on:client.on.bind(client),removeListener:client.removeListener.bind(client)};return wrapper;
  }} as unknown as Pool;
  const sent:string[]=[];await processEventNotices(interceptedPool,async(_to,_subject,body)=>{sent.push(body);},'https://example.org',id);
  assert.equal(intercepted,true);assert.equal(sent.length,0);

@@ -111,7 +111,7 @@ async function stop(code=0){
 process.on('SIGTERM',()=>{releaseOwnedResources();void stop();});process.on('SIGINT',()=>{releaseOwnedResources();void stop();});
 process.on('SIGHUP',()=>{releaseOwnedResources();void stop();});
 try{
-  if(['FREEDOM_E2E_AVATAR_ASSET_FIXTURE','FREEDOM_E2E_PRIVATE_AI_FIXTURE','FREEDOM_E2E_MESSAGE_IMAGE_FIXTURE','FREEDOM_E2E_STORE_PHOTO_FIXTURE'].filter(key=>process.env[key]==='1').length>1)throw Error('Browser asset fixture passes are mutually exclusive.');
+  if(['FREEDOM_E2E_AVATAR_ASSET_FIXTURE','FREEDOM_E2E_PRIVATE_AI_FIXTURE','FREEDOM_E2E_MESSAGE_IMAGE_FIXTURE','FREEDOM_E2E_STORE_PHOTO_FIXTURE','FREEDOM_E2E_NOTIFICATION_PREFERENCES','FREEDOM_E2E_LINE_FIXTURE'].filter(key=>process.env[key]==='1').length>1)throw Error('Browser asset fixture passes are mutually exclusive.');
   await migrate(pool);
   await seedLocal(pool);
   // This local harness seeds DEMO; foreign fixtures must not change where new members register.
@@ -201,6 +201,12 @@ const paymentFixture=createE2eEcpayFixture({freedomEnv:'local',origin,pool:produ
 // retained reservation UI specs explicitly disable it through their owned seller-console fixture.
 const {generateKeyPair,exportJWK}=await import('jose');const toolKeys=await generateKeyPair('ES256');
 const app=createApp(productPool??pool,origin,'local',{guildToolSigner:{privateKey:toolKeys.privateKey,publicJwk:await exportJWK(toolKeys.publicKey),kid:'ephemeral-e2e-tool'},eventEmailSender:(to,subject,text)=>eventEmailSender.send({to,subject,text,replyTo:null}),commerceDropShipEnabled:process.env.FREEDOM_COMMERCE_DROP_SHIP_ENABLED==='true',commerceSelfShipEnabled:process.env.FREEDOM_COMMERCE_SELF_SHIP_ENABLED==='true',commerceQueryTransport:paymentFixture.transport,commercePayments:{gateway:paymentFixture.gateway,journal:paymentFixture.journal,profiles:paymentFixture.profiles},commerceEmailSender,commercePorts:{shipping:process.env.FREEDOM_COMMERCE_DROP_SHIP_ENABLED==='true'?createShippingQuotePort({environment:'sandbox',selfShipEnabled:true,dropShipEnabled:true}):paymentFixture.shipping},commerceCredentialKeyring,commerceSettings:readCommerceSettings({...process.env,FREEDOM_GUILD_LAUNCHPAD_ENABLED:'true',FREEDOM_COMMERCE_CHECKOUT_ENABLED:'true',FREEDOM_COMMERCE_CONSOLE_ENABLED:'true',FREEDOM_SUPPLIER_CONSOLE_ENABLED:'true',FREEDOM_COMMERCE_EMAIL_ENABLED:'true',FREEDOM_COMMERCE_PROVIDER_PROFILES:paymentFixture.profiles.join(',')}),arEnabled:true,arAssetStore:arFixtureStore,shopKeyPolicy:'purpose-bound-only',adminVerifier:e2eAuthorClaimAdminVerifier,linkPreviewFetch,publicGuideAssets,guildLaunchpadEnabled:true,tenantCursorSigningKey:TENANT_CURSOR_TEST_KEY,memberBlockingEnabled:process.env.FREEDOM_MEMBER_BLOCKING_ENABLED==='true',tenantWorkAssetStore:new FakeObjectStore(),
+  lineEnabled:process.env.FREEDOM_E2E_LINE_FIXTURE==='1',
+  line:process.env.FREEDOM_E2E_LINE_FIXTURE==='1'?{channelId:'line-e2e-channel',liffId:'line-e2e-liff',transport:async(_url,init)=>{
+    const token=new URLSearchParams(String(init?.body)).get('id_token');
+    if(!token||!/^line-e2e-[ab]$/.test(token))return Response.json({error:'invalid_request'},{status:400});
+    return Response.json({aud:'line-e2e-channel',iss:'https://access.line.me',exp:Math.floor(Date.now()/1000)+300,sub:'U'+token.slice(-1).repeat(32)});
+  }}:undefined,
   communityDiscoveryEnabled:process.env.FREEDOM_COMMUNITY_DISCOVERY_ENABLED==='true',
   memberReportingEnabled:process.env.FREEDOM_MEMBER_REPORTING_ENABLED==='true',
   shortVideosEnabled:process.env.FREEDOM_SHORT_VIDEOS_ENABLED==='true',

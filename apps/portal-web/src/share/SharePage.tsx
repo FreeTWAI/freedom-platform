@@ -1,13 +1,16 @@
-import {useEffect,useRef,useState} from 'react';
+import type {ShareKind,ShareObjectType} from '../../../../modules/shares/types';
+import {shareKindLabel} from './share-labels';
+import {lazy,Suspense,useEffect,useRef,useState} from 'react';
 import {ApiError,type PortalClient} from '../api';
 import {useGitHubSocialStore} from '../modules/GitHubSocial';
 import {ShareButton,type ShareLink} from './ShareButton';
 import './share.css';
+const ObjectCommunity=lazy(()=>import('./ObjectCommunity'));
 const STAR_UNRECORDABLE_CODES=new Set(['github_permission_required','github_not_configured','github_installation_required','github_repository_unavailable','repository_identity_changed']);
 function isStarUnrecordable(cause:unknown):boolean{
   return cause instanceof ApiError&&(cause.status===403||(typeof cause.code==='string'&&STAR_UNRECORDABLE_CODES.has(cause.code)));
 }
-type Page={share_id:string;ref_id?:string|null;title:string;kind:string;canonical_url:string;sharers:{display_name:string;role:string}[];repository:null|{full_name:string;url:string;description:string|null;license_spdx:string|null;homepage:string|null;topics:string[];pushed_at:string|null;forks_count:number|null;open_issues_count:number|null;subscribers_count:number|null;readme_html:string;quick_start:string;stars:number|null;original_author:string;latest_release:{name:string;tag_name:string;html_url:string}|null;fetched_at:string|null}};
+type Page={share_id:string;ref_id?:string|null;title:string;kind:ShareKind;object_type:ShareObjectType;canonical_url:string;sharers:{display_name:string;role:string}[];repository:null|{full_name:string;url:string;description:string|null;license_spdx:string|null;homepage:string|null;topics:string[];pushed_at:string|null;forks_count:number|null;open_issues_count:number|null;subscribers_count:number|null;readme_html:string;quick_start:string;stars:number|null;original_author:string;latest_release:{name:string;tag_name:string;html_url:string}|null;fetched_at:string|null}};
 function shareFallbackUrl(page:Page):string{
   if(page.kind==='repository'||page.kind==='link')return `/s/${page.share_id}`;
   if(page.kind==='event'&&page.ref_id)return `/events/${page.ref_id}`;
@@ -35,7 +38,7 @@ export function SharePage({client,id,via}:{client:PortalClient;id:string;via?:st
     repo.forks_count!=null?`Fork：${repo.forks_count}`:null,repo.open_issues_count!=null?`Issues：${repo.open_issues_count}`:null,repo.subscribers_count!=null?`Watchers：${repo.subscribers_count}`:null].filter(Boolean):[];
   const canStar=Boolean(repo&&store.account.value?.configured&&!starBlocked);
   return <article className="share-page stack">
-    <header><h2>{page.title}</h2>{site&&<p className="muted share-site">{site}</p>}</header>
+    <header><h2>{page.title}</h2>{site&&<p className="muted share-site">{site}</p>}<p className="muted">{shareKindLabel[page.object_type]}</p>{page.kind==='link'&&<p className="muted">此連結會在平台外開啟。</p>}</header>
     <div className="share-actions">
       {repo&&(canStar?<button className="btn btn-primary" disabled={busy||starred} onClick={()=>void star()}>{starred?'★ 已加星':store.account.value?.connected?'☆ 加星':'連結 GitHub 加星'}</button>:<a className="btn btn-secondary btn-small" href={repo.url} target="_blank" rel="noopener noreferrer">在 GitHub 查看</a>)}
       <ShareButton title={page.title} fallbackUrl={shareFallbackUrl(page)} makeLink={()=>client.post<ShareLink>(`/shares/${page.share_id}/links`,{},{idempotencyKey:crypto.randomUUID()})} label="我也要分享" buttonClassName="btn btn-secondary btn-small"/>
@@ -57,5 +60,6 @@ export function SharePage({client,id,via}:{client:PortalClient;id:string;via?:st
       <form onSubmit={e=>{e.preventDefault();void report();}}><label>檢舉原因<textarea maxLength={500} required value={reason} disabled={busy} onChange={e=>{setReason(e.target.value);reportKey.current=crypto.randomUUID();}}/></label><button className="btn btn-secondary btn-small" disabled={busy}>送出檢舉</button></form>
     </details>
     <p>{page.sharers.map(s=>`${s.role==='original_author'?'已認領作者':'分享者'} ${s.display_name}`).join(' · ')}</p>
+    <Suspense fallback={<p role="status">正在載入分享社群…</p>}><ObjectCommunity key={`${id}/${generation}`} client={client} id={id}/></Suspense>
   </article>;
 }

@@ -1,7 +1,7 @@
 import type {Pool} from 'pg';
 import {transaction} from '../../packages/db/index.js';
 import {requireCondition} from '../../packages/shared/problem.js';
-import {escapeReadme as escape} from './sanitize.js';
+import {escapeHtml as escape} from '../../packages/shared/html.js';
 import {repositoryPage} from './repository-cache.js';
 export const sharePageCss='main{min-width:0}.share-readme{overflow-x:auto}.share-readme img{max-width:100%;height:auto}.share-readme table{display:block;overflow-x:auto}.share-actions{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px}.share-meta a,.share-release a,header a{display:inline-flex;align-items:center;min-height:44px}.share-code{overflow-x:auto;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg)}@media(max-width:480px){.share-actions .btn-primary{width:100%}}.share-topics{display:flex;gap:.35rem;flex-wrap:wrap}.share-topic{border:1px solid var(--line,#535e77);border-radius:999px;padding:.15rem .55rem;font-size:.78rem}';
 /** Minimal Chinese 404 page for unknown public share/event URLs without reflecting raw ids. */

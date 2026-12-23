@@ -67,8 +67,6 @@ export async function saveGuestEventReminder(pool:Pool,id:string,token:string,ra
     await q.query('INSERT INTO community_event_reminder_receipts(event_id,guest_email,command_id,payload_hash,result) VALUES($1,$2,$3,$4,$5)',[id,source.email,command_id,hash,result]);return result;
   });
 }
-/** Called inside original registration's event-locked transaction; contains no capability. */
-export async function configureGuestEventReminder(q:PoolClient,id:string,email:string,raw:unknown){if(raw===undefined)return;const body=options.parse(raw);const event=await eventLock(q,id);return save(q,event,{guest_email:email},body);}
 export async function cancelEventReminders(q:PoolClient,id:string,identity?:Identity){
   await q.query(`UPDATE community_event_reminders SET enabled=false,status='cancelled',aggregate_version=aggregate_version+1,updated_at=now() WHERE event_id=$1 ${identity?'AND member_ref IS NOT DISTINCT FROM $2 AND guest_email IS NOT DISTINCT FROM $3':''} AND enabled`,identity?[id,identity.member_ref??null,identity.guest_email??null]:[id]);
 }

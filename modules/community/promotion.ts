@@ -18,7 +18,7 @@ import { readPublicCards } from '../identity-membership/member-sharing.js';
 import { readPublicWork, PUBLIC_WORK_VISIBLE } from '../opportunity-project-work/public-sharing.js';
 import { publicSocialPostIds } from './public-social-posts.js';
 import type { Actor } from '../identity-membership/service.js';
-import type { ShareKind } from '../shares/types.js';
+import { SHARE_KINDS, type ShareKind } from '../shares/types.js';
 
 const SHARE_TARGET_JOIN = `LEFT JOIN showcases s ON sh.kind='work' AND s.showcase_id=sh.ref_id AND s.community_id=sh.community_id
   LEFT JOIN users u ON sh.kind='work' AND u.user_id=s.owner_ref
@@ -315,7 +315,6 @@ export async function listMyPromotionLinks(pool: Pool|PoolClient, actor: Actor, 
 
 type Scored = { user_id: string; display_name: string; points: number; rank: number; avatar_url: string | null };
 type LeaderboardRow = { kind: ShareKind; user_id: string; display_name: string; points: number; aggregate_version: string | null; has_avatar: boolean };
-const SHARE_BOARD_KINDS = ['repository', 'link', 'event', 'work', 'post', 'service'] as const satisfies readonly ShareKind[];
 export type LeaderboardKind = 'all' | ShareKind;
 
 // Ledger units are summed first so the avatar bytea is never a GROUP BY key.
@@ -360,7 +359,7 @@ export async function promotionLeaderboards(pool: Pool|PoolClient, actor: Actor,
   }
   const boards = [
     rankLeaderboard('all', [...byUser.values()], actor.user_id),
-    ...SHARE_BOARD_KINDS.map(kind => rankLeaderboard(kind, byKind.get(kind) ?? [], actor.user_id)),
+    ...SHARE_KINDS.map(kind => rankLeaderboard(kind, byKind.get(kind) ?? [], actor.user_id)),
   ];
   return { period, since: since?.toISOString() ?? null, boards };
 }

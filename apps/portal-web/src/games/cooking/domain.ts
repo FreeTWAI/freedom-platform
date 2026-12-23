@@ -28,7 +28,6 @@ export const cutGuide = (run: CookingRun) => cutGuideAt(currentStep(run),run.act
 export function plateTarget(run: CookingRun) {const angle = -Math.PI / 2 + run.active.count * 2 * Math.PI / currentStep(run).goal; return {x:.5 + .23 * Math.cos(angle), y:.53 + .18 * Math.sin(angle)};}
 export function cookingProgress(run: CookingRun) {if(run.status==='step-result'||run.status==='done')return 1;const s=currentStep(run),a=run.active; return bound(s.kind==='mix'?a.amount/(s.goal*Math.PI*2):['slice','knead','fold','plate'].includes(s.kind)?a.count/s.goal:s.kind==='pour'?a.amount/s.target:a.amount);}
 export function cookingScore(run: CookingRun) {return run.reports.length?Math.round(run.reports.reduce((sum,r)=>sum+r.score,0)/run.reports.length):0;}
-export const cookingStars = (score: number) => score>=85?3:score>=60?2:1;
 function finish(run: CookingRun, quality: number): CookingRun {
   if(run.status!=='playing' || run.reports.length!==run.step) return run;
   const report:StepReport={step:run.step,score:Math.round(bound(quality-run.active.mistakes*7,10,100)),elapsed:Math.round(run.stepElapsed),mistakes:run.active.mistakes};
