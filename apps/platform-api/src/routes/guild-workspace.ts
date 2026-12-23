@@ -7,7 +7,14 @@ import * as service from '../../../../modules/guild-workspace/service.js';
 import {setGuildExpertByMaster,setMemberTier} from '../../../../modules/positioning/member-tier.js';
 export function createGuildWorkspaceRoutes(pool:Pool){
  const app=new Hono<PlatformEnv>();
- app.get('/guild-workspace',async c=>c.json(await service.guildWorkspace(pool,c.get('actor'))));
+ app.get('/guild-workspace',async c=>{
+  c.header('Cache-Control','private, no-store');
+  const actor=c.get('actor');
+  // Older clients keep the full response; only the shell opts into the entry hint.
+  return c.req.header('Accept')==='application/json; profile="urn:freetwai:guild-workspace-entry:v1"'
+   ?c.json(await service.guildWorkspaceEntry(pool,actor))
+   :c.json(await service.guildWorkspace(pool,actor));
+ });
  app.get('/me/guild-announcements',async c=>c.json(await service.memberGuildAnnouncementFeed(pool,c.get('actor'))));
  app.get('/guilds/:key/announcements',async c=>c.json(await service.guildAnnouncements(pool,c.get('actor'),c.req.param('key'))));
  app.post('/guilds/:key/announcements',async c=>c.json(await service.createGuildAnnouncement(pool,await moduleCommand(c),c.req.param('key')),201));

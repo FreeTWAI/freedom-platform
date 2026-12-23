@@ -415,6 +415,9 @@ export function createPlatformApp(pool:Pool,origin:string,freedomEnv:FreedomEnv,
     // Terminal host transports above retain their own response handling.
     await wireVersionResponses(c,async()=>{
       await next();
+      // Member route wrappers can set Vary: Cookie on unwind. Preserve it and
+      // append the workspace representation dimension at the host boundary.
+      if(['GET','HEAD'].includes(c.req.method)&&c.req.path==='/api/v1/guild-workspace')c.header('Vary','Accept',{append:true});
       if(runtime.communityDiscoveryEnabled===true&&['GET','HEAD'].includes(c.req.method)){
         if(/^\/(?:services|highlights|api\/v1\/public\/(?:events|event-highlights|member-services))(?:\/|$)/.test(c.req.path))c.header('Cache-Control','no-store');
         if(/^\/events\/[0-9a-f-]{36}\/?$/.test(c.req.path)&&c.req.query('ref'))c.header('X-Robots-Tag','noindex, nofollow');

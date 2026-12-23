@@ -198,6 +198,19 @@ export class PortalClient {
     void fetch(`${API_BASE}/me/client-errors`,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':this.csrfToken,'Idempotency-Key':crypto.randomUUID()},body:JSON.stringify({action:safeAction,error_code:code,...(httpStatus!==undefined?{http_status:httpStatus}:{})})}).catch(()=>{})
   }
 
+  async getGuildWorkspaceEntry(): Promise<boolean> {
+    const view=await this.request<{
+      can_manage_guild?: boolean
+      managed_guilds?: unknown[]
+      managed_books?: unknown[]
+      can_discuss?: boolean
+      skill_editor_access?: { requires_development_guild: boolean }
+    }>('GET','/guild-workspace',{},'application/json; profile="urn:freetwai:guild-workspace-entry:v1"')
+    if(typeof view.can_manage_guild==='boolean')return view.can_manage_guild
+    // Older servers ignore the profile and send the same full view as before.
+    return Boolean(view.can_discuss===true||view.managed_guilds?.length||view.managed_books?.length||view.skill_editor_access?.requires_development_guild===true)
+  }
+
   get<T>(path: string, options: Omit<RequestOptions, 'body'> = {}): Promise<T> {
     // Freshness-sensitive reads remain independent unless the caller opts in.
     // Share only concurrent identical reads, never retained data or writes.
@@ -306,13 +319,13 @@ export class PortalClient {
     await this.post('/auth/logout', {}, { idempotencyKey })
   }
 
-  private async request<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
+  private async request<T>(method: string, path: string, options: RequestOptions = {}, accept = 'application/json'): Promise<T> {
     if (options.signal?.aborted) throw new ApiError({message:'已取消',code:'aborted',status:0,network:true})
     // Requests can outlive logout/re-login. Their auth failures belong only to
     // the session that dispatched them, never a later member session.
     const requestCsrfToken = this.csrfToken
     const requestAuthGeneration = this.authGeneration
-    const headers: Record<string, string> = { Accept: 'application/json' }
+    const headers: Record<string, string> = { Accept: accept }
     const guestParticipationPath = /^\/public\/events\/[0-9a-f-]{36}\/(?:participation|reminder|calendar)$/.test(path)
     const guestParticipation = guestParticipationPath && options.eventParticipationToken !== undefined
     if (options.eventParticipationToken !== undefined) {

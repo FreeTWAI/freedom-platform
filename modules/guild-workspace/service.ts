@@ -36,6 +36,22 @@ async function leader(q:PoolClient,actor:Actor,key?:string){const rows=await man
 // the guild lock is taken first so a concurrent leave commits before or after this check.
 export async function requireSkillBookMaintainer(q:PoolClient,actor:Actor,bookId:string){book(bookId);const guilds=await activeDevelopmentGuilds(q,actor,'skill');requireCondition((await q.query('SELECT 1 FROM skill_book_maintainers WHERE community_id=$1 AND user_id=$2 AND book_id=$3 AND active FOR SHARE',[actor.community_id,actor.user_id,bookId])).rowCount===1,403,'skill_maintainer_required','此操作限這本技能書的維護者。');if(!guilds.length&&(await internDevelopmentGuilds(q,actor,'skill')).length)requireFullGuildMember('intern');requireSkillEditorGuild(guilds);}
 
+const workspaceBookIds=communityCatalog.skill_books.map(b=>b.id);
+/** A navigation hint from one DB snapshot; never use it to authorize management. */
+export async function guildWorkspaceEntry(pool:Pool,actor:Actor){return transaction(pool,async q=>{
+ await activeMember(q,actor);
+ const {rows:[row]}=await q.query<{can_manage_guild:boolean}>(`SELECT EXISTS (
+   SELECT 1 FROM positioning_guild_officers o JOIN positioning_guild_catalog g USING(guild_key)
+   JOIN positioning_profession_memberships m ON m.community_id=o.community_id AND m.guild_key=o.guild_key AND m.user_id=o.user_id AND m.state='active'
+   WHERE o.community_id=$1 AND o.user_id=$2
+ ) OR EXISTS (
+   SELECT 1 FROM skill_book_maintainers WHERE community_id=$1 AND user_id=$2 AND active AND book_id=ANY($3::text[])
+ ) AS can_manage_guild`,[actor.community_id,actor.user_id,workspaceBookIds]);
+ // Known appointees see either the editor or the instructions for qualifying.
+ await assertCurrentSessionClock(q,actor);
+ return {can_manage_guild:row.can_manage_guild};
+});}
+
 // Lock order matches guild join/leave: users/sessions, then the member-guild advisory, then membership rows.
 // Taking managedGuilds' FOR SHARE OF m,o before the advisory would deadlock against a leave holding it.
 export async function guildWorkspace(pool:Pool,actor:Actor){return transaction(pool,async q=>{await activeMember(q,actor);const development=await activeDevelopmentGuilds(q,actor,'skill');const guilds=await managedGuilds(q,actor);const rows=(await q.query('SELECT book_id FROM skill_book_maintainers WHERE community_id=$1 AND user_id=$2 AND active',[actor.community_id,actor.user_id])).rows;

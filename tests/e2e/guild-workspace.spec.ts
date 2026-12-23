@@ -1,3 +1,5 @@
+import {randomUUID} from 'node:crypto';
+import {DEMO_COMMUNITY,DEMO_USERS} from '../../packages/testing/seed.js';
 import {adminNavigate} from './admin-navigation.js';
 import { navigate } from './navigation.js';
 import {test,expect,type Page,type Route} from './fixtures.js';
@@ -566,4 +568,61 @@ test('jumping directly back in history targets the skill book on screen and rese
   await page.getByRole('button',{name:'任命為技能書維護者',exact:true}).click();
   await expect(page.locator('.guild-workspace').getByRole('status')).toContainText('已任命技能書維護者');
   expect(writes).toEqual([{path:'/skill-maintainers/book-a',body:{user_id:'synthetic-member',active:true,reason:'任命給技能書甲'}}]);
+});
+
+test('sign-in and foreground read only the guild entry hint until the management page opens',async({page,e2eAuthPool})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.unroute('**/api/v1/guild-workspace');
+ const path='/api/v1/guild-workspace',accept='application/json; profile="urn:freetwai:guild-workspace-entry:v1"';
+ const hit=(url:string)=>new URL(url).pathname===path;
+ const reads:string[]=[];
+ page.on('request',r=>{if(hit(r.url()))reads.push(r.headers().accept);});
+ const entry=(value:boolean)=>page.waitForResponse(r=>hit(r.url())&&r.ok()&&r.request().headers().accept===accept).then(async r=>{expect(await r.json()).toEqual({can_manage_guild:value});return (await r.body()).length;});
+ const initial=page.waitForResponse(r=>hit(r.url())&&r.ok());
+ await login(page);await expect(page.getByRole('button',{name:'設定',exact:true})).toBeVisible();
+ const first=await initial;console.log('GUILD_ENTRY_INITIAL',JSON.stringify({accept:first.request().headers().accept,bytes:(await first.body()).length}));expect(first.request().headers().accept).toBe(accept);
+ expect(await first.json()).toEqual({can_manage_guild:false});
+ const bytes=(await first.body()).length;expect(bytes).toBe(26);expect(reads).toEqual([accept]);
+ // Dispatch the actual visible focus path after its throttle without a wall-clock sleep.
+ await page.clock.setFixedTime(new Date(Date.now()+11_000));
+ expect(await page.evaluate(()=>document.visibilityState)).toBe('visible');
+ const again=entry(false);await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await again;
+ expect(reads).toEqual([accept,accept]);
+ const user=DEMO_USERS[0],key='guild_event_space';
+ expect((await e2eAuthPool.query('SELECT 1 FROM positioning_profession_memberships WHERE community_id=$1 AND guild_key=$2 AND user_id=$3',[DEMO_COMMUNITY,key,user.user_id])).rowCount).toBe(0);
+ expect((await e2eAuthPool.query('SELECT 1 FROM positioning_guild_officers WHERE community_id=$1 AND guild_key=$2',[DEMO_COMMUNITY,key])).rowCount).toBe(0);
+ await e2eAuthPool.query("INSERT INTO positioning_profession_memberships(membership_id,community_id,user_id,guild_key,state,member_tier) VALUES($1,$2,$3,$4,'active','full') ON CONFLICT(community_id,user_id,guild_key) DO UPDATE SET state='active',member_tier='full'",[randomUUID(),DEMO_COMMUNITY,user.user_id,key]);
+ await e2eAuthPool.query('INSERT INTO positioning_guild_officers(community_id,guild_key,user_id) VALUES($1,$2,$3) ON CONFLICT(community_id,guild_key) DO UPDATE SET user_id=$3',[DEMO_COMMUNITY,key,user.user_id]);
+ try{
+  const promoted=entry(true);await page.evaluate(()=>window.dispatchEvent(new Event('freedom-profile-updated')));await promoted;
+  expect(reads).toEqual([accept,accept,accept]);
+  const full=page.waitForResponse(r=>hit(r.url())&&r.ok()&&r.request().headers().accept==='application/json');
+  await navigate(page,'公會管理');
+  await expect(page.getByRole('navigation',{name:'公會管理功能'})).toBeVisible();
+  expect((await (await full).json()).managed_guilds).toEqual([{guild_key:key,name:'活動與空間公會'}]);
+  expect(reads.filter(h=>h==='application/json')).toHaveLength(1);
+  await navigate(page,'職業公會');
+  const management=page.getByRole('button',{name:'公會管理',exact:true});
+  await expect(management).toBeVisible();
+  const rejectHint=async(route:Route)=>{
+   if(route.request().headers().accept===accept)return route.fulfill({status:503,json:{}});
+   return route.fallback();
+  };
+  await page.route('**/api/v1/guild-workspace',rejectHint);
+  try{
+   const failed=page.waitForResponse(r=>hit(r.url())&&r.status()===503);
+   await page.evaluate(()=>window.dispatchEvent(new Event('freedom-profile-updated')));await failed;
+   await expect(management).toHaveCount(0);
+  }finally{await page.unroute('**/api/v1/guild-workspace',rejectHint);}
+  const recovered=entry(true);await page.evaluate(()=>window.dispatchEvent(new Event('freedom-profile-updated')));await recovered;
+  await expect(management).toBeVisible();
+  await e2eAuthPool.query('DELETE FROM positioning_guild_officers WHERE community_id=$1 AND guild_key=$2 AND user_id=$3',[DEMO_COMMUNITY,key,user.user_id]);
+  const demoted=entry(false);await page.evaluate(()=>window.dispatchEvent(new Event('freedom-profile-updated')));await demoted;
+  await expect(management).toHaveCount(0);
+  expect(reads.filter(h=>h==='application/json')).toHaveLength(1);
+  console.log('GUILD_ENTRY_PROOF',JSON.stringify({viewport:page.viewportSize(),loginBytes:bytes,fullBeforeOpen:0,fullAfterOpen:1}));
+ }finally{
+  await e2eAuthPool.query('DELETE FROM positioning_guild_officers WHERE community_id=$1 AND guild_key=$2 AND user_id=$3',[DEMO_COMMUNITY,key,user.user_id]);
+  await e2eAuthPool.query('DELETE FROM positioning_profession_memberships WHERE community_id=$1 AND guild_key=$2 AND user_id=$3',[DEMO_COMMUNITY,key,user.user_id]);
+ }
 });

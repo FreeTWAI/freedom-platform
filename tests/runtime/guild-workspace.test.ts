@@ -302,3 +302,53 @@ test('HTTP skill editor routes enforce the AI guild requirement and expose the r
  const replayHeaders=headers(),saved=await app.request(path,{method:'POST',headers:replayHeaders,body});assert.equal(saved.status,200,await saved.clone().text());
  await changeGuild(auth.actor,aiVibe,'leave');assert.equal((await app.request(path,{method:'POST',headers:replayHeaders,body})).status,403);assert.equal((await app.request(path,{headers:headers()})).status,403);
 });
+
+test('entry profile stays small, preserves all navigation roles, and keeps member session guards',async()=>{
+ const actor=actors[0],statements:string[]=[];
+ const traced={connect:async()=>{
+  const q=await pool.connect();
+  return {query:(sql:string,args?:unknown[])=>{statements.push(sql);return q.query(sql,args);},on:q.on.bind(q),removeListener:q.removeListener.bind(q),release:q.release.bind(q)};
+ }} as unknown as Pool;
+ const check=async(want:boolean)=>{
+  statements.length=0;
+  const v=await service.guildWorkspace(traced,actor);
+  assert.equal(Boolean(v.can_discuss||v.managed_guilds.length||v.managed_books.length||v.skill_editor_access.requires_development_guild),want);
+  const fullOperations=statements.length;
+  statements.length=0;
+  assert.deepEqual(await service.guildWorkspaceEntry(traced,actor),{can_manage_guild:want});
+  assert.equal(statements.length,6,'include BEGIN/COMMIT in the database operation budget');
+  assert.ok(!statements.some(s=>s.includes('pg_advisory_xact_lock')));
+  assert.ok(fullOperations>statements.length);
+  return fullOperations;
+ };
+ const ordinaryOperations=await check(false);
+ console.log('GUILD_ENTRY_DB',JSON.stringify({fullOperations:ordinaryOperations,hintOperations:statements.length}));
+ await lead();await check(true);
+ await pool.query("UPDATE positioning_profession_memberships SET state='left' WHERE user_id=$1",[actor.user_id]);await check(false);
+ await appoint();await check(true);
+ await join(actor,aiField);
+ await pool.query("UPDATE positioning_profession_memberships SET member_tier='intern' WHERE user_id=$1 AND guild_key=$2",[actor.user_id,aiField]);await check(true);
+ await join(actor,aiField);await check(true);
+ await pool.query('UPDATE skill_book_maintainers SET active=false WHERE community_id=$1 AND user_id=$2',[actor.community_id,actor.user_id]);await check(false);
+ const outsider=await foreign();await lead(outsider.actor);
+ assert.deepEqual(await service.guildWorkspaceEntry(pool,outsider.actor),{can_manage_guild:true});
+ assert.deepEqual(await service.guildWorkspaceEntry(pool,actor),{can_manage_guild:false});
+ const origin='http://127.0.0.1:4310',app=createApp(pool,origin,'local'),path=origin+'/api/v1/guild-workspace';
+ const auth=await login(pool,DEMO_USERS[0].email,DEMO_PASSWORD);
+ const headers={Origin:origin,Cookie:`freedom_local_session=${auth.token}`};
+ const accept='application/json; profile="urn:freetwai:guild-workspace-entry:v1"';
+ const http=await app.request(path,{headers:{...headers,Accept:accept}});
+ assert.equal(http.status,200);assert.deepEqual(await http.json(),{can_manage_guild:false});
+ assert.match(http.headers.get('vary')??'',/\bAccept\b/i);
+ assert.match(http.headers.get('vary')??'',/\bCookie\b/i);
+ assert.match(http.headers.get('cache-control')??'',/\bno-store\b/);
+ const legacy=await app.request(path,{headers:{...headers,Accept:'application/json'}});
+ const unsupported=await app.request(path,{headers:{...headers,Accept:'application/json; profile="urn:freetwai:guild-workspace-entry:v2"'}});
+ assert.equal(legacy.status,200);assert.match(legacy.headers.get('vary')??'',/\bAccept\b/i);
+ assert.equal(await unsupported.text(),await legacy.clone().text());
+ assert.deepEqual(await legacy.json(),await service.guildWorkspace(pool,auth.actor));
+ assert.equal((await app.request(path,{headers:{Origin:origin,Accept:accept}})).status,401);
+ await pool.query('UPDATE sessions SET revoked_at=now() WHERE token_hash=$1',[auth.actor.session_hash]);
+ assert.equal((await app.request(path,{headers:{...headers,Accept:accept}})).status,401);
+ await assert.rejects(service.guildWorkspaceEntry(pool,auth.actor),denied(401));
+});

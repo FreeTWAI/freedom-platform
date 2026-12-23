@@ -830,9 +830,11 @@ function Workspace({
       if(!force&&now-lastRefresh<10_000)return;
       lastRefresh=now;
       const current=++generation;
-      void client.get<{managed_guilds:unknown[];managed_books:unknown[];can_discuss:boolean;skill_editor_access?:{requires_development_guild:boolean}}>('/guild-workspace')
-        .then(value=>{if(active&&current===generation)setCanManageGuild(Boolean(value.can_discuss||value.managed_guilds.length||value.managed_books.length||value.skill_editor_access?.requires_development_guild))})
-        .catch(()=>{if(active&&current===generation)setCanManageGuild(false)});
+      const sessionGeneration=client.sessionGeneration;
+      const currentSnapshot=()=>active&&current===generation&&sessionGeneration===client.sessionGeneration;
+      void client.getGuildWorkspaceEntry()
+        .then(visible=>{if(currentSnapshot())setCanManageGuild(visible)})
+        .catch(()=>{if(currentSnapshot())setCanManageGuild(false)});
     };
     const onFocus=()=>refresh();
     const onProfileUpdated=()=>refresh(true);
