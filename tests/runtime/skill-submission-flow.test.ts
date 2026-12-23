@@ -13,6 +13,7 @@ import * as pageContent from '../../modules/community/skill-page-content.js';
 import * as pageFields from '../../apps/portal-web/src/modules/SkillSubmissionPageFields.js';
 import * as skillUploadChat from '../../apps/portal-web/src/modules/skill-upload-chat.js';
 import { agentInstruction, SKILL_UPLOAD_GUIDE } from '../../apps/portal-web/src/modules/skill-upload-instruction.js';
+import { relationshipLabels } from '../../apps/portal-web/src/modules/skill-relationship-labels.js';
 
 type VNode = { type: unknown; props: Record<string, any> };
 function isVNode(value: unknown): value is VNode {
@@ -249,6 +250,7 @@ function skillFlowHost(options: {
       if (name === './WorkSharing.css' || name === './SkillUpload.css') return {};
       if (name === './skill-upload-instruction') return { agentInstruction, SKILL_UPLOAD_GUIDE };
       if (name === './skill-upload-chat') return skillUploadChat;
+      if (name === './skill-relationship-labels') return {relationshipLabels};
       if (name === './SkillPublication') return { skillPublicationPath, PublishedSkillLinks: () => null };
       if (name === '../../../../modules/skill-submissions/page-draft.js') return pageDraft;
       if (name === '../../../../modules/community/skill-page-content.js') return pageContent;
@@ -695,6 +697,14 @@ test('I3: SkillUpload.tsx is deleted, nothing mounts it, and instruction/chat he
   assert.equal(skillsPanelSrc.includes('投稿開源工具'), true);
   assert.equal(/\bSkillUpload\b(?!\.css)/.test(skillSubSrc), false);
   assert.equal(booksSrc.includes('SkillUpload'), false);
+  // The reading module must never depend on the complete authoring workspace.
+  assert.doesNotMatch(booksSrc, /from ['"]\.\/SkillSubmission['"]/);
+  for (const source of [booksSrc, skillSubSrc, openSourceSrc]) {
+    assert.match(source, /from ['"]\.\/skill-relationship-labels['"]/);
+  }
+  const labelsSrc = readFileSync(new URL('../../apps/portal-web/src/modules/skill-relationship-labels.ts', import.meta.url), 'utf8');
+  assert.doesNotMatch(labelsSrc, /^\s*import\s/m);
+  assert.deepEqual(relationshipLabels, {author: '原作者', maintainer: '維護者', contributor: '貢獻者', curator: '推薦／整理者'});
   assert.equal(fixtureSrc.includes('SimpleSkillSubmission'), false);
   assert.equal(fixtureSrc.includes('SkillSubmission'), true);
 });
