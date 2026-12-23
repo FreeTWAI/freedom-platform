@@ -18,7 +18,8 @@ export function objectGuilds(client: PortalClient) {
   return read;
 }
 
-export function GuildChip({ guildKey, guilds }: { guildKey: string | null; guilds: ObjectGuild[] }) {
-  const guild = guilds.find(item => item.guild_key === guildKey);
+export function GuildChip({ guildKey, guilds }: { guildKey: string | null; guilds: ObjectGuild[] | null }) {
+  if (!guilds && guildKey) return <span className="muted">{guildKey}</span>;
+  const guild = guilds?.find(item => item.guild_key === guildKey);
   return guild ? <a className="pill" href={guildRoute(guild.guild_key)}>{guild.name}</a> : <span className="muted">{guildKey ? '公會分類載入中…' : '不分類'}</span>;
 }

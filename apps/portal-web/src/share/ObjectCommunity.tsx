@@ -33,7 +33,7 @@ export default function ObjectCommunity({ client, id }: { client: PortalClient; 
   const base = `/shares/${id}`, generation = client.sessionGeneration;
   const live = useRef(false), sequence = useRef(0);
   const [overview, setOverview] = useState<Overview | null>(null), [unavailable, setUnavailable] = useState(false);
-  const [guilds, setGuilds] = useState<ObjectGuild[]>([]), [category, setCategory] = useState('');
+  const [guilds, setGuilds] = useState<ObjectGuild[] | null>(null), [category, setCategory] = useState('');
   const [members, setMembers] = useState<Page<Member> | null>(null), [memberOffset, setMemberOffset] = useState(0);
   const [topics, setTopics] = useState<Page<Topic> | null>(null), [topicOffset, setTopicOffset] = useState(0);
   const [selected, setSelected] = useState<string | null>(null), [detail, setDetail] = useState<Detail | null>(null), [replyOffset, setReplyOffset] = useState(0);
@@ -58,7 +58,7 @@ export default function ObjectCommunity({ client, id }: { client: PortalClient; 
         client.get<Page<Topic>>(base + `/forum/topics?offset=${topicsAt}`),
         showMembers ? client.get<Page<Member>>(base + `/group/members?offset=${membersAt}`) : null,
         topic ? client.get<Detail>(base + `/forum/topics/${topic}?offset=${repliesAt}`) : null,
-        objectGuilds(client),
+        objectGuilds(client).catch(() => null),
       ]);
       if (!current() || ticket !== sequence.current) return;
       if (!validOverview(info)
@@ -68,7 +68,7 @@ export default function ObjectCommunity({ client, id }: { client: PortalClient; 
         || (topic && (!post || !validReply(post) || typeof post.title !== 'string' || !validPage(post.replies, validReply)))) {
         throw new Error('暫時無法載入討論。');
       }
-      setGuilds(catalog); setCategory(info.guild_key ?? '');
+      setGuilds(previous => catalog ?? previous); setCategory(info.guild_key ?? '');
       setUnavailable(false); setOverview(info); setTopics(list); setMembers(people); setDetail(post);
       setSelected(topic); setTopicOffset(topicsAt); setReplyOffset(repliesAt); setMemberOffset(membersAt);
     } catch (cause) {
@@ -127,7 +127,8 @@ export default function ObjectCommunity({ client, id }: { client: PortalClient; 
         if (!frozen) void change(base + '/category', { guild_key: category || null }, async () => { await load(); if (current()) setNotice('分類已更新。'); });
       }}>
         <label>分享分類<select aria-label="分享分類" value={category} disabled={frozen} onChange={event => setCategory(event.target.value)}>
-          <option value="">不分類</option>{guilds.map(guild => <option key={guild.guild_key} value={guild.guild_key}>{guild.name}</option>)}
+          <option value="">不分類</option>{guilds ? guilds.map(guild => <option key={guild.guild_key} value={guild.guild_key}>{guild.name}</option>)
+            : overview.guild_key && <option value={overview.guild_key}>{overview.guild_key}</option>}
         </select></label>
         <button className="btn btn-secondary btn-small" disabled={frozen}>儲存分類</button>
       </form> : overview.can_uncategorize && <button className="btn btn-secondary btn-small" disabled={frozen} onClick={() => {
