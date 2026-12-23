@@ -10,6 +10,7 @@
     "migrations/211_original_shares.sql",
     "migrations/212_click_credit_kinds.sql",
     "tests/runtime/shares.test.ts",
+    "tests/runtime/share-object-baseline-pin.test.ts",
     "tests/runtime/original-shares.test.ts",
     "tests/runtime/click-credit-kinds.test.ts",
     "tests/runtime/shares-sanitizer.test.ts",
@@ -22,7 +23,14 @@
     "tests/runtime/security-review-shares.test.ts",
     "tests/runtime/security-review-sanitizer.test.ts",
     "tests/runtime/admin-held-shares.test.ts",
-    "tests/e2e/admin-held-shares.spec.ts"
+    "tests/e2e/admin-held-shares.spec.ts",
+    "migrations/218_share_link_types.sql",
+    "tests/runtime/share-link-types.test.ts",
+    "migrations/217_share_object_community.sql",
+    "tests/runtime/share-object-community.test.ts",
+    "tests/e2e/share-object-community.spec.ts",
+    "tests/runtime/share-object-category.test.ts",
+    "tests/e2e/share-object-category.spec.ts"
   ],
   "public_exports": [
     "modules/shares/service.ts",
@@ -73,7 +81,17 @@
         "shares.credit",
         "shares.preview",
         "shares.star",
-        "shares.claim"
+        "shares.claim",
+        "shares.community",
+        "shares.category",
+        "shares.group.join",
+        "shares.group.leave",
+        "shares.group.members",
+        "shares.forum.topics",
+        "shares.forum.create",
+        "shares.forum.read",
+        "shares.forum.reply",
+        "shares.forum.remove"
       ],
       "auth_profile": "member-session"
     },

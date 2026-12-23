@@ -39,7 +39,7 @@ const {listEventAttendance,mutateEventAttendance}=domain.exports;
 function fixture(){
  const state:any={event:{event_id:EVENT,community_id:COMMUNITY,organizer_ref:HOST,state:'published',starts_at:new Date('2020-01-01T00:00:00Z'),visibility:'workshop',guild_key:null,event_kind:'other'},started:true,actorActive:true,sessionActive:true,memberActive:true,memberOnboarding:false,memberHidden:false,memberGuild:true,hostReady:true,hostTier:'full',records:new Map(),rsvps:new Map([MEMBER,PEER,HOST].map(id=>[id,{rsvp_id:randomUUID(),state:'going'}])),receipts:new Map(),journal:[],fail:'',sessionClock:0};
  let snapshot:any;const queries:{sql:string;params:any[]}[]=[];
- const q:any={state,release(){},async query(raw:string,p:any[]=[]){
+ const q:any={state,release(){},on(){},removeListener(){},async query(raw:string,p:any[]=[]){
   const sql=raw.replace(/\s+/g,' ').trim();queries.push({sql,params:p});const rows=(r:any[])=>({rows:r,rowCount:r.length});
   if(sql==='BEGIN'){snapshot=structuredClone({records:state.records,receipts:state.receipts,journal:state.journal});return rows([]);}
   if(sql==='COMMIT')return rows([]);

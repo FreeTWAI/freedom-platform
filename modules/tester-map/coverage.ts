@@ -12,6 +12,7 @@ export const TESTER_COVERAGE: Record<string, CoverageEntry> = {
   // Disabled local candidate; not a public-site acceptance observation.
   'profile.community-certification': { status: '未測' },
   'profile.social-titles': { status: '未測' },
+  'profile.line': { status: '未測' },
   // 入口、註冊與加入
   'entry.preview': { status: '未測' },
   'entry.register': { status: '未測' },

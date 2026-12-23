@@ -176,6 +176,13 @@ test('public game previews use distinct original game assets and preserve the pl
   assert.equal(gamePreviewHtml('no head','https://example.org/play?game=photo&seed=123','https://example.org'),'no head');
   assert.match(gamePreviewHtml(shell,'https://example.org/play/?game=cash&seed=invalid','https://example.org'),/game=cash&amp;seed=20261023/);
 });
+test('public game preview escapes a hostile title',()=>{
+  const original=GAMES[0].title;
+  try{
+    Object.assign(GAMES[0],{title:`<script>"&'`});
+    assert.ok(gamePreviewHtml('<html><head></head><body></body></html>','https://example.com/play?game=photo','https://example.com').includes('<title>&lt;script&gt;&quot;&amp;&#39;｜離譜日常・自由工坊</title>'));
+  }finally{Object.assign(GAMES[0],{title:original});}
+});
 test('AD-2 validates seed and emits a public challenge without result or identity',()=>{for(const bad of [0,-1,Infinity,NaN,'1x','0x12','4294967296',null,{},1.5])assert.equal(seedOf(bad),20261023);assert.equal(seedOf('4294967295'),4294967295);const u=new URL(challengeUrl('https://example.org','photo',12));assert.equal(u.pathname,'/play');assert.deepEqual([...u.searchParams],[['game','photo'],['seed','12']]);});
 test('AD-5 every seeded deck contains exactly one million and six unique decoys; last note is fixed',()=>{for(let seed=1;seed<=400;seed++){const d=cashDeck(seed);assert.equal(d.length,30);assert.equal(new Set(d.map(c=>c.id)).size,30);assert.equal(d.reduce((sum,c)=>sum+c.amount,0),RULES.targetCash);assert.equal(d.filter(c=>c.valid).length,24);assert.equal(new Set(d.filter(c=>!c.valid).map(c=>c.label)).size,6);assert.equal(d.at(-1)?.amount,100000);assert.deepEqual(d,cashDeck(seed));}assert.notDeepEqual(cashDeck(1),cashDeck(2));});
 test('AD-5 wrong sort changes neither progress nor money; stale and rapid actions do not consume a card',()=>{let s=newCash(9);const valid=cashDeck(9)[0].valid;let out=sortCash(s,0,!valid,0);assert.equal(out.kind,'wrong');assert.equal(out.state.index,0);assert.equal(out.state.amount,0);assert.equal(out.state.mistakes,1);s=out.state;assert.equal(sortCash(s,0,valid,20).state,s);s=sortCash(s,0,valid,200).state;assert.equal(s.index,1);assert.equal(sortCash(s,0,valid,400).state,s);for(const now of [NaN,Infinity,-1])assert.equal(sortCash(s,1,true,now).state,s);});

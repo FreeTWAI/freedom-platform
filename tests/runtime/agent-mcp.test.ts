@@ -1,6 +1,7 @@
 import {test,before,after,beforeEach} from 'node:test';
 import assert from 'node:assert/strict';
 import {agentOperations} from '../../apps/platform-api/src/agent-allowlist.js';
+import {agentContract} from '../../modules/client-connections/agent-contract.js';
 import {agentBodySchemas,agentJsonSchema} from '../../apps/platform-api/src/agent-schemas.js';
 import {z} from 'zod';
 import {randomUUID,randomBytes} from 'node:crypto';
@@ -47,6 +48,23 @@ async function rpc(token:string|undefined,method:string,params?:unknown,extra:Re
 }
 const invoke=(token:string,name:string,args:Record<string,unknown>)=>rpc(token,'tools/call',{name,arguments:args});
 const result=(r:Awaited<ReturnType<typeof rpc>>)=>r.data.result.structuredContent;
+
+test('every granted MCP input schema compiles',()=>{
+ const definitions=Object.values(agentContract.paths).flatMap(path=>Object.values(path));
+ for(const op of agentOperations.filter(op=>op.granted!==false)){
+  const definition=definitions.find(entry=>entry.operationId===op.id);
+  assert.ok(definition,op.id);
+  assert.doesNotThrow(()=>z.fromJSONSchema(definition['x-input-schema']),op.id);
+ }
+});
+test('MCP invalid arguments preserve the refusal across tools and repeated calls',async()=>{
+ const token=(await issue(await ready())).access_token;
+ for(const [name,args] of [['events.read',{id:'invalid'}],['events.list',{url:'https://example.com'}],['events.read',{id:'invalid'}]] as const){
+  const response=await invoke(token,name,args);
+  assert.equal(response.status,400);
+  assert.deepEqual(response.data,{jsonrpc:'2.0',id:1,error:{code:-32602,message:'Invalid tool arguments'}});
+ }
+});
 
 test('MCP refuses missing, cookie, CSRF, cross-lane, revoked, suspended and inactive credentials',async()=>{
  const session=await ready(),issued=await issue(session),token=issued.access_token;

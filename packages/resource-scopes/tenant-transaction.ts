@@ -1,4 +1,5 @@
-import type { Pool, PoolClient } from 'pg';
+import type { PoolClient } from 'pg';
+import { transaction } from '../db/transaction.js';
 import { OpaqueId } from '../../contracts/common/v1/identity.js';
 import { Problem } from '../shared/problem.js';
 
@@ -28,49 +29,8 @@ function requireUuid(value: string): string {
   return value;
 }
 
-type TransactionRunner = <T>(pool: Pool, run: (q: PoolClient) => Promise<T>) => Promise<T>;
-
-/** Same shape as `transaction`, except a failed ROLLBACK destroys the client.
- * The original error is rethrown. The rollback error is attached as `cause`
- * only when the original error does not already have one.
- */
-export const isolatedTransaction: TransactionRunner = async (pool, run) => {
-  const q = await pool.connect();
-  // pg-pool listens for client errors only while the client is idle. A
-  // terminated backend emits `error` on the checked-out client as well as
-  // rejecting the query. Absorb that duplicate so it cannot escape as an
-  // unhandled error event; the caller still receives the query error.
-  // Keep the listener when the client is destroyed: the socket close can
-  // arrive after release(error).
-  const absorbDisconnect = () => undefined;
-  q.on('error', absorbDisconnect);
-  const releaseHealthy = () => {
-    q.removeListener('error', absorbDisconnect);
-    q.release();
-  };
-  try {
-    await q.query('BEGIN');
-    const result = await run(q);
-    await q.query('COMMIT');
-    releaseHealthy();
-    return result;
-  } catch (error) {
-    let rollbackError: unknown;
-    try {
-      await q.query('ROLLBACK');
-    } catch (rollback) {
-      rollbackError = rollback;
-    }
-    if (rollbackError !== undefined) {
-      const destroy = rollbackError instanceof Error ? rollbackError : new Error('Transaction rollback failed.');
-      q.release(destroy);
-      if (error instanceof Error && error.cause === undefined) error.cause = rollbackError;
-      throw error;
-    }
-    releaseHealthy();
-    throw error;
-  }
-};
+/** The transaction lifecycle of `packages/db/transaction.ts` under the name tenant-scoped code uses. */
+export const isolatedTransaction = transaction;
 
 /** Prove this client is inside a transaction: the local value must read back. */
 export async function bindPrincipalContext(q: PoolClient, principalId: string): Promise<void> {

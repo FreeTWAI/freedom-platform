@@ -1,3 +1,5 @@
+import {storePhotoSourceBytes} from '../../apps/platform-api/src/routes/hosted-store-media.js';
+import {Problem} from '../../packages/shared/problem.js';
 import {LIVE_PUBLIC_ORIGIN} from '../../apps/platform-api/src/routes/published-skills.js';
 import {retainedByteUsage} from '../../modules/opportunity-project-work/tenant-capacity.js';
 import assert from 'node:assert/strict';
@@ -19,6 +21,17 @@ async function publish(s:Store,action='publish'){
   const view=f.ok(await f.call('GET',s.root,s.owner));return f.ok(await f.post(s.root+'/'+action,s.owner,{},view.version));
 }
 const media=(s:Store)=>f.app.request(f.h.origin+'/api/v1/public/stores/'+s.slug+'/media');
+
+for(const afterChunk of [false,true])test(`photo source refuses unreadable body ${afterChunk?'after chunk':'on first pull'}`,async()=>{
+  let pulls=0;
+  const body=new ReadableStream<Uint8Array>({pull(controller){if(afterChunk&&pulls++===0)controller.enqueue(Uint8Array.of(1,2,3));else controller.error(new Error('synthetic photo stream failure'));}},{highWaterMark:0});
+  const request=new Request('https://example.com/',{method:'POST',body,duplex:'half'} as RequestInit);
+  await assert.rejects(()=>storePhotoSourceBytes(request),(error:unknown)=>error instanceof Problem&&error.status===422&&error.code==='invalid_product_photo'&&error.message==='照片沒有完整上傳，請再試一次。');
+});
+test('photo source preserves oversize and empty body refusals',async()=>{
+  await assert.rejects(()=>storePhotoSourceBytes(new Request('https://example.com/',{method:'POST',body:new Uint8Array(2097153)})),(error:unknown)=>error instanceof Problem&&error.status===413&&error.code==='product_photo_too_large');
+  for(const body of [undefined,new Uint8Array()])await assert.rejects(()=>storePhotoSourceBytes(new Request('https://example.com/',{method:'POST',body})),(error:unknown)=>error instanceof Problem&&error.status===422&&error.code==='invalid_product_photo'&&error.message==='請先選擇照片。');
+});
 
 test('reviewed publication refuses unseen photo replacements and removals without changing the public snapshot',async()=>{
   const s=await f.openStore();await enable();const original=f.ok(await upload(s,'1'));

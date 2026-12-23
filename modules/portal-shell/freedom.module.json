@@ -21,6 +21,9 @@
     "apps/portal-web/src/brand-home-link.ts",
     "apps/portal-web/src/game-console-core.ts",
     "apps/portal-web/src/language.tsx",
+    "apps/portal-web/src/interface-locales/**",
+    "scripts/generate-interface-locales.ts",
+    "tests/runtime/interface-locales.test.ts",
     "apps/portal-web/src/light-theme.css",
     "apps/portal-web/src/main.tsx",
     "apps/portal-web/src/zod-csp.ts",
@@ -89,6 +92,7 @@
     "apps/portal-web/src/features/metadata.ts"
   ],
   "dependencies": [
+    "line-channel",
     "development",
     "development-access",
     "member-card",

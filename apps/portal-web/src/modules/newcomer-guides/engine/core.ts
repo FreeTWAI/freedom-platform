@@ -20,7 +20,6 @@ export interface SpiritSession {
   readonly history: SpiritMessage[]
   clear(): void
 }
-export const STATES: readonly SpiritState[] = Object.freeze(['idle','wave','think','cheer','calm','sleep'])
 export function normalize(text: unknown): string {
   return String(text ?? '').normalize('NFKC').toLowerCase().replace(/[\s，。！？、：；,.!?;:「」『』（）()]/gu,'')
 }

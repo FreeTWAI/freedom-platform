@@ -1,3 +1,4 @@
+import {escapeHtml as escape} from '../../../../packages/shared/html.js';
 import {publicSkillAcquisition} from '../../../../modules/development/skill-acquisition.js';
 import {Hono} from 'hono';
 import type {Context} from 'hono';
@@ -21,7 +22,6 @@ export function authoredUploadText(text:string,publicOrigin=LIVE_PUBLIC_ORIGIN){
   return publicOrigin===LIVE_PUBLIC_ORIGIN?text:text.replaceAll(LIVE_PUBLIC_ORIGIN,publicOrigin);
 }
 
-const escape=(value:string)=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
 type PublishedDetail=NonNullable<Awaited<ReturnType<typeof readPublishedSkillSubmission>>>;
 type Published=Omit<PublishedDetail,'page_content'>&Partial<Pick<PublishedDetail,'page_content'>>;
 const external=(url:string,label:string)=>`<a href="${escape(url)}" target="_blank" rel="noopener noreferrer">${escape(label)} ↗</a>`;

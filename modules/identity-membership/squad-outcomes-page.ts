@@ -1,7 +1,7 @@
+import {escapeHtml as escape} from '../../packages/shared/html.js';
 import type {Pool} from 'pg';
 import {readPublishedSquadOutcome} from './squad-outcomes.js';
 import {listEventOutcomeBacklinks} from '../community/event-outcomes.js';
-const escape=(value:string)=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
 export async function publicSquadOutcomeHtml(pool:Pool,id:string,origin:string,eventLinksEnabled:boolean){
  const row=await readPublishedSquadOutcome(pool,id,null);
  const backlinks=eventLinksEnabled?await listEventOutcomeBacklinks(pool,{kind:'squad_outcome',id},null):{items:[]};

@@ -38,7 +38,7 @@ function profile(report:MediaInventoryReport,id:string){const result=report.prof
 function noAuthority(report:MediaInventoryReport){assert.equal(report.migrationReadiness,'not_evaluated');assert.equal(report.contentDigests,'not_run');assert.equal(report.dataMoved,false);assert.equal(report.restore,'not_run');assert.equal(report.releaseBinding,'operator_declared_not_runtime_verified');}
 function tracked(pool:Pool,tweak:(sql:string)=>string=sql=>sql){
   const sql:string[]=[],returned:unknown[]=[];let releases=0;
-  const port={async connect(){const client=await pool.connect();return {async query(text:string,params?:unknown[]){sql.push(text);const result=await client.query(tweak(text),params);returned.push(...result.rows);return result;},release(destroy?:boolean){releases++;client.release(destroy);}};}} as unknown as Pool;
+  const port={async connect(){const client=await pool.connect();return {async query(text:string,params?:unknown[]){sql.push(text);const result=await client.query(tweak(text),params);returned.push(...result.rows);return result;},release(destroy?:boolean){releases++;client.release(destroy);},on:client.on.bind(client),removeListener:client.removeListener.bind(client)};}} as unknown as Pool;
   return {port,sql,returned,releases:()=>releases};
 }
 

@@ -41,7 +41,7 @@ async function request(state:Fixture,o:Options={}){
  };
  // Synthetic SQL responses only: no Pool, socket, PostgreSQL execution or persistence proof.
  // Unknown queries throw rather than silently authorizing new service behavior.
- const pool={query,connect:async()=>({query,release(){releases++;}})};
+ const pool={query,connect:async()=>({query,release(){releases++;},on(){},removeListener(){}})};
  const runtime:PlatformRuntime={socialAchievementsEnabled:o.enabled??true,maintainerWebhookSecret:()=>undefined,adminVerifier:async()=>{throw Error('no admin fixture');},sourceNetwork:()=> 'synthetic',allowedHosts:new Set(['example.invalid']),publicOrigin:origin,registrationCommunityId:()=>undefined,githubTokenKey:()=>undefined,githubMetricsToken:()=>undefined};
  const app=createPlatformApp(pool as unknown as Pool,origin,'staging',runtime);
  const response=await app.request(origin+(o.route??path),{method:o.method??'GET',headers:{Cookie:`__Host-freedom_session=${'x'.repeat(43)}`,Origin:origin,'Content-Type':'application/json','X-CSRF-Token':'synthetic','Idempotency-Key':o.key??'synthetic-key',...(o.expected?{'If-Match':o.expected}:{})},...(o.body?{body:JSON.stringify(o.body)}:{})});

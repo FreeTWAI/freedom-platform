@@ -274,6 +274,12 @@ const FOUNDATION_NAMES = [
   '215_agent_change_pings.sql',
   // Allow member and fw_agent_ community journal draft submissions without requiring an fjp_ key row.
   '216_community_journal_member_submissions.sql',
+  // Two tables for a shared object's community: share_group_members tracks joins and share_forum_posts stores forum topics and replies.
+  '217_share_object_community.sql',
+  // Add nullable shares.link_type with a CHECK for outside-link events, games or products.
+  '218_share_link_types.sql',
+  // Allow line in member_login_identities.provider and add line_webhook_events to de-duplicate LINE webhook deliveries.
+  '219_line_identities.sql',
 ];
 // Not in SHAPES or CAPABILITIES: candidate enablement and host arrays cannot name it.
 export const INTERNAL_V2_SHAPE = Object.freeze({

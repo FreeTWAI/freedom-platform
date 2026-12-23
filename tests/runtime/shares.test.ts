@@ -714,7 +714,7 @@ test('share landing and click bookkeeping avoid repeated reads and inline prunin
  await pool.query("INSERT INTO promotion_links(community_id,user_id,kind,target_key,code) VALUES($1,$2,'share',$3,$4)",[DEMO_COMMUNITY,actors[0].user_id,id,code]);
  const statements:string[]=[];
  const counted={query:(...args:any[])=>{statements.push(String(args[0]));return (pool.query as any)(...args);},connect:async()=>{
-  const client=await pool.connect();return {query:(...args:any[])=>{statements.push(String(args[0]));return (client.query as any)(...args);},release:()=>client.release()};
+  const client=await pool.connect();return {query:(...args:any[])=>{statements.push(String(args[0]));return (client.query as any)(...args);},release:()=>client.release(),on:client.on.bind(client),removeListener:client.removeListener.bind(client)};
  }} as unknown as Pool;
  assert.ok(await promotionGo(counted,code,undefined,'https://example.com'));
  const landing=statements.length;statements.length=0;

@@ -26,6 +26,7 @@ function fixture(rows = [row('guild_security')], options: {onboard?: boolean; cu
       return {rows: [], rowCount: allowed ? 1 : 0};
     },
     release() { released = true; },
+    on() {}, removeListener() {},
   };
   const pool = {async connect() {connections++; return client;}} as unknown as Pool;
   return {pool, calls, released: () => released, connections: () => connections};

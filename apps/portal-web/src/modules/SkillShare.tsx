@@ -23,11 +23,6 @@ async function boundedShareRequest<T>(signal:AbortSignal|undefined,read:(signal:
 }
 
 export function skillSharePath(bookId:string){return `/development/skills/${encodeURIComponent(bookId)}`;}
-/** Public share URL; `intro` is the 1-based introduction number used by the public page. */
-export function skillShareUrl(bookId:string,intro?:number,origin=window.location.origin){return shareUrl(skillSharePath(bookId),intro,origin);}
-function shareUrl(path:string,intro?:number,origin=window.location.origin){
-  const url=new URL(path,origin);if(intro)url.searchParams.set('intro',String(intro));return url.href;
-}
 /** A published 社群技能書 shares its own public page, like a platform book. */
 export function submissionSharePath(submissionId:string){return `/development/submissions/${encodeURIComponent(submissionId)}`;}
 // Platform illustrations, drawn 社群技能書 art, or a published member upload.
@@ -46,14 +41,6 @@ async function fetchShareContent(path:string,signal?:AbortSignal):Promise<SkillS
   const illustration=isSkillIllustrationUrl(data?.illustration_url)?data.illustration_url:'';
   return {introductions,illustration_url:illustration,illustration_alt:illustration&&typeof data?.illustration_alt==='string'?data.illustration_alt:''};
   });
-}
-/** Uniform index from crypto randomness (rejection sampling); never repeats `avoid` when another choice exists. */
-export function randomIntroductionIndex(length:number,avoid?:number){
-  if(length<=1)return 0;
-  const skip=avoid!==undefined&&Number.isInteger(avoid)&&avoid>=0&&avoid<length,choices=skip?length-1:length;
-  const limit=Math.floor(0x100000000/choices)*choices,buffer=new Uint32Array(1);
-  let value:number;do{crypto.getRandomValues(buffer);value=buffer[0];}while(value>=limit);
-  const index=value%choices;return skip&&index>=avoid!?index+1:index;
 }
 
 export function SkillShare({bookId,submissionId,title,active=true}:{bookId?:string;submissionId?:string;title:string;active?:boolean}){
