@@ -32,7 +32,7 @@ async function request(o:Options={}){
   console.error('UNEXPECTED MOCK QUERY',s);throw Error(`Unexpected mock query: ${s}`);
  };
  // No real Pool or socket is created. Unknown queries fail closed.
- const pool={query,connect:async()=>{if(o.fail==='connect')throw Error('synthetic pool unavailable');return {query,release(){released=true;}};}};
+ const pool={query,connect:async()=>{if(o.fail==='connect')throw Error('synthetic pool unavailable');return {query,release(){released=true;},on(){},removeListener(){}};}};
  const runtime:PlatformRuntime={maintainerWebhookSecret:()=>undefined,adminVerifier:async()=>{throw Error('admin access not installed in fixture');},sourceNetwork:()=> 'synthetic',allowedHosts:new Set(['example.invalid']),publicOrigin:origin,registrationCommunityId:()=>undefined,githubTokenKey:()=>undefined,githubMetricsToken:()=>undefined};
  const app=createPlatformApp(pool as unknown as Pool,origin,'staging',runtime);
  const res=await app.request(`${o.host??origin}${o.route??path}`,{method:o.method??'GET',headers:{Cookie:o.cookie??cookie,Origin:origin,'Content-Type':'application/json','X-CSRF-Token':'synthetic','Idempotency-Key':o.key??'synthetic-key',...(o.expected?{'If-Match':o.expected}:{})},...(o.body?{body:JSON.stringify(o.body)}:{})});

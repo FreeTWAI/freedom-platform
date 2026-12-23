@@ -19,7 +19,6 @@ export function useRichChatDraft(){
 export function chatPayload(body:string,draft:RichChatDraft):MessageContentInput{
   return {...(draft.sticker_id?{sticker_id:draft.sticker_id}:{body:body.trim()}),...(draft.reply?{reply_to_message_id:draft.reply.message_id}:{})};
 }
-export const sameChatPayload=(a:MessageContentInput,b:MessageContentInput)=>a.body===b.body&&a.sticker_id===b.sticker_id&&a.reply_to_message_id===b.reply_to_message_id;
 export function quoteMessage(message:{message_id:string;sender_ref:string;body:string}&MessageContent,sender_name:string):MessageReply{
   return {message_id:message.message_id,sender_ref:message.sender_ref,sender_name,body:[...message.body].slice(0,160).join(''),...(message.sticker?{sticker:message.sticker}:{})};
 }

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { AVATAR_ASSET_SPEC, EVENT_PARTICIPATION_SPEC, explicitFileArgs, MESSAGE_IMAGE_SPEC, STORE_PHOTO_SPEC, NOTIFICATION_PREFERENCES_SPEC, FIRST_PARTICIPATION_SPEC, planE2e, PRIVATE_AI_SPEC, runE2e } from './run-e2e.mjs';
+import { AVATAR_ASSET_SPEC, EVENT_PARTICIPATION_SPEC, explicitFileArgs, MESSAGE_IMAGE_SPEC, STORE_PHOTO_SPEC, NOTIFICATION_PREFERENCES_SPEC, LINE_SPEC, FIRST_PARTICIPATION_SPEC, planE2e, PRIVATE_AI_SPEC, runE2e } from './run-e2e.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const runner = new URL('./run-e2e.mjs', import.meta.url).href;
@@ -22,10 +22,10 @@ test('flag values are not file filters and path filters are', () => {
   assert.deepEqual(explicitFileArgs(['private-work-ai']), ['private-work-ai']);
 });
 
-test('default plan runs the baseline and the five retained dedicated fixture passes', () => {
+test('default plan runs the baseline and the six dedicated fixture passes', () => {
   const env = { FREEDOM_E2E_PORT: '4311' };
   const steps = planE2e(['--headed', '--workers', '1'], env);
-  assert.equal(steps.length, 6);
+  assert.equal(steps.length, 7);
   assert.deepEqual(steps[0].args, ['--headed', '--workers', '1']);
   assert.equal(steps[0].env, env);
   assert.equal(steps[0].env.FREEDOM_E2E_PRIVATE_AI_FIXTURE, undefined);
@@ -58,6 +58,11 @@ test('default plan runs the baseline and the five retained dedicated fixture pas
   assert.equal(steps[5].env.FREEDOM_E2E_NOTIFICATION_PREFERENCES, '1');
   for (const step of steps.slice(0, 5)) assert.equal(step.env.FREEDOM_E2E_NOTIFICATION_PREFERENCES, undefined);
   assert.equal(planE2e([], { FREEDOM_E2E_NOTIFICATION_PREFERENCES: '1' }).length, 1);
+  assert.deepEqual(steps[6].args, ['--headed', '--workers', '1', LINE_SPEC]);
+  assert.deepEqual(steps[6].env, { ...env, FREEDOM_E2E_LINE_FIXTURE: '1' });
+  for (const step of steps.slice(0, 6)) assert.equal(step.env.FREEDOM_E2E_LINE_FIXTURE, undefined);
+  assert.deepEqual(planE2e([], { FREEDOM_E2E_LINE_FIXTURE: '1' }).map(step => step.args), [[LINE_SPEC]]);
+  assert.deepEqual(planE2e([LINE_SPEC], { FREEDOM_E2E_LINE_FIXTURE: '1' }).map(step => step.args), [[LINE_SPEC]]);
   assert.deepEqual(planE2e([], { FREEDOM_E2E_EVENT_PARTICIPATION: '1' }).map(step => step.args), [[EVENT_PARTICIPATION_SPEC]]);
 });
 
@@ -137,11 +142,11 @@ test('the private fixture failure is returned after a passing baseline', async (
 test('all retained passes run when the earlier passes succeed', async () => {
   const calls = [];
   const result = await runE2e([], { OTHER: 'kept' }, async (args, env) => {
-    calls.push({ args, privateAi: env.FREEDOM_E2E_PRIVATE_AI_FIXTURE ?? null, avatar: env.FREEDOM_E2E_AVATAR_ASSET_FIXTURE ?? null, messageImage: env.FREEDOM_E2E_MESSAGE_IMAGE_FIXTURE ?? null, storePhoto: env.FREEDOM_E2E_STORE_PHOTO_FIXTURE ?? null, preferences: env.FREEDOM_E2E_NOTIFICATION_PREFERENCES ?? null, firstParticipation: env.FREEDOM_E2E_FIRST_PARTICIPATION ?? null, eventParticipation: env.FREEDOM_E2E_EVENT_PARTICIPATION ?? null, other: env.OTHER });
+    calls.push({ args, privateAi: env.FREEDOM_E2E_PRIVATE_AI_FIXTURE ?? null, avatar: env.FREEDOM_E2E_AVATAR_ASSET_FIXTURE ?? null, messageImage: env.FREEDOM_E2E_MESSAGE_IMAGE_FIXTURE ?? null, storePhoto: env.FREEDOM_E2E_STORE_PHOTO_FIXTURE ?? null, preferences: env.FREEDOM_E2E_NOTIFICATION_PREFERENCES ?? null, line: env.FREEDOM_E2E_LINE_FIXTURE ?? null, firstParticipation: env.FREEDOM_E2E_FIRST_PARTICIPATION ?? null, eventParticipation: env.FREEDOM_E2E_EVENT_PARTICIPATION ?? null, other: env.OTHER });
     return { code: 0, signal: null };
   });
   assert.equal(result.code, 0);
-  assert.equal(calls.length, 6);
+  assert.equal(calls.length, 7);
   assert.equal(calls[0].privateAi, null);
   assert.equal(calls[0].avatar, null);
   assert.equal(calls[1].privateAi, '1');
@@ -166,6 +171,10 @@ test('all retained passes run when the earlier passes succeed', async () => {
   assert.equal(calls[5].preferences, '1');
   assert.equal(calls[5].storePhoto, null);
   for(const call of calls.slice(0,5))assert.equal(call.preferences,null);
+  assert.deepEqual(calls[6].args, [LINE_SPEC]);
+  assert.equal(calls[6].line, '1');
+  assert.equal(calls[6].preferences, null);
+  for (const call of calls.slice(0, 6)) assert.equal(call.line, null);
   for (const call of calls) {
     assert.equal(call.firstParticipation, null);
     assert.equal(call.eventParticipation, null);

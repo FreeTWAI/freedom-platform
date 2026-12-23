@@ -5,6 +5,22 @@ export type AccessSyncConfig = { accountId:string; appId:string; policyId:string
 const policyName = 'Nominated Freedom super administrators';
 type AdminRevision = {admin_id:string;email:string;active:boolean;aggregate_version:string|number;access_synced_version:string|number|null};
 
+const PROVIDER_ANSWER_MAX_BYTES=262_144;
+/** The provider answer is read while the admin-role lock is held, so its size is bounded. */
+async function boundedJson(response:Response):Promise<unknown>{
+  const length=response.headers.get('content-length');
+  if(length!==null&&(!/^[0-9]+$/.test(length)||Number(length)>PROVIDER_ANSWER_MAX_BYTES)){
+    await response.body?.cancel().catch(()=>{});throw Error('Access sync provider answer is too large.');
+  }
+  if(!response.body)throw Error('Access sync provider returned an incomplete result.');
+  const reader=response.body.getReader(),chunks:Uint8Array[]=[];let size=0;
+  try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>PROVIDER_ANSWER_MAX_BYTES)throw Error('Access sync provider answer is too large.');chunks.push(value);}}
+  finally{await reader.cancel().catch(()=>{});}
+  const bytes=new Uint8Array(size);let offset=0;
+  for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
 /** Operational worker only. The public API never receives the Cloudflare token.
  * API: https://developers.cloudflare.com/api/resources/zero_trust/subresources/access/subresources/applications/subresources/policies/methods/update/
  */
@@ -18,7 +34,7 @@ export async function syncAdminAccess(pool:Pool, config:AccessSyncConfig, option
   async function call(suffix:string, method='GET', body?:unknown) {
     const response=await fetcher(base+suffix,{method,redirect:'manual',signal:AbortSignal.timeout(10000),headers:{Authorization:`Bearer ${config.token}`,'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
     if(response.type==='opaqueredirect'||(response.status>=300&&response.status<400)||!response.ok)throw Error(`Access sync provider request failed (${response.status}).`);
-    const value=await response.json() as {success?:boolean;result?:any;result_info?:{total_pages?:number}};
+    const value=await boundedJson(response) as {success?:boolean;result?:any;result_info?:{total_pages?:number}};
     if(!value.success||!value.result)throw Error('Access sync provider returned an incomplete result.');
     if((value.result_info?.total_pages??1)>1)throw Error('Unexpected paginated admin policy set.');
     return value.result;

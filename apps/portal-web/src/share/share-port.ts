@@ -1,5 +1,6 @@
+import type {ShareLinkType} from '../../../../modules/shares/types';
 export interface ShareComposeRequest {
-  kind?:'repository'|'event'|'work'|'link'; url?:string; text?:string; image?:Blob;
+  kind?:'repository'|'event'|'work'|'link'; link_type?:ShareLinkType; url?:string; text?:string; image?:Blob;
   source?:{tool_id:string;guild_key:string;ref?:string};
 }
 export interface ShareComposeResult {status:'published'|'cancelled';share_id?:string;url?:string;title?:string;kind?:string}

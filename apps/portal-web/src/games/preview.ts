@@ -1,3 +1,4 @@
+import {escapeHtml as escape} from '../../../../packages/shared/html';
 import type {MiddlewareHandler} from 'hono';
 import {challengeUrl, gameOf, GAMES, seedOf, type GameId} from './domain.js';
 
@@ -7,7 +8,6 @@ const descriptions: Record<GameId, string> = {
   stamp: '只有十二張。這次真的。來挑戰同一題。',
   cash: '錢往右，大餅往左。來挑戰同一題，鈔票僅為遊戲道具。',
 };
-const escape = (s: string) => s.replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]!));
 
 /** Return the same SPA document with public challenge metadata, or the original
  * document if this is not one of the three games. No result or identity is exposed. */

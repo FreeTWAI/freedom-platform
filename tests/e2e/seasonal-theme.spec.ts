@@ -50,3 +50,18 @@ test('seasonal sharing reuses composer; auto expires at Taipei midnight and fail
  await page.clock.fastForward(59*60*1000+1);await expect(page.locator('.seasonal-welcome')).toHaveCount(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+for(const season of ['halloween','christmas','newyear'])test(`short phone keeps seasonal ${season} and journal entry reachable`,async({page})=>{
+ await page.setViewportSize({width:390,height:420});
+ await page.addInitScript(value=>localStorage.setItem('freedom-seasonal-theme',value),season);
+ await login(page);
+ const journal=page.getByRole('navigation',{name:'共創誌',exact:true});
+ const share=page.locator('.seasonal-share');
+ await expect(page.locator('.seasonal-welcome')).toBeVisible();
+ await expect(journal).toBeInViewport();
+ await expect(share).toBeInViewport();
+ expect((await share.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await share.click();
+ await expect(page.getByRole('dialog',{name:'建立貼文',exact:true})).toBeVisible();
+});

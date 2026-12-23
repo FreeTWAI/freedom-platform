@@ -177,18 +177,6 @@ async function launchpadInstance(q: PoolClient, tenantId: string, instanceId: st
   return ModuleInstanceViewSchema.parse(row);
 }
 
-export async function readWorkspaceBinding(pool: Pool, actor: Actor, tenantId: string, workspaceId: string) {
-  return isolatedTransaction(pool, async q => {
-    const context = await lockTenantScope(q, { actor, tenantId, forUpdate: false, capabilitiesForRole: tenantWorkCapabilities });
-    await requireWorkCapability(q, context, 'work:read', false);
-    const row = await entryBinding(q, tenantId, workspaceId);
-    if (row) await requireWorkInstance(q, context, row.instance_id, 'work:read');
-    const view = row ? bindingView(tenantId, workspaceId, row, true) : null;
-    await assertCurrentSessionClock(q, actor);
-    return view;
-  });
-}
-
 async function workspaceWorkReadContext(q: PoolClient, actor: Actor, tenantId: string, workspaceId: string) {
   const context = await lockTenantScope(q, { actor, tenantId, forUpdate: false, capabilitiesForRole: tenantWorkCapabilities });
   await requireWorkCapability(q, context, 'work:read', false);

@@ -96,19 +96,22 @@ const rememberOnboarding=(userId:string,started:boolean)=>{try{if(started)sessio
 
 // Capture once before React StrictMode and before any return-path snapshot.
 const initialGoogleCallback=captureGoogleCallback();
+const LiffEntry=lazy(()=>import('./line/LiffEntry'));
+const LineShareEntry=lazy(()=>import('./line/LineShareEntry'));
 
 export function App() {
-  replaceLegacyAddress();
+  const liffRoute=window.location.pathname==='/liff'||window.location.pathname==='/liff/';
+  if(!liffRoute)replaceLegacyAddress();
   // Old pop-out links now enter the same member message panel.
   const legacyConsole=new URL(window.location.href)
   const adminRoute=window.location.pathname==='/admin'||window.location.pathname.startsWith('/admin/')
   const popout=legacyConsole.searchParams.get('game-console')==='popout'
-  if(popout&&!adminRoute){
+  if(popout&&!adminRoute&&!liffRoute){
     legacyConsole.searchParams.delete('game-console');legacyConsole.searchParams.delete('scope');legacyConsole.hash='messages'
     window.history.replaceState(null,'',legacyConsole)
   }
   const arToken=/^\/ar\/([A-Za-z0-9_-]{43})\/?$/.exec(window.location.pathname)?.[1]
-  const page = initialGoogleCallback?.intent==='link'?<main className="centered"><div className="card stack"><BrandPoster compact/><GoogleCallback client={client} entry={initialGoogleCallback}/></div></main> : arToken?<PublicArPage client={client} token={arToken}/> : popout&&adminRoute ? <GameConsolePopout client={client}/> : window.location.pathname==='/github/callback' ? <GitHubCallback/>
+  const page = liffRoute?<LiffEntry/>:initialGoogleCallback?.intent==='link'?<main className="centered"><div className="card stack"><BrandPoster compact/><GoogleCallback client={client} entry={initialGoogleCallback}/></div></main> : arToken?<PublicArPage client={client} token={arToken}/> : popout&&adminRoute ? <GameConsolePopout client={client}/> : window.location.pathname==='/github/callback' ? <GitHubCallback/>
     : adminRoute ? <AdminConsoleShell/> : <MemberApp initialGoogleCallback={initialGoogleCallback}/>
   return <LanguageProvider><AppInstallProvider><RequestFeedback/><PageLoadBoundary label="自由工坊" resetKey={window.location.pathname}>{page}</PageLoadBoundary></AppInstallProvider></LanguageProvider>
 }
@@ -1214,7 +1217,7 @@ function Workspace({
                 sessionGeneration={client.sessionGeneration} availablePageIds={Object.keys(TAB_TITLES)} guildLaunchpadEnabled={site?.guild_launchpad_enabled}
                 mobileOpen={mobileOpen} messagesOpen={messagesOpen} pending={Boolean(pending)} accessExpired={Boolean(error?.accessExpired)} onNavigate={navigateFromHelper} onHelperReady={receiveHelper}/><ShareLauncher key={session.user.user_id+client.sessionGeneration} client={client} userId={session.user.user_id} onChoose={chooseShare} disabled={Boolean(pending)} guided={site?.unified_sharing_enabled===true} storesEnabled={site?.guild_launchpad_enabled===true}/></div>
             </header>
-            <div className="workspace-content"><ToolShareResume/>
+            <div className="workspace-content"><ToolShareResume/>{site?.line_enabled===true&&locationHash==='#home?line-share=1'&&<LineShareEntry/>}
               <GuideHost key={helperScope} pageId={consoleRoute ? 'supplier-console' : tab} scopeKey={session.user.user_id}
                 helperAction={helperReady?.scope===helperScope?helperReady.action:undefined}
                 memberAccess={!error?.accessExpired && !mobileOpen && !pending && (tab !== 'guild-workspace' || canManageGuild) && (tab !== 'stores' || site?.guild_launchpad_enabled === true)}/>

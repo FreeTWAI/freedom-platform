@@ -62,7 +62,7 @@ test('exact selected image is projected under shared profile authority and polic
 test('member and owner cover reads capture one actor before both authority snapshots',async()=>{
  for(const owner of [false,true]){
   const f=await fixture(),actor={user_id:id,community_id:'community-original',session_hash:'session-original'},queries:{sql:string;values:unknown[]}[]=[];
-  const q={query:async(sql:string,values:unknown[]=[])=>{queries.push({sql,values});return {rowCount:1,rows:sql.includes('vcover.user_id')?[{...f.row,generation:owner?'owner':'3'}]:[{}]};},release:()=>{}};
+  const q={query:async(sql:string,values:unknown[]=[])=>{queries.push({sql,values});return {rowCount:1,rows:sql.includes('vcover.user_id')?[{...f.row,generation:owner?'owner':'3'}]:[{}]};},release:()=>{},on(){},removeListener(){}};
   const pool={connect:async()=>q};const store={...f.store,get:async(key:Parameters<ObjectStore['get']>[0])=>{actor.user_id='00000000-0000-4000-8000-000000000099';actor.community_id='changed';actor.session_hash='changed';return f.store.get(key);}};
   const result=owner?await readOwnerProfileCover(pool as any,actor as any,'2',store):await readMemberProfileCover(pool as any,actor as any,id,'2','3',store);
   assert.deepEqual(result,new Uint8Array(f.bytes));assert.equal(queries.filter(q=>q.sql.includes('vcover.user_id')).length,2);
