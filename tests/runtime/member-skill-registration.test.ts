@@ -31,7 +31,7 @@ test('registered member books retain named original credit, original PR targets 
     assert.ok(pageHtml(book.title,md,`/development/skills/${id}.md`).includes('作者：'+name));
     assert.ok(skillAgentMarkdown(id)?.includes('預設 PR 目標：'+repo+':main'));
   }
-  assert.match(communityCatalog.skill_books.find(value=>value.id==='editkin')!.guide!.status,/無法輸出影片[\s\S]*尚無.*官方安裝包/);
+  assert.match(communityCatalog.skill_books.find(value=>value.id==='editkin')!.guide!.status,/本書收錄的社群原始碼版本[\s\S]*無法輸出影片[\s\S]*桌面安裝版與此原始碼練習分開/);
   assert.equal(communityCatalog.skill_books.find(value=>value.id==='freedom-party-guild-lounge')!.license_status,'NOASSERTION');
 });
 

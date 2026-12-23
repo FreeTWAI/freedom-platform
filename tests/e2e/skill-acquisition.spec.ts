@@ -302,3 +302,25 @@ test('registration disabled on the server hides signup and rejects a direct regi
     await new Promise<void>((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
   }
 });
+
+test('signed-out mobile Editkin readers can reach the author desktop release before the historical source exercise',async({browser,baseURL})=>{
+ const context=await browser.newContext({baseURL,viewport:{width:390,height:844}});
+ try{
+  const page=await context.newPage();
+  const githubRequests:string[]=[];
+  page.on('request',request=>{if(new URL(request.url()).hostname==='github.com')githubRequests.push(request.url());});
+  await page.goto('/development/skills/editkin');
+  await page.getByRole('link',{name:/^開始用(?: ↓)?$/}).click();
+  const link=page.locator('#skill-start').getByRole('link',{name:'下載 Editkin 桌面版（Windows／macOS） ↗',exact:true});
+  await expect(link).toBeInViewport();
+  await page.screenshot({path:'test-results/editkin-download-mobile.png'});
+  await expect(link).toHaveAttribute('href','https://github.com/Hao0321/Editkin/releases/latest');
+  await expect(link).toHaveAttribute('rel','noopener noreferrer');
+  await expect(page.locator('#skill-usage-notes')).not.toHaveAttribute('open','');
+  await page.locator('#skill-usage-notes > summary').click();
+  await expect(page.locator('#skill-usage-notes')).toContainText('GPL-3.0-or-later');
+  await expect(panel(page)).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  expect(githubRequests).toEqual([]);
+ }finally{await context.close();}
+});

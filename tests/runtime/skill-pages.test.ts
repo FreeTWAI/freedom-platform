@@ -163,3 +163,25 @@ test('social-post page shows the FreeTWAI copy in history while its first reposi
  assert.match(html,/工坊整合副本（歷史紀錄）：<a href="https:\/\/github\.com\/FreeTWAI\/claude-skill-social-post">/);
  assert.match(html,/歷史紀錄（工坊整合副本）<\/dt><dd><a href="https:\/\/github\.com\/FreeTWAI\/claude-skill-social-post"/);
 });
+
+test('Editkin desktop download remains a stable author release link even without fresh GitHub metadata',()=>{
+ const latest='https://github.com/Hao0321/Editkin/releases/latest',pin='41163ea553f79fd58abe5d7bedea91af6a2d1c38';
+ const stale={full_name:'Hao0321/Editkin',url:'https://github.com/Hao0321/Editkin',original_author:'Hao0321',description:'source',topics:[],license_spdx:'OTHER',default_branch:null,stars:42,quick_start:'npm ci',readme_html:'<p>source README</p>',latest_release:{tag_name:'v0.35.0',name:'v0.35.0',html_url:'https://github.com/Hao0321/Editkin/releases/tag/v0.35.0',published_at:null},head_sha:null,ahead_of_pin:true,latest_version_label:'v0.35.0',latest_version_url:'https://github.com/Hao0321/Editkin/releases/tag/v0.35.0',fetched_at:null,fetch_state:null,stale:true};
+ for(const cache of [null,stale]){
+  const md=skillMarkdown('editkin',null,cache)!;
+  const html=pageHtml('Editkin',md,'/development/skills/editkin.md',undefined,null,undefined,undefined,undefined,undefined,false,'',cache);
+  const start=html.slice(html.indexOf('id="skill-start"'),html.indexOf('id="skill-usage-notes"'));
+  assert.match(start,/<a href="https:\/\/github\.com\/Hao0321\/Editkin\/releases\/latest" target="_blank" rel="noopener noreferrer">下載 Editkin 桌面版（Windows／macOS）/);
+  assert.ok(start.includes('非自由工坊建置或認證'));
+  assert.ok(!html.includes(latest+')\"'));
+  assert.ok(start.includes('更新前請先另存原稿'));
+  assert.ok(md.includes('下載 Editkin 桌面版（Windows／macOS）：'+latest));
+  for(const output of [html,md]){
+   assert.ok(output.includes(pin));assert.ok(output.includes('GPL-3.0-or-later'));assert.ok(output.includes('/blob/'+pin+'/README.zh-TW.md'));
+   assert.doesNotMatch(output,/尚無通過正式發行審查的官方安裝包/);
+  }
+  if(cache){assert.match(start,/原作 Release（快取）/);assert.doesNotMatch(html.slice(0,html.indexOf('id="skill-start"')),/最新版本 v0\.35\.0/);}
+ }
+ assert.ok(!render('local-workspace-mcp').includes(latest));
+ assert.ok(!skillMarkdown('local-workspace-mcp')!.includes(latest));
+});
