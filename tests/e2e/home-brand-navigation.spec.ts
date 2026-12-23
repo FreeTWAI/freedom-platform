@@ -1,3 +1,4 @@
+import {gzipSync} from 'node:zlib';
 import {test,expect,type Page} from './fixtures.js';
 import {reachByKeyboard} from './navigation.js';
 
@@ -215,4 +216,32 @@ test('login wordmark failure retains its space and accessible name through regis
     await expect(page.getByLabel('電子郵件',{exact:true})).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   }
+});
+
+test('390px member shell loads only site flags once and keeps the legacy public catalog intact',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const profile='application/json; profile="urn:freetwai:site-flags:v1"';
+  const sitePath=(url:string)=>new URL(url).pathname==='/api/v1/site';
+  const requests:string[]=[];
+  page.on('request',r=>{if(sitePath(r.url())&&r.method()==='GET')requests.push(r.headers().accept);});
+  const boot=page.waitForResponse(r=>sitePath(r.url())&&r.ok());
+  await page.goto('/');
+  const response=await boot,body=await response.body();
+  const full=await page.request.get('/api/v1/site',{headers:{Accept:'application/json'}});
+  expect(full.ok()).toBe(true);
+  const legacy=await full.body();
+  const {community,...flags}=JSON.parse(legacy.toString());
+  expect(community.skill_books.length).toBeGreaterThan(0);
+  const compact=JSON.parse(body.toString());
+  console.log('SITE_FLAGS_PROOF',JSON.stringify({books:community.skill_books.length,accept:response.request().headers().accept,fullDecoded:legacy.length,bootDecoded:body.length,fullGzip:gzipSync(legacy).length,bootGzip:gzipSync(body).length}));
+  expect(response.request().headers().accept).toBe(profile);
+  expect(compact).toEqual(flags);
+  expect(body.length).toBeLessThan(legacy.length/10);
+  await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');
+  await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');
+  await page.getByRole('button',{name:'登入',exact:true}).click();
+  await expect(page.locator('.member-home')).toBeVisible();
+  await expect(page.locator('.social-zone')).toHaveAttribute('aria-busy','false');
+  await page.waitForLoadState('networkidle');
+  expect(requests).toEqual([profile]);
 });

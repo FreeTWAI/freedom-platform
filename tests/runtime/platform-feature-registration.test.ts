@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { gzipSync } from 'node:zlib';
 import { test } from 'node:test';
 import type { Pool } from 'pg';
 import { communityCatalog } from '../../modules/community/catalog.js';
 import { createApp } from '../../apps/platform-api/src/app.js';
+import { PortalClient } from '../../apps/portal-web/src/api.js';
 
 const origin = 'http://127.0.0.1:4310';
 type Options = NonNullable<Parameters<typeof createApp>[3]>;
@@ -135,4 +137,68 @@ test('anonymous resource preview preserves the first three complete public books
   const community = (await site.json()).community;
   assert.equal(JSON.stringify({...community, skill_books: withoutCache(community.skill_books)}), JSON.stringify(communityCatalog));
   assert.equal(databaseCalls(), 3, 'each public projection attempts one cache lookup');
+});
+
+const flagsAccept = 'application/json; profile="urn:freetwai:site-flags:v1"';
+
+test('site flags preserve the public configuration without reading the catalog cache', async t => {
+  const lineEnabled: Options = {...enabled,lineEnabled:true,line:{channelId:'synthetic-channel',liffId:'synthetic-liff'}};
+  for (const options of [{}, enabled, lineEnabled]) {
+    const {app, databaseCalls} = isolatedApp(options);
+    const compact = await app.request(origin + '/api/v1/site', {headers: {Accept: flagsAccept}});
+    const compactBody = await compact.text();
+    assert.equal(compact.status, 200);
+    assert.equal(databaseCalls(), 0, 'site-flag requests must not touch the catalog database');
+    const full = await app.request(origin + '/api/v1/site');
+    const fullBody = await full.text();
+    const {community, ...flags} = JSON.parse(fullBody);
+    assert.ok(community.skill_books.length > 0);
+    assert.deepEqual(JSON.parse(compactBody), flags);
+    if(options===lineEnabled)assert.equal(JSON.parse(compactBody).line_enabled,true);
+    assert.equal(databaseCalls(), 1);
+    for (const accept of ['application/json', '*/*', flagsAccept.replace(':v1', ':v2')]) {
+      const fallback = await app.request(origin + '/api/v1/site', {headers: {Accept: accept}});
+      assert.equal(fallback.status, 200);
+      assert.equal(await fallback.text(), fullBody, accept);
+      assert.equal(fallback.headers.get('vary'), full.headers.get('vary'));
+    }
+    for (const response of [compact, full]) {
+      assert.equal(response.headers.get('cache-control'), 'no-store');
+      assert.ok(response.headers.get('vary')?.split(',').some(key => key.trim().toLowerCase() === 'accept'));
+      assert.match(response.headers.get('content-type') ?? '', /^application\/json\b/);
+    }
+    assert.equal(compact.headers.get('content-security-policy'), full.headers.get('content-security-policy'));
+    const gzip = (text: string) => gzipSync(text).length;
+    assert.ok(gzip(compactBody) < gzip(fullBody) / 10);
+    t.diagnostic(`catalog fixture: ${community.skill_books.length} books; gzip bytes ${gzip(fullBody)} → ${gzip(compactBody)}`);
+  }
+});
+
+test('portal site bootstrap uses one compatible request across new and older servers', async t => {
+  const {app, databaseCalls} = isolatedApp(enabled);
+  const requests: {path: string; method: string; accept: string | null; credentials?: RequestCredentials}[] = [];
+  let legacyServer = false;
+  t.mock.method(globalThis, 'fetch', (input: RequestInfo | URL, init: RequestInit = {}) => {
+    const path = String(input);
+    const headers = new Headers(init.headers);
+    requests.push({path, method: init.method ?? 'GET', accept: headers.get('accept'), credentials: init.credentials});
+    // Older servers ignore the opt-in and return the unmodified full projection.
+    if (legacyServer) headers.set('accept', 'application/json');
+    return app.request(new URL(path, origin), {...init, headers});
+  });
+  const client = new PortalClient();
+  const compact = await client.getSiteFlags();
+  assert.equal(databaseCalls(), 0);
+  assert.equal(compact.community_search_enabled, true);
+  assert.equal(Object.hasOwn(compact, 'community'), false);
+  legacyServer = true;
+  const {community, ...legacyFlags} = await client.getSiteFlags() as typeof compact & {community: {skill_books: unknown[]}};
+  assert.ok(community.skill_books.length > 0);
+  assert.deepEqual(legacyFlags, compact);
+  assert.equal(databaseCalls(), 1);
+  const oldClient = await client.get<{community: {skill_books: unknown[]}}>('/site');
+  assert.deepEqual(oldClient.community, community);
+  assert.deepEqual(requests, [flagsAccept, flagsAccept, 'application/json'].map(accept => ({
+    path: '/api/v1/site', method: 'GET', credentials: 'same-origin', accept,
+  })));
 });

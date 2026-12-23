@@ -2,10 +2,12 @@ import { accessAwareFetch, expiredAccessStatus, isExpiredAccessResponse, MEMBER_
 import { logConsoleEvent } from './game-console-core'
 import { consoleChannel } from './game-console-routing'
 import type { ProblemDetails, SessionPayload } from './types'
+import type { SiteConfig } from './modules/Community'
 import { beginRequest } from './request-activity'
 import { OfflineSettingsFieldErrorSchema } from '../../../contracts/guild-launchpad/v1/offline-settings-field-error'
 
 const API_BASE = '/api/v1'
+const SITE_FLAGS_ACCEPT = 'application/json; profile="urn:freetwai:site-flags:v1"'
 
 export class ApiError extends Error {
   readonly status: number
@@ -198,6 +200,10 @@ export class PortalClient {
     void fetch(`${API_BASE}/me/client-errors`,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':this.csrfToken,'Idempotency-Key':crypto.randomUUID()},body:JSON.stringify({action:safeAction,error_code:code,...(httpStatus!==undefined?{http_status:httpStatus}:{})})}).catch(()=>{})
   }
 
+  getSiteFlags(): Promise<SiteConfig> {
+    return this.request('GET', '/site', {}, SITE_FLAGS_ACCEPT)
+  }
+
   get<T>(path: string, options: Omit<RequestOptions, 'body'> = {}): Promise<T> {
     // Freshness-sensitive reads remain independent unless the caller opts in.
     // Share only concurrent identical reads, never retained data or writes.
@@ -306,13 +312,13 @@ export class PortalClient {
     await this.post('/auth/logout', {}, { idempotencyKey })
   }
 
-  private async request<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
+  private async request<T>(method: string, path: string, options: RequestOptions = {}, accept = 'application/json'): Promise<T> {
     if (options.signal?.aborted) throw new ApiError({message:'已取消',code:'aborted',status:0,network:true})
     // Requests can outlive logout/re-login. Their auth failures belong only to
     // the session that dispatched them, never a later member session.
     const requestCsrfToken = this.csrfToken
     const requestAuthGeneration = this.authGeneration
-    const headers: Record<string, string> = { Accept: 'application/json' }
+    const headers: Record<string, string> = { Accept: accept }
     const guestParticipationPath = /^\/public\/events\/[0-9a-f-]{36}\/(?:participation|reminder|calendar)$/.test(path)
     const guestParticipation = guestParticipationPath && options.eventParticipationToken !== undefined
     if (options.eventParticipationToken !== undefined) {

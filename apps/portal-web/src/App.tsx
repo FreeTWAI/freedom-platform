@@ -250,7 +250,7 @@ function MemberApp({initialGoogleCallback}:{initialGoogleCallback:GoogleCallback
     try { const value=await client.get<OnboardingView>('/me/onboarding');if(generation===sessionGeneration.current)setOnboarding(value) }
     catch (error) { if(generation===sessionGeneration.current)setGateError(describeError(error).message) }
   }, [])
-  useEffect(() => { void client.get<SiteConfig>('/site').then(value => { setSite(value); setSiteLoaded(true) }).catch(() => { setSite(null); setSiteLoaded(true) }) }, [])
+  useEffect(() => { void client.getSiteFlags().then(value => { setSite(value); setSiteLoaded(true) }).catch(() => { setSite(null); setSiteLoaded(true) }) }, [])
   useEffect(() => { if (session) void loadOnboarding(); else setOnboarding(null) }, [session, loadOnboarding])
   useEffect(() => {
     if (!session || !onboarding || onboarding.required && !onboarding.completed || !entryIntent) return
