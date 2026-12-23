@@ -69,7 +69,8 @@ keep the HTML and do not generate a fallback PNG. Provisioning defaults to plan,
 then `--apply` validates → creates → uploads → sets default. `--replace` subsequently
 lists/deletes only prior API menus named 自由工坊入口, preserving unrelated menus and
 OA Manager menus. A partial apply can leave an unattached new menu; inspect it in LINE
-before rerunning. Secrets and remote error payloads are never printed.
+before rerunning. On HTTP failure the CLI prints the step, status and LINE's JSON
+`message` when available. It redacts the access token and omits request headers and other response fields.
 
 ## Turn off
 

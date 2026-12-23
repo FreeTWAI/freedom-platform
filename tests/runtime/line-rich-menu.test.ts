@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {execFileSync} from 'node:child_process';
+import {execFile,execFileSync} from 'node:child_process';
+import {createServer} from 'node:http';
+import {promisify} from 'node:util';
 import {lineRichMenu} from '../../modules/line-channel/rich-menu.js';
 import {PORTAL_PLACES} from '../../apps/portal-web/src/portal-route.js';
 // @ts-expect-error The operator CLI is deliberately dependency-free JavaScript.
@@ -21,4 +23,25 @@ test('apply validates, creates, uploads, sets default; replace lists then delete
 });
 test('failed provisioning never publishes or deletes existing menu',async()=>{
  const calls:string[]=[];await assert.rejects(provisionLineRichMenu({apply:true,liffId:'test-liff',token:'synthetic',image:new Uint8Array([1]),fetch:async(url:string)=>{calls.push(url);return new Response('{}',{status:400});},log:()=>{}}));assert.equal(calls.length,1);
+});
+
+test('CLI reports the failed step, HTTP status and LINE message without credentials or headers',async t=>{
+ const token='synthetic-never-print';
+ const server=createServer((req,res)=>{
+  req.resume();
+  res.setHeader('Content-Type','application/json');
+  if(req.url?.endsWith('/validate'))return res.end('{}');
+  res.writeHead(400);
+  res.end(JSON.stringify({message:'Invalid menu name '+token+'\nAuthorization: '+req.headers.authorization+'\nContent-Type: '+req.headers['content-type'],headers:req.headers}));
+ });
+ await new Promise<void>(resolve=>server.listen(0,'127.0.0.1',resolve));
+ t.after(()=>server.close());
+ const address=server.address();assert.ok(address&&typeof address==='object');
+ const stub=`const localFetch=globalThis.fetch;globalThis.fetch=(url,init)=>localFetch('http://127.0.0.1:${address.port}'+new URL(url).pathname,init);`;
+ await assert.rejects(promisify(execFile)(process.execPath,['--import','data:text/javascript,'+encodeURIComponent(stub),'scripts/line-rich-menu.mjs','--apply'],{
+  env:{...process.env,LINE_LIFF_ID:'test-liff',LINE_MESSAGING_CHANNEL_ACCESS_TOKEN:token}
+ }),(error:{code:number;stdout:string;stderr:string})=>{
+  assert.equal(error.code,1);assert.match(error.stderr,/line_rich_menu_failed.*create.*400.*Invalid menu name/);
+  assert.doesNotMatch(error.stdout+error.stderr,/synthetic-never-print|authorization|bearer|content-type/i);return true;
+ });
 });
