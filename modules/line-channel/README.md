@@ -30,6 +30,47 @@ the same member session as password login. LINE never creates accounts or import
 Public config: `/api/v1/site` → `line_enabled`; enabled `/api/v1/auth/line/config`
 returns only `{enabled:true,liff_id}`. Every LINE API path returns 404 when OFF.
 
+## Enable (after the console setup)
+
+[`.env.example`](.env.example) lists the five settings and where each value is found in
+the LINE Developers Console. The switch alone changes nothing: LINE stays off while
+`LINE_LOGIN_CHANNEL_ID` or `LINE_LIFF_ID` is empty.
+
+**Node host** (local or self-hosted). Copy the example to `modules/line-channel/.env`
+(ignored by git), fill it in, and start the host with it:
+
+```sh
+npx tsx --env-file=modules/line-channel/.env apps/platform-api/src/server.ts
+```
+
+This is `npm start` with the file loaded. Variables already set in the environment win
+over the file. Check with `curl -s <origin>/api/v1/site`: `line_enabled` is `true`.
+
+**Cloudflare Worker** (`staging-next`, then `next`), by the release owner. A release
+changes only boolean `FREEDOM_*_ENABLED` variables, so there are two parts:
+
+1. Install the four values on the Worker with the private overlay, one command each
+   (`LINE_LOGIN_CHANNEL_ID`, `LINE_LIFF_ID`, `LINE_MESSAGING_CHANNEL_SECRET`,
+   `LINE_MESSAGING_CHANNEL_ACCESS_TOKEN`); the Worker reads a secret and a plain
+   variable the same way:
+
+   ```sh
+   npx wrangler secret put <NAME> --config <private-overlay.jsonc> --env staging-next
+   ```
+
+   The release floor records a digest of the Worker's variables and secret names.
+   After this step the next backup is refused with `release_backup_worker_changed`
+   and the next release with `release_entry_predecessor_changed` until the release
+   owner reconciles that digest; see
+   [the release runbook](../../deploy/shared-release/README.md). This is read from
+   the release code and has not been exercised for LINE.
+2. Record `FREEDOM_LINE_ENABLED` as `"true"` for the environment in
+   [`flag-decisions.json`](../../deploy/shared-release/flag-decisions.json) through a
+   reviewed pull request, then release that exact `main` commit: `staging-next`
+   first, `next` after it passes.
+
+Run the first-device checklist below on `staging-next` before `next`.
+
 ## First-device checklist
 
 - Test both supported environments in a real LINE webview, including first authorization,
