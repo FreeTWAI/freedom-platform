@@ -187,6 +187,9 @@ test('PlaceView lists shared objects on the Explore landing and leaves every Exp
   for (const site of [null, baseSite(), { ...baseSite(), community_search_enabled: true }]) {
     for (const hash of landings) {
       const landing = html(hash, site);
+      assert.match(landing, site?.community_search_enabled
+        ? /<option value="#explore" selected="">搜尋<\/option>/
+        : /<option value="#explore\/resources" selected="">資源<\/option>/, `${hash} selects the rendered view`);
       assert.match(landing, /<section class="card stack" aria-label="大家的分享"><h2>大家的分享<\/h2>/, `${hash} lists shared objects`);
       assert.equal(landing.split('data-stub="ObjectList"').length - 1, 1, `${hash} renders the object list once`);
     }
