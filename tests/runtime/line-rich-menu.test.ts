@@ -26,10 +26,23 @@ test('failed provisioning never publishes or deletes existing menu',async()=>{
 });
 
 test('HTTP diagnostics redact echoed input before limiting the LINE message to 200 characters',async()=>{
- const token='synthetic-never-print',padding='x'.repeat(200);
+ const token='synthetic-never-print',padding='word '.repeat(60);
  await assert.rejects(provisionLineRichMenu({apply:true,liffId:'test-liff',token,image:new Uint8Array([1]),
   fetch:async(_url:string,init:RequestInit)=>Response.json({message:`Invalid menu ${init.body} ${token} ${padding}`,details:'private'},{status:400})
  }),{message:'validate HTTP 400 '+JSON.stringify(('Invalid menu [redacted] [redacted] '+padding).slice(0,200))});
+});
+
+test('HTTP diagnostics redact escaped, encoded and cut-off copies of the token',async()=>{
+ const token='SyntheticLongLived/Token+Value=AbCdEfGhIjKlMnOpQrStUvWxYz0123456789/xyz+';
+ for(const echo of [`bad {\"Authorization\":\"Bearer ${token.replaceAll('/','\\/')}\"}`,`Authorization = Bearer ${encodeURIComponent(token)}`,`token ${token.slice(0,30)}…`,`bad ${JSON.stringify({token})}`]){
+  await assert.rejects(provisionLineRichMenu({apply:true,liffId:'test-liff',token,image:new Uint8Array([1]),
+   fetch:async()=>Response.json({message:echo},{status:400})
+  }),(error:Error)=>{
+   assert.match(error.message,/^validate HTTP 400/);
+   for(const part of [token,token.replaceAll('/','\\/'),encodeURIComponent(token),token.slice(0,24),token.slice(-24)])assert.equal(error.message.includes(part),false,echo);
+   assert.doesNotMatch(error.message,/bearer|authorization/i);return true;
+  });
+ }
 });
 
 test('CLI reports the network code without exposing the fetch error',async()=>{

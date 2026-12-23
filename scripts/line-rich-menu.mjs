@@ -18,7 +18,10 @@ export async function provisionLineRichMenu({apply=false,replace=false,liffId,to
     const answer=await response.json().catch(()=>null);
     let message=typeof answer?.message==='string'?answer.message:'';
     if(typeof body==='string')message=message.replaceAll(body,'[redacted]');
-    message=message.replaceAll(token,'[redacted]').replace(/\b(?:authorization|content-type)["']?\s*:[^\r\n]*/gi,'[redacted]').slice(0,200);
+    // The provider may echo the request in any serialization: drop the exact token, any bearer value, header lines and every
+    // long opaque run (escaped, URL-encoded or cut-off copies of a token) before the length limit.
+    message=message.replaceAll(token,'[redacted]').replace(/\bbearer\s+\S+/gi,'[redacted]')
+     .replace(/\b(?:authorization|content-type)["'\\]*\s*[:=][^\r\n]*/gi,'[redacted]').replace(/[A-Za-z0-9+/=_%.\\-]{24,}/g,'[redacted]').slice(0,200);
     throw new LineMenuError(`${step} HTTP ${response.status}${message?' '+JSON.stringify(message):''}`);
    }
    if(step==='create'||step==='list')return await response.json();
