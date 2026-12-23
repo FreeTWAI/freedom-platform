@@ -127,8 +127,8 @@ export default function ObjectCommunity({ client, id }: { client: PortalClient; 
         if (!frozen) void change(base + '/category', { guild_key: category || null }, async () => { await load(); if (current()) setNotice('分類已更新。'); });
       }}>
         <label>分享分類<select aria-label="分享分類" value={category} disabled={frozen} onChange={event => setCategory(event.target.value)}>
-          <option value="">不分類</option>{guilds ? guilds.map(guild => <option key={guild.guild_key} value={guild.guild_key}>{guild.name}</option>)
-            : overview.guild_key && <option value={overview.guild_key}>{overview.guild_key}</option>}
+          <option value="">不分類</option>{guilds?.map(guild => <option key={guild.guild_key} value={guild.guild_key}>{guild.name}</option>)}
+          {overview.guild_key && !guilds?.some(guild => guild.guild_key === overview.guild_key) && <option value={overview.guild_key}>{overview.guild_key}</option>}
         </select></label>
         <button className="btn btn-secondary btn-small" disabled={frozen}>儲存分類</button>
       </form> : overview.can_uncategorize && <button className="btn btn-secondary btn-small" disabled={frozen} onClick={() => {

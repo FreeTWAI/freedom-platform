@@ -19,7 +19,7 @@ export function objectGuilds(client: PortalClient) {
 }
 
 export function GuildChip({ guildKey, guilds }: { guildKey: string | null; guilds: ObjectGuild[] | null }) {
-  if (!guilds && guildKey) return <span className="muted">{guildKey}</span>;
+  // A key the directory does not name (directory unavailable, or a guild it no longer lists) stays plain text, never a link.
   const guild = guilds?.find(item => item.guild_key === guildKey);
-  return guild ? <a className="pill" href={guildRoute(guild.guild_key)}>{guild.name}</a> : <span className="muted">{guildKey ? '公會分類載入中…' : '不分類'}</span>;
+  return guild ? <a className="pill" href={guildRoute(guild.guild_key)}>{guild.name}</a> : <span className="muted">{guildKey || '不分類'}</span>;
 }
