@@ -12,33 +12,56 @@ export function EventOutcomes({client,eventId,onBindingChange,onChanged}:{client
  const [editing,setEditing]=useState<Outcome|null>(null),[title,setTitle]=useState(''),[summary,setSummary]=useState('');
  const [audience,setAudience]=useState<Outcome['audience']>('community'),[selected,setSelected]=useState<Ref[]>([]),[consent,setConsent]=useState(false);
  const [error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
- const [readError,setReadError]=useState(''),[loading,setLoading]=useState(false);
- const mounted=useRef(false),readTicket=useRef(0);
+ const [readError,setReadError]=useState(''),[editorError,setEditorError]=useState('');
+ const [publishedLoading,setPublishedLoading]=useState(false),[editorLoading,setEditorLoading]=useState(false),[editorReady,setEditorReady]=useState(false);
+ const loading=publishedLoading||editorLoading;
+ const mounted=useRef(false),publishedTicket=useRef(0),editorTicket=useRef(0),editorVisited=useRef(false);
  const session=client.sessionGeneration;
  const scope=useRef({client,eventId,session});scope.current={client,eventId,session};
- const load=useCallback(async()=>{
-  const inScope=()=>mounted.current&&scope.current.client===client&&scope.current.eventId===eventId&&scope.current.session===session&&client.sessionGeneration===session;
+ const inScope=useCallback(()=>mounted.current&&scope.current.client===client&&scope.current.eventId===eventId&&scope.current.session===session&&client.sessionGeneration===session,[client,eventId,session]);
+ // The published response already enforces the event and source ACLs. Neither private
+ // author history nor the eligible-reference picker is required to display it.
+ const loadPublished=useCallback(async()=>{
   if(!inScope())return false;
-  const ticket=++readTicket.current;
-  const current=()=>inScope()&&ticket===readTicket.current;
-  setLoading(true);
+  const ticket=++publishedTicket.current,current=()=>inScope()&&ticket===publishedTicket.current;
+  setPublishedLoading(true);
   try{
-   const [published,history,available]=await Promise.all([
-    client.get<{items:Outcome[]}>(`/event-highlights/${eventId}/outcomes`),
+   const published=await client.get<{items:Outcome[]}>(`/event-highlights/${eventId}/outcomes`);
+   if(!current())return false;
+   setItems(published.items);setReadError('');return true;
+  }catch(reason){if(current())setReadError(message(reason));return false;}
+  finally{if(current())setPublishedLoading(false);}
+ },[client,eventId,inScope]);
+ // History and reference choices still settle together; otherwise a selected reference
+ // could be mislabeled unavailable simply because its choices have not arrived yet.
+ const loadEditor=useCallback(async()=>{
+  if(!inScope())return false;
+  const ticket=++editorTicket.current,current=()=>inScope()&&ticket===editorTicket.current;
+  setEditorLoading(true);
+  try{
+   const [history,available]=await Promise.all([
     client.get<{items:Outcome[]}>(`/event-highlights/${eventId}/outcomes/own`),
     client.get<{items:Ref[]}>(`/event-highlights/${eventId}/outcome-references`),
    ]);
    if(!current())return false;
-   setItems(published.items);setOwn(history.items);setSources(available.items);setReadError('');
-   return true;
-  }catch(reason){if(current())setReadError(message(reason));return false;}
-  finally{if(current())setLoading(false);}
- },[client,eventId,session]);
+   setOwn(history.items);setSources(available.items);setEditorReady(true);setEditorError('');return true;
+  }catch(reason){if(current())setEditorError(message(reason));return false;}
+  finally{if(current())setEditorLoading(false);}
+ },[client,eventId,inScope]);
+ const load=useCallback(async()=>{
+  const results=await Promise.all([loadPublished(),...(editorVisited.current?[loadEditor()]:[])]);
+  return results.every(Boolean);
+ },[loadPublished,loadEditor]);
  useEffect(()=>{
-  mounted.current=true;setItems([]);setOwn([]);setSources([]);setEditing(null);setReadError('');onBindingChange(null);
-  void load();
-  return()=>{mounted.current=false;readTicket.current++;onBindingChange(null);};
- },[load,onBindingChange]);
+  mounted.current=true;editorVisited.current=false;
+  setItems([]);setOwn([]);setSources([]);setEditing(null);setReadError('');setEditorError('');setEditorReady(false);setEditorLoading(false);onBindingChange(null);
+  void loadPublished();
+  return()=>{mounted.current=false;publishedTicket.current++;editorTicket.current++;onBindingChange(null);};
+ },[loadPublished,onBindingChange]);
+ function openEditor(open:boolean){
+  if(!open||editorVisited.current||!inScope())return;
+  editorVisited.current=true;void loadEditor();
+ }
  function edit(item:Outcome){
   setEditing(item);setTitle(item.title);setSummary(item.summary);setAudience(item.audience);
   setSelected(item.refs.map(ref=>({kind:ref.kind,id:ref.id})));setConsent(false);setError('');
@@ -50,7 +73,7 @@ export function EventOutcomes({client,eventId,onBindingChange,onChanged}:{client
   try{edit(await client.get<Outcome>(`/event-outcomes/${editing.outcome_id}`));}catch(reason){setError(message(reason));}finally{setBusy(false);}
  }
  async function save(event:React.FormEvent){
-  event.preventDefault();setBusy(true);setError('');setNotice('');
+  event.preventDefault();if(!editorReady||busy)return;setBusy(true);setError('');setNotice('');
   try{
    const value=await client.post<Outcome>(editing?`/event-outcomes/${editing.outcome_id}/update`:`/event-highlights/${eventId}/outcomes`,{title,summary,audience,refs:selected.map(({kind,id})=>({kind,id}))},{idempotencyKey:crypto.randomUUID(),...(editing?{ifMatch:editing.aggregate_version}:{})});
    edit(value);setNotice('摘要草稿已儲存。下方補上媒體時會綁定這份草稿，明確發布前只有你可閱讀。');
@@ -73,7 +96,7 @@ export function EventOutcomes({client,eventId,onBindingChange,onChanged}:{client
  return <section className="card stack outcome-section" aria-label="活動精華與成果">
   <h2>活動精華與成果</h2>
   <p className="field-hint">只整理自己有權分享的摘要與媒體。不可擷取私人對話、私有 Result；活動連結不代表出席、驗收或 XP。來源撤下或權限變更時，相關摘要、媒體與反向連結會停止顯示。</p>
-  {readError&&<p role="alert">{readError}</p>}{error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
+  {readError&&<p role="alert">{readError}</p>}{editorError&&<p role="alert">{editorError}</p>}{error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
   <button type="button" className="btn btn-secondary btn-small" disabled={busy||loading} aria-busy={loading} onClick={()=>void load()}>{loading?'正在載入精華與來源…':'重新載入精華與來源'}</button>
   {items.map(item=><article key={item.outcome_id} className="stack">
    <h3>{item.title}</h3><p>作者：{item.author.display_name}</p><p className="multiline-text">{item.summary}</p>
@@ -82,7 +105,8 @@ export function EventOutcomes({client,eventId,onBindingChange,onChanged}:{client
     {ref.author&&` · 作者：${ref.author.display_name}`}
    </li>)}</ul>}
   </article>)}
-  <details><summary>整理自己的精華、媒體與成果來源</summary><div className="stack">
+  <details onToggle={event=>openEditor(event.currentTarget.open)}><summary>整理自己的精華、媒體與成果來源</summary><div className="stack">
+   {!editorReady&&<p className="field-hint">{editorError?'編輯資料未能載入；重新載入精華與來源後才可儲存。':'正在準備私人精華與可選成果…'}</p>}
    {own.map(item=><div className="actions" key={item.outcome_id}>
     <span>{item.title} · {item.state==='draft'?'私人草稿':item.state==='published'?'已發布':'已撤下'}</span>
     <button type="button" className="btn btn-secondary btn-small" disabled={busy} onClick={()=>edit(item)}>選取這份精華</button>
@@ -93,16 +117,16 @@ export function EventOutcomes({client,eventId,onBindingChange,onChanged}:{client
     <label className="field">精華標題<input required maxLength={120} value={title} disabled={busy||editing?.state==='published'} onChange={event=>{setTitle(event.target.value);setConsent(false);}}/></label>
     <label className="field">活動摘要<textarea required maxLength={4000} rows={4} value={summary} disabled={busy||editing?.state==='published'} onChange={event=>{setSummary(event.target.value);setConsent(false);}}/></label>
     <label className="field">發布範圍<select value={audience} disabled={busy||editing?.state==='published'} onChange={event=>{setAudience(event.target.value as Outcome['audience']);setConsent(false);}}><option value="community">社群會員</option><option value="guild">主辦公會目前成員</option><option value="public">任何人（公開）</option></select></label>
-    <fieldset disabled={busy||editing?.state==='published'}><legend>相關成果（選填，最多 8 項）</legend>
+    <fieldset disabled={!editorReady||busy||editing?.state==='published'}><legend>相關成果（選填，最多 8 項）</legend>
      <p className="field-hint">作品只對社群會員開放，不能綁定到公開精華。小隊成果與技能書仍依原作者目前發布權限。</p>
      {sources.map(ref=><label className="choice" key={key(ref)}>
       <input type="checkbox" checked={selected.some(value=>key(value)===key(ref))} onChange={event=>{setConsent(false);setSelected(values=>event.target.checked?[...values,{kind:ref.kind,id:ref.id}]:values.filter(value=>key(value)!==key(ref)));}} disabled={selected.length>=8&&!selected.some(value=>key(value)===key(ref))}/>
       {names[ref.kind]} · {ref.title} {ref.author?` · ${ref.author.display_name}`:''}
      </label>)}
-     {selected.filter(ref=>!sources.some(value=>key(value)===key(ref))).map(ref=><label className="choice" key={key(ref)}><input type="checkbox" checked onChange={()=>setSelected(values=>values.filter(value=>key(value)!==key(ref)))}/>原來源目前不可閱讀；取消勾選以移除</label>)}
+     {editorReady&&selected.filter(ref=>!sources.some(value=>key(value)===key(ref))).map(ref=><label className="choice" key={key(ref)}><input type="checkbox" checked onChange={()=>setSelected(values=>values.filter(value=>key(value)!==key(ref)))}/>原來源目前不可閱讀；取消勾選以移除</label>)}
     </fieldset>
     <div className="actions">
-     <button className="btn btn-secondary btn-small" disabled={busy||editing?.state==='published'}>儲存私人草稿</button>
+     <button className="btn btn-secondary btn-small" disabled={!editorReady||busy||editing?.state==='published'}>儲存私人草稿</button>
      <button type="button" className="btn btn-secondary btn-small" disabled={busy} onClick={()=>{setEditing(null);setTitle('');setSummary('');setAudience('community');setSelected([]);setConsent(false);onBindingChange(null);}}>建立另一份</button>
      {editing&&<button type="button" className="btn btn-secondary btn-small" disabled={busy} onClick={()=>void reloadEditing()}>重新載入原紀錄（取代未儲存輸入）</button>}
     </div>

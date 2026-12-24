@@ -103,6 +103,104 @@ test.describe('isolated authored outcomes',()=>{
   test.use({memberFeatures:{squadOutcomesEnabled:true,eventOutcomesEnabled:true}});
   test.setTimeout(180000);
 
+  test('published recap is readable while unopened editor requests are deferred',async({page,e2eAuthPool})=>{
+    await page.setViewportSize({width:390,height:844});
+    const author=await account(e2eAuthPool,'精華獨立讀取作者'),eventId=await event(e2eAuthPool,author);
+    await login(page,author);
+    const initial=await openEvent(page,eventId),title=`已發布精華 ${randomUUID()}`,draft=`本人私人草稿 ${randomUUID()}`;
+    await saveRecap(initial,title);await publishRecap(initial);
+    await initial.getByRole('button',{name:'建立另一份',exact:true}).click();
+    await saveRecap(initial,draft);
+    await page.goto('/#home');
+    let editorReads=0,publishedReads=0,editorBytes=0,publishedBytes=0,release!:()=>void;
+    const gate=new Promise<void>(resolve=>{release=resolve;});
+    const base=`/api/v1/event-highlights/${eventId}`;
+    await page.route(url=>url.pathname===base+'/outcomes/own'||url.pathname===base+'/outcome-references',async route=>{
+      editorReads++;const response=await route.fetch();editorBytes+=(await response.body()).length;await gate;await route.fulfill({response});
+    });
+    await page.route(url=>url.pathname===base+'/outcomes',async route=>{
+      const response=await route.fetch();publishedBytes+=(await response.body()).length;await route.fulfill({response});publishedReads++;
+    });
+    try{
+      await page.goto(`/#highlights/${eventId}`);
+      const section=page.getByRole('region',{name:'活動精華與成果'});
+      await expect.poll(()=>publishedReads).toBe(1);
+      await expect(section.getByRole('heading',{name:title,exact:true})).toBeVisible({timeout:4000});
+      expect(editorReads).toBe(0);
+      await expect(section.getByText(draft,{exact:false})).toHaveCount(0);
+      await section.getByText('整理自己的精華、媒體與成果來源',{exact:true}).click();
+      await expect.poll(()=>editorReads).toBe(2);
+      await expect(section.getByRole('heading',{name:title,exact:true})).toBeVisible();
+      await expect(section.getByRole('button',{name:'儲存私人草稿',exact:true})).toBeDisabled();
+      release();
+      await expect(section.getByText(draft+' · 私人草稿',{exact:true})).toBeVisible();
+      await expect(section.getByRole('button',{name:'儲存私人草稿',exact:true})).toBeEnabled();
+      expect(publishedReads).toBe(1);
+      console.log(`recap read-only: ${publishedReads} request / ${publishedBytes} decoded bytes; editor disclosure: ${editorReads} requests / ${editorBytes} decoded bytes`);
+    }finally{release();}
+  });
+
+  test('first editor failure does not hide published recap, pretend sources are unavailable or discard new text',async({page,e2eAuthPool})=>{
+    await page.setViewportSize({width:390,height:844});
+    const author=await account(e2eAuthPool,'精華來源重試作者'),eventId=await event(e2eAuthPool,author);
+    await login(page,author);
+    const initial=await openEvent(page,eventId),title=`可閱讀精華 ${randomUUID()}`;
+    await saveRecap(initial,title);await publishRecap(initial);await page.goto('/#home');
+    const base=`/api/v1/event-highlights/${eventId}`;
+    let failing=true,referenceReads=0;
+    await page.route(url=>url.pathname===base+'/outcome-references',async route=>{
+      referenceReads++;
+      if(failing)await route.fulfill({status:503,json:{error:'暫時失敗'}});
+      else await route.continue();
+    });
+    await page.goto(`/#highlights/${eventId}`);
+    const section=page.getByRole('region',{name:'活動精華與成果'});
+    await expect(section.getByRole('heading',{name:title,exact:true})).toBeVisible();
+    expect(referenceReads).toBe(0);
+    await section.getByText('整理自己的精華、媒體與成果來源',{exact:true}).click();
+    await expect(section.getByRole('alert')).toContainText('503');
+    await expect(section.getByRole('heading',{name:title,exact:true})).toBeVisible();
+    await expect(section.getByText('原來源目前不可閱讀；取消勾選以移除',{exact:true})).toHaveCount(0);
+    await section.getByLabel('精華標題').fill('重試期間的標題');
+    await section.getByLabel('活動摘要').fill('未儲存的摘要要保留');
+    const save=section.getByRole('button',{name:'儲存私人草稿',exact:true});
+    await expect(save).toBeDisabled();
+    failing=false;await section.getByRole('button',{name:'重新載入精華與來源',exact:true}).click();
+    await expect(save).toBeEnabled();
+    await expect(section.getByRole('alert')).toHaveCount(0);
+    await expect(section.getByLabel('精華標題')).toHaveValue('重試期間的標題');
+    await expect(section.getByLabel('活動摘要')).toHaveValue('未儲存的摘要要保留');
+    const disclosure=section.getByText('整理自己的精華、媒體與成果來源',{exact:true});
+    await disclosure.click();await disclosure.click();
+    await expect(section.getByLabel('精華標題')).toHaveValue('重試期間的標題');
+    expect(referenceReads).toBe(2);
+  });
+
+  test('late editor history from the previous event cannot enter the current editor',async({page,e2eAuthPool})=>{
+    const author=await account(e2eAuthPool,'編輯資料範圍作者'),first=await event(e2eAuthPool,author),second=await event(e2eAuthPool,author);
+    await login(page,author);
+    const original=await openEvent(page,first),title=`前一場私人草稿 ${randomUUID()}`;
+    await saveRecap(original,title);
+    await page.goto('/#home');
+    let release!:()=>void,started!:()=>void,completed=false;
+    const gate=new Promise<void>(resolve=>{release=resolve;}),entered=new Promise<void>(resolve=>{started=resolve;});
+    await page.route(url=>url.pathname===`/api/v1/event-highlights/${first}/outcomes/own`,async route=>{
+      const response=await route.fetch();started();await gate;
+      try{await route.fulfill({response});}catch{/* The old route may already be aborted. */}finally{completed=true;}
+    });
+    try{
+      await openEvent(page,first);await entered;
+      const next=await openEvent(page,second);
+      await expect(next.getByRole('button',{name:'儲存私人草稿',exact:true})).toBeEnabled();
+      await next.getByLabel('精華標題').fill('第二場私人未儲存標題');
+      release();await expect.poll(()=>completed).toBe(true);
+      await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+      await expect(next.getByText(title,{exact:false})).toHaveCount(0);
+      await expect(next.getByLabel('精華標題')).toHaveValue('第二場私人未儲存標題');
+      await expect(next.getByRole('alert')).toHaveCount(0);
+    }finally{release();}
+  });
+
   test('successful read retry clears only its alert and preserves an unsaved recap',async({page,e2eAuthPool})=>{
     const author=await account(e2eAuthPool,'讀取復原作者'),eventId=await event(e2eAuthPool,author);
     await login(page,author);
