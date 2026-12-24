@@ -139,7 +139,15 @@ export function AdminPanel({memberClient}:{memberClient?:PortalClient}={}){
     navDialog.current?.querySelector<HTMLButtonElement>('button')?.focus();
     return()=>{document.body.style.overflow=previous;};
   },[navOpen,mobileNav]);
-  useEffect(()=>{if(focusContent.current){focusContent.current=false;content.current?.focus({preventScroll:true});content.current?.scrollIntoView({block:'start'});}},[tab,objectId,manage]);
+  function focusWorkspace() {
+    content.current?.focus({preventScroll:true});
+    content.current?.scrollIntoView({block:'start'});
+  }
+  useEffect(() => {
+    if (!focusContent.current) return;
+    focusContent.current = false;
+    focusWorkspace();
+  }, [tab,objectId,manage]);
   useEffect(()=>{const changed=()=>selectTab(locationTab(),false,new URLSearchParams(window.location.search).get('object'),manageOf(new URLSearchParams(window.location.search)));window.addEventListener('popstate',changed);return()=>window.removeEventListener('popstate',changed);},[mobileNav,objectId,manage]);
   function closeNavigation(){setNavOpen(false);navDialog.current?.close();navTrigger.current?.focus();}
   function trapNavDialogFocus(event:KeyboardEvent<HTMLDialogElement>){
@@ -157,6 +165,8 @@ export function AdminPanel({memberClient}:{memberClient?:PortalClient}={}){
     if(changed){setObjectId(id);view.current.objectId=id;setManage(management);++loadSequence.current;view.current.tab=next;setTab(next);setError('');setNotice('');focusContent.current=true;}
     if(push&&changed){const url=new URL(window.location.href);url.pathname='/admin';url.searchParams.set('view',next);if(id)url.searchParams.set('object',id);else url.searchParams.delete('object');writeManage(url,next,management);window.history.pushState(null,'',url);}
     if (mobileNav) closeNavigation();
+    // Reselecting the current workspace has no route change to trigger the focus effect.
+    if (push && !changed) focusWorkspace();
   }
   function filterApplications(next:ApplicationState){if(view.current.applicationState===next)return;++loadSequence.current;view.current.applicationState=next;setApplicationState(next);setApplications([]);setApplicationOffset(null);setError('');setNotice('');}
   const pendingAccess=admins.filter(admin=>admin.access_state==='pending'||admin.access_state==='pending_removal').map(admin=>`${admin.admin_id}:${admin.aggregate_version}`).sort().join(',');

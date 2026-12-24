@@ -361,6 +361,10 @@ for (const width of [320, 1280]) test(`management shortcuts reach every enabled 
       await expect(page.getByRole('dialog', {name:'切換管理功能'})).toBeHidden();
     });
   }
+  // Choosing the current workspace again should close the menu without adding history.
+  await adminNavigate(page, 'credentials');
+  await expect(page.locator('.admin-content')).toBeFocused();
+  await expect(page.getByRole('dialog', {name:'切換管理功能'})).toBeHidden();
   await page.goBack();
   await expect(page.getByLabel('系統項目')).toHaveValue('errors');
 });
