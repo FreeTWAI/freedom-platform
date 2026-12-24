@@ -69,6 +69,13 @@ for (const flag of [true, false, undefined] as const) test(`skill shelf reuses t
     const catalogDialog=page.locator('dialog[data-book-id="supplier-client"]');
     await expect(catalogDialog).toBeVisible();
     await expect(catalogDialog.locator('.skill-intro-purpose').first()).toBeVisible();
+    // Catalog backlinks live in the optional use notes; they must not delay or
+    // read settings for a reader who has not opened that disclosure.
+    await expect(catalogDialog.locator('.skill-intro-usage-notes')).not.toHaveAttribute('open');
+    await page.waitForLoadState('networkidle');
+    expect(backlinks).toEqual([]);
+    expect(siteBytes.length).toBe(before);
+    await catalogDialog.locator('.skill-intro-usage-notes > summary').click();
     if(flag!==false)await expect.poll(()=>backlinks.length).toBe(1);
     else await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
     await page.keyboard.press('Escape');
