@@ -1,3 +1,4 @@
+import {deliverMemberCardCases} from '../../../modules/identity-membership/member-card-cases.js';
 import { installWorkerGuildToolSigner, type GuildToolSigningBindings } from './worker-guild-tool-signer.js';
 import { workerGuildToolFetch } from './worker-guild-tool-fetch.js';
 import { createAgentPingFetch, sweepAgentPings } from '../../../modules/client-connections/agent-pings.js';
@@ -637,6 +638,7 @@ export function createWorkerHandler(deps: WorkerDependencies = {}) {
           if(env.FREEDOM_EVENT_PARTICIPATION_ENABLED!=='true'&&env.EMAIL){
             try{const config=readWorkerConfig(env);await processEventNotices(pool,limitedEventEmailSender(env.EMAIL),config.origin);}catch{console.error('event_notices_failed');}
           }
+          if(env.EMAIL){try{await deliverMemberCardCases(pool,limitedEventEmailSender(env.EMAIL),readWorkerConfig(env).origin,3);}catch{console.error('member_card_case_delivery_failed');}}
           let contactRetention:CommerceContactRetention|undefined;
           try{contactRetention=readCommerceContactRetention(env);}catch{console.error('commerce_contact_retention_invalid');}
           if(contactRetention==='all'){

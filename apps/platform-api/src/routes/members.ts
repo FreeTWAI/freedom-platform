@@ -1,3 +1,4 @@
+import {memberCardCases,closeMemberCardCase} from '../../../../modules/identity-membership/member-card-cases.js';
 import { Hono } from 'hono';
 import type { Pool } from 'pg';
 import type { Command } from '../../../../packages/db/index.js';
@@ -16,6 +17,8 @@ const lowercaseIds=(input:Command)=>({...input,operation:input.operation.replace
 const pagination=z.object({limit:z.coerce.number().int().min(1).max(50).default(20),offset:z.coerce.number().int().min(0).max(10000).default(0)});
 export function createMemberRoutes(pool:Pool) {
   const app=new Hono<PlatformEnv>();
+  app.get('/me/member-card-cases',async c=>{c.header('Cache-Control','private, no-store');return c.json(await memberCardCases(pool,c.get('actor')));});
+  app.post('/me/member-card-cases/:id/close',async c=>{c.header('Cache-Control','private, no-store');return c.json(await closeMemberCardCase(pool,c.get('actor'),c.req.param('id')));});
   app.get('/me/account',async c=>c.json(await accountView(pool,c.get('actor'))));
   app.get('/me/member-card-share',async c=>c.json(await readWithMemberSession(pool,c.get('actor'),q=>memberShareSettings(q,c.get('actor')))));
   app.post('/me/member-card-share',async c=>c.json(await saveMemberShare(pool,await moduleCommand(c))));
