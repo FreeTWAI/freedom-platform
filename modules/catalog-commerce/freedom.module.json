@@ -23,6 +23,7 @@
     "modules/catalog-commerce/service.ts",
     "apps/platform-api/src/routes/commerce.ts",
     "apps/portal-web/src/modules/LegacyCommercePanels.tsx",
+    "apps/portal-web/src/modules/LegacyStoreForm.tsx",
     "tests/runtime/commerce.test.ts"
   ],
   "public_exports": [
