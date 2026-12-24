@@ -16,11 +16,12 @@ export type HelperResult=
 const destinations:Record<HelperIntentId,readonly HelperPageId[]>={
   start:['todos','skills','guilds'],learn:['skills','guilds'],sell:['stores','supplier','retail'],partners:['squads','showcase'],
 };
+// Reviewed exact normalized clauses only; never match partial keywords in a question.
 const aliases:Record<HelperIntentId,readonly string[]>={
-  start:['從哪裡開始','不知道從哪裡開始','開始','新手入門','入門'],
-  learn:['學ai','學習ai','學人工智慧','技能書','技能書架'],
+  start:['從哪裡開始','不知道從哪裡開始','開始','新手入門','入門','新的會員可以從哪裡開始','新會員可以從哪裡開始'],
+  learn:['學ai','學習ai','學人工智慧','技能書','技能書架','可以去哪裡學ai'],
   sell:['開店','賣東西','賣商品','商店','開商店'],
-  partners:['找夥伴','找合作夥伴','找人合作','合作','找小隊'],
+  partners:['找夥伴','找合作夥伴','找人合作','合作','找小隊','找同好一起做專案','先找人合作'],
 };
 export function availablePage(id:unknown,available:readonly HelperPageId[],knowledge:HelperKnowledge):HelperPage|undefined{
   if(typeof id!=='string'||!HELPER_PAGE_IDS.includes(id as HelperPageId)||!available.includes(id as HelperPageId)||!Object.hasOwn(knowledge,id))return undefined;
