@@ -15,7 +15,7 @@ export async function openMemberCardCase(pool:Pool,token:string,raw:unknown,emai
   const q=await pool.connect();
   try{
     await q.query('BEGIN');
-    const owner=(await q.query(`SELECT u.user_id,u.community_id FROM member_card_shares s JOIN users u ON u.user_id=s.user_id
+    const owner=(await q.query(`SELECT u.user_id,u.community_id,u.email_verified_at FROM member_card_shares s JOIN users u ON u.user_id=s.user_id
       WHERE s.share_token=$1 AND s.enabled AND u.active AND (NOT u.onboarding_required OR u.onboarding_completed_at IS NOT NULL)
       AND NOT is_verification_test_account(u.user_id) FOR SHARE OF s,u`,[token])).rows[0];
     requireCondition(owner,404,'member_card_unavailable','這張公開名片目前無法接收聯絡。');
@@ -26,14 +26,15 @@ export async function openMemberCardCase(pool:Pool,token:string,raw:unknown,emai
     await authRateLimitInTransaction(q,'card-case-global','global',100,3600);
     const inserted=await q.query(`INSERT INTO member_card_cases(case_id,community_id,owner_user_id,request_hash,requester_name,requester_email,message,notification_status)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(case_id) DO NOTHING RETURNING case_id,notification_status`,
-      [input.request_id,owner.community_id,owner.user_id,fingerprint,input.name,input.email,input.message,emailAvailable?'pending':'unavailable']);
+      [input.request_id,owner.community_id,owner.user_id,fingerprint,input.name,input.email,input.message,emailAvailable&&owner.email_verified_at?'pending':'unavailable']);
     const receipt=inserted.rows[0];
     await q.query('COMMIT');return publicReceipt(receipt);
   }catch(error){await q.query('ROLLBACK');throw error;}finally{q.release();}
 }
-export async function memberCardCases(pool:Pool,actor:Actor){
-  return readWithMemberSession(pool,actor,async q=>({items:(await q.query(`SELECT case_id,requester_name,requester_email,message,state,notification_status,created_at
-    FROM member_card_cases WHERE owner_user_id=$1 AND community_id=$2 ORDER BY created_at DESC,case_id LIMIT 50`,[actor.user_id,actor.community_id])).rows}));
+export async function memberCardCases(pool:Pool,actor:Actor,rawOffset:unknown=0){
+  const offset=z.coerce.number().int().min(0).max(10000).parse(rawOffset);
+  return readWithMemberSession(pool,actor,async q=>{const rows=(await q.query(`SELECT case_id,requester_name,requester_email,message,state,notification_status,created_at
+    FROM member_card_cases WHERE owner_user_id=$1 AND community_id=$2 ORDER BY created_at DESC,case_id LIMIT 51 OFFSET $3`,[actor.user_id,actor.community_id,offset])).rows;return {items:rows.slice(0,50),next_offset:rows.length>50?offset+50:null};});
 }
 export async function closeMemberCardCase(pool:Pool,actor:Actor,id:string){
   id=z.uuid().parse(id);
@@ -42,25 +43,27 @@ export async function closeMemberCardCase(pool:Pool,actor:Actor,id:string){
     requireCondition(row,404,'case_not_found','找不到這筆聯絡。');return row;
   });
 }
-/** Durable bounded retry; the mail contains no requester data, only an authenticated inbox link. */
+/** Durable at-least-once delivery. Claim briefly, then release every DB lock before mail I/O. */
 export async function deliverMemberCardCases(pool:Pool,send:EventEmailSender,origin:string,limit=10){
   for(let index=0;index<limit;index++){
-    const q=await pool.connect();
+    const q=await pool.connect();let row:{case_id:string;email:string;share_token:string|null;attempt:number}|undefined;
     try{
       await q.query('BEGIN');
-      const row=(await q.query(`SELECT c.case_id,u.email,s.share_token FROM member_card_cases c JOIN users u ON u.user_id=c.owner_user_id
+      const candidate=(await q.query(`SELECT c.case_id,u.email,s.share_token,c.notification_attempts FROM member_card_cases c JOIN users u ON u.user_id=c.owner_user_id
         LEFT JOIN member_card_shares s ON s.user_id=u.user_id AND s.enabled
-        WHERE c.notification_status='pending' AND c.notification_after<=now() AND u.active
+        WHERE ((c.notification_status='pending' AND c.notification_after<=now()) OR c.notification_status='unavailable') AND u.active AND u.email_verified_at IS NOT NULL
         ORDER BY c.notification_after,c.case_id LIMIT 1 FOR UPDATE OF c SKIP LOCKED`)).rows[0];
-      if(!row){await q.query('COMMIT');return;}
-      try{
-        const link=row.share_token?`${origin}/member-cards/${row.share_token}#help`:`${origin}/#settings`;
-        await send(row.email,'自由工坊：名片收到一筆聯絡',`你的名片收到一筆聯絡。登入本人帳號後即可查看及回覆。\n${link}\n案件編號：${row.case_id}`);
-        await q.query("UPDATE member_card_cases SET notification_status='sent',notification_attempts=notification_attempts+1 WHERE case_id=$1",[row.case_id]);
-      }catch{
-        await q.query("UPDATE member_card_cases SET notification_attempts=notification_attempts+1,notification_after=now()+interval '30 minutes' WHERE case_id=$1",[row.case_id]);
+      if(candidate){
+        row={...candidate,attempt:candidate.notification_attempts+1};
+        await q.query("UPDATE member_card_cases SET notification_status='pending',notification_attempts=notification_attempts+1,notification_after=now()+interval '5 minutes' WHERE case_id=$1",[candidate.case_id]);
       }
       await q.query('COMMIT');
     }catch(error){await q.query('ROLLBACK');throw error;}finally{q.release();}
+    if(!row)return;
+    const link=row.share_token?`${origin}/member-cards/${row.share_token}#help`:`${origin}/#account`;
+    let sent=false;
+    try{await send(row.email,'自由工坊：名片收到一筆聯絡',`你的名片收到一筆聯絡。登入本人帳號後即可查看及回覆。\n${link}\n若名片連結已關閉，請到「設定」查看「名片收到的聯絡」。\n案件編號：${row.case_id}`);sent=true;}catch{/* Persist retry without provider payload or requester data. */}
+    await pool.query(`UPDATE member_card_cases SET notification_status=$2,notification_after=now()+interval '30 minutes'
+      WHERE case_id=$1 AND notification_status='pending' AND notification_attempts=$3`,[row.case_id,sent?'sent':'pending',row.attempt]);
   }
 }

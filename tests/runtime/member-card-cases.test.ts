@@ -51,7 +51,8 @@ test('hourly network limit rejects fourth submission',async()=>{
  assert.equal((await request(path,undefined,input())).status,429);
 });
 test('durable email retries exclude requester data and stop after success',async()=>{
- const {path}=await opened(),body=input();assert.equal((await request(path,undefined,body)).status,201);
+ const {owner,path}=await opened(),body=input();assert.equal((await request(path,undefined,body)).status,201);
+ await pool.query('UPDATE users SET email_verified_at=now() WHERE user_id=$1',[owner.id]);
  await pool.query("UPDATE member_card_cases SET notification_status='pending'");
  await deliverMemberCardCases(pool,async()=>{throw new Error('unavailable');},origin);
  let row=(await pool.query('SELECT * FROM member_card_cases')).rows[0];assert.equal(row.notification_status,'pending');assert.equal(row.notification_attempts,1);
@@ -60,3 +61,46 @@ test('durable email retries exclude requester data and stop after success',async
  row=(await pool.query('SELECT * FROM member_card_cases')).rows[0];assert.equal(row.notification_status,'sent');assert.equal(messages.length,1);assert.equal(messages[0].includes(body.email),false);assert.equal(messages[0].includes(body.message),false);
  await deliverMemberCardCases(pool,async()=>{assert.fail('already delivered');},origin);
 });
+
+test('replay survives exhausted quota; changed payload conflicts; anonymous owner writes fail',async()=>{
+ const {owner,path}=await opened(),body=input();
+ assert.equal((await request(path,undefined,body)).status,201);
+ assert.equal((await request(path,undefined,input())).status,201);
+ assert.equal((await request(path,undefined,input())).status,201);
+ assert.equal((await request(path,undefined,body)).status,201);
+ assert.equal((await request(path,undefined,{...body,message:body.message+'changed'})).status,409);
+ assert.equal((await request(`/me/member-card-cases/${body.request_id}/close`,undefined,{})).status,401);
+ assert.equal((await request(path,undefined,{...input(),website:'bot'})).status,422);
+ assert.equal((await request(`/me/member-card-cases/${body.request_id}/close`,owner,{}, {'X-CSRF-Token':'wrong'})).status,403);
+ assert.equal((await request('/me/member-card-cases',owner)).data.items[0].state,'open');
+});
+
+test('slow external mail never holds a case row lock or duplicates concurrent dispatch',async()=>{
+ const {owner,path}=await opened(),body=input();await request(path,undefined,body);
+ await pool.query('UPDATE users SET email_verified_at=now() WHERE user_id=$1',[owner.id]);
+ let entered!:()=>void,release!:()=>void;const started=new Promise<void>(r=>{entered=r;}),blocked=new Promise<void>(r=>{release=r;});
+ const delivering=deliverMemberCardCases(pool,async()=>{entered();await blocked;},origin,1);
+ await started;
+ try{
+  const close=await Promise.race([request(`/me/member-card-cases/${body.request_id}/close`,owner,{}),new Promise<never>((_,reject)=>{const timer=setTimeout(()=>reject(new Error('mail held DB lock')),1000);timer.unref();})]);
+  assert.equal(close.status,200);
+  await deliverMemberCardCases(pool,async()=>{assert.fail('active lease was dispatched twice');},origin,1);
+ }finally{release();await delivering;}
+ assert.equal((await pool.query('SELECT notification_status FROM member_card_cases')).rows[0].notification_status,'sent');
+});
+
+test('inbox paginates without leaking another owner records',async()=>{
+ const {owner,path}=await opened(),body=input();await request(path,undefined,body);
+ await pool.query(`INSERT INTO member_card_cases(case_id,community_id,owner_user_id,request_hash,requester_name,requester_email,message,notification_status)
+ SELECT gen_random_uuid(),community_id,owner_user_id,'synthetic-'||n,'訪客','visitor@example.test','這是一筆足夠長度的合成測試問題。','unavailable'
+ FROM member_card_cases CROSS JOIN generate_series(1,50) n WHERE case_id=$1`,[body.request_id]);
+ const first=(await request('/me/member-card-cases',owner)).data;assert.equal(first.items.length,50);assert.equal(first.next_offset,50);
+ const second=(await request('/me/member-card-cases?offset=50',owner)).data;assert.equal(second.items.length,1);assert.equal(second.next_offset,null);
+ assert.equal(first.items.some((x:any)=>x.case_id===second.items[0].case_id),false);
+});
+
+ test('unverified owner address never receives mail',async()=>{
+ const {path}=await opened();await request(path,undefined,input());
+ await deliverMemberCardCases(pool,async()=>{assert.fail('unverified mail recipient');},origin);
+ assert.equal((await pool.query('SELECT notification_status FROM member_card_cases')).rows[0].notification_status,'unavailable');
+ });

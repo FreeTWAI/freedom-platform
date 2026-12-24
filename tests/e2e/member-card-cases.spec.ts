@@ -19,7 +19,11 @@ test('guest sends a real card case and owner reads, replies and closes it at des
     await visitor.getByLabel('稱呼',{exact:true}).fill('需要幫忙的新人');
     await visitor.getByLabel('Email',{exact:true}).fill('newcomer@example.test');
     await visitor.getByLabel('想請教的問題',{exact:true}).fill('我希望把每週手動整理報表的流程自動化，想先了解怎麼開始。');
+    let dropped=false;
+    await visitor.route('**/api/v1/public/member-cards/*/cases',async route=>{if(!dropped){dropped=true;await route.fetch();await route.abort('failed');}else await route.continue();});
     await visitor.getByRole('button',{name:'送出聯絡',exact:true}).click();
+    await expect(visitor.getByRole('button',{name:'重試原聯絡'})).toBeVisible();
+    await visitor.getByRole('button',{name:'重試原聯絡'}).click();
     await expect(visitor.getByText(/聯絡已收下，案件編號/)).toBeVisible();
     expect(await visitor.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await visitor.screenshot({path:'test-results/card-case-390.png',fullPage:true});
@@ -33,5 +37,9 @@ test('guest sends a real card case and owner reads, replies and closes it at des
     await page.reload();await expect(page.getByRole('heading',{name:'需要幫忙的新人 · 已結案'})).toBeVisible();
     for(const width of [1440,768,390]){await page.setViewportSize({width,height:900});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:`test-results/card-case-owner-${width}.png`,fullPage:true});}
     const cases=await page.request.get('/api/v1/me/member-card-cases');const rows=(await cases.json()).items;expect(rows).toHaveLength(1);expect(rows[0].state).toBe('closed');
+    expect((await page.request.post('/api/v1/me/member-card-share',{headers:{...auth,'Idempotency-Key':randomUUID(),'If-Match':`"${card.aggregate_version}"`},data:{enabled:false,include_avatar:false}})).status()).toBe(200);
+    await page.goto('/#account');
+    await page.locator('summary').filter({hasText:'名片收到的聯絡'}).click();
+    await expect(page.getByRole('heading',{name:'需要幫忙的新人 · 已結案'})).toBeVisible();
   }finally{await guest.close();}
 });
