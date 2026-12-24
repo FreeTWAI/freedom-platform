@@ -135,12 +135,12 @@ test('trusted archive supplies bounded real bytes; semantic verdict binds to eve
   assert.equal(checkDirectoryBuildArchive(archive, records, invalid, 1), false);
 });
 test('host-only parser bytes are exact and prior tampering is rejected independently of a self-reported digest', async () => {
-  assert.equal((await directoryHtmlDependencyIdentity()).sha256, '23432fe7cdf370e67a8289a1cce223d6c23cf2969550a7f9864c40b353caa9be');
+  assert.equal((await directoryHtmlDependencyIdentity()).sha256, '81a66f3424fd541584f589532fee66da2b831292bbde1368bcdb939d0a1672ef');
   const path = new URL('../../packages/contribution-tools/directory-html-host/node_modules/parse5/dist/index.js', import.meta.url);
   const original = await readFile(path);
   try {
     await writeFile(path, Buffer.concat([original, Buffer.from('\n// altered before host observation\n')]));
     await assert.rejects(directoryHtmlDependencyIdentity(), /directory_parser_dependency_invalid/);
   } finally { await writeFile(path, original); }
-  assert.equal((await directoryHtmlDependencyIdentity()).files, 91);
+  assert.equal((await directoryHtmlDependencyIdentity()).files, 76);
 });
