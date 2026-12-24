@@ -16,7 +16,7 @@ import {newMarket,applyMarket} from '../../apps/portal-web/src/games/cooking/mar
 // No other dependency (for example hono) can change them, so package.json and package-lock.json are pinned
 // only for these packages. Regenerating the previews with a newer toolchain updates PREVIEW_TOOLCHAIN_PINS.
 const PREVIEW_TOOLCHAIN=/^(?:three|vite|sharp|@img\/[^/]+|@playwright\/test|playwright|playwright-core)$/;
-const PREVIEW_TOOLCHAIN_PINS:Record<string,string>={'package.json':'8f0e01d843e01cd4346f7826ffc64767b3457c6d86bc880135a284923489fe84','package-lock.json':'e332501d1cd9fe9ce09ce26c9a73be257abce79c255582b39719ba774dcd6c1a'};
+const PREVIEW_TOOLCHAIN_PINS:Record<string,string>={'package.json':'18288335bce29ed36bfa8d4d1c20eecb4a5961d75b830c918881b1531915e993','package-lock.json':'02b43f1ee54e93f8891bb5ab111b6aff097dde85396fa7ac6e6851a8d13d4404'};
 function previewToolchain(path:string,raw:Buffer){const json=JSON.parse(raw.toString('utf8'));const named=(name:string)=>PREVIEW_TOOLCHAIN.test(name);const byKey=([a]:[string,unknown],[b]:[string,unknown])=>a<b?-1:a>b?1:0;
   if(path==='package.json')return ['dependencies','devDependencies','optionalDependencies','overrides'].map(field=>[field,Object.entries(json[field]??{}).filter(([name])=>named(name)).sort(byKey)]);
   return Object.entries(json.packages??{}).filter(([key])=>key.includes('node_modules/')&&named(key.slice(key.lastIndexOf('node_modules/')+13))).sort(byKey).map(([key,entry])=>{const {version,resolved,integrity}=entry as {version?:string,resolved?:string,integrity?:string};return [key,version,resolved,integrity];});}
