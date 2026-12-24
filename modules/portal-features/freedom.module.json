@@ -4,6 +4,7 @@
   "owner_role": "foundation",
   "owned_paths": [
     "modules/portal-features/**",
+    "docs/design/feature-finder/**",
     "apps/portal-web/src/features/**",
     "tests/runtime/portal-feature-registry.test.ts",
     "tests/e2e/feature-finder.spec.ts",

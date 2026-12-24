@@ -27,6 +27,7 @@
   ],
   "module_id": "member-card",
   "owned_paths": [
+    "apps/portal-web/src/modules/freedom.module.json",
     "modules/identity-membership/member-sharing.ts",
     "modules/identity-membership/social-links.ts",
     "modules/identity-membership/member-connections.ts",
