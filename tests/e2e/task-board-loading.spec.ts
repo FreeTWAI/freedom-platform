@@ -140,7 +140,7 @@ test('manual refresh retains project choices and the selected Issue on failure, 
     :route.fulfill({status,json:{code:status===403?'forbidden':'unavailable',detail:'無法讀取專案。'}}));
   await page.route(url=>url.pathname===`${projectsPath}/a/activity`,route=>{
     activityReads++;
-    return route.fulfill({json:{issues:[{number:1,title:'保留的 Issue',url:'https://github.com/example/a/issues/1',labels:[],assignees:[]}],checked_at:'2026-10-21T00:00:00Z',truncated:false}});
+    return route.fulfill({json:{issues:[{number:1,title:'保留的 Issue',url:'https://github.com/example/a/issues/1',labels:[],assignees:[]}],checked_at:'2026-10-21T00:00:00Z',truncated:false,issues_truncated:false}});
   });
   await login(page);await navigate(page,'社群任務');
   const picker=page.getByRole('combobox',{name:'選擇共創專案',exact:true});
@@ -159,9 +159,23 @@ test('manual refresh retains project choices and the selected Issue on failure, 
   await expect(issue).toHaveCount(0);
 });
 
+test('the partial Issue notice follows Issue truncation, not merged pull requests',async({page})=>{
+  let issues_truncated=false;
+  await page.route(url=>url.pathname===worksPath,route=>route.fulfill({json:emptyPage}));
+  await page.route(url=>url.pathname===projectsPath,route=>route.fulfill({json:{items:[project('a')]}}));
+  await page.route(url=>url.pathname===`${projectsPath}/a/activity`,route=>route.fulfill({json:{issues:[{number:1,title:'唯一的 Issue',url:'https://github.com/example/a/issues/1',labels:[],assignees:[]}],checked_at:'2026-12-24T00:00:00Z',truncated:true,issues_truncated}}));
+  await login(page);await navigate(page,'社群任務');
+  await page.getByRole('combobox',{name:'選擇共創專案',exact:true}).selectOption('a');
+  await expect(projectSection(page).getByRole('heading',{name:'唯一的 Issue',exact:true})).toBeVisible();
+  const notice=projectSection(page).getByText('顯示部分 Issue；完整清單請開啟 GitHub 專案。',{exact:true});
+  await expect(notice).toHaveCount(0);
+  issues_truncated=true;await page.getByRole('button',{name:'重新整理',exact:true}).click();
+  await expect(notice).toBeVisible();
+});
+
 test('switching projects cancels the old activity request and keeps the selected result',async({page})=>{
   const held=barrier(),started=barrier(),finished=barrier();
-  const activity=(title:string)=>({issues:[{number:1,title,url:'https://github.com/example/a/issues/1',labels:[],assignees:[]}],checked_at:'2026-10-21T00:00:00Z',truncated:false});
+  const activity=(title:string)=>({issues:[{number:1,title,url:'https://github.com/example/a/issues/1',labels:[],assignees:[]}],checked_at:'2026-10-21T00:00:00Z',truncated:false,issues_truncated:false});
   await page.route(url=>url.pathname===worksPath,route=>route.fulfill({json:emptyPage}));
   await page.route(url=>url.pathname===projectsPath,route=>route.fulfill({json:{items:[project('a'),project('b')]}}));
   await page.route(url=>url.pathname===`${projectsPath}/a/activity`,async route=>{
