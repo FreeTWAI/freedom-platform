@@ -98,6 +98,7 @@
     "tests/runtime/totp.test.ts",
     "tests/runtime/portal-totp.test.ts",
     "modules/identity-membership/service.ts",
+    "tests/runtime/member-session-lifecycle.test.ts",
     "tests/e2e/totp.spec.ts",
     "modules/identity-membership/profile-publication.ts",
     "apps/platform-api/src/routes/member-profiles.ts",
