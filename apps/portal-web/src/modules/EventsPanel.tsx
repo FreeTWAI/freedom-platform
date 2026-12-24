@@ -1,6 +1,6 @@
 import {AgentHandoff} from './AgentHandoff';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { ApiError, type PortalClient } from '../api';
+import { ApiError, requireItems, type PortalClient } from '../api';
 import type { SessionPayload } from '../types';
 import { formatIsoLocal, hoursFromNowLocalInput, localInputToIso } from '../format';
 import { useModuleMutation } from './shared';
@@ -249,7 +249,8 @@ function EventsPanelSession({client,session,locationHash,registerLeave,onList,pa
   const bannerSelection=useRef(0);
   useEffect(()=>()=>{bannerSelection.current++;},[client,session.user.user_id]);
   function cancelBannerPreparation(){bannerSelection.current++;setPreparingBanner(false);setBannerError('');}
-  const [guilds,setGuilds]=useState<Guild[]>([]),[bulletins,setBulletins]=useState<Bulletin[]>([]);
+  const [guilds,setGuilds]=useState<Guild[]>([]),[bulletins,setBulletins]=useState<Bulletin[]|null>(null);
+  const [bulletinLoading,setBulletinLoading]=useState(true),[bulletinError,setBulletinError]=useState(''),bulletinRequest=useRef(0);
   const reviewTrigger=useRef<HTMLButtonElement|null>(null);
   const [reviewing,setReviewing]=useState<string|null>(null),[reviewReason,setReviewReason]=useState('');
   const [notice,setNotice]=useState('');
@@ -332,22 +333,42 @@ function EventsPanelSession({client,session,locationHash,registerLeave,onList,pa
     window.addEventListener('beforeunload',beforeUnload);
     return()=>{registerLeave(null);window.removeEventListener('beforeunload',beforeUnload);};
   },[registerLeave]);
-  const load=useCallback(async()=>{
+  // The event list and guild directory still settle together: the directory
+  // supplies membership restrictions for authoring and managing activities.
+  const loadEvents=useCallback(async()=>{
     const token=++loadRequest.current,generation=client.sessionGeneration;
     const current=()=>loadRequest.current===token&&client.sessionGeneration===generation;
     setLoading(true);setLoadError('');
-    try{const [events,directory,announcements]=await Promise.all([
-      client.get<{items:CommunityEvent[]}>('/events'),client.get<{items:Guild[]}>('/guilds/directory'),client.get<{items:Bulletin[]}>('/events/bulletins')]);
+    try{const [events,directory]=await Promise.all([
+      client.get<{items:CommunityEvent[]}>('/events'),client.get<{items:Guild[]}>('/guilds/directory')]);
       if(!current())return;
       const stalePhoto=events.items.some(item=>item.aggregate_version<(photoFloors.current.get(item.event_id)??1));
       setItems(current=>events.items.map(item=>item.aggregate_version<(photoFloors.current.get(item.event_id)??1)?current.find(old=>old.event_id===item.event_id)??item:item));
       if(stalePhoto)setLoadError('活動照片有較新的版本，請重新讀取。');
       else if([...photoFloors.current].every(([id,version])=>events.items.some(item=>item.event_id===id&&item.aggregate_version>=version))){photoReadBarrier.current=false;setPhotoReadRequired(false);}
-      setGuilds(directory.items);setBulletins(announcements.items);
+      setGuilds(directory.items);
     }catch(cause){if(current())setLoadError(cause instanceof Error?cause.message:'活動暫時無法載入。');}
     finally{if(current()){setLoading(false);setInitialLoadPending(false);}}
   },[client]);
-  useEffect(()=>{void load();return()=>{loadRequest.current++;};},[load]);
+  // Announcements are independently authorized display data, not an eligibility input.
+  const loadBulletins=useCallback(async()=>{
+    const owner=saveOwner.current,generation=client.sessionGeneration;
+    const inScope=()=>saveOwner.current===owner&&owner.active&&owner.generation===generation&&client.sessionGeneration===generation&&owner.csrfToken===client.csrfToken;
+    if(!inScope())return;
+    const token=++bulletinRequest.current,current=()=>inScope()&&bulletinRequest.current===token;
+    // Do not retain potentially restricted announcements across a failed authority refresh.
+    setBulletins(null);setBulletinLoading(true);setBulletinError('');
+    try{
+      const announcements=requireItems<Bulletin>(await client.get<unknown>('/events/bulletins'),'活動公告');
+      if(announcements.some(item=>!item||typeof item.bulletin_id!=='string'||typeof item.message!=='string'||typeof item.created_at!=='string'||!Number.isFinite(Date.parse(item.created_at))))throw new Error('活動公告回應格式不正確。');
+      if(current())setBulletins(announcements);
+    }catch(cause){if(current())setBulletinError(cause instanceof Error?cause.message:'活動公告暫時無法載入。');}
+    finally{if(current())setBulletinLoading(false);}
+  },[client]);
+  // Mutation callers still await both refreshes; neither lane can overwrite the
+  // other lane's error, readiness, data or version floors.
+  const load=useCallback(async()=>{await Promise.all([loadEvents(),loadBulletins()]);},[loadEvents,loadBulletins]);
+  useEffect(()=>{void load();return()=>{loadRequest.current++;bulletinRequest.current++;};},[load]);
   useEffect(()=>{
     // An opened event waits for the first list read. A listed event needs no detail read, and an
     // unlisted one gets a single read after it, not one at mount plus another when the list lands.
@@ -611,7 +632,10 @@ function EventsPanelSession({client,session,locationHash,registerLeave,onList,pa
       <div className="experience-heading"><h2 ref={upcomingHeading} tabIndex={-1}>即將舉辦</h2><span>{upcoming.length} 場</span></div>{upcoming.length?<div className="experience-grid">{upcoming.map(render)}</div>:<p className="empty">目前沒有即將舉辦的活動。你可以提交第一場。</p>}
       {endedPublished.length>0&&<section aria-label="過去的活動"><div className="experience-heading"><h2>過去的活動</h2><span>{endedPublished.length} 場</span></div><div className="experience-grid">{endedPublished.map(render)}</div></section>}
       {closed.length>0&&<details className="experience-history"><summary>已取消或退回（{closed.length}）</summary><div className="experience-grid">{closed.map(render)}</div></details>}
-      <div className="experience-heading"><h2>系統公告欄</h2><span>最近 {bulletins.length} 則</span></div>{bulletins.length?<ol className="experience-bulletins">{bulletins.map(item=><li key={item.bulletin_id}><span>{item.message}</span><time dateTime={item.created_at}>{formatIsoLocal(item.created_at)}</time></li>)}</ol>:<p className="empty">目前沒有活動公告。</p>}
+      <section className="stack" aria-label="系統公告欄">
+        <div className="experience-heading"><h2>系統公告欄</h2>{bulletins!==null&&<span>最近 {bulletins.length} 則</span>}</div>
+        {bulletinLoading?<p role="status">正在載入公告…</p>:bulletinError?<div role="alert" className="banner banner-error">公告暫時無法載入。{bulletinError}<button type="button" className="btn btn-ghost" onClick={()=>void loadBulletins()}>重新載入公告</button></div>:bulletins!==null&&(bulletins.length?<ol className="experience-bulletins">{bulletins.map(item=><li key={item.bulletin_id}><span>{item.message}</span><time dateTime={item.created_at}>{formatIsoLocal(item.created_at)}</time></li>)}</ol>:<p className="empty">目前沒有活動公告。</p>)}
+      </section>
     </>}
   </section>;
 }
