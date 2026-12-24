@@ -1,6 +1,24 @@
 import {openChat,closeChat,openPageTools,openLoginMore,navigate} from './navigation.js';
 import {test,expect} from './fixtures.js';
 
+test('unrelated contextual help is absent on guest startup and readable on explicit member help',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const marker='重新填寫草稿不會立刻覆蓋原本確認的定位。';
+  const scripts:Promise<boolean>[]=[];
+  page.on('response',response=>{
+    if(new URL(response.url()).pathname.endsWith('.js'))scripts.push(response.body().then(bytes=>bytes.includes(marker)));
+  });
+  await page.goto('/');
+  const email=page.getByLabel('電子郵件',{exact:true});await expect(email).toBeVisible();await email.fill('maker@local.test');
+  await openLoginMore(page);await page.waitForLoadState('networkidle');
+  expect((await Promise.all(scripts)).some(Boolean)).toBe(false);
+  await expect(email).toHaveValue('maker@local.test');
+  await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');await page.getByRole('button',{name:'登入',exact:true}).click();
+  await expect(page.locator('.home-timeline')).toBeVisible();await navigate(page,'我的定位');
+  await openPageTools(page);await page.getByRole('button',{name:'頁面說明',exact:true}).click();
+  await expect(page.getByRole('dialog',{name:'我的定位：頁面說明'})).toContainText(marker);
+  await expect.poll(async()=> (await Promise.all(scripts)).some(Boolean)).toBe(true);
+});
 test('every workspace page exposes contextual tools, filtered issues and agent guidance',async({page})=>{
   await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async(text:string)=>{(window as typeof window&{copiedClaim?:string}).copiedClaim=text}}}));
   await page.goto('/');

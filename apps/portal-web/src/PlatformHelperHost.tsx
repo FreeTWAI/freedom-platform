@@ -1,6 +1,6 @@
 import {useLayoutEffect,useRef,useState} from 'react';
 import {PORTAL_FEATURE_METADATA} from './features/metadata';
-import {pageHelp} from './page-help';
+import {memberPageHelp} from './member-page-help';
 import {PlatformHelper,type HelperDialogController,type HelperDialogChange} from './modules/platform-helper/PlatformHelper';
 import type {GuideHelperAction,GuideHelperCloseReason} from './modules/newcomer-guides/GuideHost';
 import {buildHelperKnowledge} from './modules/platform-helper/knowledge';
@@ -17,7 +17,7 @@ export type PlatformHelperHostProps=ShellState&{
   onHelperReady?:(action:GuideHelperAction|null)=>void;
 };
 export function memberHelperKnowledge(availablePageIds:readonly string[],guildLaunchpadEnabled:boolean|null|undefined){
-  return buildHelperKnowledge({metadata:PORTAL_FEATURE_METADATA,pageHelp,availablePageIds,guildLaunchpadEnabled});
+  return buildHelperKnowledge({metadata:PORTAL_FEATURE_METADATA,pageHelp:memberPageHelp,availablePageIds,guildLaunchpadEnabled});
 }
 export function memberHelperBlocked(state:ShellState){
   return !Number.isSafeInteger(state.sessionGeneration)||state.sessionGeneration<0||state.mobileOpen||state.messagesOpen||state.pending||state.accessExpired;
