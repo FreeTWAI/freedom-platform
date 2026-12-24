@@ -292,3 +292,8 @@ test('source-only share and member home changes include their runtime harnesses 
   assert.ok(plan.some(x=>x.file.endsWith('/share-box-choices.test.ts')));
   assert.ok(plan.some(x=>x.file.endsWith('/home-share-published.test.ts')));
 });
+
+test('changing PersonalSpace runs the VM render harness without a database',()=>{
+  const plan=planCheckPrRuntimeTests([{status:'M',path:'apps/portal-web/src/modules/PersonalSpace.tsx'}]);
+  assert.ok(plan.some(x=>x.file.endsWith('/my-screens-single-primary.test.ts')&&!x.requiresDatabase));
+});

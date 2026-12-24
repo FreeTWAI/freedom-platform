@@ -7,6 +7,8 @@ const E2E_SPEC_PATH = /^tests\/e2e\/[a-z0-9]+(?:-[a-z0-9]+)*\.spec\.ts$/;
 // These harnesses read component source at runtime, outside the static import graph.
 // Only list tests that run without a database. Hosted CI remains authoritative.
 const SOURCE_SUITES = new Map([
+  ['apps/portal-web/src/modules/PersonalSpace.tsx', ['my-screens-single-primary']],
+  ['apps/portal-web/src/modules/MemberTasks.tsx', ['my-screens-single-primary']],
   ['apps/portal-web/src/modules/MemberMessages.tsx', [
     'chat-sticker-send', 'direct-list-poll-isolation', 'direct-list-render', 'direct-message-receipts',
   ]],
