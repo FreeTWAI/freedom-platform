@@ -103,8 +103,8 @@ node scripts/line-rich-menu.mjs --apply --replace
 ```
 
 HTML and PNG are under `modules/line-channel/assets/`. The HTML carries no image data: the renderer
-puts the portal's own brand mark (`apps/portal-web/public/brand/freedom-workshop-compact-transparent.png`)
-into the six cells. Renderer requires Playwright
+puts the portal's original brand mark (`apps/portal-web/public/brand/freedom-workshop-compact-transparent.png`)
+into the first cell and checks all six labels and tap centers. Rendering requires Playwright
 Chromium and system Noto Sans CJK TC, verifies 2500×1686 and ≤1 MB. Without the font,
 keep the HTML and do not generate a fallback PNG. Provisioning defaults to plan,
 then `--apply` validates → creates → uploads → sets default. `--replace` subsequently
@@ -126,5 +126,37 @@ The webhook answers only a one-to-one chat (`source.type` `user`) with the LIFF 
 a group or a room is never answered. The entry's sign-in form also links to the ordinary
 portal for a visitor who has no account yet.
 
-Out of scope: push notifications, per-user rich menus, external-browser LINE Login,
-shareTargetPicker, and account creation from LINE.
+Per-user rich menus, external-browser LINE Login,
+shareTargetPicker and account creation from LINE remain out of scope.
+
+## Operator notifications
+
+Only a trusted account operator with the correct Messaging API access token can use
+this local command. It has no HTTP route, timer or automatic trigger. Keep it off
+until the channel has been verified. Never infer permission to send from a LIFF
+login. Use a separate, explicitly consented list, recheck withdrawals before
+sending, and keep the campaign file outside the checkout with mode 0600.
+
+Create a JSON object containing a fresh UUID v4 `id`, the expected LINE `botId`,
+`mode` (`push` for one person or `broadcast` for 2–500 listed recipients),
+a `recipients` array of distinct provider user IDs, `text` (1–5000 characters),
+`consentConfirmed: true`, and integer `maxRecipients` and `monthlyCap`.
+Broadcast uses LINE multicast to bound the audience. It never targets every
+follower implicitly. Check [LINE's quota and consumption](https://developers.line.biz/en/reference/messaging-api/)
+in the plan. Concurrent sends by other operators and delayed provider counts can
+affect the remaining budget. Set the provider spending limit independently.
+
+With the environment-specific channel settings file and the campaign file stored
+privately, run from the checkout with Node 24 and dependencies installed.
+
+```sh
+node --env-file="$HOME/.local/state/freedom-line/next.env" modules/line-channel/notify.ts "$HOME/.local/state/freedom-line/campaign.json"
+# Review the private file and counts. Only to send, append --confirm and the approval code.
+```
+
+The approval binds the content, account, audience and caps. The command checks
+quota again and writes a private receipt in `~/.local/state/freedom-line/audit`
+before sending. It refuses a reused ID on that host. Keep one operator host and
+retain the receipts. They contain counts, campaign ID, time, digest and outcome
+without message text or user IDs. Accepted means the API accepted the request.
+For pending or unconfirmed results, inspect the provider before any new campaign.

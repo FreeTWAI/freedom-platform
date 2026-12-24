@@ -27,7 +27,7 @@ export function SquadOutcomeDetail({client,id,eventLinksEnabled=false}:{client:P
   <p className="multiline-text">{outcome.summary}</p>
   {outcome.artifact_url&&<a href={outcome.artifact_url} target="_blank" rel="noopener noreferrer">開啟作者提供的成果來源 ↗</a>}
   {outcome.state==='published'&&outcome.audience==='public'&&<a href={`/squad-outcomes/${outcome.outcome_id}`} target="_blank" rel="noopener noreferrer">公開成果頁 ↗</a>}
-  {eventLinksEnabled&&outcome.state==='published'&&<EventOutcomeBacklinks client={client} kind="squad_outcome" sourceId={outcome.outcome_id}/>}
+  {eventLinksEnabled&&outcome.state==='published'&&<EventOutcomeBacklinks client={client} kind="squad_outcome" sourceId={outcome.outcome_id} enabled={eventLinksEnabled}/>}
  </article>;
 }
 
@@ -94,7 +94,7 @@ export function SquadOutcomePublisher({client,squadId,owner,actorId,eventLinksEn
    <h4><a href={`#squad-outcomes/${item.outcome_id}`} onClick={event=>{if(!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey)onOpenOutcome();}}>{item.title}</a></h4>
    <p>{audienceName[item.audience]} · {item.state==='published'?'已發布':item.state==='draft'?'草稿':'已撤下'}</p>
    <p className="multiline-text">{item.summary}</p><p>作者：{item.author.display_name}</p>
-   {eventLinksEnabled&&item.state==='published'&&<EventOutcomeBacklinks client={client} kind="squad_outcome" sourceId={item.outcome_id}/>}
+   {eventLinksEnabled&&item.state==='published'&&<EventOutcomeBacklinks client={client} kind="squad_outcome" sourceId={item.outcome_id} enabled={eventLinksEnabled}/>}
    {owner&&item.author.user_id===actorId&&<div className="actions">
     {item.state!=='published'&&<button type="button" className="btn btn-secondary btn-small" disabled={busy} onClick={()=>{edit(item);requestAnimationFrame(()=>editorHeading.current?.focus());}}>編輯這份成果</button>}
     {item.state==='published'&&<button type="button" className="btn btn-secondary btn-small" disabled={busy} onClick={()=>void action(item,'withdraw')}>撤下這份成果</button>}

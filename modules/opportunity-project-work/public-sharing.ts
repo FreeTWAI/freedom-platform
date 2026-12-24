@@ -63,7 +63,17 @@ export async function resolvePublicCommunity(db: Queryable, communityId?: string
   return rows.length === 1 ? rows[0].community_id as string : null;
 }
 
-async function ownedWorkSharingRow(db: Queryable, id: string, actor: Actor, lock = false) {
+async function lockOwnedWork(q: PoolClient, id: string, actor: Actor) {
+  // Lock the owned work first. A joined SELECT that waits for this lock can
+  // retain its pre-wait publication snapshot under READ COMMITTED, including
+  // a missing publication from before the previous transaction inserted it.
+  const owned = await q.query(`SELECT showcase_id FROM showcases
+    WHERE showcase_id = $1 AND community_id = $2 AND owner_ref = $3 FOR UPDATE`,
+  [id, actor.community_id, actor.user_id]);
+  requireCondition(owned.rowCount === 1, 404, 'not_found', '找不到這份作品。');
+}
+
+async function ownedWorkSharingRow(db: Queryable, id: string, actor: Actor) {
   const row = (await db.query(`
     SELECT s.showcase_id, s.community_id, s.owner_ref, s.title, s.description, s.public_url,
       s.status, s.visibility, s.aggregate_version::text AS work_version,
@@ -78,7 +88,6 @@ async function ownedWorkSharingRow(db: Queryable, id: string, actor: Actor, lock
     JOIN users u ON u.user_id = s.owner_ref
     LEFT JOIN work_public_publications publication USING (showcase_id)
     WHERE s.showcase_id = $1 AND s.community_id = $2 AND s.owner_ref = $3
-    ${lock ? 'FOR UPDATE OF s' : ''}
   `, [id, actor.community_id, actor.user_id])).rows[0];
   requireCondition(row, 404, 'not_found', '找不到這份作品。');
   return row;
@@ -122,7 +131,9 @@ export async function setShowcaseSharing(pool: Pool, input: Command, id: string)
   const workId = z.uuid().parse(id);
   const parsed = WorkSharingBody.parse(input.body);
   return command(pool, input, async q => toSharingState(await ownedWorkSharingRow(q, workId, input.actor)), async q => {
-    const row = await ownedWorkSharingRow(q, workId, input.actor, true);
+    await lockOwnedWork(q, workId, input.actor);
+    // A new statement observes the committed publication after the work lock.
+    const row = await ownedWorkSharingRow(q, workId, input.actor);
     const workVersion = String(row.work_version);
     const currentVersion = row.publication_version ? String(row.publication_version) : workVersion;
     checkVersion(currentVersion, input.expected);

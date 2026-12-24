@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useModuleMutation, type ModulePanelProps } from './shared';
-import { Status } from './Membership';
+import { Status } from './MemberStatus';
 import { categoriesForLabels, taskCategories, type TaskCategory } from '../../../../packages/shared/task-categories';
 import { logConsoleEvent } from '../game-console-core';
 import { consoleChannel } from '../game-console-routing';

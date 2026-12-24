@@ -172,6 +172,13 @@ test('home and member-card consumers do not statically download account editors'
   }
 });
 
+test('home summary does not statically include the member directory or the recommendation editor',()=>{
+  const paths=staticModuleInputs('modules/MemberHome.tsx');
+  for(const name of ['Membership','MemberRecommendations'])assert.equal(hasModule(paths,name),false,`home eagerly includes ${name}`);
+  const negative=staticModuleInputs('modules/MemberHome.tsx',"\nimport './MemberRecommendations';");
+  for(const name of ['Membership','MemberRecommendations'])assert.equal(hasModule(negative,name),true,`negative control must detect ${name}`);
+});
+
 test('account editors retain their lazy boundary and tool connections move to lazy automation',()=>{
   const identity=readFileSync(new URL('../../apps/portal-web/src/features/identity.tsx',import.meta.url),'utf8');
   assert.match(identity,/const AccountPanel = lazy\(\(\) => import\('\.\.\/modules\/AccountSettingsPanel'\)\.then\(m => \(\{default: m\.AccountPanel\}\)\)\)/);

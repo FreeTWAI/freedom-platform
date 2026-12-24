@@ -10,6 +10,7 @@
     "scripts/line-rich-menu.mjs",
     "scripts/render-line-rich-menu.ts",
     "tests/runtime/line-identity.test.ts",
+    "tests/runtime/line-notify.test.ts",
     "tests/runtime/line-webhook.test.ts",
     "tests/runtime/line-rich-menu.test.ts",
     "tests/runtime/line-liff-policy.test.ts",

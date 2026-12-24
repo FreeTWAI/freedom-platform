@@ -401,7 +401,7 @@ test('static files and navigation fallback come from ASSETS with platform securi
   for (const path of ['/', '/guilds', '/admin']) {
     const shell = await h.fetch('http://127.0.0.1:8787' + path, e);
     assert.equal(shell.status, 200, path); assert.equal(await shell.text(), SHELL);
-    assert.equal(shell.headers.get('cache-control'), 'no-store');
+    assert.equal(shell.headers.get('cache-control'), 'no-store, no-transform');
     assert.match(shell.headers.get('content-security-policy') ?? '', /frame-ancestors 'none'/);
   }
   assert.match((await h.fetch('http://127.0.0.1:8787/admin', e)).headers.get('content-security-policy') ?? '', /github\.com\/organizations/);

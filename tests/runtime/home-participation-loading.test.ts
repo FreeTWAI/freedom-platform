@@ -43,7 +43,7 @@ function fixture(file: string, edit: (code: string) => string = code => code) {
     return module.exports;
   };
   const reads = compile(source('member-home-loading.ts'), () => {throw Error('unexpected helper import');});
-  const componentNames = ['WorkshopIcon', 'MemberAvatar', 'ShareButton', 'MemberRecommendations', 'SkillBookIntro', 'SocialZone', 'HomeParticipation', 'FirstParticipation'];
+  const componentNames = ['WorkshopIcon', 'MemberAvatar', 'ShareButton', 'HomeRecommendations', 'SkillBookIntro', 'SocialZone', 'HomeParticipation', 'FirstParticipation'];
   const components = {...Object.fromEntries(componentNames.map(name => [name, Object.assign(() => null, {displayName: name})])), promotionLink: async () => ({path: '/go/synthetic'})};
   const component = compile(edit(source(file)), name => {
     if (name === 'react') return hooks;
@@ -55,7 +55,7 @@ function fixture(file: string, edit: (code: string) => string = code => code) {
       throw Error(`unexpected recent events import: ${dependency}`);
     });
     if (name === '../language') return {useLanguage: () => ({t: (key: string) => key})};
-    if (name === './Membership') return {loadLabels: () => new Promise(() => {})};
+    if (name === './member-labels') return {loadLabels: () => new Promise(() => {})};
     if (name === '../game-console-core') return {logConsoleEvent() {}};
     if (name === '../game-console-routing') return {consoleChannel: (value: unknown) => value};
     if (name.endsWith('guild-preferences')) return {SECTION_LABELS: {}};

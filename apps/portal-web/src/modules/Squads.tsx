@@ -3,7 +3,7 @@ import {SQUAD_KINDS,SQUAD_KIND_LABELS,type SquadKind} from '../../../../packages
 import {ApiError} from '../api';
 import {useModuleMutation,type ModulePanelProps} from './shared';
 import {sharingMutationState,useAuthoringDraft} from './authoring-drafts';
-import {Status} from './Membership';
+import {Status} from './MemberStatus';
 import {ModuleBanner} from './ModuleBanner';
 import {SquadOutcomePublisher,type Outcome} from './SquadOutcomes';
 import {SquadOwnerTools} from './SquadOwnerTools';

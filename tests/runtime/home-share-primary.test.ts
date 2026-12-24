@@ -43,7 +43,7 @@ function renderMemberHome() {
   const stubs: Record<string, any> = {
     WorkshopIcon: () => null,
     MemberAvatar: () => null,
-    MemberRecommendations: () => null,
+    HomeRecommendations: () => null,
     SkillBookIntro: () => null,
     HomeParticipation: () => null,
     FirstParticipation: () => null,
@@ -68,7 +68,7 @@ function renderMemberHome() {
     if (name === '../share/RecentEvents') return {RecentEvents: stubs.RecentEvents};
     if (name === '../share/ShareButton') return {ShareButton: stubs.ShareButton, promotionLink: stubs.promotionLink};
     if (name === '../language') return {useLanguage: () => ({t: (key: string) => homeCopy[key] ?? key})};
-    if (name === './Membership') return {loadLabels: () => new Promise(() => {})};
+    if (name === './member-labels') return {loadLabels: () => new Promise(() => {})};
     if (name === '../game-console-core') return {logConsoleEvent() {}};
     if (name === '../game-console-routing') return {consoleChannel: (value: unknown) => value};
     if (name.endsWith('guild-preferences')) return {SECTION_LABELS: {}};

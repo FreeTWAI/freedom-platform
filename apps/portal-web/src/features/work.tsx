@@ -26,7 +26,7 @@ export const workFeatures = {
   },
   "showcase": {
     moduleId: "work", placement: 'page',
-    render: ({}) => <ShowcasePanel />,
+    render: ({site}) => <ShowcasePanel eventLinksEnabled={site?.event_outcomes_enabled} />,
   },
   "engagement": {
     moduleId: "work", placement: 'page',
