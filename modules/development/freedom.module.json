@@ -5,6 +5,7 @@
   "owned_paths": [
     "modules/development/page-github.ts",
     "modules/development/pages.ts",
+    "modules/development/page-titles.ts",
     "modules/development/service.ts",
     "modules/development/skill-flow.ts",
     "modules/development/skill-page.ts",
@@ -54,6 +55,7 @@
   "public_exports": [
     "modules/development/page-github.ts",
     "modules/development/pages.ts",
+    "modules/development/page-titles.ts",
     "modules/development/service.ts",
     "modules/development/skill-acquisition.ts"
   ],

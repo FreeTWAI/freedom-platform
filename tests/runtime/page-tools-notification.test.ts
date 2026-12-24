@@ -41,3 +41,32 @@ test('top-bar icon buttons share one 44px box and the profile avatar stays 36px'
   assert.match(rpg,/\.topbar-actions \.btn\{[^}]*height:44px/);
   assert.match(rpg,/\.topbar \.member-avatar\.topbar-avatar\{width:36px;height:36px/);
 });
+
+test('page toolbar identifiers and titles come from the same canonical leaf as the complete development catalog',async()=>{
+  const {developmentPages}=await import('../../modules/development/pages.js');
+  const {DEVELOPMENT_PAGE_TITLES,developmentPageTitle}=await import('../../modules/development/page-titles.js');
+  assert.deepEqual(developmentPages.map(page=>[page.id,page.title]),Object.entries(DEVELOPMENT_PAGE_TITLES));
+  for(const page of developmentPages)assert.equal(developmentPageTitle(page.id),page.title);
+  for(const id of ['not-a-page','__proto__','constructor','toString'])assert.equal(developmentPageTitle(id),undefined);
+});
+
+test('only the explicitly opened dialog may include the full development guide in its resolved static dependency graph',async()=>{
+  const {buildSync}=await import('esbuild');
+  const inputs=(entry:string)=>{
+    const {inputs}=buildSync({entryPoints:[entry],bundle:true,write:false,metafile:true,packages:'external',platform:'browser',format:'esm',loader:{'.css':'empty'},logLevel:'silent'}).metafile!;
+    const seen=new Set<string>();
+    function visit(path:string){
+      if(seen.has(path))return;
+      assert.ok(inputs[path],`missing resolved graph input ${path}`);
+      seen.add(path);
+      for(const dependency of inputs[path].imports)if(!dependency.external&&dependency.kind!=='dynamic-import')visit(dependency.path);
+    }
+    visit(entry);return seen;
+  };
+  for(const entry of ['apps/portal-web/src/App.tsx','apps/portal-web/src/PageTools.tsx']){
+    const paths=inputs(entry);
+    assert(paths.has('modules/development/page-titles.ts'),'toolbar titles are available synchronously');
+    assert(!paths.has('modules/development/pages.ts'),`${entry} must not eagerly import the complete guide`);
+  }
+  assert(inputs('modules/portal-shell/page-tools/Dialog.tsx').has('modules/development/pages.ts'),'actual selected dialog retains the complete guide');
+});
