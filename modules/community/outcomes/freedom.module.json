@@ -21,6 +21,7 @@
     "tests/runtime/worker-adapter.test.ts",
     "tests/worker/event-highlight-assets.test.ts",
     "apps/portal-web/src/modules/CommunitySkillBooks.tsx",
+    "tests/e2e/community-shelf-readiness.spec.ts",
     "apps/portal-web/src/modules/SkillBookIntro.tsx",
     "apps/portal-web/src/modules/SkillBookUsage.tsx"
   ],
