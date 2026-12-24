@@ -407,11 +407,20 @@ function problem(status: number, code: string, detail: string) {
 }
 // Security headers from the platform middleware win over asset metadata, like the Node static server.
 const ASSET_OVERRIDDEN = new Set(['cache-control', 'content-security-policy', 'x-content-type-options', 'referrer-policy', 'set-cookie']);
+// Keep Cloudflare's automatic analytics injection out of HTML. Do not
+// opt private pages into shared caching or relax the script policy.
+function htmlResponse(response: Response) {
+  if (!/^text\/html(?:;|$)/i.test(response.headers.get('content-type') ?? '')) return response;
+  const headers = new Headers(response.headers);
+  headers.set('Cache-Control', 'no-store, no-transform');
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
 export function assetHeaders(request:Request,asset:Response,directAsset=false) {
   const headers: Record<string, string> = {};
   for (const [name, value] of asset.headers) if (!ASSET_OVERRIDDEN.has(name.toLowerCase())) headers[name] = value;
   const pathname = new URL(request.url).pathname;
   if (directAsset && [200, 206, 304].includes(asset.status) && isImmutablePublicAsset(pathname, asset.headers.get('content-type'))) headers['Cache-Control'] = IMMUTABLE_ASSET_CACHE_CONTROL;
+  if (/^text\/html(?:;|$)/i.test(asset.headers.get('content-type') ?? '')) headers['Cache-Control'] = 'no-store, no-transform';
   if (isMemberCardPage(pathname)) headers['X-Robots-Tag'] = 'noindex, nofollow';
   return headers;
 }
@@ -586,7 +595,7 @@ export function createWorkerHandler(deps: WorkerDependencies = {}) {
         }
         const app = (deps.createApp??createPlatformApp)(pool, config.origin, config.freedomEnv, runtime);
         mountAssets(app, env.ASSETS);
-        return await scope(env, async () => app.fetch(request, env, ctx as never));
+        return htmlResponse(await scope(env, async () => app.fetch(request, env, ctx as never)));
       } catch (error) {
         console.error('request_failed', error instanceof Error ? error.name : 'unknown');
         return problem(500, 'internal_error', '操作未完成，請重新整理並查看目前狀態。');
