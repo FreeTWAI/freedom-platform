@@ -144,7 +144,7 @@ async function stagePixels(page:Page,testInfo:TestInfo,game:DailyResultGame,pref
 
 export async function verifyDailyResult(page:Page,testInfo:TestInfo,options:{game:DailyResultGame;scale:number;prefix:string;mode:'native'|'rejected';checkpoint:Awaited<ReturnType<typeof captureDailyStage>>;scaleText?:(owner:Locator,scale:number)=>Promise<void>}){
     const {game,scale,prefix,checkpoint}=options,owner=page.locator('.fullscreen-game'),result=page.locator('[data-daily-result]'),dialog=page.locator('[data-daily-result-share]');
-    await expect(result).toBeVisible();await visibleLabels(result);
+    await expect(result).toBeVisible();
     const sameNodes=async()=>{
         expect(await checkpoint.board.evaluate(el=>el===document.querySelector('.fw-arcade-board'))).toBe(true);
         expect(await checkpoint.stage.evaluate(el=>el===document.querySelector('[data-daily-stage]'))).toBe(true);
@@ -158,6 +158,9 @@ export async function verifyDailyResult(page:Page,testInfo:TestInfo,options:{gam
     // Chromium 153's idle PNG encoder can take its 1s + 5.7s fallback path.
     // Real callback timings were 6756/6769ms; keep all content assertions below.
     await expect(result.getByRole('link',{name:'下載完整成果 PNG',exact:true})).toHaveAttribute('href',/^blob:/,{timeout:10_000});
+    // The pending button becomes a different element when the PNG is ready.
+    // Read the visible label and accessible name from the same set of controls.
+    await visibleLabels(result);
     const summary=await result.locator('.daily-result-summary').innerText(),calls=await page.locator('.fw-arcade-stage').getAttribute('data-render-calls');
     const facts=page.locator('[data-photo-time],[data-stamp-time],[data-cash-progress],.fw-arcade-counter'),clockFacts=await facts.allTextContents();
     await page.locator('.fw-arcade-board').focus();for(const key of ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'])await page.keyboard.press(key);await page.clock.runFor(5000);

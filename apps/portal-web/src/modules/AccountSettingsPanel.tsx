@@ -145,7 +145,14 @@ function AccountSettings({client,session,lineEnabled,registerLeave,children,prof
     try{
       const saved=await mutate<Account>('/me/account',operation.body,operation.version);
       if(!live())return;
-      if(saved){pending.current=null;fill(saved);setNotice('修改已儲存。');window.dispatchEvent(new Event('freedom-profile-updated'));await load();}
+      if(saved){
+        pending.current=null;
+        fill(saved);
+        window.dispatchEvent(new Event('freedom-profile-updated'));
+        // Section changes are blocked until the profile reload finishes.
+        await load();
+        if(live())setNotice('修改已儲存。');
+      }
     }finally{saving.current=false;if(live())setSaveLoading(false);}
   }
   function selectSection(next:SettingsSection){
@@ -165,7 +172,7 @@ function AccountSettings({client,session,lineEnabled,registerLeave,children,prof
   }
   const locked=busy||saveLoading||lastFailureUnknown;
   const saveClass=loadError?'btn btn-secondary':'btn btn-primary';
-  const saveButton=<button type="submit" form={formId} className={saveClass} disabled={locked}>{busy?'儲存中…':'儲存修改'}</button>;
+  const saveButton=<button type="submit" form={formId} className={saveClass} disabled={locked}>{busy||saveLoading?'儲存中…':'儲存修改'}</button>;
   return <section className="module-panel account-panel account-settings" onInvalidCapture={event=>{
     // Native validation must be able to reveal/focus a field in a closed disclosure.
     let parent=(event.target as HTMLElement).parentElement;
