@@ -211,7 +211,7 @@ export function AdminPanel({memberClient}:{memberClient?:PortalClient}={}){
     <select className="admin-jump" aria-label="直接開啟管理功能" value="" disabled={accessExpired}
       onChange={event => {
         const next = destinations.find(key => key === event.target.value);
-        if (next) selectTab(next, true, null, true);
+        if (next) selectTab(next, true, null, placeOf(next) !== 'system');
       }}>
       <option value="" disabled>直接開啟管理功能</option>
       {adminPlaces.map(group => <optgroup key={group} label={adminLabels[group]}>

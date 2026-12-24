@@ -355,6 +355,8 @@ for (const width of [320, 1280]) test(`management shortcuts reach every enabled 
     await test.step(key, async () => {
       await adminNavigate(page, key);
       await expect.poll(() => new URL(page.url()).searchParams.get('view')).toBe(key);
+      const systemPage = ['github', 'audit', 'errors', 'credentials'].includes(key);
+      expect(new URL(page.url()).searchParams.get('manage')).toBe(systemPage ? '0' : '1');
       await expect(page.locator('.admin-content')).toBeFocused();
       await expect(page.getByRole('dialog', {name:'切換管理功能'})).toBeHidden();
     });
