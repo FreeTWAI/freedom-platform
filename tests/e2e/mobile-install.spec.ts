@@ -35,6 +35,77 @@ test('real manifest and square brand icons have stable public launch URLs and no
   }finally{await rm(profile,{recursive:true,force:true});}
 });
 
+test('installation branding is fetched only after opening its dialog, not during sign-in',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const poster='/brand/freedom-workshop.webp';
+  const posterRequests:string[]=[];
+  page.on('request',request=>{if(new URL(request.url()).pathname===poster)posterRequests.push(request.url());});
+  await login(page);
+  expect(posterRequests).toEqual([]);
+  const settings=page.getByRole('button',{name:'設定',exact:true});
+  const dialog=page.getByRole('dialog',{name:'加入主畫面',exact:true});
+  const open=async()=>{
+    await settings.click();
+    await page.getByRole('menuitem',{name:'加入主畫面',exact:true}).click();
+    await expect(dialog).toBeVisible();
+  };
+  const artwork=dialog.getByRole('img',{name:'自由工坊',exact:true});
+  const response=page.waitForResponse(r=>new URL(r.url()).pathname===poster&&r.ok());
+  await open();
+  await response;
+  await expect(artwork).toBeVisible();
+  expect(await artwork.evaluate(async (image:HTMLImageElement)=>{
+    await image.decode();
+    return [image.naturalWidth,image.naturalHeight];
+  })).toEqual([1280,720]);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(settings).toBeFocused();
+  await open();
+  await expect(artwork).toBeVisible();
+  expect(posterRequests).toHaveLength(1);
+});
+
+test('installation guidance remains usable while its poster response is delayed',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const poster='/brand/freedom-workshop.webp';
+  let release!:()=>void;
+  const held=new Promise<void>(resolve=>{release=resolve;});
+  await page.route('**'+poster,async route=>{await held;await route.continue();});
+  try{
+    await page.goto('/');
+    const trigger=page.locator('.app-install-trigger');
+    const dialog=page.getByRole('dialog',{name:'加入主畫面',exact:true});
+    const art=dialog.getByRole('img',{name:'自由工坊',exact:true});
+    const request=page.waitForRequest(r=>new URL(r.url()).pathname===poster);
+    await trigger.click();
+    await request;
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('ol li')).toHaveCount(3);
+    await expect(dialog.locator('ol')).toBeVisible();
+    expect(await art.evaluate((image:HTMLImageElement)=>image.complete)).toBe(false);
+    const before=(await art.boundingBox())!;
+    await dialog.getByRole('button',{name:'關閉安裝說明',exact:true}).click();
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    await expect(dialog).toBeVisible();
+    release();
+    await art.evaluate(async (image:HTMLImageElement)=>await image.decode());
+    const after=(await art.boundingBox())!;
+    expect(after.width).toBe(before.width);
+    expect(after.height).toBe(before.height);
+  }finally{release();}
+});
+
+test('public community branding still loads independently of the closed installation dialog',async({page})=>{
+  await page.goto('/#community-hub');
+  const visible=page.locator('.brand-poster img[src="/brand/freedom-workshop.webp"]');
+  await expect(visible).toBeVisible();
+  await visible.evaluate(async (image:HTMLImageElement)=>await image.decode());
+  await expect(page.locator('.app-install-dialog img')).toHaveCount(0);
+});
+
 test('five-language iPhone installation guidance fits 320px and preserves account inputs and keyboard focus',async({browser})=>{
   const context=await browser.newContext({viewport:{width:320,height:844},userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile Safari/604.1'});
   try{

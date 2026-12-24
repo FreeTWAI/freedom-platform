@@ -85,15 +85,23 @@ for (const width of [1280, 320]) test(`${width}px member shares a real work link
   await expect(page.getByRole('paragraph').filter({ hasText: need })).toBeVisible();
 });
 
-test('simple tool submission previews without writes, edits freely, then publishes a real public page and shelf entry', async ({ page, context }) => {
+test('simple tool submission previews without writes, edits freely, then publishes a real public page and shelf entry', async ({ page, context, browser, baseURL }) => {
+  const authoringScripts: Promise<boolean>[] = [];
+  page.on('response', response => {
+    if (response.request().resourceType() === 'script') authoringScripts.push(response.text().then(text => text.includes('我同意公開這份作品介紹與來源關係')));
+  });
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const writes: string[] = [];
   page.on('request', request => { if (request.method() === 'POST' && new URL(request.url()).pathname.includes('skill-submissions')) writes.push(new URL(request.url()).pathname); });
   await login(page); await navigate(page, '技能書架');
+  await expect(page.locator('.community-skill-library .skill-library-title').first()).toBeVisible();
+  expect((await Promise.all(authoringScripts)).some(Boolean), 'reading the shelf must not download the submission writer').toBe(false);
+  expect(writes).toEqual([]);
   await page.getByRole('button', { name: '投稿開源工具', exact: true }).click();
   await expect(page).toHaveURL(/#home\/share\/resource$/);
   await expect(page.getByRole('button', { name: '上傳技能' })).toBeHidden();
   await fillTool(page, '想法整理工具');
+  expect((await Promise.all(authoringScripts)).some(Boolean), 'explicit submission must load the writer').toBe(true);
   await page.getByRole('button', { name: '預覽投稿' }).click();
   await expect(page.getByRole('heading', { name: '確認這樣分享，好嗎？' })).toBeFocused();
   expect(writes).toEqual([]);
@@ -123,6 +131,22 @@ test('simple tool submission previews without writes, edits freely, then publish
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(new URL(path!, page.url()).href);
   await navigate(page, '技能書架');
   await expect(page.locator('.community-skill-library').getByRole('heading', { name: '一起完成作品', exact: true })).toBeVisible();
+  const readerContext = await browser.newContext({baseURL});
+  try {
+    await readerContext.route(url => !['127.0.0.1', 'localhost'].includes(url.hostname), route => route.abort());
+    const reader = await readerContext.newPage();
+    const readerScripts: Promise<boolean>[] = [];
+    reader.on('response', response => {
+      if (response.request().resourceType() === 'script') readerScripts.push(response.text().then(text => text.includes('我同意公開這份作品介紹與來源關係')));
+    });
+    await login(reader, 'client@local.test'); await navigate(reader, '技能書架');
+    const card = reader.locator('.community-skill-library article').filter({has: reader.getByRole('heading', {name: '一起完成作品', exact: true})});
+    await card.getByRole('button', {name: '閱讀技能書', exact: true}).click();
+    const book = reader.getByRole('dialog', {name: '一起完成作品', exact: true});
+    await expect(book).toContainText('分享者自行聲明為推薦／整理者');
+    await expect(book.getByRole('link', {name: '開啟介紹頁 ↗', exact: true})).toHaveAttribute('href', path!);
+    expect((await Promise.all(readerScripts)).some(Boolean), 'reading a published member book must not load the writer').toBe(false);
+  } finally { await readerContext.close(); }
 });
 
 test('a failed publish keeps one private draft and resumes after reload without duplicate posting', async ({ page }) => {

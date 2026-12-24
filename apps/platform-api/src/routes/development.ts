@@ -11,6 +11,10 @@ import type {BookOriginalCache} from '../../../../modules/shares/repository-cach
 import {getSkillShareContent,skillShareContentVersion} from '../../../../modules/community/skill-share-content.js';
 import {githubSocialCss} from '../generated/runtime-text.js';
 import type {PublicAuthorClaim} from '../../../../modules/community/repo-author-claims.js';
+function optionalReadFailed(reader:'original_cache'|'metrics'|'discovery'|'author_claim'){
+ console.error('development_optional_read_failed',reader);
+ return undefined;
+}
 export function createDevelopmentRoutes(readMetrics?:(id:string)=>Promise<GitHubMetrics>,readEditorial?:(id:string)=>Promise<SkillEditorial|null>,readDiscovery?:(id:string)=>Promise<SkillDiscoveryBook|undefined>,publicOrigin=LIVE_SITE_ORIGIN,readAuthorClaim?:(id:string)=>Promise<PublicAuthorClaim>,discoveryEnabled=false,readEventBacklinks?:(id:string,c:Context)=>Promise<string>,readOriginalCache?:(id:string)=>Promise<BookOriginalCache|undefined>){
  const app=new Hono();
  app.get('/api/v1/skills/:id/share-content',c=>{
@@ -48,12 +52,12 @@ export function createDevelopmentRoutes(readMetrics?:(id:string)=>Promise<GitHub
  app.get('/development/skills/:id',async c=>{
    const raw=c.req.param('id'),markdown=raw.endsWith('.md'),id=markdown?raw.slice(0,-3):raw;
    if(!getSkillCollaboration(id))return c.text('找不到這本技能書。',404);
-   const [editorial,originalCache]=await Promise.all([readEditorial?.(id),readOriginalCache?.(id).catch(()=>undefined)]);
+   const [editorial,originalCache]=await Promise.all([readEditorial?.(id),readOriginalCache?.(id).catch(()=>optionalReadFailed('original_cache'))]);
    const text=skillMarkdown(id,editorial,originalCache)!;
    // Public guidance never fetches GitHub or reads member credentials.
-   const metrics=markdown?undefined:await readMetrics?.(id).catch(()=>undefined);
-   const discovery=markdown?undefined:await readDiscovery?.(id).catch(()=>undefined);
-   const authorClaim=markdown?undefined:await readAuthorClaim?.(id).catch(()=>undefined);
+   const metrics=markdown?undefined:await readMetrics?.(id).catch(()=>optionalReadFailed('metrics'));
+   const discovery=markdown?undefined:await readDiscovery?.(id).catch(()=>optionalReadFailed('discovery'));
+   const authorClaim=markdown?undefined:await readAuthorClaim?.(id).catch(()=>optionalReadFailed('author_claim'));
    const eventBacklinks=markdown?'':await readEventBacklinks?.(id,c)??'';
    if(!markdown&&readEventBacklinks){c.header('Cache-Control','no-store');c.header('Vary','Cookie');}
    return markdown?c.text(text):c.html(pageHtml(text.split('\n')[0].slice(2),text,`/development/skills/${encodeURIComponent(id)}.md`,metrics,editorial,discovery,c.req.query('intro'),publicOrigin,authorClaim,discoveryEnabled,eventBacklinks,originalCache));

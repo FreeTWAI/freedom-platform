@@ -59,11 +59,15 @@ npm run start
 會員、權限、公會、商品、商店、合作和稽核的權威寫入在本 repo 的 API／PostgreSQL。外倉用版本化契約；本機、staging、public 使用分開的資料庫。GitHub Issue／PR 保存程式協作事實；Seller／bank 保存實收事實。 跨 repo 的協定由[中央平台](https://github.com/FreeTWAI/freedom-platform)維護。
 <!-- freedom-repository-guide:end -->
 
-本 workspace 保存 Freedom 大平台的完整規格，以及 **0.14.0 自由工坊會員入口**。內建目錄為 20 個內建公會、55 本技能書（61 個原作 repo 指引）；管理員另可核准會員申請的自訂公會。新會員註冊後選擇主要公會並取得 Repo 技能書（定位測驗可稍後補做），再以「動態」「探索」「公會」「自動化」「我的」五個空間進入供貨、商店、作品、行銷、小隊、公會專屬工具（`#guilds/<guild_key>/tools/<tool_id>`）、統一「＋分享」對話框（`ShareBox`）與分享貢獻帳本，並提供受權限邊界保護的會員 Agent 通道（`/agent.md`、`/api/v1/mcp` 與 [contracts/agent/v1/openapi.json](contracts/agent/v1/openapi.json)）。會員名片有個別聯絡欄位的可見範圍。各模組共用中央會員與 PostgreSQL。
+本 workspace 保存 Freedom 大平台的完整規格，以及 **0.15.0 自由工坊會員入口**。內建目錄為 20 個內建公會、55 本技能書（61 個原作 repo 指引）；管理員另可核准會員申請的自訂公會。新會員註冊後選擇主要公會並取得 Repo 技能書（定位測驗可稍後補做），再以「動態」「探索」「公會」「自動化」「我的」五個空間進入供貨、商店、作品、行銷、小隊、公會專屬工具（`#guilds/<guild_key>/tools/<tool_id>`）、統一「＋分享」對話框（`ShareBox`）與分享貢獻帳本，並提供受權限邊界保護的會員 Agent 通道（`/agent.md`、`/api/v1/mcp` 與 [contracts/agent/v1/openapi.json](contracts/agent/v1/openapi.json)）。會員名片有個別聯絡欄位的可見範圍。各模組共用中央會員與 PostgreSQL。
 
 API 的 Node／Worker 共用 request middleware 僅在耗時 ≥ 1000 ms 或最終 status ≥ 500 時，以 `console.warn` 輸出一行 JSON：`{event, method, route, status, duration_ms}`。5xx 優先使用 `server_error`，其餘為 `slow_request`；耗時包含 I/O 等待，`route` 是含 sub-app prefix 的 Hono 路由樣板，未匹配時為 `unmatched`，不記錄實際 path／params、query、headers、cookie、body、user ID 或錯誤內容。快速 2xx／4xx 不新增 log，既有錯誤回應與 `request_failed` 保留；此候選不代表已部署。
 
 0.14.0 的深度優化（2026-12）不改對外 API、CLI、設定格式與既有資料結構：兩個連線池工廠都掛上 `error` 監聽，閒置連線中斷（例如 PostgreSQL 重啟）不再讓整個 API 行程結束；`transaction()` 與 `isolatedTransaction()` 合併為 [packages/db/transaction.ts](packages/db/transaction.ts) 的同一個生命週期，ROLLBACK 失敗時銷毀該連線並保留原始錯誤。Node 主機收到 SIGINT／SIGTERM 後依序停止接受新連線、等進行中的請求與回應後工作完成、關閉連線池一次再以 0 結束，25 秒內未完成才中斷剩餘連線並以 1 結束（[apps/platform-api/src/shutdown.ts](apps/platform-api/src/shutdown.ts)）。商店 manifest 匯入遇到 DNS／TLS／逾時或讀取中斷時回既有的 422 `manifest_fetch_failed`；商品照片、圖庫、供貨素材與商店外觀上傳在傳輸中斷時回 422 而非 500；管理員存取同步以 256 KiB 上限讀取外部回應。六種分享類型由單一 `SHARE_KINDS` 推導，分享專頁的讀取模型移入 `modules/shares`，九個公開頁面改用 [packages/shared/html.ts](packages/shared/html.ts) 的同一個 HTML 跳脫函式。會員入口啟動時只載入一種介面語言，其他語言在選用時才載入（本機量測：初始 JS 898,800 → 820,637 bytes，gzip 291,609 → 262,380 bytes）；MCP 工具的輸入驗證器與內建技能頁內容改為第一次使用時才建立。以上數字是本機量測；各環境實際執行的版本以 `/api/v1/health` 的 `version` 與發布收據為準。
+
+0.15.0（2026-12）將「我的內容」改為每頁讀取六筆，伺服器先依本人、類型與狀態篩選。舊客戶端不帶分頁參數時仍可取得完整清單。首頁只讀取近期六場活動，展開推薦時才載入夥伴。遊戲貼文發布後若來源登記失敗，可只補記來源或保留貼文；作品公開同意會在取得鎖後重新核對版本。[LINE 圖文選單與通知](modules/line-channel/README.md)預設關閉。圖文選單包含六個入口，個人推播及指定名單廣播須由營運者核對同意、額度與收件人數後送出。這些功能仍需設定 LINE 頻道與真機驗收。
+
+0.14.1（2026-12）是修補版，沒有新的 migration，也不改對外 API、CLI、設定格式與既有資料結構：公會目錄讀取失敗或未列出該公會時，分享社群仍可閱讀與操作，公會標籤改以純文字顯示原分類鍵；公開技能書頁的四個選用讀取（原作快取、GitHub 指標、探索、作者認領）失敗時仍回 200，並各記一行 `development_optional_read_failed`（只含讀取名稱，不含錯誤內容）；LINE 圖文選單 CLI 的錯誤訊息先遮蔽權杖、授權標頭與疑似憑證的長字串再限 200 字，網路錯誤在錯誤代碼格式正確時才附上代碼；「我的 Agent」「連接我的客戶端」「我的貢獻」補上預覽界線說明（尚未開放通用 Agent 執行授權、買家結帳與平台代收款；點閱與分享數不換成分數、XP、報酬或權限）；另修正三個程式碼掃描警示（公會區塊註冊表的字面值跳脫，以及兩個測試改用精確的網址與整行比對）。
 
 技能書分享可從每本 100 則介紹擲骰子選文，再分享或複製介紹與連結；55 本技能各有功能示意圖，供介紹頁與分享縮圖使用。新增「上傳技能」私人 Agent 指令、60 分鐘一次性投稿授權，以及可撤銷的投稿專用 API 金鑰與 Node 客戶端。Agent 上傳後由本人預覽送出，公開介紹頁保留 GitHub 來源、固定版本與授權；公開的作品列在技能書架的「社群技能書」，不自動成為公會指定技能。詳見 [Agent 技能草稿上傳](./docs/development/agent-skill-upload.md) 與 [0.12 版本紀錄](./docs/releases/2026-09-23-agent-skill-sharing.md)。
 

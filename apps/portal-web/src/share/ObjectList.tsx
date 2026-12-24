@@ -62,7 +62,7 @@ export default function ObjectList({ client, type, guild_key, filters = false }:
       {!visible.items.length && <p className="muted">目前沒有分享。</p>}
       <ul>{visible.items.map(item => <li key={item.share_id}>
         <a href={`#shares/${item.share_id}`}>{item.title}</a>{' · '}<span>{shareKindLabel[item.object_type]}</span>{' · '}
-        {!guilds && item.guild_key ? <span className="muted">{item.guild_key}</span> : <GuildChip guildKey={item.guild_key} guilds={guilds ?? []} />}
+        <GuildChip guildKey={item.guild_key} guilds={guilds} />
       </li>)}</ul>
       {visible.next_offset !== null && <button className="btn btn-secondary btn-small" disabled={loading} onClick={() => setOffset(visible.next_offset!)}>載入更多</button>}
     </>}

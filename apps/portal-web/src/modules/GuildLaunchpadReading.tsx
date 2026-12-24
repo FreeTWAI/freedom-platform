@@ -1,12 +1,16 @@
-import {useCallback,useEffect,useLayoutEffect,useRef,useState,type RefObject} from 'react';
+import {Suspense,lazy,useCallback,useEffect,useLayoutEffect,useRef,useState,type RefObject} from 'react';
 import {recommendedApplications} from '../../../../contracts/guild-launchpad/v1/config';
 import {parseConfig, type Config} from '../../../../contracts/guild-launchpad/v2/config';
 import {GuildBlock, type GuildBlockLoaders} from '../guild-blocks/runtime';
 import type {LaunchpadApplication} from '../../../../contracts/guild-launchpad/v1/module-registry';
 import type {PortalClient} from '../api';
-import {MyWorkPanel, rememberActing} from './GuildLaunchpadMyWork';
+import {rememberActing} from './acting-tenant-storage';
 import {GuildLaunchpadApplications, startable, type LaunchRequest} from './GuildLaunchpadApplications';
 import {LegacyLaunchpadPrimary, legacyPrimaryVisible, legacyStorePath, legacyWorkNavigationGuard} from '../../../../modules/guild-workspace/LegacyLaunchpadPrimary';
+
+// Reading and synthetic previews never need the private Work editor. Full
+// members still mount it as before, including while its section is hidden.
+const MyWorkPanel = lazy(() => import('./GuildLaunchpadMyWork').then(module => ({default: module.MyWorkPanel})));
 
 export const BLOCK_LABEL: Record<Config['blocks'][number]['kind'], string> = {
   mission: '使命', announcements: '公告', skill_books: '技能書', applications: '應用',
@@ -172,7 +176,9 @@ export function GuildLaunchpadReading({guild, config, announcements, skillBooks,
       {block.kind === 'my_work' && (visitor || mode === 'public' || preview
         ? <MyWorkUnavailable visitor={visitor || mode === 'public'} starter={visitor || mode === 'public' ? null : config.starter}/>
         : memberTier === 'full'
-          ? <MyWorkPanel key={workRefresh} client={client} guildKey={guildKey} userId={userId} starter={config.starter} registerLeave={registerLeave} canNavigate={legacyWorkNavigationGuard(guildKey) ? canNavigate : undefined}/>
+          ? <Suspense fallback={<p role="status">正在載入工作…</p>}>
+            <MyWorkPanel key={workRefresh} client={client} guildKey={guildKey} userId={userId} starter={config.starter} registerLeave={registerLeave} canNavigate={legacyWorkNavigationGuard(guildKey) ? canNavigate : undefined}/>
+          </Suspense>
           : <p className="field-hint" role="status">{INTERN_HINT}</p>)}
       {block.kind === 'support' && <SupportLine support={config.support}/>}
     </section>)}

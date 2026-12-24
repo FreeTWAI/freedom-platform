@@ -139,7 +139,7 @@ export const guildsFeatures = {
   },
   "skills": {
     moduleId: "development", placement: 'page',
-    render: ({client, session, selectTab}) => <SkillsPanel client={client} session={session} onNavigate={selectTab} onManageGitHub={()=>selectTab('account','#account?view=connections')} />,
+    render: ({client, session, site, selectTab}) => <SkillsPanel client={client} session={session} eventLinksEnabled={site?.event_outcomes_enabled} onNavigate={selectTab} onManageGitHub={()=>selectTab('account','#account?view=connections')} />,
   },
   "guild-workspace": {
     moduleId: "guild-workspace", placement: 'page',

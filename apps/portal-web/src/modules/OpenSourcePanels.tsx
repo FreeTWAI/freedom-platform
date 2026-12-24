@@ -3,6 +3,7 @@ import { useCallback,useEffect,useRef,useState,type FormEvent } from 'react';
 import { requireItems } from '../api';
 import { useModuleMutation,type ModulePanelProps } from './shared';
 import { SkillSubmission } from './SkillSubmission';
+import { relationshipLabels as sharedRelationshipLabels } from './skill-relationship-labels';
 import {projectSkillBookPath,projectSkillDraft,type ProjectSkillBook} from './SkillPublication';
 import { GitHubAuthorFollow } from './GitHubAuthorFollow';
 
@@ -11,7 +12,7 @@ type Project={sharing_withdrawn_at?:string|null;project_id:string;owner_ref:stri
 type Campaign={campaign_id:string;title:string;audience:string;goal:string;draft_text:string;aggregate_version:number;source_snapshot:{kind:string;title?:string;brief?:string;commit_sha?:string;license_spdx?:string;repository_url?:string;source_version?:string;currency?:string;net_price_minor?:string};shares:{share_id:string;channel:string;share_url:string;note:string;verification_status:string}[]};
 type CampaignPage={items:Campaign[];next_offset:number|null};
 type SupplierProduct={product_id:string;title:string;current_offer:{revision:number}};
-const relationshipLabels:Record<string,string>={author:'原作者',maintainer:'維護者',contributor:'貢獻者',curator:'推薦／整理者'};
+const relationshipLabels:Record<string,string>=sharedRelationshipLabels;
 
 function SafeLink({href,children}:{href:string;children:React.ReactNode}) {
   return <a href={href} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{children} ↗</a>;

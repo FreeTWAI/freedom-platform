@@ -92,6 +92,8 @@ test('a visitor can read a guild launchpad without a session', async ({browser, 
   await context.route(url => !['127.0.0.1', 'localhost'].includes(url.hostname), route => route.abort());
   const page = await context.newPage();
   const privateReads: string[] = [];
+  const workScripts: Promise<boolean>[] = [];
+  page.on('response', response => {if (response.request().resourceType() === 'script') workScripts.push(response.text().then(text => text.includes('尚未確認是否儲存，請按重試（不會重複保存）')));});
   page.on('request', request => {if (new URL(request.url()).pathname.startsWith('/api/v1/guilds/')) privateReads.push(request.url());});
   let releaseChunk: () => void = () => undefined;
   const chunkReleased = new Promise<void>(resolve => { releaseChunk = resolve; });
@@ -123,6 +125,7 @@ test('a visitor can read a guild launchpad without a session', async ({browser, 
     await expect(myWork.locator('p').filter({hasText: /^登入並加入公會後，可以在這裡看到自己的工作。$/})).toBeVisible();
     await expect(page.locator('body')).not.toContainText('業務空間尚未在此環境啟用');
     await expect(page.getByRole('button', {name: '儲存草稿', exact: true})).toHaveCount(0);
+    expect((await Promise.all(workScripts)).some(Boolean), 'public reading must not download the private work editor').toBe(false);
     await noOverflow(page);
     await page.getByLabel('頁面工具', {exact: true}).click();
     await page.getByRole('button', {name: '頁面說明', exact: true}).click();

@@ -5,8 +5,8 @@ import { join, relative } from 'node:path';
 import { createHash } from 'node:crypto';
 
 export const DIRECTORY_HTML_DEPENDENCIES = Object.freeze({
-  parse5: '8.0.1', entities: '8.0.0', files: 91, bytes: 573101,
-  sha256: '23432fe7cdf370e67a8289a1cce223d6c23cf2969550a7f9864c40b353caa9be',
+  parse5: '8.1.1', entities: '9.0.0', files: 76, bytes: 714899,
+  sha256: '81a66f3424fd541584f589532fee66da2b831292bbde1368bcdb939d0a1672ef',
 });
 const root = fileURLToPath(new URL('./directory-html-host/node_modules/', import.meta.url));
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');

@@ -21,6 +21,7 @@ function loadComponent(relPath: string, mocks: Record<string, unknown> = {}) {
   const mod = {exports: {} as Record<string, unknown>};
   const code = transformSync(readFileSync(url, 'utf8'), {loader: 'tsx', format: 'cjs', jsx: 'automatic'}).code;
   runInNewContext(code, {
+    URLSearchParams,
     module: mod,
     exports: mod.exports,
     require: (id: string) => {
@@ -113,6 +114,8 @@ test('UX-M-05: PersonalSpace renders one primary action and moves filters behind
     client,
     owner,
     generation: client.sessionGeneration,
+    query: '/me/content?limit=6&offset=0&kind=all&status=all',
+    total: 0,
     hero: {nickname: '示範夥伴', avatar_url: null, positioning_title: null, guilds: []},
     items: [],
     profileError: false,
@@ -140,6 +143,7 @@ test('UX-M-05: PersonalSpace renders one primary action and moves filters behind
 
   assert.equal(countMatches(html, /class="[^"]*\bbtn-primary\b[^"]*"/g), 1);
   assert.match(html, /class="[^"]*\bbtn-primary\b[^"]*"[^>]*>新增作品草稿</);
+  assert.match(html, /示範夥伴/);
   assert.match(html, /<details[^>]*><summary>篩選<\/summary>/);
   // Outside the filter disclosure, <=3 secondary buttons/links (編輯個人頁, 前往社群發文)
   const beforeFilter = html.split(/<details[^>]*><summary>篩選<\/summary>/)[0] ?? '';

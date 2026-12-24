@@ -10,7 +10,7 @@ import {PERSONAL_SPACE_PAGE_SIZE,personalSpaceGuilds,isPersonalSpaceScope,person
 import './PersonalSpace.css';
 
 type Hero=Pick<MemberCardData,'nickname'|'avatar_url'|'positioning_title'> & {guilds:ReturnType<typeof personalSpaceGuilds>};
-type Snapshot={client:PortalClient;owner:string;generation:number;hero:Hero|null;items:PersonalContentItem[];profileError:boolean;contentError:boolean};
+type Snapshot={client:PortalClient;owner:string;generation:number;hero:Hero|null;query:string;total?:number;items:PersonalContentItem[];profileError:boolean;contentError:boolean};
 const kinds={all:'space.kind.all',social_post:'space.kind.social_post',showcase:'space.kind.showcase',skill_submission:'space.kind.skill_submission',event:'space.kind.event'} as const;
 const states:Record<string,InterfaceMessage>={draft:'space.state.draft',active:'space.state.published',published:'space.state.published',hidden:'space.state.hidden',deleted:'space.state.deleted',withdrawn:'space.state.withdrawn',pending:'space.state.pending',rejected:'space.state.rejected',cancelled:'space.state.cancelled',awaiting_upload:'space.state.awaiting_upload',ready_for_review:'space.state.ready_for_review',revoked:'space.state.revoked'};
 const audiences:Record<string,InterfaceMessage>={private:'space.audience.private',community:'space.audience.community',public:'space.audience.public',workshop:'space.audience.workshop',guild:'space.audience.guild',open:'space.audience.open',referral:'space.audience.referral'};
@@ -22,29 +22,40 @@ export function PersonalSpace({client,session,contentEnabled}:{client:PortalClie
   const [snapshot,setSnapshot]=useState<Snapshot|null>(null),[revision,setRevision]=useState(0),[loading,setLoading]=useState(true);
   const [status,setStatus]=useState('all');
   const [filter,setFilter]=useState<keyof typeof kinds>('all'),[page,setPage]=useState(0);
+  const query='/me/content?'+new URLSearchParams({limit:String(PERSONAL_SPACE_PAGE_SIZE),offset:String(page*PERSONAL_SPACE_PAGE_SIZE),kind:filter,status});
   useEffect(()=>{
     let live=true;const abort=new AbortController(),started=client.sessionGeneration;
-    setSnapshot(null);setLoading(true);setPage(0);
+    setSnapshot(null);setLoading(true);
     const valid=()=>live&&!abort.signal.aborted&&client.sessionGeneration===started;
-    void Promise.allSettled([client.get<MemberCardData>(`/members/${encodeURIComponent(owner)}`,{signal:abort.signal}),contentEnabled?client.get('/me/content',{signal:abort.signal}).then(value=>requireItems<PersonalContentItem>(value,'我的內容')):Promise.resolve([] as PersonalContentItem[])]).then(([profile,content])=>{
+    void Promise.allSettled([client.get<MemberCardData>(`/members/${encodeURIComponent(owner)}`,{signal:abort.signal}),contentEnabled?client.get<{total?:number}>(query,{signal:abort.signal}).then(value=>{
+      const items=requireItems<PersonalContentItem>(value,'我的內容');
+      const total=value.total;
+      if(total!==undefined&&(!Number.isSafeInteger(total)||total<items.length||items.length>PERSONAL_SPACE_PAGE_SIZE))throw Error('invalid_inventory_page');
+      return {items,total};
+    }):Promise.resolve({items:[] as PersonalContentItem[],total:0})]).then(([profile,content])=>{
       if(!valid())return;
       const member=profile.status==='fulfilled'&&profile.value.user_id===owner&&profile.value.is_self?profile.value:null;
       // Never retain the contacts/security fields returned by the member DTO in view state.
       const hero=member?{nickname:member.nickname,avatar_url:member.avatar_url,positioning_title:member.positioning_title,guilds:personalSpaceGuilds(member)}:null;
-      setSnapshot({client,owner,generation:started,hero,items:content.status==='fulfilled'?content.value:[],profileError:!hero,contentError:content.status==='rejected'});setLoading(false);
+      const data=content.status==='fulfilled'?content.value:{items:[],total:undefined};
+      if(data.total!==undefined&&page>0&&page*PERSONAL_SPACE_PAGE_SIZE>=data.total){
+        setPage(Math.max(0,Math.ceil(data.total/PERSONAL_SPACE_PAGE_SIZE)-1));return;
+      }
+      setSnapshot({client,owner,generation:started,hero,query,...data,profileError:!hero,contentError:content.status==='rejected'});setLoading(false);
     });
     return()=>{live=false;abort.abort();};
-  },[client,owner,generation,contentEnabled,revision]);
+  },[client,owner,generation,contentEnabled,revision,query,page]);
   useEffect(()=>{
     const refresh=()=>{setSnapshot(null);setLoading(true);setRevision(value=>value+1);};
     const visibility=()=>{if(document.visibilityState==='visible')refresh();else setSnapshot(null);};
     window.addEventListener('focus',refresh);window.addEventListener('freedom-profile-updated',refresh);document.addEventListener('visibilitychange',visibility);
     return()=>{window.removeEventListener('focus',refresh);window.removeEventListener('freedom-profile-updated',refresh);document.removeEventListener('visibilitychange',visibility);};
   },[]);
-  const current=isPersonalSpaceScope(snapshot,client,owner)?snapshot:null;
+  const current=isPersonalSpaceScope(snapshot,client,owner)&&snapshot?.query===query?snapshot:null;
+  // A previous server may still return the unpaged response during rollout.
   const filtered=useMemo(()=>current?.items.filter(item=>(filter==='all'||item.kind===filter)&&(status==='all'||(status==='published'?['published','active']:['draft','awaiting_upload','ready_for_review','pending','rejected']).includes(item.status)))??[],[current,filter,status]);
-  const maxPage=Math.max(0,Math.ceil(filtered.length/PERSONAL_SPACE_PAGE_SIZE)-1),selectedPage=Math.min(page,maxPage);
-  const shown=useMemo(()=>filtered.slice(selectedPage*PERSONAL_SPACE_PAGE_SIZE,(selectedPage+1)*PERSONAL_SPACE_PAGE_SIZE),[filtered,selectedPage]);
+  const maxPage=Math.max(0,Math.ceil((current?.total??filtered.length)/PERSONAL_SPACE_PAGE_SIZE)-1),selectedPage=Math.min(page,maxPage);
+  const shown=useMemo(()=>current?.total!==undefined?filtered:filtered.slice(selectedPage*PERSONAL_SPACE_PAGE_SIZE,(selectedPage+1)*PERSONAL_SPACE_PAGE_SIZE),[filtered,selectedPage,current?.total]);
   const retry=()=>{setSnapshot(null);setRevision(value=>value+1);};
   return <div className="personal-space stack">
     <section className="card personal-space-hero" aria-label={t('space.ownerSummary')}>
@@ -71,7 +82,7 @@ export function PersonalSpace({client,session,contentEnabled}:{client:PortalClie
         {current?.contentError&&<div className="banner banner-error" role="alert">{t('space.error')}<button type="button" className="btn btn-secondary btn-small" onClick={retry}>重新載入</button></div>}
         {current&&!current.contentError&&filtered.length===0&&<div className="card stack"><h3>{t('space.empty',{kind:t(filter==='all'?'space.emptyAll':kinds[filter])})}</h3><p>{t('space.emptyHint')}</p><div className="actions"><a className="btn btn-secondary btn-small" href="#social">{t('space.post')}</a></div></div>}
         {current&&!current.contentError&&<PersonalContentPage key={`${owner}:${generation}:${revision}:${filter}:${status}:${selectedPage}`} client={client} owner={owner} items={shown} onChanged={retry}/>}
-        {current&&!current.contentError&&filtered.length>PERSONAL_SPACE_PAGE_SIZE&&<nav className="actions personal-space-pagination" aria-label={t('space.pagination')}><button className="btn btn-secondary" disabled={selectedPage===0} onClick={()=>setPage(selectedPage-1)}>{t('space.previous')}</button><span aria-live="polite">{t('space.page',{page:selectedPage+1,total:maxPage+1})}</span><button className="btn btn-secondary" disabled={selectedPage>=maxPage} onClick={()=>setPage(selectedPage+1)}>{t('space.next')}</button></nav>}
+        {current&&!current.contentError&&maxPage>0&&<nav className="actions personal-space-pagination" aria-label={t('space.pagination')}><button className="btn btn-secondary" disabled={selectedPage===0} onClick={()=>setPage(selectedPage-1)}>{t('space.previous')}</button><span aria-live="polite">{t('space.page',{page:selectedPage+1,total:maxPage+1})}</span><button className="btn btn-secondary" disabled={selectedPage>=maxPage} onClick={()=>setPage(selectedPage+1)}>{t('space.next')}</button></nav>}
       </>}
     </section>
   </div>;

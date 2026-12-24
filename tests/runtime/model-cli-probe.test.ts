@@ -6,6 +6,7 @@ import { mkdtemp, readFile, readdir, rm, writeFile, chmod, rename, symlink } fro
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
+import { fixtureStarted } from './native-fixture-observer.js';
 import { createIsolatedCliProbe } from '../../modules/agent-execution/adapters/cli-probe.js';
 import { AdapterFault, type CliArtifact } from '../../modules/agent-execution/adapters/common.js';
 
@@ -167,7 +168,7 @@ test('actual artifact mutation after preparation is rejected and mutation after 
   // inode. This proves the verified snapshot has reached exec, without timing
   // assumptions about the filesystem copy or namespace startup.
   let running = false;
-  for (let n = 0; n < 100; n++) { if ((await fixtureProcesses()).length) { running = true; break; } await delay(5); }
+  for (let n = 0; n < 100; n++) { if (await fixtureStarted(marker)) { running = true; break; } await delay(5); }
   assert.equal(running, true, 'Native snapshot never reached the observed exec barrier.');
   await writeFile(replacement, 'mutated original inode after snapshot');
   const result = await pending;

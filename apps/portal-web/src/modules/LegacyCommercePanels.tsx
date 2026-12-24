@@ -1,4 +1,5 @@
 import { ModuleBanner } from './ModuleBanner';
+import { LegacyStoreForm, type Store } from './LegacyStoreForm';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { formatMinor, parseMajorToMinor } from '../format';
 import { useModuleMutation, type ModulePanelProps } from './shared';
@@ -7,7 +8,6 @@ import './ModuleDiscovery.css';
 type Offer={offer_version_id:string;revision:number;net_price_minor:string|number;currency:string;availability:'finite'|'manual_confirmation';stock:number|null;shipping_terms:string;return_terms:string};
 type Product={product_id:string;title:string;photo_url:string|null;specifications:string;supplier_name:string;current_offer:Offer};
 type CatalogPage={items:Product[];next_offset:number|null};
-type Store={store_id:string;name:string;description:string;support_contact:string};
 type Snapshot={store_name:string;retail_price_minor:number;currency:string;sale_terms:string;supply:{title:string;specifications:string;net_price_minor:number;availability:string;stock:number|null;shipping_terms:string;return_terms:string}};
 type Listing={listing_id:string;state:string;aggregate_version:number;snapshot_sha256:string;snapshot:Snapshot;decision_note?:string};
 type SupplyRequest={acceptance_id:string;state:string;aggregate_version:number;snapshot_sha256:string;snapshot:Snapshot;seller_name:string;decision_note:string|null};
@@ -85,12 +85,6 @@ export function SupplierPanel({client}:ModulePanelProps){
 }
 function SupplyRequestCard({request:r,busy,onDecide}:{request:SupplyRequest;busy:boolean;onDecide:(decision:'accepted'|'declined',note:string)=>Promise<void>}){
   return <article className="card stack"><div className="card-head"><h4>{r.snapshot.supply.title}</h4><span className="pill">{stateLabel(r.state)}</span></div><p>銷售者：{r.seller_name}</p><SnapshotDetails snapshot={r.snapshot}/>{r.state==='requested'?<form className="stack" onSubmit={event=>{event.preventDefault();const d=new FormData(event.currentTarget);void onDecide(d.get('decision') as 'accepted'|'declined',String(d.get('note')));}}><label className="field"><span>回覆</span><select name="decision" required defaultValue=""><option value="" disabled>請選擇回覆</option><option value="accepted">確認此售價與供貨條件（內部演練）</option><option value="declined">暫不接受</option></select></label><label className="field"><span>給銷售者的說明</span><textarea name="note" required maxLength={1000}/></label><label className="checkbox-row"><input type="checkbox" required/><span>我已核對以上商品、售價與條件；這是內部演練回覆。</span></label><button className="btn btn-primary" disabled={busy}>保存供貨回覆</button></form>:<p className="multiline-text">{r.decision_note}</p>}</article>;
-}
-
-export function LegacyStoreForm({client,onCreated}:{client:ModulePanelProps['client'];onCreated:(store:Store)=>void|Promise<void>}) {
-  const {mutate,busy,error}=useModuleMutation(client);
-  async function createStore(event:FormEvent<HTMLFormElement>){event.preventDefault();const form=event.currentTarget,d=new FormData(form);const result=await mutate<Store>('/retail/stores',{name:d.get('name'),description:d.get('description'),support_contact:d.get('support_contact')});if(result){form.reset();await onCreated(result);}}
-  return <>{error&&<p role="alert" className="banner banner-error">{error}</p>}<form className="stack" aria-label="建立自己的商店" onSubmit={event=>void createStore(event)}><h3>建立自己的商店</h3><label className="field"><span>商店名稱</span><input name="name" required maxLength={120} placeholder="例如：山間選物"/></label><label className="field"><span>商店介紹</span><textarea name="description" required maxLength={1500}/></label><label className="field"><span>客服聯絡方式</span><input name="support_contact" required maxLength={250} placeholder="提供給合作方的聯絡方式"/></label><button className="btn btn-primary" disabled={busy}>建立預覽商店</button></form></>;
 }
 
 export function RetailPanel({client,onNavigate}:ModulePanelProps){

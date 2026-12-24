@@ -22,10 +22,18 @@ export function collectGuildBlocks(descriptors) {
   return [...entries.values()].sort((a, b) => a.id.localeCompare(b.id));
 }
 
+const charMap = {
+  '<': '\\u003C', '>': '\\u003E', '\b': '\\b', '\f': '\\f', '\n': '\\n',
+  '\r': '\\r', '\t': '\\t', '\0': '\\0', '\u2028': '\\u2028', '\u2029': '\\u2029',
+};
+function escapeLiteral(s) {
+  return s.replace(/[<>\b\f\n\r\t\0\u2028\u2029]/g, ch => charMap[ch]);
+}
+
 export function renderRegistry(entries) {
   const imports = entries.map(item => {
     const path = relative(dirname(generated), item.entry).replaceAll('\\', '/').replace(/\.tsx$/, '');
-    return `  ${JSON.stringify(item.id)}: () => import(${JSON.stringify(path)}),`;
+    return `  ${escapeLiteral(JSON.stringify(item.id))}: () => import(${escapeLiteral(JSON.stringify(path))}),`;
   });
   return `// Generated from existing freedom.module.json surfaces; do not edit.\nimport type {GuildBlockModule} from './runtime';\n\nexport const guildBlockLoaders: Readonly<Record<string, () => Promise<GuildBlockModule>>> = {\n${imports.join('\n')}\n};\n`;
 }

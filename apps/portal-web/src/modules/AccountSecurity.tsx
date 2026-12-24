@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import type { PortalClient } from '../api';
-import { Status } from './Membership';
+import { Status } from './MemberStatus';
 
 type MemberSession = { current: boolean; created_at: string | null; last_seen_at: string | null; expires_at: string };
 type SessionList = { items: MemberSession[]; total: number };

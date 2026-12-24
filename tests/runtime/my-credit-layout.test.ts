@@ -157,6 +157,7 @@ test('UX-G-08: populated MyCredit puts items before 交給我的 Agent, caps at 
   const allNodes = descendants(container);
   const cards = allNodes.filter(n => n.tagName === 'ARTICLE' && (n.getAttribute('class') ?? '').includes('share-result-card'));
   assert.equal(cards.length, 20);
+  assert.ok(allNodes.some(n => n.tagName === 'P' && n.textContent === '點閱與分享數只供參考，不會換成分數、XP、報酬或權限。'));
 
   const buttons = allNodes.filter(n => n.tagName === 'BUTTON');
   const primaryButtons = buttons.filter(b => (b.getAttribute('class') ?? '').split(/\s+/).includes('btn-primary'));

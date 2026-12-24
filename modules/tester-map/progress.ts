@@ -4,16 +4,11 @@
 import { TESTER_GROUP_IDS, type Localized, type TesterGroupId } from './areas.js';
 import { QUEST_PATHS, QUEST_STAGES, QUEST_STEP_IDS, type QuestStage } from './quest.js';
 
-export const TESTER_PROGRESS_KEY = 'freedom-tester-map-progress-v1';
+import { TESTER_PROGRESS_KEY, testerProgressStorage, readTesterProgressRecord, type ProgressStorage } from './progress-storage.js';
+export { TESTER_PROGRESS_KEY } from './progress-storage.js';
 export type TesterProgress = { group: TesterGroupId | null; done: readonly string[] };
-type ProgressStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 export const emptyProgress = (): TesterProgress => ({ group: null, done: [] });
-
-function browserStorage(): ProgressStorage | null {
-  try { return typeof window === 'undefined' ? null : window.localStorage; }
-  catch { return null; }
-}
 
 /** Keeps only known step ids, once each, in quest order; anything else becomes empty progress. */
 export function normalizeProgress(value: unknown): TesterProgress {
@@ -25,18 +20,17 @@ export function normalizeProgress(value: unknown): TesterProgress {
   return { group, done: QUEST_STEP_IDS.filter(id => marked.has(id)) };
 }
 
-export function readTesterProgress(storage: Pick<ProgressStorage, 'getItem'> | null = browserStorage()): TesterProgress {
-  try { return normalizeProgress(JSON.parse(storage?.getItem(TESTER_PROGRESS_KEY) ?? 'null')); }
-  catch { return emptyProgress(); }
+export function readTesterProgress(storage: Pick<ProgressStorage, 'getItem'> | null = testerProgressStorage()): TesterProgress {
+  return normalizeProgress(readTesterProgressRecord(storage));
 }
 
-export function writeTesterProgress(value: TesterProgress, storage: Pick<ProgressStorage, 'setItem'> | null = browserStorage()): void {
+export function writeTesterProgress(value: TesterProgress, storage: Pick<ProgressStorage, 'setItem'> | null = testerProgressStorage()): void {
   const clean = normalizeProgress({ v: 1, group: value.group, done: value.done });
   try { storage?.setItem(TESTER_PROGRESS_KEY, JSON.stringify({ v: 1, group: clean.group, done: clean.done })); }
   catch { /* Blocked or full storage keeps the in-memory progress usable. */ }
 }
 
-export function resetTesterProgress(storage: Pick<ProgressStorage, 'removeItem'> | null = browserStorage()): void {
+export function resetTesterProgress(storage: Pick<ProgressStorage, 'removeItem'> | null = testerProgressStorage()): void {
   try { storage?.removeItem(TESTER_PROGRESS_KEY); }
   catch { /* Nothing else to clear. */ }
 }

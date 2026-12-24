@@ -83,7 +83,11 @@ test('object community rejects a directory key that cannot form a guild link', a
   });
   await page.goto('/#shares/' + id);
   const community = page.getByRole('region', { name: '分享社群', exact: true });
-  await expect(community.getByRole('alert')).toHaveText('暫時無法載入討論。');
+  await expect(community.locator('span.muted').filter({ hasText: guild_key })).toHaveText(guild_key);
+  await expect(community.getByLabel('分享分類', { exact: true })).toHaveValue(guild_key);
+  await expect(community.getByRole('link', { name: '合成公會' })).toHaveCount(0);
+  await expect(community.locator('a[href*="#guilds/"]')).toHaveCount(0);
+  await expect(community.getByRole('alert')).toHaveCount(0);
 });
 
 test('two object communities and the list share a single directory read', async ({ page, e2eAuthPool }) => {

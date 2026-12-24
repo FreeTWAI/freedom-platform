@@ -24,6 +24,13 @@ for(const target of ['introduction','session','promotion'] as const)test(`skill 
     await openSkillCardMore(card);await card.getByRole('button',{name:'分享技能',exact:true}).click();await expect.poll(()=>held.length).toBe(1);
     const dialog=page.getByRole('dialog',{name:`分享「${title}」`,exact:true});
     await expect(dialog).toBeVisible();
+    // Both requests start with the same deadline. Settle the healthy one before
+    // advancing the clock, or slow runners will time out both in one jump.
+    if(target==='introduction'){
+      await expect(dialog.locator('.skill-share-url')).toHaveText(/\/go\/[A-Za-z0-9_-]{10}$/);
+    }else{
+      await expect(dialog.locator('.share-intros')).toHaveCount(1);
+    }
     await page.clock.fastForward(8001);
     await expect(dialog).toBeVisible();
     const copy=dialog.getByRole('button',{name:'複製連結',exact:true});await expect(copy).toBeEnabled();

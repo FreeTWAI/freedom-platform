@@ -1,14 +1,40 @@
-<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>自由工坊 LINE 選單</title>
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<title>自由工坊 LINE 選單</title>
 <style>
-:root{--page:#f6f8fb;--surface:#fff;--ink:#1c2636;--muted:#516074;--border:#d4dce7;--accent:#c4ff20}
-*{box-sizing:border-box}body{margin:0;width:2500px;height:1686px;background:var(--page);font-family:"Noto Sans CJK TC",sans-serif;color:var(--ink)}
-.menu{display:grid;width:2500px;height:1686px;grid-template-columns:833px 833px 834px;grid-template-rows:843px 843px}
-.cell{background:var(--surface);border:2px solid var(--border);display:flex;align-items:center;justify-content:center;flex-direction:column;position:relative}
-img{position:absolute;top:70px;width:264px;height:88px;object-fit:contain}.mark{width:92px;height:12px;background:var(--accent);border-radius:6px;margin-top:60px}h1{font-size:96px;font-weight:700;line-height:1.4;margin:38px 0 16px}p{font-size:32px;color:var(--muted);margin:0}
-</style><main class="menu"><section class="cell"><img alt="自由工坊"><span class="mark"></span><h1>動態</h1><p>開啟自由工坊</p></section>
-<section class="cell"><img alt="自由工坊"><span class="mark"></span><h1>探索</h1><p>開啟自由工坊</p></section>
-<section class="cell"><img alt="自由工坊"><span class="mark"></span><h1>公會</h1><p>開啟自由工坊</p></section>
-<section class="cell"><img alt="自由工坊"><span class="mark"></span><h1>自動化</h1><p>開啟自由工坊</p></section>
-<section class="cell"><img alt="自由工坊"><span class="mark"></span><h1>我的</h1><p>開啟自由工坊</p></section>
-<section class="cell"><img alt="自由工坊"><span class="mark"></span><h1>分享</h1><p>開啟自由工坊</p></section>
-</main></html>
+:root{--page:#e5eaf1;--surface:#fff;--ink:#1c2636;--blue:#3044ff;--lime:#c4ff20}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);font-family:"Noto Sans CJK TC",sans-serif;color:var(--ink)}
+main{display:grid;width:2500px;height:1686px;grid-template-columns:833px 833px 834px;grid-template-rows:843px 843px}
+section{background:var(--surface);margin:9px;border-radius:60px;display:grid;justify-items:center;align-content:center;gap:48px}
+img{width:648px;height:216px;object-fit:contain}
+svg{width:216px;height:216px;fill:none;stroke:var(--blue);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+h1{margin:0;font-size:124px;line-height:1.25;letter-spacing:.025em}
+section:last-child{background:var(--lime);color:#101500}
+section:last-child svg{stroke:currentColor}
+</style>
+<main>
+  <section><img alt="自由工坊"><h1>動態</h1></section>
+  <section>
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m17 7-3 7-7 3 3-7Z"/></svg>
+    <h1>探索</h1>
+  </section>
+  <section>
+    <svg viewBox="0 0 24 24"><path d="M12 2 3 5v6c0 5 4 9 9 11 5-2 9-6 9-11V5Z M8 14l4-6 4 6 M10 12h4"/></svg>
+    <h1>公會</h1>
+  </section>
+  <section>
+    <svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="4"/><path d="M12 3v3m-4 5v2m8-2v2m-6 3h4M1 11v4m22-4v4"/></svg>
+    <h1>自動化</h1>
+  </section>
+  <section>
+    <svg viewBox="0 0 24 24"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm-8 9v-1a8 6 0 0 1 16 0v1"/></svg>
+    <h1>我的</h1>
+  </section>
+  <section>
+    <svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="6"/><path d="M12 7v10M7 12h10"/></svg>
+    <h1>分享</h1>
+  </section>
+</main>
+</html>

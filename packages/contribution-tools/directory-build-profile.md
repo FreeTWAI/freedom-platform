@@ -69,10 +69,10 @@ every possible input. No Pages publication or installed gate upgrade is implied.
 ## Fixed parser trust and bounds
 
 The isolated host-only `directory-html-host/package-lock.json` pins
-`parse5@8.0.1` (MIT) and `entities@8.0.0` (BSD-2-Clause), including their npm
-tarball integrity values. They contain 91 package files / 573,101 bytes; their
+`parse5@8.1.1` (MIT) and `entities@9.0.0` (BSD-2-Clause), including their npm
+tarball integrity values. They contain 76 package files / 714,899 bytes; their
 approved installed byte-tree digest is
-`23432fe7cdf370e67a8289a1cce223d6c23cf2969550a7f9864c40b353caa9be`.
+`81a66f3424fd541584f589532fee66da2b831292bbde1368bcdb939d0a1672ef`.
 The official package licenses remain in the installed packages. No product
 dependencies or browser runtime are added.
 
