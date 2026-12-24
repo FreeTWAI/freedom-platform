@@ -12,7 +12,13 @@ async function login(page:Page,email='maker@local.test'){
 }
 async function synthetic(page:Page,count=8){
  const reads:string[]=[];
- await page.route('**/api/v1/me/content',route=>route.fulfill({json:{items:Array.from({length:count},(_,n)=>inventory(n+1))}}));
+ await page.route(url=>url.pathname==='/api/v1/me/content',route=>{
+   const params=new URL(route.request().url()).searchParams;
+   expect(params.get('limit')).toBe('6');
+   const offset=Number(params.get('offset'));
+   const all=Array.from({length:count},(_,n)=>inventory(n+1)).filter(item=>['all',item.kind].includes(params.get('kind')!));
+   return route.fulfill({json:{total:all.length,items:all.slice(offset,offset+6)}});
+ });
  await page.route('**/api/v1/social-posts?post_id=*',route=>{const value=new URL(route.request().url()).searchParams.get('post_id')!;reads.push(value);return route.fulfill({json:{items:[preview(Number(value.slice(-2)))]}});});
  return reads;
 }
@@ -33,7 +39,7 @@ test('PERSONAL-SPACE-UI-01: compact owner hero, genuine post body, bounded page 
 
 test('PERSONAL-SPACE-UI-02: one failed or unavailable post stays local and hidden/deleted entries never fetch or link',async({page})=>{
  const reads=await synthetic(page,6);
- await page.route('**/api/v1/me/content',route=>route.fulfill({json:{items:[inventory(1),inventory(2),inventory(3),{...inventory(4),status:'hidden',actions:['withdraw']},{...inventory(5),status:'deleted',actions:[]}]}}));
+ await page.route(url=>url.pathname==='/api/v1/me/content',route=>route.fulfill({json:{items:[inventory(1),inventory(2),inventory(3),{...inventory(4),status:'hidden',actions:['withdraw']},{...inventory(5),status:'deleted',actions:[]}]}}));
  await page.route(`**/api/v1/social-posts?post_id=${id(1)}`,route=>route.fulfill({status:503,json:{}}));
  await page.route(`**/api/v1/social-posts?post_id=${id(2)}`,route=>route.fulfill({json:{items:[]}}));await login(page);
  await expect(page.getByText('本人貼文正文 3',{exact:false})).toBeVisible();await expect(page.getByText('這則貼文目前無法查看，可能已隱藏或撤下。')).toBeVisible();
@@ -47,7 +53,7 @@ test('PERSONAL-SPACE-UI-03: feature off makes no inventory or post request and d
  const profileNickname='FEATURE_OFF_PROFILE_READY';
  await page.route('**/api/v1/site',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),personal_content_enabled:false}});});
  await page.route(`**/api/v1/members/${owner}`,async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),nickname:profileNickname,contacts:{email:'PRIVATE_CONTACT_SENTINEL'},login_email:'PRIVATE_LOGIN_SENTINEL',mfa_secret:'PRIVATE_MFA_SENTINEL'}});});
- await page.route('**/api/v1/me/content',route=>{inventoryReads++;return route.fulfill({json:{items:[]}});});
+ await page.route(url=>url.pathname==='/api/v1/me/content',route=>{inventoryReads++;return route.fulfill({json:{items:[]}});});
  await page.route('**/api/v1/social-posts?post_id=*',route=>{postReads++;return route.fulfill({json:{items:[]}});});
  try{
   await login(page);
@@ -64,8 +70,8 @@ test('PERSONAL-SPACE-UI-04: page change cancels late body; failed inventory has 
  await synthetic(page);let release!:()=>void;const held=new Promise<void>(resolve=>{release=resolve});
  await page.route(`**/api/v1/social-posts?post_id=${id(1)}`,async route=>{await held;await route.fulfill({json:{items:[{...preview(1),note:'LATE_OLD_PAGE_BODY'}]}}).catch(()=>{});});
  try{await login(page);await page.getByRole('button',{name:'下一頁',exact:true}).click();await expect(page.getByText('本人貼文正文 7',{exact:false})).toBeVisible();release();await expect(page.locator('.personal-space')).not.toContainText('LATE_OLD_PAGE_BODY');
- await page.route('**/api/v1/me/content',route=>route.fulfill({status:503,json:{}}));await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await expect(page.locator('.personal-space [role="alert"]')).toContainText('未取得資料不代表沒有內容');await expect(page.locator('.personal-space-entry')).toHaveCount(0);
- await page.unroute('**/api/v1/me/content');await page.route('**/api/v1/me/content',route=>route.fulfill({json:{items:[]}}));await page.getByRole('button',{name:'重新載入',exact:true}).click();await expect(page.getByRole('heading',{name:'這裡還沒有內容'})).toBeVisible();
+ await page.route(url=>url.pathname==='/api/v1/me/content',route=>route.fulfill({status:503,json:{}}));await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await expect(page.locator('.personal-space [role="alert"]')).toContainText('未取得資料不代表沒有內容');await expect(page.locator('.personal-space-entry')).toHaveCount(0);
+ await page.unroute(url=>url.pathname==='/api/v1/me/content');await page.route(url=>url.pathname==='/api/v1/me/content',route=>route.fulfill({json:{items:[]}}));await page.getByRole('button',{name:'重新載入',exact:true}).click();await expect(page.getByRole('heading',{name:'這裡還沒有內容'})).toBeVisible();
  }finally{release();}
 });
 
@@ -75,7 +81,7 @@ test('PERSONAL-SPACE-UI-05: owner switch clears pending previews and the former 
  await page.route(`**/api/v1/social-posts?post_id=${id(1)}`,route=>route.fulfill({json:{items:[{...preview(1),thumbnail_url:`/api/v1/social-posts/${id(1)}/thumbnail`}]}}));
  await page.route(`**/api/v1/social-posts/${id(1)}/thumbnail`,route=>route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="640" height="360" fill="#406040"/></svg>'}));
  try{await login(page);await expect(page.locator('.personal-space-photo')).toBeVisible();await expect(page.getByText('正在讀取這則貼文…')).toBeVisible();await page.locator('.settings-menu-button').click();await page.getByRole('menuitem',{name:'登出',exact:true}).click();await expect(page.getByLabel('電子郵件',{exact:true})).toBeVisible();
- await page.unroute('**/api/v1/me/content');await page.route('**/api/v1/me/content',route=>route.fulfill({json:{items:[]}}));await login(page,'reviewer@local.test');release();await expect(page.getByRole('heading',{name:'這裡還沒有內容'})).toBeVisible();await expect(page.locator('body')).not.toContainText('OLD_ACCOUNT_BODY_SENTINEL');await expect(page.locator('.personal-space-photo')).toHaveCount(0);
+ await page.unroute(url=>url.pathname==='/api/v1/me/content');await page.route(url=>url.pathname==='/api/v1/me/content',route=>route.fulfill({json:{items:[]}}));await login(page,'reviewer@local.test');release();await expect(page.getByRole('heading',{name:'這裡還沒有內容'})).toBeVisible();await expect(page.locator('body')).not.toContainText('OLD_ACCOUNT_BODY_SENTINEL');await expect(page.locator('.personal-space-photo')).toHaveCount(0);
  }finally{release();}
 });
 
@@ -193,7 +199,7 @@ for(const destination of ['page','account'] as const)test(`PERSONAL-SPACE-UI-13:
   if(destination==='page'){await page.getByRole('button',{name:'下一頁',exact:true}).click();await expect(page.getByText('本人貼文正文 7',{exact:false})).toBeVisible();}
   else{
    await page.locator('.settings-menu-button').click();await page.getByRole('menuitem',{name:'登出',exact:true}).click();await expect(page.getByLabel('電子郵件',{exact:true})).toBeVisible();
-   await page.route('**/api/v1/me/content',route=>route.fulfill({json:{items:[]}}));await login(page,'reviewer@local.test');await expect(page.getByRole('heading',{name:'這裡還沒有內容'})).toBeVisible();
+   await page.route(url=>url.pathname==='/api/v1/me/content',route=>route.fulfill({json:{items:[]}}));await login(page,'reviewer@local.test');await expect(page.getByRole('heading',{name:'這裡還沒有內容'})).toBeVisible();
   }
   release();await expect(page.locator('body')).not.toContainText('STALE_RETRY_SENTINEL');await expect.poll(()=>attempts).toBe(2);
  }finally{release();}
