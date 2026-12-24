@@ -6,6 +6,7 @@ import { mkdtemp, readFile, readdir, rm, writeFile, chmod } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { fixtureStarted } from './native-fixture-observer.js';
 import { NativeTextBindingSchema, type NativeTextBinding } from '../../contracts/execution/v3/native-text-invocation.js';
 import { createNativeTextStartAuthority, createSyntheticNativeTextProcessAdapter, createGrokNativeTextProcessAdapter } from '../../modules/agent-execution/adapters/native-text-process.js';
 import { nativeDigest } from '../../modules/agent-execution/adapters/native-text-profile.js';
@@ -156,7 +157,7 @@ test('timeout and abort kill owned process namespace including setsid descendant
   await rejects('outcome_unknown',adapter.invoke(b,a,async()=>context()));assert.ok(Date.now()-started<2500);await noOwned();
   await rejects('execution_authority_unavailable',adapter.invoke(b,a,async()=>context()));
   const controller=new AbortController(),pending=adapter.invoke(binding(),authority(),async()=>context(),controller.signal);
-  let seen=false;for(let n=0;n<100;n++){if((await owned()).length){seen=true;break;}await delay(10);}assert.equal(seen,true);
+  let seen=false;for(let n=0;n<100;n++){if(await fixtureStarted(marker)){seen=true;break;}await delay(10);}assert.equal(seen,true);
   controller.abort();await rejects('outcome_unknown',pending);await noOwned();
 });
 
