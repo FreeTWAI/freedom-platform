@@ -40,10 +40,10 @@ source／plan 測試仍不等於當前候選的 hosted checks、部署或真實�
 確認使用隔離的本機 PostgreSQL 測試資料庫，先執行 `npm run build`。測試期間請保留同一份建置，避免執行中的瀏覽器找不到延遲載入的檔案。
 
 - `npm run test:e2e` 依序跑七輪。
-- `npm run test:e2e -- --parallel` 將普通輪分成四組同時跑。每組維持一個 worker、獨立的隨機 schema、連接埠和 Playwright 輸出目錄。預設使用 14311 至 14314，可用 `FREEDOM_E2E_PORT` 指定起始埠。各組都結束且成功後才依序執行六個專用輪次，任一失敗都會回傳失敗狀態。請單獨使用這個參數，讓測試自行建立 schema。
+- `npm run test:e2e -- --parallel` 將普通輪分成四組同時跑。每組維持一個 worker、獨立的隨機 schema、連接埠和 Playwright 輸出目錄。預設使用 14311 至 14314，可用 `FREEDOM_E2E_PORT` 指定起始埠。AR 和商店介面截圖會寫入各測試的 Playwright 輸出目錄。各組都結束且成功後才依序執行六個專用輪次，任一失敗都會回傳失敗狀態。請單獨使用這個參數，讓測試自行建立 schema。
 - `npm run test:e2e -- tests/e2e/feature-finder.spec.ts tests/e2e/admin-places.spec.ts` 只驗證會員與管理員的導覽流程。
 
-完整測試使用可丟棄的本機 PostgreSQL 18。請將 `TEST_DATABASE_URL` 指向 `127.0.0.1` 或 `localhost` 上以 `fp_` 開頭的專用測試庫，避開示範站使用的 54339 埠。平行模式會在啟動瀏覽器前檢查這些條件。建議測試庫配置 `max_connections=200` 和 `max_locks_per_transaction=256`，以便同時建立多份 schema。驗證本機資源時請把大量 runtime 測試放到另一個 PostgreSQL 執行個體，或分開執行。
+完整測試使用可丟棄的本機 PostgreSQL 18。請將 `TEST_DATABASE_URL` 指向 `127.0.0.1` 或 `localhost` 上以 `fp_` 開頭的專用測試庫，避開示範站使用的 54339 埠。平行模式會在啟動瀏覽器前檢查這些條件。建議測試庫配置 `max_connections=200` 和 `max_locks_per_transaction=256`，以便同時建立多份 schema。私人 AI 和商店照片測試會為本輪的低權限角色建立隨機密碼，結束後移除角色，無須開放免密登入。驗證本機資源時請把大量 runtime 測試放到另一個 PostgreSQL 執行個體，或分開執行。
 
 會員可點「找功能」再選目的地，也可在中間輸入關鍵字。桌面支援 Ctrl／⌘ + K、方向鍵、Enter 和 Esc。管理員在手機開啟管理選單後，用「直接開啟管理功能」選目的地。這三步只計到功能頁或編輯器。資料填寫、權限確認和送出操作維持原流程。
 
