@@ -411,8 +411,10 @@ const ASSET_OVERRIDDEN = new Set(['cache-control', 'content-security-policy', 'x
 // opt private pages into shared caching or relax the script policy.
 function htmlResponse(response: Response) {
   if (!/^text\/html(?:;|$)/i.test(response.headers.get('content-type') ?? '')) return response;
+  const policy = response.headers.get('cache-control') || 'no-store';
+  if (policy.split(',').some(part => part.trim().toLowerCase() === 'no-transform')) return response;
   const headers = new Headers(response.headers);
-  headers.set('Cache-Control', 'no-store, no-transform');
+  headers.set('Cache-Control', policy + ', no-transform');
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 export function assetHeaders(request:Request,asset:Response,directAsset=false) {

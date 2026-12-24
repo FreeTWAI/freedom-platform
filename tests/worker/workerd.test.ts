@@ -124,7 +124,7 @@ test('workerd: strict host, JSON 404 for machine paths, assets with security hea
   assert.equal(asset.headers.get('x-robots-tag'), null);
 });
 
-async function assertBuildAssetHeaders(fetch: (path: string, init?: RequestInit) => Promise<Response>) {
+async function assertBuildAssetHeaders(fetch: (path: string, init?: RequestInit) => Promise<Response>, host: 'worker' | 'node') {
   const security = await fetch('/guilds');
   const homeSecurity = await fetch('/');
   const baseCsp = security.headers.get('content-security-policy') ?? '';
@@ -145,7 +145,8 @@ async function assertBuildAssetHeaders(fetch: (path: string, init?: RequestInit)
     }
     for (const path of ['/', '/guilds', '/assets/skill-social.js', '/outside-AbCdEf12.js', '/assets/short-AbCd.js', '/assets/page-AbCdEf12.html', '/assets/x-AbCdEf12.js', '/api/unknown', '/api/v1/health']) {
       const response = await fetch(path, { method });
-      assert.equal(response.headers.get('cache-control'), 'no-store', path);
+      const html = ['/', '/guilds', '/assets/page-AbCdEf12.html', '/assets/x-AbCdEf12.js'].includes(path);
+      assert.equal(response.headers.get('cache-control'), host === 'worker' && html ? 'no-store, no-transform' : 'no-store', path);
       for (const name of securityHeaders) assert.equal(response.headers.get(name),
         (path === '/' ? homeSecurity : security).headers.get(name), `${path}: ${name}`);
       if (path === '/assets/x-AbCdEf12.js' && method === 'GET') assert.equal(await response.text(), SHELL, 'missing ASSETS 404 must fall through to the uncached shell');
@@ -154,14 +155,19 @@ async function assertBuildAssetHeaders(fetch: (path: string, init?: RequestInit)
 }
 
 test('workerd caches only successful content-hashed build assets, not missing files or the shell', async () => {
-  await assertBuildAssetHeaders(call);
+  await assertBuildAssetHeaders(call, 'worker');
+  const services = await call('/services');
+  assert.equal(services.status, 200);
+  assert.match(services.headers.get('content-type') ?? '', /^text\/html/);
+  assert.equal(services.headers.get('cache-control'), 'public, max-age=60, no-transform');
+  await services.arrayBuffer();
 });
 
 test('Node static assets have the same immutable policy and preserve platform security headers', async () => {
   const app = createApp(db, origin, 'local');
   app.use('/*', serveBuildAssets(assetsDir));
   app.get('*', serveStatic({ path: resolve(assetsDir, 'index.html') }));
-  await assertBuildAssetHeaders(async (path, init) => app.request(origin + path, init));
+  await assertBuildAssetHeaders(async (path, init) => app.request(origin + path, init), 'node');
 });
 
 test('workerd marks only the member-card page noindex', async () => {
