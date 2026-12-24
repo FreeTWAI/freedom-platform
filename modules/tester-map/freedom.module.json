@@ -17,7 +17,8 @@
     "tests/e2e/tester-map-account.spec.ts"
   ],
   "public_exports": [
-    "modules/tester-map/index.ts"
+    "modules/tester-map/index.ts",
+    "modules/tester-map/progress-storage.ts"
   ],
   "dependencies": [
     "shared",

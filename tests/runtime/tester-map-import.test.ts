@@ -29,3 +29,22 @@ test('failed login import retries the same key; late success from a previous ses
     fail=false;const retry=importGuestTesterProgress(client);assert.equal(keys[0],keys[1]);client.csrfToken='next';release();await retry;assert.ok(value);
   }finally{if(previous)Object.defineProperty(globalThis,'window',previous);else Reflect.deleteProperty(globalThis,'window');}
 });
+
+test('login precheck skips empty or unreadable storage and preserves group-only and step-only progress',async()=>{
+ const {mayHaveGuestTesterProgress}=await import('../../modules/tester-map/progress-storage.js');
+ const previous=Object.getOwnPropertyDescriptor(globalThis,'window');
+ let value:string|null=null;
+ Object.defineProperty(globalThis,'window',{configurable:true,value:{localStorage:{getItem:(key:string)=>{
+   assert.equal(key,TESTER_PROGRESS_KEY);return value;
+ }}}});
+ try {
+   for(const v of [null,'malformed','null','{"v":2,"group":"A"}','{"v":1,"group":null,"done":[]}']) {
+     value=v;assert.equal(mayHaveGuestTesterProgress(),false,v??'absent');
+   }
+   for(const v of ['{"v":1,"group":"A","done":[]}','{"v":1,"group":null,"done":["arrival.preview"]}']) {
+     value=v;assert.equal(mayHaveGuestTesterProgress(),true,v);
+   }
+   Object.defineProperty(globalThis,'window',{configurable:true,value:{get localStorage(){throw new Error('Blocked storage');}}});
+   assert.equal(mayHaveGuestTesterProgress(),false);
+ }finally{if(previous)Object.defineProperty(globalThis,'window',previous);else Reflect.deleteProperty(globalThis,'window');}
+});

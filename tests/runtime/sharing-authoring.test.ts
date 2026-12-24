@@ -132,10 +132,11 @@ async function skillResumeHost(initialResume: string | null) {
  const {readFileSync}=await import('node:fs');
  const {runInNewContext}=await import('node:vm');
  const {requireItems}=await import('../../apps/portal-web/src/api.js');
- const [pageDraft,pageContent,pageFields]=await Promise.all([
+ const [pageDraft,pageContent,pageFields,relationshipLabels]=await Promise.all([
   import('../../modules/skill-submissions/page-draft.js'),
   import('../../modules/community/skill-page-content.js'),
   import('../../apps/portal-web/src/modules/SkillSubmissionPageFields.js'),
+  import('../../apps/portal-web/src/modules/skill-relationship-labels.js'),
  ]);
  // Narrow React hook-host model. The production resume effect and the real
  // authoring/mutation stores run here; this is not browser/layout evidence.
@@ -167,6 +168,7 @@ async function skillResumeHost(initialResume: string | null) {
   if(name==='../../../../modules/skill-submissions/page-draft.js')return pageDraft;
   if(name==='../../../../modules/community/skill-page-content.js')return pageContent;
   if(name==='./SkillSubmissionPageFields')return pageFields;
+  if(name==='./skill-relationship-labels')return relationshipLabels;
   if(name==='./SkillSubmissionPagePreview')return {SkillSubmissionPagePreview:()=>null};
   if(name==='./authoring-drafts')return {authoringDraftState,sharingMutationState,useAuthoringDraft:(userId:string,key:string,initial:unknown)=>{const draft=authoringDraftState(userId,key,initial);return [draft.read(),draft.write,draft.live];}};
   if(name==='./shared')return {useModuleMutation:(_client:PortalClient,scope:{userId:string;type:string})=>{const mutation=sharingMutationState(scope);return {...mutation.snapshot,setError:()=>{},mutate:(path:string,body:unknown,version?:number)=>performModuleMutation(client,mutation,path,body,version)};}};
@@ -237,7 +239,7 @@ async function coCreationHost() {
   if(name==='react')return hooks;
   if(name==='react/jsx-runtime')return {jsx:(type:any,props:any)=>({type,props}),jsxs:(type:any,props:any)=>({type,props}),Fragment:'fragment'};
   if(name.endsWith('.css'))return {};
-  if(name==='./Membership')return {Status:'status'};
+  if(name==='./MemberStatus')return {Status:'status'};
   if(name.endsWith('task-categories'))return {taskCategories:[],categoriesForLabels:()=>[]};
   if(name==='../game-console-core')return {logConsoleEvent:()=>{}};
   if(name==='../game-console-routing')return {consoleChannel:(value:string)=>value};

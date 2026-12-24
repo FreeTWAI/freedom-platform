@@ -17,12 +17,15 @@ test('TESTER-ACCOUNT-001 login imports guest progress before opening map; report
   try {
     await device.goto('/#tester-map');
     await device.locator('[data-step-id="arrival.preview"]').getByRole('button',{name:'完成這一步',exact:true}).click();
+    const merges:unknown[]=[];
+    device.on('request',r=>{if(r.method()==='POST'&&new URL(r.url()).pathname==='/api/v1/me/tester-map'&&r.postDataJSON()?.action==='merge')merges.push(r.postDataJSON());});
     await device.getByRole('link',{name:'返回登入',exact:true}).click();
     await device.getByLabel('電子郵件',{exact:true}).fill('reviewer@local.test');await device.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');await device.getByRole('button',{name:'登入',exact:true}).click();
     await expect(device.getByRole('heading',{name:'測試員地圖',level:1,exact:true})).toBeVisible();
     await expect(device).toHaveURL(/#guilds\/guild_custom_032fd02e754549e9b1e056e2b95b8d50\/tools\/tester-map$/);
     await expect.poll(async()=>((await (await device.request.get('/api/v1/me/tester-map')).json()).progress.done)).toContain('arrival.preview');
     expect(await device.evaluate(()=>localStorage.getItem('freedom-tester-map-progress-v1'))).toBeNull();
+    expect(merges).toHaveLength(1);
     await device.goto('/#tester-map');
     await expect(device.locator('[data-step-id="arrival.preview"]').getByRole('button',{name:'取消完成',exact:true})).toBeEnabled();
     const step=device.locator('[data-step-id="arrival.preview"]');
@@ -156,4 +159,34 @@ test('TESTER-ACCOUNT-006 rejected triage can be edited and resubmitted; stale tr
    await expect(report.getByRole('alert')).toContainText('資料已更新');await expect(module.getByText('Newer tester note',{exact:true})).toBeVisible();
    await expect(report.getByText('Triage retry test',{exact:true})).toHaveCount(0);await expect(module.getByRole('combobox')).toBeEnabled();
  }finally{await e2eAuthPool.query('DELETE FROM positioning_profession_memberships WHERE membership_id=$1',[membership]);await clear(page);}
+});
+
+test('TESTER-ACCOUNT-007 empty guest storage skips the login importer but not explicit map navigation',async({page})=>{
+  const requests:string[]=[];
+  page.on('request',r=>requests.push(new URL(r.url()).pathname));
+  await page.addInitScript(()=>localStorage.setItem('unrelated-browser-setting','1'));
+  await login(page);
+  await expect(page.locator('.social-zone')).toHaveAttribute('aria-busy','false');
+  expect(requests.filter(p=>p.includes('/import-progress-')||p==='/api/v1/me/tester-map')).toEqual([]);
+  await page.goto('/#tester-map');
+  await expect(page.getByRole('heading',{name:'測試員地圖',level:1,exact:true})).toBeVisible();
+});
+
+test('TESTER-ACCOUNT-008 group-only guest progress is merged once and survives reload',async({page})=>{
+  await login(page);await clear(page);
+  await page.context().clearCookies();
+  await page.evaluate(()=>localStorage.setItem('freedom-tester-map-progress-v1',JSON.stringify({v:1,group:'A',done:[]})));
+  const writes:unknown[]=[];
+  page.on('request',r=>{if(r.method()==='POST'&&new URL(r.url()).pathname==='/api/v1/me/tester-map')writes.push(r.postDataJSON());});
+  const merged=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/api/v1/me/tester-map');
+  try {
+    await login(page);
+    expect((await merged).ok()).toBe(true);
+    await expect.poll(()=>page.evaluate(()=>localStorage.getItem('freedom-tester-map-progress-v1'))).toBeNull();
+    await page.reload();
+    await expect(page.getByRole('heading',{name:'動態',exact:true})).toBeVisible();
+    const view=await (await page.request.get('/api/v1/me/tester-map')).json();
+    expect(view.progress).toEqual({group:'A',done:[]});
+    expect(writes).toEqual([{action:'merge',group:'A',done:[]}]);
+  } finally {await clear(page);}
 });
