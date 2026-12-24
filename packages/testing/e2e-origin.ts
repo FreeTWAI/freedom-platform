@@ -12,3 +12,12 @@ export function e2ePort(value: string | undefined = process.env.FREEDOM_E2E_PORT
 export function e2eOrigin(): string {
   return `http://127.0.0.1:${e2ePort()}`;
 }
+
+/** Shared by the local parallel runner and fixtures that write synthetic platform records. */
+export function requireDisposableDatabase(value: string | undefined) {
+  const message = 'Set TEST_DATABASE_URL to a disposable loopback PostgreSQL database named fp_* outside the demo port 54339.';
+  let url: URL;
+  try { url = new URL(value ?? ''); } catch { throw Error(message); }
+  if (!['postgres:', 'postgresql:'].includes(url.protocol) || !['127.0.0.1', 'localhost'].includes(url.hostname)
+    || url.port === '54339' || !/^\/fp_[a-z0-9_]+$/.test(url.pathname)) throw Error(message);
+}

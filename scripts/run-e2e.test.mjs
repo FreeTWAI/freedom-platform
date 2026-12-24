@@ -238,3 +238,44 @@ test('a child process re-raises the Playwright termination signal', async () => 
   assert.equal(result.signal, 'SIGTERM');
   assert.equal(result.code, null);
 });
+
+const local = {TEST_DATABASE_URL:'postgresql://127.0.0.1:55432/fp_e2e_local'};
+test('parallel runs four isolated shards, then every dedicated pass exactly once', async () => {
+  const env = {...local, FREEDOM_E2E_PORT: '29781'};
+  const calls = [];
+  let running = 0, peak = 0;
+  const result = await runE2e(['--parallel'], env, async (args, childEnv) => {
+    peak = Math.max(peak, ++running);
+    calls.push({args, env:childEnv});
+    await Promise.resolve();
+    running--;
+    return {code:0, signal:null};
+  });
+  assert.equal(result.code, 0);
+  assert.equal(peak, 4);
+  assert.equal(calls.length, 10);
+  assert.deepEqual(calls.slice(0,4).map(c => c.env.FREEDOM_E2E_PORT), ['29781','29782','29783','29784']);
+  assert.deepEqual(calls.slice(0,4).map(c => c.args[0]), ['--shard=1/4','--shard=2/4','--shard=3/4','--shard=4/4']);
+  assert.equal(new Set(calls.map(c => c.args.find(arg => arg.startsWith('--output=')))).size, 10);
+  assert.ok(calls.every(c => !c.env.FREEDOM_E2E_SCHEMA));
+  assert.deepEqual(calls.slice(4).map(c => ({...c, args:c.args.slice(0,-1)})), planE2e([], env).slice(1));
+});
+
+test('parallel drains all shards before reporting a failure, skips later passes and validates ports first', async () => {
+  let finished = 0;
+  const spawn = async args => {
+    await Promise.resolve();
+    finished++;
+    return {code:args.includes('--shard=2/4') ? 9 : 0,signal:null};
+  };
+  assert.equal((await runE2e(['--parallel'], local, spawn)).code, 9);
+  assert.equal(finished, 4);
+  for (const env of [{FREEDOM_E2E_PORT:'4309'}, {FREEDOM_E2E_PORT:'65535'}, {FREEDOM_E2E_SCHEMA:'shared'}, {FREEDOM_E2E_LINE_FIXTURE:'1'}]) {
+    await assert.rejects(runE2e(['--parallel'], {...local, ...env}, spawn));
+  }
+  for (const url of [undefined, 'invalid', 'postgres://example.org/fp_ci', 'postgres://localhost:54339/fp_other', 'postgres://localhost/freedom_local']) {
+    await assert.rejects(runE2e(['--parallel'], {TEST_DATABASE_URL:url}, spawn), /disposable loopback/);
+  }
+  await assert.rejects(runE2e(['--parallel','--workers=4'], {}, spawn));
+  assert.equal(finished, 4);
+});

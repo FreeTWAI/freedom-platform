@@ -1,9 +1,31 @@
 import {adminNavigate} from './admin-navigation.js';
+import {adminLabels} from '../../apps/portal-web/src/modules/admin-places';
 import {TAB_TITLES} from '../../apps/portal-web/src/features/metadata';
 import {resolvePortalRoute,portalHash,PORTAL_PLACES} from '../../apps/portal-web/src/portal-route';
 import {GUILD_TOOLS} from '../../apps/portal-web/src/guild-tools/catalog';
 import type {TabId} from '../../apps/portal-web/src/types';
 import { expect, type Page, type Locator } from './fixtures.js';
+
+/** Use the sign-in UI, then wait for the real member landing page to settle. */
+export async function loginToHome(page: Page, email = 'maker@local.test') {
+  await page.goto('/');
+  await page.getByLabel('電子郵件', {exact:true}).fill(email);
+  await page.getByLabel('密碼', {exact:true}).fill('freedom-local-demo');
+  const response = page.waitForResponse(r =>
+    new URL(r.url()).pathname === '/api/v1/auth/login' && r.request().method() === 'POST', {timeout:25_000});
+  await page.getByRole('button', {name:'登入', exact:true}).click();
+  expect((await response).status()).toBe(200);
+  await expect(page.locator('.home-timeline')).toBeVisible();
+}
+
+/** Use the persistent member shortcut. Keep navigate() for journeys testing the five places and Back. */
+export async function findFeature(page: Page, label: string, query?: string) {
+  await page.getByRole('button', {name:'找功能', exact:true}).click();
+  const dialog = page.getByRole('dialog', {name:'找功能', exact:true});
+  if (query) await dialog.getByRole('searchbox').fill(query);
+  await dialog.getByRole('button', {name:label, exact:true}).click();
+  await expect(dialog).toBeHidden();
+}
 
 /** Member tools are secondary; open their visible disclosure before choosing one.
  * Sign-in and the admin header use the same disclosure. */
@@ -46,52 +68,66 @@ export async function expandHomeSections(page:Page){
   await openHomeLearning(page);
   await openHomeGuide(page);
   await expect(page.locator('.home-personal')).toBeVisible();
-  for(const selector of ['.home-personal']){
-    const section=page.locator(selector);
-    if(await section.count()&&!await section.evaluate(element=>(element as HTMLDetailsElement).open))await section.locator(':scope > summary').click();
-  }
 }
 
-export async function openFeatureSearch(page:Page){
- await closeChat(page);
- const menu=page.getByRole('button',{name:'開啟選單',exact:true});
- if(await menu.isVisible())await menu.click();
+// Back/history tests still exercise the hierarchical route. Resolve its labels once per worker.
+const legacyRoutes = new Map(Object.entries(TAB_TITLES).map(([tab,title]) => [title, portalHash(tab as TabId)]));
+for (const [title, hash] of Object.entries({
+  '模型設定':'#automation/models', '工具連線':'#automation/connections', '裝置連線':'#automation/devices',
+  'AI 整理供貨商品':portalHash('supplier'), 'AI 製作銷售網站':portalHash('retail'),
+  '購買與預留紀錄':portalHash('reservations'), '供貨商品管理':portalHash('stores','/supply'),
+})) legacyRoutes.set(title,hash);
+
+async function openPlaceMenu(page: Page) {
+  const menu = page.getByRole('button', {name:'開啟選單', exact:true});
+  if (await menu.isVisible()) await menu.click();
 }
-/** Compatibility names describe the existing task; navigation uses the five visible places. */
-export async function navigate(page:Page,name:string) {
- await expect(page.locator('.shell')).toBeVisible();
- if(name==='我的訊息'){await openChat(page);return;}
- await closeChat(page);
- const automation:Record<string,string>={'模型設定':'#automation/models','工具連線':'#automation/connections','裝置連線':'#automation/devices'};
- const aliases:Record<string,TabId>={'AI 整理供貨商品':'supplier','AI 製作銷售網站':'retail','購買與預留紀錄':'reservations','我的定位':'positioning','供貨商品管理':'stores','我的名片':'account','私人 AI 工作室':'private-ai','會員首頁':'home','我的內容':'my-content'};
- const tab=(automation[name]?'private-ai':aliases[name])??Object.entries(TAB_TITLES).find(([,title])=>title===name)?.[0] as TabId;
- if(!tab)throw new Error('Unmapped navigation task: '+name);
- const hash=automation[name]??(name==='供貨商品管理'?portalHash('stores','/supply'):portalHash(tab));
- const route=resolvePortalRoute(hash),place=PORTAL_PLACES.find(p=>p.id===route.place)!;
- const current=resolvePortalRoute(new URL(page.url()).hash);
- // Stay in the current place when its view picker is already available. A declined
- // leave guard keeps the current place: do not search for controls in the rejected
- // destination or issue a second navigation attempt.
- if(current.place!==route.place||route.toolId||route.place==='home'||route.place==='guilds'){
-  await openFeatureSearch(page);
-  const destination=page.locator('#workspace-navigation').getByRole('button',{name:place.title,exact:true,includeHidden:true});
-  await destination.click();
-  if(await destination.getAttribute('aria-current')!=='page')return;
- }
- if(route.toolId){
-  await page.getByLabel('公會工具',{exact:true}).selectOption(route.guildKey!);
-  const tool=GUILD_TOOLS.find(t=>t.guild_key===route.guildKey&&t.tool_id===route.toolId)!;
-  await page.getByRole('button',{name:tool.title,exact:true}).click();
-  if(tab==='tasks')await page.getByLabel('工作檢視',{exact:true}).selectOption('discovery');
- }else if(tab==='guild-workspace')await page.getByRole('button',{name:'公會管理',exact:true}).click();
- else if(tab==='community'||tab==='community-hub')await page.getByRole('button',{name:'社群',exact:true}).click();
- else if(tab==='opensource'){
-  await page.getByRole('button',{name:'分享或提交',exact:true}).click();
-  const composer=page.getByRole('dialog',{name:'分享',exact:true});
-  await composer.getByRole('button',{name:'更多',exact:true}).click();
-  await composer.getByRole('button',{name:'開源投稿',exact:true}).click();
- }
- else if(['me','explore','automation'].includes(route.place))await page.getByLabel(place.title+'檢視',{exact:true}).selectOption(hash);
+
+export async function openFeatureSearch(page: Page) {
+  await closeChat(page);
+  await openPlaceMenu(page);
+}
+
+async function openTool(page: Page, route: ReturnType<typeof resolvePortalRoute>) {
+  const tool = GUILD_TOOLS.find(t => t.guild_key === route.guildKey && t.tool_id === route.toolId);
+  if (!tool) throw Error('Unknown guild tool: ' + route.hash);
+  await page.getByLabel('公會工具', {exact:true}).selectOption(tool.guild_key);
+  await page.getByRole('button', {name:tool.title, exact:true}).click();
+  if (route.tab === 'tasks') await page.getByLabel('工作檢視', {exact:true}).selectOption('discovery');
+}
+
+/** Exercise the five visible places, including the leave guard and intermediate history entries. */
+export async function navigate(page: Page, name: string) {
+  await expect(page.locator('.shell')).toBeVisible();
+  if (name === '我的訊息') return openChat(page);
+  const hash = legacyRoutes.get(name);
+  if (!hash) throw Error('Unmapped navigation task: ' + name);
+  const route = resolvePortalRoute(hash);
+  const place = PORTAL_PLACES.find(p => p.id === route.place)!;
+  await closeChat(page);
+  const current = resolvePortalRoute(new URL(page.url()).hash);
+  if (current.place !== route.place || route.place === 'home' || route.place === 'guilds') {
+    await openPlaceMenu(page);
+    const destination = page.locator('#workspace-navigation').getByRole('button', {name:place.title, exact:true, includeHidden:true});
+    await destination.click();
+    // Never issue a second navigation when a leave prompt was declined.
+    if (await destination.getAttribute('aria-current') !== 'page') return;
+  }
+  if (route.toolId) return openTool(page, route);
+  switch (route.tab) {
+    case 'guild-workspace': return page.getByRole('button',{name:'公會管理',exact:true}).click();
+    case 'community':
+    case 'community-hub': return page.getByRole('button',{name:'社群',exact:true}).click();
+    case 'opensource': {
+      await page.getByRole('button',{name:'分享或提交',exact:true}).click();
+      const composer = page.getByRole('dialog',{name:'分享',exact:true});
+      await composer.getByRole('button',{name:'更多',exact:true}).click();
+      return composer.getByRole('button',{name:'開源投稿',exact:true}).click();
+    }
+    case 'home':
+    case 'guilds': return;
+    default: await page.getByLabel(place.title+'檢視',{exact:true}).selectOption(hash);
+  }
 }
 
 /** Choose an optional feed through the same secondary dialog a member opens. */
@@ -153,21 +189,10 @@ export async function openGuildSection(page: Page, label: string) {
   else await page.getByRole('navigation', {name: '公會功能', exact: true}).getByRole('button', {name: label, exact: true}).click();
 }
 
-/** Admin workspaces use a sidebar on desktop and the same menu in a phone dialog. */
-export async function openAdminNavigation(page:Page){
-  const mobile=await page.evaluate(()=>window.matchMedia('(max-width: 960px)').matches);
-  if(mobile){
-    const dialog=page.getByRole('dialog',{name:'切換管理功能',exact:true});
-    if(!await dialog.isVisible())await page.getByRole('button',{name:'開啟管理選單',exact:true}).click();
-    await expect(dialog).toBeVisible();
-  }
-  const navigation=page.getByRole('navigation',{name:'平台管理選單',exact:true});
-  await expect(navigation).toBeVisible();
-  return navigation;
-}
+export {openAdminNavigation} from './admin-navigation.js';
 export async function navigateAdmin(page:Page,name:string){
- const keys:Record<string,string>={'會員管理':'members','公會管理':'guilds','公會申請':'guild-applications','管理員名單':'admins','作者認領審核':'author-claims','社群認證審核':'community-certifications','商店准入':'store-admissions','PR 審核':'review-center','GitHub 連結':'github','操作紀錄':'audit','系統錯誤日誌':'errors','系統憑證':'credentials','技能書維護者':'guild-workspace'};
- await adminNavigate(page,keys[name]??name);
+ const key = Object.entries(adminLabels).find(([,label]) => label === name)?.[0] ?? name;
+ await adminNavigate(page, key);
  const workspace=page.getByRole('region',{name:`${name}工作區`,exact:true});await expect(workspace).toBeVisible();await expect(workspace).toBeFocused();await expect(page.getByRole('dialog',{name:'切換管理功能',exact:true})).toBeHidden();
 }
 
@@ -224,7 +249,7 @@ export async function seedLegacyEventDraft(db: import('pg').Pool, eventId: strin
 export async function openExploreFeatureSearch(page: Page) {
   await closeChat(page);
   if(resolvePortalRoute(new URL(page.url()).hash).hash.split('?')[0]!=='#explore'){
-    await openFeatureSearch(page);
+    await openPlaceMenu(page);
     const explore=page.locator('#workspace-navigation').getByRole('button',{name:'探索',exact:true,includeHidden:true});
     await explore.click();
     if(resolvePortalRoute(new URL(page.url()).hash).hash.split('?')[0]!=='#explore')return;

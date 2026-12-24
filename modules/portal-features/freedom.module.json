@@ -6,6 +6,7 @@
     "modules/portal-features/**",
     "apps/portal-web/src/features/**",
     "tests/runtime/portal-feature-registry.test.ts",
+    "tests/e2e/feature-finder.spec.ts",
     "apps/portal-web/src/guild-blocks/GuildDirectoryPage.tsx",
     "apps/portal-web/src/modules/TaskBoardPanel.tsx",
     "apps/portal-web/src/modules/TaskBoardPanel.css"

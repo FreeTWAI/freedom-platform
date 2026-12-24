@@ -1,4 +1,5 @@
-import {canonicalHash,legacyHash} from '../../apps/portal-web/src/portal-route.js';
+import {revealSettingsView, settingsView} from '../../apps/portal-web/src/modules/account-settings-view.js';
+import {canonicalHash} from '../../apps/portal-web/src/portal-route.js';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {parseProfileRoute} from '../../apps/portal-web/src/modules/profile-publication-route.js';
@@ -60,10 +61,9 @@ import {interfaceText,LANGUAGES,loadInterfaceLanguage} from '../../apps/portal-w
 await Promise.all(LANGUAGES.map(([language])=>loadInterfaceLanguage(language)));
 import {TAB_TITLES} from '../../apps/portal-web/src/features/metadata.js';
 
-for (const personalContentEnabled of [false, true]) test(`personal space is the single primary personal entry, content capability ${personalContentEnabled}`, () => {
+for (const current of ['profile', 'my-content'] as const) test(`personal space is the single primary personal entry for ${current}`, () => {
   const html=renderToStaticMarkup(createElement(Navigation, {
-    current:'my-content',onSelect:()=>{},canManageGuild:false,guildLaunchpadEnabled:false,
-    communitySearchEnabled:false,personalContentEnabled,mobileOpen:false,
+    current, onSelect:()=>{}, mobileOpen:false,
   }));
   const primary=html.split('<div class="nav-primary">')[1].split('</div>')[0];
   assert.match(primary,/我的/);
@@ -152,8 +152,7 @@ test('cross-tab history retains main focus, scroll and one navigation announceme
 
 for(const current of ['showcase','opensource','engagement'] as const)test(`creation navigation groups ${current} under one reachable shared-work entry`,()=>{
   const html=renderToStaticMarkup(createElement(Navigation,{
-    current,onSelect:()=>{},canManageGuild:false,guildLaunchpadEnabled:false,
-    communitySearchEnabled:false,personalContentEnabled:true,mobileOpen:false,
+    current, onSelect:()=>{}, mobileOpen:false,
   }));
   const primary=html.split('<div class="nav-primary">')[1].split('</div>')[0];
   assert.equal((primary.match(/<button /g)??[]).length,5);
@@ -208,24 +207,25 @@ for(const view of ['recognition','connections'])test(`${view} account entry uses
  const invalid=navigationHistoryHarness();invalid.move('#account?view=unknown');
  // Unknown view parameters stay on ordinary settings; neither private destination is selected.
  assert.equal(invalid.context.tab,'account');assert.equal(invalid.context.locationHash,'#me/settings?view=unknown');
- const identity=readFileSync(new URL('../../apps/portal-web/src/features/identity.tsx',import.meta.url),'utf8');
- const flags=[...identity.matchAll(/focus(?:Connections|ProfileExtras)=\{([^}]+)\}/g)];assert.equal(flags.length,2);
- for(const flag of flags)assert.equal(runInNewContext(flag[1],{locationHash:'#account?view=unknown'}),false);
+ assert.equal(settingsView(h.context.locationHash),view);
+ assert.equal(settingsView(invalid.context.locationHash),null);
 });
 
 // Execute the actual disclosure effect; this models focus scheduling, not native
 // browser acceptance. The shelf E2E exercises the visible action at both widths.
 function connectionsDisclosureHarness(requested=true){
- const source=readFileSync(new URL('../../apps/portal-web/src/modules/AccountSettingsPanel.tsx',import.meta.url),'utf8');
- const effect=source.match(/  useEffect\(\(\)=>\{\n    const details=connectionsRef.current;[\s\S]*?\n  \},\[focusConnections\]\);/);assert.ok(effect);
- let focused=0,cleanup:(()=>void)|undefined;
- class Details {open=false;isConnected=true;parentElement:Details|null=null;querySelector(){return summary;}}
- const summary={focus(){focused++;}};const outer=new Details(),details=new Details();details.parentElement=outer;
- const body={},document={body,activeElement:body as {id?:string},querySelector:(_selector:string)=>null as object|null};
- const window={location:{hash:canonicalHash('#account?view=connections')}};const frames=new Map<number,()=>void>();
- const context={legacyHash,connectionsRef:{current:details},focusConnections:requested,HTMLDetailsElement:Details,document,window,
-  requestAnimationFrame:(callback:()=>void)=>{frames.set(1,callback);return 1;},cancelAnimationFrame:(id:number)=>frames.delete(id),useEffect:(callback:()=>void|(()=>void))=>{cleanup=callback()||undefined;}};
- runInNewContext(transformSync(effect[0],{loader:'ts'}).code,context);
+ let focused=0;
+ const summary={focus(){focused++;}};
+ const frames=new Map<number,()=>void>();
+ const window={
+  location:{hash:canonicalHash('#account?view=connections')},
+  requestAnimationFrame:(callback:()=>void)=>{frames.set(1,callback);return 1;},
+  cancelAnimationFrame:(id:number)=>frames.delete(id),
+ };
+ const body={},document={body,defaultView:window,activeElement:body as {id?:string},querySelector:(_selector:string)=>null as object|null};
+ const outer={open:false};
+ const details={open:false,isConnected:true,ownerDocument:document,parentElement:{closest:()=>outer},querySelector:()=>summary};
+ const cleanup=revealSettingsView(requested ? details as unknown as HTMLDetailsElement : null,'connections');
  return {details,outer,document,window,get focused(){return focused;},cleanup:()=>cleanup?.(),flush:()=>{for(const callback of frames.values())callback();frames.clear();}};
 }
 test('explicit GitHub management reveals both disclosures then focuses after shell focus',()=>{
@@ -235,11 +235,12 @@ test('explicit GitHub management reveals both disclosures then focuses after she
 test('ordinary account visits keep tools collapsed',()=>{
  const h=connectionsDisclosureHarness(false);h.flush();assert.equal(h.outer.open,false);assert.equal(h.details.open,false);assert.equal(h.focused,0);
 });
-for(const reason of ['unmount','navigation','closed','detached','modal','other-control'])test(`GitHub destination does not steal stale focus after ${reason}`,()=>{
+for(const reason of ['unmount','navigation','closed','parent-closed','detached','modal','other-control'])test(`GitHub destination does not steal stale focus after ${reason}`,()=>{
  const h=connectionsDisclosureHarness();
  if(reason==='unmount')h.cleanup();
  if(reason==='navigation')h.window.location.hash='#skills';
  if(reason==='closed')h.details.open=false;
+ if(reason==='parent-closed')h.outer.open=false;
  if(reason==='detached')h.details.isConnected=false;
  if(reason==='modal')h.document.querySelector=()=>({});
  if(reason==='other-control')h.document.activeElement={id:'nickname'};

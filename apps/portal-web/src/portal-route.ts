@@ -50,17 +50,24 @@ export function canonicalHash(hash:string):string {
 export function portalHash(tab:TabId,suffix='',query=''):string {
   return canonicalHash('#'+tab+suffix+(query?(query.startsWith('?')?query:'?'+query):''));
 }
+// Longest prefix first so nested tools win over their parent. Routes are static.
+const legacyPrefixes = Object.entries(LEGACY_ROUTES)
+  .filter(([tab]) => tab !== 'social')
+  .sort((a, b) => b[1].length - a[1].length);
+
 export function legacyHash(hash:string):string {
-  const [path,query]=split(canonicalHash(hash));
+  return legacyFromCanonical(canonicalHash(hash));
+}
+function legacyFromCanonical(hash:string):string {
+  const [path,query]=split(hash);
   if(matches(path,catalog)){const suffix=path.slice(catalog.length);return '#stores'+(/^\/[^/]+\/[^/]+\/supply(?:-orders)?(?:\/|$)/.test(suffix)?suffix:'/supply'+suffix)+query;}
   if(matches(path,'me/teams/outcomes'))return '#squad-outcomes'+path.slice('me/teams/outcomes'.length)+query;
-  const rows=Object.entries(LEGACY_ROUTES).filter(([tab])=>tab!=='social').sort((a,b)=>b[1].length-a[1].length);
-  for(const [tab,prefix] of rows)if(matches(path,prefix))return '#'+tab+path.slice(prefix.length)+query;
+  for(const [tab,prefix] of legacyPrefixes)if(matches(path,prefix))return '#'+tab+path.slice(prefix.length)+query;
   return '#'+path+query;
 }
 export type PortalRoute = {hash:string; legacyHash:string; place:PortalPlace; tab:TabId; ownerOnly:boolean; guildKey?:string; toolId?:string};
 export function resolvePortalRoute(hash:string):PortalRoute {
-  const canonical=canonicalHash(hash), legacy=legacyHash(canonical);
+  const canonical=canonicalHash(hash), legacy=legacyFromCanonical(canonical);
   const [path]=split(canonical);
   const first=path.split('/')[0];
   const shareObject=/^shares\/[0-9a-f-]{36}$/i.test(path);

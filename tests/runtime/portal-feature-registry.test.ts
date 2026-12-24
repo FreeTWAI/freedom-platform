@@ -198,21 +198,70 @@ test('account composition preserves the state owner, leave guard and explicit qu
   assert.equal(first.props.session,context.session);
   assert.equal(first.props.registerLeave,context.registerPageLeave);
   assert.equal(first.props.onNavigate,context.selectTab);
-  assert.equal(first.props.focusConnections,true);
-  assert.equal(first.props.focusProfileExtras,false);
+  assert.equal(first.props.requestedView,'connections');
   const second=element(identityFeatures.account.render({...context,locationHash:'#account?view=recognition'}));
   assert.equal(second.type,first.type,'query changes retain the same lazy component identity');
-  assert.equal(second.props.focusConnections,false);
-  assert.equal(second.props.focusProfileExtras,true);
-  assert.equal(second.props.focusPublicPage,false);
+  assert.equal(second.props.requestedView,'recognition');
   for(const hash of ['#me/settings?view=page','#me?view=settings','#account?view=page','#me/settings?view=page&from=share']){
     const pageView=element(identityFeatures.account.render({...context,locationHash:hash}));
-    assert.equal(pageView.props.focusPublicPage,true,hash);
+    assert.equal(pageView.props.requestedView,'page',hash);
   }
-  assert.equal(element(identityFeatures.account.render({...context,locationHash:'#me/settings'})).props.focusPublicPage,false);
+  assert.equal(element(identityFeatures.account.render({...context,locationHash:'#me/settings'})).props.requestedView,null);
   const visited:string[]=[];
   const visitor=element(identityFeatures.profile.render({...context,locationHash:'#me?member=30000000-0000-4000-8000-000000000001',selectTab:(tab,hash)=>visited.push(`${tab}:${hash??''}`)}));
   assert.equal(visitor.props.id,'30000000-0000-4000-8000-000000000001');
   visitor.props.onEdit();
   assert.deepEqual(visited,['account:#me/settings?view=page']);
+});
+
+import {destinations, filterDestinations, placeViews, type Translate} from '../../apps/portal-web/src/features/destinations.js';
+import {portalHash, resolvePortalRoute} from '../../apps/portal-web/src/portal-route.js';
+import {SHARE_TARGETS} from '../../apps/portal-web/src/share/share-targets.js';
+import {interfaceMessages} from '../../apps/portal-web/src/interface-messages.js';
+import {GUILD_TOOLS, toolHash} from '../../apps/portal-web/src/guild-tools/catalog.js';
+
+const fullAccess = fixture({
+  canManageGuild:true,
+  site: {
+    community_search_enabled:true, community_relations_enabled:true, personal_content_enabled:true,
+    community_certification_enabled:true, private_ai_enabled:true, guild_launchpad_enabled:true,
+    notification_preferences_enabled:true,
+  } as PortalFeatureContext['site'],
+});
+
+for (const [index, language] of ['zh-Hant','en','ja','ko','es'].entries()) {
+  test(`${language} shortcuts cover every member page, tool, picker and creation target`, () => {
+    const translate: Translate = key => interfaceMessages[key][index];
+    const items = destinations(fullAccess, translate);
+    assert.equal(new Set(items.map(item => item.id)).size,items.length);
+    assert.equal(new Set(items.map(item => item.label)).size,items.length);
+    const routes = new Set(items.map(item => {
+      assert.equal(filterDestinations(items, item.label)[0]?.id, item.id, item.label);
+      if ('share' in item) return portalHash(SHARE_TARGETS[item.share].tab);
+      assert.equal(resolvePortalRoute(item.hash).hash,item.hash);
+      return item.hash;
+    }));
+    for (const tab of Object.keys(TAB_TITLES) as TabId[]) {
+      assert.ok(routes.has(portalHash(tab)),tab);
+      assert.ok(filterDestinations(items,translate(`nav.${tab}`)).length,tab);
+    }
+    for (const tool of GUILD_TOOLS) assert.ok(routes.has(toolHash(tool)), tool.tool_id);
+    for (const hash of ['#me','#automation','#explore']) {
+      for (const choice of placeViews(resolvePortalRoute(hash),fullAccess).choices) assert.ok(routes.has(choice.hash),choice.title);
+    }
+    for (const target in SHARE_TARGETS) assert.ok(items.some(item => 'share' in item && item.share === target),target);
+  });
+}
+
+test('member shortcuts use current capabilities, normalize full-width input and rank exact names first', () => {
+  const t: Translate = key => interfaceMessages[key][0];
+  const limited = destinations(fixture(),t);
+  for (const id of ['guild-workspace','recognition','notifications','saved','private-ai','devices','models','community-search','commerceSupply','stores','product-store','product-supply']) {
+    assert.ok(!limited.some(item => item.id === id), id);
+  }
+  assert.deepEqual(filterDestinations(limited,'我的內容'),[]);
+  assert.equal(filterDestinations(limited,'ＧｉｔＨｕｂ  連結')[0]?.id,'linkAccounts');
+  assert.equal(filterDestinations(limited,'社群任務')[0]?.id,'tasks');
+  assert.deepEqual(filterDestinations(limited,'任務').map(item => item.id),['tasks','workbench','newbie-village']);
+  assert.equal(filterDestinations(destinations(fullAccess,t),'我的內容')[0]?.id,'profile');
 });

@@ -30,7 +30,7 @@ test('buyer order navigation uses the order-list label in every supported langua
     ['我的訂單', 'My orders', '注文履歴', '내 주문', 'Mis pedidos']);
   assert.equal(interfaceText('zh-Hant', 'nav.reservations'), TAB_TITLES.reservations);
   const markup = renderToStaticMarkup(createElement(Navigation, {current: 'reservations', onSelect() {},
-    canManageGuild: false, guildLaunchpadEnabled: false, communitySearchEnabled: false, personalContentEnabled: false, mobileOpen: true}));
+    mobileOpen: true}));
   assert.match(markup, /aria-current="page">我的<\/button>/);
   const context={locationHash:'#me/orders',site:null,selectTab(){}} as unknown as PortalFeatureContext;
   const orders=renderToStaticMarkup(createElement(PlaceView,{context,defaultTab:'reservations',render:(tab:string)=>{assert.equal(tab,'reservations');return null;}}));

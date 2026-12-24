@@ -117,6 +117,7 @@
     "apps/portal-web/src/modules/AccountSettings.css",
     "tests/e2e/membership-settings.spec.ts",
     "apps/portal-web/src/modules/account-settings-leave.ts",
+    "apps/portal-web/src/modules/account-settings-view.ts",
     "tests/runtime/account-settings-leave.test.ts",
     "apps/portal-web/src/modules/ProfileDesign.tsx",
     "apps/portal-web/src/modules/ProfileLayoutEditor.tsx",

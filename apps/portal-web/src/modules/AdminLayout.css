@@ -234,3 +234,11 @@
 .admin-object-link:hover { background: var(--surface); }
 .admin-object-link:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .admin-workspace [hidden] { display: none !important; }
+
+.admin-workspace .admin-tabs .admin-jump {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  font-size: 1rem;
+  text-overflow: ellipsis;
+}
