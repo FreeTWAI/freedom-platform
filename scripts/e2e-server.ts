@@ -140,7 +140,7 @@ try{
       GRANT USAGE ON SCHEMA ${schema} TO ${productRole}`);
     productRoleCreated=true;
     // Disposable, low-privilege fixture roles also need to work on password-authenticated PostgreSQL.
-    const fixturePassword=randomBytes(32).toString('hex');
+    const fixturePassword=process.env.FREEDOM_E2E_ROLE_PASSWORD ?? randomBytes(32).toString('hex');
     await setFixtureRolePasswords(admin,[productRole],fixturePassword);
     const template=await readFile(new URL('../deploy/cloudflare/sql/20-runtime-grants.psql',import.meta.url),'utf8');
     const prefix=template.slice(template.indexOf('BEGIN;'),template.indexOf('-- BEGIN PRIVATE POLICY GRANTS'))

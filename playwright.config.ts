@@ -1,10 +1,14 @@
 import { defineConfig,devices } from '@playwright/test';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { e2eSchema } from './packages/testing/e2e-auth-isolation.js';
 import { e2eOrigin } from './packages/testing/e2e-origin.js';
 // Inherited by the server and worker processes; never used by the product server.
 const schema=e2eSchema(process.env.FREEDOM_E2E_SCHEMA??`fp_e2e_${randomUUID().replaceAll('-','')}`);
 process.env.FREEDOM_E2E_SCHEMA=schema;
+// The main server and gallery worker connect as the same disposable, low-privilege role.
+if (process.env.FREEDOM_E2E_STORE_PHOTO_FIXTURE === '1' || process.env.FREEDOM_E2E_PRIVATE_AI_FIXTURE === '1') {
+  process.env.FREEDOM_E2E_ROLE_PASSWORD ??= randomBytes(32).toString('hex');
+}
 const origin=e2eOrigin();
 export default defineConfig({
   testDir:'./tests/e2e',fullyParallel:false,workers:1,timeout:45000,retries:0,
