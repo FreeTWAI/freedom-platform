@@ -4,13 +4,14 @@ import {FirstParticipation} from './FirstParticipation';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ModulePanelProps } from './shared';
 import type { TabId } from '../types';
-import { loadLabels, type MemberCardData } from './Membership';
+import type { MemberCardData } from './Membership';
+import {loadLabels} from './member-labels';
 import { MemberAvatar } from './MemberAvatar';
 import { promotionLink, ShareButton } from '../share/ShareButton';
 import { logConsoleEvent } from '../game-console-core';
 import { consoleChannel } from '../game-console-routing';
 import './HomeDesign.css';
-import {MemberRecommendations} from './MemberRecommendations';
+import {HomeRecommendations} from './HomeRecommendations';
 import {SkillBookIntro, type IntroBook} from './SkillBookIntro';
 import {openMemberChat} from './chat-entry';
 import {SocialZone} from './SocialZone';
@@ -75,6 +76,11 @@ export function MemberHome({ client, session, onNavigate, openHomeJournal, first
   const scope = useMemo(() => createHomeReadCycle(() => client.sessionGeneration),
     [client, session.user.user_id, sessionGeneration]);
   const [memberValue, setMemberValue] = useState<HomeMember | null>(null);
+  const [openedRecommendationScope,setOpenedRecommendationScope]=useState<HomeScope|null>(null);
+  const personalDetails=useRef<HTMLDetailsElement>(null);
+  // A new session never inherits the previous recommendation or its retained state.
+  // If a replacement client keeps an already open disclosure, load only the new scope.
+  useEffect(()=>{if(personalDetails.current?.open)setOpenedRecommendationScope(scope);},[scope]);
   const [labelValue, setLabelValue] = useState<HomeValue<Record<string, string>> | null>(null);
   const [onboardingValue, setOnboardingValue] = useState<HomeValue<HomeOnboarding | null> | null>(null);
   const [loadState, setLoadState] = useState<{scope: HomeScope; loading: boolean; error: string | null} | null>(null);
@@ -268,7 +274,7 @@ export function MemberHome({ client, session, onNavigate, openHomeJournal, first
     </div>
     <RecentEvents client={client}/><section className="home-timeline" aria-label="首頁社群動態">{publishedShare && <article ref={publishedRef} tabIndex={-1} className="card home-published-share"><span className="pill">{publishedShare.kind === 'repository' ? '開源專案' : publishedShare.kind === 'post' ? '貼文' : publishedShare.kind === 'event' ? '活動' : '網址'}</span><h2 className="home-published-share-title">{publishedShare.title}</h2><a className="btn btn-secondary btn-small" href={publishedShare.url}>看分享頁</a></article>}<SocialZone focusPost={focusPost} client={client} bookmarksEnabled={bookmarksEnabled} shortVideos={shortVideos} viewer={{name: nickname, avatarUrl: member?.avatar_url}}/></section>
     </div>
-    <details className="home-personal home-disclosure">
+    <details key={participationSession} ref={personalDetails} className="home-personal home-disclosure" onToggle={event=>{if(event.currentTarget.open)setOpenedRecommendationScope(scope);}}>
     <summary>我的名片與推薦夥伴</summary>
     <aside className="home-rail">
     <section ref={summary} tabIndex={-1} className="member-card home-member-summary guild-base-hero" data-guide-anchor="home:member-summary" aria-label="我的會員摘要" aria-busy={loading}>
@@ -289,7 +295,7 @@ export function MemberHome({ client, session, onNavigate, openHomeJournal, first
         {showAssessment && <button type="button" className="btn btn-ghost" onClick={() => onNavigate?.('positioning')}>補做定位測驗</button>}
       </div>
     </section>
-    <MemberRecommendations client={client}/>
+    {openedRecommendationScope===scope&&<HomeRecommendations client={client}/>}
     </aside>
     </details>
     </div>
