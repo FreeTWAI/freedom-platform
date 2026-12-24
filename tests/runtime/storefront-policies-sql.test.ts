@@ -1,3 +1,4 @@
+import {setFixtureRolePasswords} from './fixture-role-password.js';
 import assert from 'node:assert/strict';
 import {createHash,randomUUID} from 'node:crypto';
 import {readFile,readdir} from 'node:fs/promises';
@@ -74,6 +75,7 @@ before(async()=>{
  scope=(await pool.query("SELECT scope_id FROM resource_scopes WHERE tenant_ref=$1 AND kind='tenant'",[tenant])).rows[0].scope_id;
  const client=await pool.connect();try{await client.query('BEGIN');fixture=await seedSellerPolicyRows(client,{tenantId:tenant,instanceId:instance});const other=(await client.query('SELECT tenant_id,instance_id FROM commerce_storefront_profiles WHERE tenant_id<>$1',[tenant])).rows[0];await seedSellerPolicyRows(client,{tenantId:other.tenant_id,instanceId:other.instance_id});await client.query('COMMIT');}finally{client.release();}
  await admin.query(`CREATE ROLE ${role} LOGIN;GRANT USAGE ON SCHEMA ${schema} TO ${role};GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA ${schema} TO ${role}`);
+ await setFixtureRolePasswords(admin,[role]);
  const url=new URL(connectionString);url.username=role;url.password='';runtime=new Pool({connectionString:url.toString(),options:`-c search_path=${schema}`});
 });
 after(async()=>{await runtime?.end();await pool.end();await admin.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE;DROP ROLE IF EXISTS ${role}`);await admin.end();});
