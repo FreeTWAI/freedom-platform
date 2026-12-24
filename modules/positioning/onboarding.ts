@@ -321,6 +321,16 @@ export async function setPrimaryGuild(pool:Pool,input:Command,guildKey:string){
    return saved;
  });
 }
+/** Names and IDs for the existing member directory, with the same preference ordering.
+ * The caller supplies an already-authorized member-session query client. */
+export async function guildDirectoryLabels(q:Queryable,actor:Pick<Actor,'community_id'|'user_id'>){
+ return (await q.query<{guild_key:string;name:string}>(`SELECT g.guild_key,g.name
+   FROM positioning_guild_catalog g
+   LEFT JOIN positioning_profession_memberships m ON m.guild_key=g.guild_key AND m.community_id=$1 AND m.user_id=$2
+   LEFT JOIN guild_member_preferences p ON p.community_id=$1 AND p.user_id=$2
+   ORDER BY COALESCE(p.primary_guild_key=g.guild_key,false) DESC,COALESCE(m.state='active',false) DESC,g.guild_key`,
+   [actor.community_id,actor.user_id])).rows;
+}
 export async function guildDirectory(pool:Pool,actor:Actor){
  // Avatar metadata uses the same visibility snapshot as the roles. New members
  // may browse guild choices, but cannot receive another member's avatar URL.

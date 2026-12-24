@@ -2,6 +2,10 @@ import { test, expect } from './fixtures.js';
 import type { Page } from '@playwright/test';
 import type { Pool } from 'pg';
 import { DEMO_USERS, DEMO_PASSWORD } from '../../packages/testing/seed.js';
+import { navigate } from './navigation.js';
+import { gzipSync } from 'node:zlib';
+
+const labelsUrl=(url:URL)=>url.pathname==='/api/v1/guilds/directory'&&url.search==='?projection=labels';
 
 async function signIn(page: Page, index: number) {
   await page.route(url => !['127.0.0.1', 'localhost'].includes(url.hostname), route => route.abort());
@@ -20,6 +24,30 @@ async function createObject(pool: Pool) {
   return id;
 }
 
+test('Explore reads only ordered guild labels, while the guild directory still reads full records at 390px',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await signIn(page,0);
+  let fullReads=0,labelsReads=0;
+  page.on('request',request=>{
+    const url=new URL(request.url());if(url.pathname!=='/api/v1/guilds/directory')return;
+    if(labelsUrl(url))labelsReads++;else if(!url.search)fullReads++;
+  });
+  const labelsResponse=page.waitForResponse(response=>labelsUrl(new URL(response.url())));
+  await page.goto('/#explore');
+  const res=await labelsResponse;expect(res.status()).toBe(200);
+  const bytes=await res.body(),labels=JSON.parse(bytes.toString()) as {items:{guild_key:string;name:string}[]};
+  for(const item of labels.items)expect(Object.keys(item).sort()).toEqual(['guild_key','name']);
+  await expect(page.getByLabel('分享公會',{exact:true}).locator('option')).toHaveText(['全部',...labels.items.map(item=>item.name)]);
+  expect(labelsReads).toBe(1);expect(fullReads).toBe(0);
+  const fullResponse=page.waitForResponse(response=>{const url=new URL(response.url());return url.pathname==='/api/v1/guilds/directory'&&!url.search;});
+  await navigate(page,'職業公會');const full=await fullResponse;expect(full.status()).toBe(200);
+  const fullBytes=await full.body(),rich=JSON.parse(fullBytes.toString()) as {items:{guild_key:string;name:string;skill_books:unknown[]}[]};
+  expect(rich.items.every(item=>Array.isArray(item.skill_books))).toBe(true);
+  expect(labels.items).toEqual(rich.items.map(({guild_key,name})=>({guild_key,name})));
+  await expect(page.locator('.guild-card').first()).toBeVisible();
+  expect(bytes.length).toBeLessThan(fullBytes.length/10);
+  console.log(JSON.stringify({guildLabels:labels.items.length,fullDecoded:fullBytes.length,labelsDecoded:bytes.length,fullGzip:gzipSync(fullBytes,{level:6}).length,labelsGzip:gzipSync(bytes,{level:6}).length}));
+});
 test('a failed category save reloads the stored selection once', async ({ page, e2eAuthPool }) => {
   const id = await createObject(e2eAuthPool);
   await signIn(page, 0);
@@ -39,7 +67,7 @@ test('object list shows bare guild keys when the directory fails and retries on 
   await signIn(page, 0);
   const item = { share_id: crypto.randomUUID(), title: '合成分類遊戲', guild_key: 'guild_marketing', object_type: 'game' };
   await page.route(url => url.pathname === '/api/v1/shares', route => route.fulfill({ json: { items: [item], next_offset: null } }));
-  await page.route('**/api/v1/guilds/directory', route => route.fulfill({ status: 500, json: {} }), { times: 1 });
+  await page.route(labelsUrl, route => route.fulfill({ status: 500, json: {} }), { times: 1 });
   await page.goto('/#explore');
   const list = page.getByRole('region', { name: '大家的分享', exact: true });
   await expect(list.getByRole('link', { name: item.title })).toBeVisible();
@@ -75,7 +103,7 @@ test('object community rejects a directory key that cannot form a guild link', a
   const id = await createObject(e2eAuthPool);
   await signIn(page, 0);
   const guild_key = 'invalid/key';
-  await page.route('**/api/v1/guilds/directory', route =>
+  await page.route(labelsUrl, route =>
     route.fulfill({ json: { items: [{ guild_key, name: '合成公會' }] } }));
   await page.route(`**/shares/${id}/community`, async route => {
     const response = await route.fetch();
@@ -94,7 +122,7 @@ test('two object communities and the list share a single directory read', async 
   const ids = [await createObject(e2eAuthPool), await createObject(e2eAuthPool)];
   await signIn(page, 0);
   let reads = 0;
-  await page.route('**/api/v1/guilds/directory', route => { reads++; return route.continue(); });
+  await page.route(labelsUrl, route => { reads++; return route.continue(); });
   for (const id of ids) {
     await page.goto('/#shares/' + id);
     await expect(page.getByRole('heading', { name: `合成分享 ${id}` })).toBeVisible();
