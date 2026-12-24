@@ -329,10 +329,61 @@ test.describe('isolated authored outcomes',()=>{
     }finally{await other.close();}
   });
 
+  for(const flag of [true,false,undefined]) test(`work backlink uses the boot setting (${String(flag)}) without another site read`,async({page,e2eAuthPool})=>{
+    await page.setViewportSize({width:390,height:844});
+    const author=await account(e2eAuthPool,'作品作者'), eventId=await event(e2eAuthPool,author);
+    const workId=randomUUID(),draftId=randomUUID(),workTitle=`作品 ${workId}`,recapTitle=`會員精華 ${workId}`;
+    await e2eAuthPool.query(`INSERT INTO showcases(showcase_id,community_id,owner_ref,title,description,artifact_ref,status,visibility,consent_recorded_at)
+      VALUES($1,$2,$3,$4,'作者自己的成果摘要',$5,'published','community',now()),
+      ($6,$2,$3,'私人作品草稿','不應出現',$7,'draft','private',NULL)`,[workId,COMMUNITY,author.id,workTitle,`artifact:${workId}`,draftId,`artifact:${draftId}`]);
+    await login(page,author);
+    const section=await openEvent(page,eventId);
+    await section.getByLabel('精華標題').fill(recapTitle);
+    await section.getByLabel('活動摘要').fill('這是作者的社群成果精華。');
+    await section.getByLabel('發布範圍').selectOption('community');
+    await section.getByLabel(new RegExp(`社群作品 · ${workTitle}`)).check();
+    await section.getByRole('button',{name:'儲存私人草稿',exact:true}).click();
+    await expect(section.getByRole('status')).toContainText('摘要草稿已儲存');
+    await publishRecap(section);
+    const reads:number[]=[], scopes:string[]=[];
+    await page.route('**/api/v1/site',async route=>{
+      const response=await route.fetch(),raw=await response.text(),json=JSON.parse(raw);
+      reads.push(Buffer.byteLength(raw));
+      if(flag===undefined){if(reads.length===1)delete json.event_outcomes_enabled;}else json.event_outcomes_enabled=flag;
+      await route.fulfill({response,json});
+    });
+    page.on('request',request=>{const path=new URL(request.url()).pathname;if(path.includes('/event-outcome-backlinks/work/'))scopes.push(path);});
+    await page.goto('/#home');await page.reload();
+    await expect(page.getByRole('heading',{name:'動態',exact:true})).toBeVisible();
+    await expect.poll(()=>reads.length).toBeGreaterThan(0);
+    const boot=reads.length;
+    await navigate(page,'作品與合作');
+    const card=page.locator(`#showcase-${workId}`);
+    await expect(card).toContainText(workTitle);
+    await expect(card).toContainText('作品作者');
+    await expect(page.locator(`#showcase-${draftId}`)).toHaveCount(0);
+    if(flag!==false){
+      await expect(card.getByRole('link',{name:new RegExp(recapTitle)})).toBeVisible();
+      expect(scopes).toContain(`/api/v1/event-outcome-backlinks/work/${workId}`);
+    }else {
+      await page.waitForLoadState('networkidle');
+      await expect(card.getByRole('region',{name:'來自哪場活動'})).toHaveCount(0);
+      expect(scopes).not.toContain(`/api/v1/event-outcome-backlinks/work/${workId}`);
+    }
+    console.log('work-site',String(flag),{boot,later:reads.length-boot,decodedBytes:reads});
+    expect(reads.length-boot).toBe(flag===undefined?1:0);
+    expect(scopes).not.toContain(`/api/v1/event-outcome-backlinks/work/${draftId}`);
+  });
+
   test('withdrawing a browser-authored squad source hides its downstream recap, media and backlinks',async({page,request,e2eAuthPool})=>{
     const author=await account(e2eAuthPool,'小隊成果作者'),eventId=await event(e2eAuthPool,author);
     const name=`成果小隊 ${randomUUID().slice(0,8)}`,source=`作者成果 ${randomUUID().slice(0,8)}`,title=`引用精華 ${randomUUID().slice(0,8)}`;
-    await login(page,author);await navigate(page,'小隊集合');
+    await page.setViewportSize({width:390,height:844});
+    const siteReads:number[]=[], scopedReads:string[]=[];
+    await page.route('**/api/v1/site',async route=>{const response=await route.fetch();siteReads.push(Buffer.byteLength(await response.text()));await route.fulfill({response});});
+    page.on('request',request=>{const path=new URL(request.url()).pathname;if(path.includes('/event-outcome-backlinks/squad_outcome/'))scopedReads.push(path);});
+    await login(page,author);await expect.poll(()=>siteReads.length).toBeGreaterThan(0);const boot=siteReads.length;
+    await navigate(page,'小隊集合');
     await page.getByRole('button',{name:'成立一支小隊',exact:true}).click();
     const create=page.locator('form').filter({has:page.getByRole('heading',{name:'成立一支小隊'})});
     await create.getByLabel('小隊名稱').fill(name);
@@ -346,12 +397,15 @@ test.describe('isolated authored outcomes',()=>{
     await expect(squad.getByRole('status')).toHaveText('私人草稿已儲存；尚未發布。');
     const sourceId=(await e2eAuthPool.query('SELECT outcome_id FROM member_squad_outcomes WHERE author_ref=$1 AND title=$2',[author.id,source])).rows[0].outcome_id as string;
     expect((await request.get(`/api/v1/public/squad-outcomes/${sourceId}`)).status()).toBe(404);
+    expect(scopedReads).not.toContain(`/api/v1/event-outcome-backlinks/squad_outcome/${sourceId}`);
     await expect(squad.getByRole('button',{name:'依所選範圍發布已儲存草稿'})).toBeDisabled();
     await squad.getByLabel('發布範圍').selectOption('public');
     await squad.getByLabel('我有權發布文字與來源、已取得涉及人物所需同意，並同意向所選範圍分享作者與小隊名稱。這不是平台正式驗收。').check();
     await squad.getByRole('button',{name:'依所選範圍發布已儲存草稿'}).click();
     await expect(squad.getByRole('status')).toHaveText('成果已依所選範圍發布。');
     expect((await request.get(`/api/v1/public/squad-outcomes/${sourceId}`)).status()).toBe(200);
+    await expect.poll(()=>scopedReads).toContain(`/api/v1/event-outcome-backlinks/squad_outcome/${sourceId}`);
+    const publisherReads=siteReads.length-boot;
     const section=await openEvent(page,eventId);
     await saveRecap(section,title,source);await addPhoto(page,'來源綁定照片');await publishRecap(section);
     const binding=await boundPhoto(e2eAuthPool,eventId);
@@ -359,6 +413,16 @@ test.describe('isolated authored outcomes',()=>{
     const backlinks=await request.get(`/api/v1/public/event-outcome-backlinks/squad_outcome/${sourceId}`);
     expect(backlinks.status()).toBe(200);
     expect((await backlinks.json()).items).toEqual(expect.arrayContaining([expect.objectContaining({outcome_id:binding.outcome_id})]));
+    // Fresh shell/client: the detail must not rely on the publisher's fallback cache.
+    await page.goto('/#home');await page.reload();
+    await expect(page.getByRole('heading',{name:'動態',exact:true})).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    const detailBoot=siteReads.length;
+    await page.goto(`/#squad-outcomes/${sourceId}`);
+    await expect(page.getByRole('heading',{name:source,exact:true})).toBeVisible();
+    await expect(page.getByRole('link',{name:new RegExp(title)})).toBeVisible();
+    console.log('squad-site',{publisherReads,detailReads:siteReads.length-detailBoot,decodedBytes:siteReads});
+    const detailReads=siteReads.length-detailBoot;
     await navigate(page,'小隊集合');
     await page.getByLabel('搜尋小隊',{exact:true}).fill(name);
     await page.getByRole('button',{name:`查看小隊：${name}`,exact:true}).click();
@@ -376,5 +440,7 @@ test.describe('isolated authored outcomes',()=>{
     const own=await page.request.get(`/api/v1/event-outcomes/${binding.outcome_id}`);
     expect(own.status()).toBe(200);
     expect((await own.json()).refs).toEqual([expect.objectContaining({kind:'squad_outcome',id:sourceId,unavailable:true})]);
+    expect(publisherReads).toBe(0);
+    expect(detailReads).toBe(0);
   });
 });

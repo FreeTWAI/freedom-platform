@@ -4,7 +4,7 @@ import type { ModulePanelProps } from './shared';
 import { CommunitySkillBooks } from './CommunitySkillBooks';
 import { GitHubConnectionSummary } from './GitHubSocial';
 
-export function SkillsPanel({ client, onNavigate, onManageGitHub }: ModulePanelProps & {onManageGitHub?:()=>void}) {
+export function SkillsPanel({ client, onNavigate, onManageGitHub, eventLinksEnabled }: ModulePanelProps & {onManageGitHub?:()=>void;eventLinksEnabled?:boolean}) {
   const [scope, setScope] = useState<'unlocked' | 'locked'>('unlocked');
   const [ids, setIds] = useState<string[] | null>(null);
   const [error, setError] = useState('');
@@ -64,7 +64,7 @@ export function SkillsPanel({ client, onNavigate, onManageGitHub }: ModulePanelP
           <div className="actions"><button className="btn btn-ghost" onClick={() => onNavigate?.('opensource')}>投稿開源工具</button></div>
         </header>
         <SkillDraftCallout client={client} revision={submissionsRevision} onOpen={(submissionId) => { const nextHash = `#opensource?submission=${encodeURIComponent(submissionId)}`; if (onNavigate) onNavigate('opensource', nextHash); else window.location.hash = nextHash; }}/>
-        <CommunitySkillBooks client={client} revision={submissionsRevision} guildIds={ids ?? []}/>
+        <CommunitySkillBooks client={client} revision={submissionsRevision} guildIds={ids ?? []} eventLinksEnabled={eventLinksEnabled}/>
       </section>
       <section className="skill-shelf" aria-labelledby={guildHeading}>
         <header className="page-toolbar skill-shelf-heading">
@@ -79,7 +79,7 @@ export function SkillsPanel({ client, onNavigate, onManageGitHub }: ModulePanelP
         {ids === null ? !error && <p role="status">正在載入解鎖紀錄…</p>
           : <>
             {(scope === 'locked' || ids.length === 0) && <div className="skill-unlock-prompt"><p>{scope === 'locked' ? '加入公會即可解鎖，也可免費預覽。' : '尚未解鎖，加入公會即可領取。'}</p><div className="actions"><button className="btn btn-ghost" onClick={() => onNavigate?.('guilds')}>選擇公會</button>{scope === 'unlocked' && <button className="btn btn-primary" onClick={() => setScope('locked')}>免費預覽技能書</button>}</div></div>}
-            {(scope === 'locked' || ids.length > 0) && <RepositoryLibrary key={scope} client={client} ids={scope === 'unlocked' ? ids : undefined} excludeIds={scope === 'locked'?ids:undefined} access={scope} title={scope === 'unlocked' ? '已解鎖技能書' : '未解鎖技能書'} shelf="guild" headingLevel={3} compact/>}
+            {(scope === 'locked' || ids.length > 0) && <RepositoryLibrary key={scope} client={client} ids={scope === 'unlocked' ? ids : undefined} excludeIds={scope === 'locked'?ids:undefined} access={scope} title={scope === 'unlocked' ? '已解鎖技能書' : '未解鎖技能書'} shelf="guild" headingLevel={3} compact eventLinksEnabled={eventLinksEnabled}/>}
           </>}
       </section>
     </div>
