@@ -126,8 +126,8 @@ The webhook answers only a one-to-one chat (`source.type` `user`) with the LIFF 
 a group or a room is never answered. The entry's sign-in form also links to the ordinary
 portal for a visitor who has no account yet.
 
-Out of scope: push notifications, per-user rich menus, external-browser LINE Login,
-shareTargetPicker, and account creation from LINE.
+Per-user rich menus, external-browser LINE Login,
+shareTargetPicker and account creation from LINE remain out of scope.
 
 ## Operator notifications
 
