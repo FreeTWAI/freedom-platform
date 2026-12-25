@@ -527,6 +527,7 @@ test('a 成長與行銷公會 member sees Open SEO Advisor unlocked on the guild
 test('member-shared maintainer and curator credits stay accurate on cards, dialogs and public pages',async({page,request})=>{
   await openLibrary(page);
   for(const [id,credit,role] of [['usage','ken-kk','維護'],['human-mode','啪哩啪啦','策展']]){
+    await page.getByLabel('搜尋社群技能書',{exact:true}).fill(credit);
     const card=page.locator(`.community-skill-library article[data-book-id="${id}"]`);
     await expect(card).toContainText(`來源標示的${role}：${credit}`);
     await expect(card).not.toContainText(`作者：${credit}`);
