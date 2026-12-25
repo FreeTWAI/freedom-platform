@@ -1,7 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {communityCatalog} from '../../modules/community/catalog.js';
-import {distinctCopyUrl} from '../../modules/community/book-urls.js';
 import {getSkillCollaboration,type SkillEditorial} from '../../modules/community/skill-collaboration.js';
 import {developmentMap,skillAgentMarkdown,pageAgentMarkdown} from '../../modules/development/service.js';
 import {createDevelopmentRoutes} from '../../apps/platform-api/src/routes/development.js';
@@ -11,13 +10,15 @@ const origin='https://freetwai.com';
 const editorial:SkillEditorial={summary:'維護者的新剪輯摘要',collaboration_intro:'共做字幕同步與分享範例',milestones:[{id:'m-one',title:'可重現範例'}],tasks:[{id:'t-one',title:'補字幕壞例',description:'修改單一 fixture',acceptance:['倒序時間必須拒絕'],issue_url:'https://github.com/FreeTWAI/video-autopilot-kit/issues/3',milestone_id:'m-one',status:'in_progress'}],updated_at:'2026-09-23T12:00:00Z',aggregate_version:2};
 
 test('all books default contributions to their original source and keep workshop task provenance separate',()=>{
- const map=developmentMap();assert.equal(map.skill_books.length,55);
+ const map=developmentMap();assert.equal(map.skill_books.length,56);
  for(const book of communityCatalog.skill_books){
   const data=getSkillCollaboration(book.id);assert.ok(data,book.id);
-  const copyUrl=distinctCopyUrl(book.fork_url,book.repository_url)??book.repository_url;
-  const metadata=map.repositories.find(repo=>repo.repository===new URL(copyUrl).pathname.slice(1))!;
+  assert.equal(book.fork_url,book.repository_url+'/fork',book.id);
+  const metadata=map.repositories.find(repo=>repo.repository===new URL(book.upstream_url).pathname.slice(1))!;
   assert.equal(book.repository_url,book.upstream_url,book.id);
-  assert.equal(data.repository.url,copyUrl);assert.equal(data.repository.default_branch,metadata.default_branch);
+  assert.equal(data.repository.url,book.upstream_url);assert.equal(data.repository.default_branch,metadata.default_branch);
+  assert.equal(data.task_source.issues_url,book.upstream_url+'/issues');
+  assert.ok(data.read_first.every(item=>item.url.startsWith(book.upstream_url+'/blob/')),book.id);
   assert.equal(data.repository.fork_url,book.fork_url);assert.equal(data.repository.upstream_url,book.upstream_url);
   assert.equal(data.contribution.url,book.upstream_url);assert.equal(data.contribution.fork_url,book.upstream_url+'/fork');
   assert.equal(data.contribution.default_branch,metadata.contribution_default_branch);assert.equal(metadata.contribution_target,book.upstream_url);
@@ -28,18 +29,18 @@ test('all books default contributions to their original source and keep workshop
   assert.ok(agent.includes('預設 PR 目標：'+data.contribution.name+':'+data.contribution.default_branch));
   assert.ok(!agent.includes('回送原作者上游需另行協調'));assert.ok(agent.includes('commit 作者'));
   assert.ok(agent.includes('not_run'));assert.equal(data.editorial,null);
-  if(book.id!=='video-autopilot')assert.ok(data.tasks.every(task=>task.status==='proposed'&&task.source_url===null));
+  assert.ok(data.tasks.every(task=>task.status==='proposed'&&task.source_url===null));
  }
  assert.equal(getSkillCollaboration('multi-ai-chat')?.repository.default_branch,'master');
  assert.equal(getSkillCollaboration('multi-ai-chat')?.contribution.default_branch,'master');
- assert.equal(getSkillCollaboration('multi-ai-chat')?.contribution.name,'teddashh/multi-ai-chat');
+ assert.equal(getSkillCollaboration('multi-ai-chat')?.contribution.name,'TED-H-com/multi-ai-chat');
  assert.equal(getSkillCollaboration('career-guide')?.contribution.name,'FreeTWAI/freedom-skill-career-guide');
  assert.equal(getSkillCollaboration('unknown'),null);assert.equal(skillAgentMarkdown('unknown'),null);
  const video=getSkillCollaboration('video-autopilot')!;
  const videoBook=communityCatalog.skill_books.find(value=>value.id==='video-autopilot')!;
  assert.ok(video.read_first.some(source=>source.url===videoBook.upstream_url+'/blob/'+videoBook.source_commit+'/README.md'));
- assert.equal(video.tasks.length,5);assert.ok(video.tasks.every(task=>task.status==='github_issue'&&task.source_url?.startsWith(video.repository.url+'/issues/')));
- assert.ok(video.boundaries.some(value=>value.includes('Editkin v4')));
+ assert.equal(video.tasks.length,1);assert.equal(video.tasks[0].source_url,null);
+ assert.ok(video.boundaries.some(value=>value.includes('已於 2026-11-19 退休')));
  assert.ok(video.milestones.every(milestone=>milestone.status==='proposed'));
 });
 
@@ -106,7 +107,7 @@ test('maintainer editorial changes cannot redirect the original fork or take own
  const data=await response.json();
  assert.equal(data.contribution.url,'https://github.com/Hao0321/video-autopilot-kit');
  assert.equal(data.contribution.fork_url,'https://github.com/Hao0321/video-autopilot-kit/fork');
- assert.equal(data.repository.url,'https://github.com/FreeTWAI/video-autopilot-kit');
+ assert.equal(data.repository.url,'https://github.com/Hao0321/video-autopilot-kit');
  assert.equal(data.tasks[0].source_url,editorial.tasks[0].issue_url,'existing workshop Issues stay real workshop evidence');
  const markdown=await(await app.request(origin+'/development/skills/video-autopilot/SKILL.md')).text();
  assert.ok(markdown.includes('預設 PR 目標：Hao0321/video-autopilot-kit:main'));

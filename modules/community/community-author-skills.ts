@@ -6,7 +6,7 @@ import type {SkillBookGuide} from './skill-book-guides.js';
 // Member-shared books reviewed 2026-10-20 use community display names and self-declared relationships, not verified GitHub identities.
 // Books reviewed 2026-11-03 follow the same rule. A custom guild (guild_custom_*) designates a book through guild_skill_book_bindings, not `guilds`; see migration 198.
 // Empty `guilds` keeps a work as a 社群技能書 instead of a guild designation.
-// Pinned upstream documentation reviewed on each source's `reviewed` date; upstream apps were not run.
+// Pinned upstream documentation reviewed on each source's `reviewed` date; site demos do not certify self-hosted deployments.
 type AuthorSource={author:string;relationship?:'author'|'maintainer'|'curator';repo:string;sha:string;title:string;reading:string;evidence:string[];guilds:string[];license:string;reviewed:string};
 const communityAuthorSourceList = {
   'bidding-radar-concept':{author:'綠豆',repo:'greenQQQ/bidding-radar-concept',sha:'a02db6cb6ef754bff3622e88eb10167cf772ca72',title:'領標雷達：標案與補助設計',reading:'README.md',evidence:['README.md','實作指南.md','LICENSE'],guilds:['guild_opportunity_partnership'],license:'MIT',reviewed:'2026-09-24'},
@@ -20,7 +20,7 @@ const communityAuthorSourceList = {
   'open-seo-advisor':{author:'阿軒哥哥（阿軒割割）',repo:'mars-tw/open-seo-advisor-skill',sha:'f6178d797b45705b5b77f83507366a72eac34bde',title:'Open SEO Advisor：SEO 健檢與建站顧問',reading:'README.md',evidence:['README.md','SKILL.md','QUICKSTART.md','LICENSE'],guilds:['guild_marketing'],license:'Apache-2.0',reviewed:'2026-10-01'},
   'video-to-podcast-toolkit':{author:'jasonlee(J太郎)',repo:'Lee-unhn/video-to-podcast-toolkit',sha:'2ea2f0e6f11533ec08cff4d9db3a46859ec7ed4f',title:'自動 Podcast 剪輯：訪談影片轉上架素材',reading:'README.md',evidence:['README.md','快速上手.md','NOTICE.md','LICENSE'],guilds:[],license:'MIT',reviewed:'2026-10-01'},
   'autovtuber':{author:'jasonlee(J太郎)',repo:'Lee-unhn/AutoVtuber',sha:'1c4d045d5bf602561953adfe914e033364131600',title:'AutoVtuber：表單生成 VTuber 模型',reading:'README.md',evidence:['README.md','AUTOVTUBER.md','docs/RELEASE_READINESS.md','docs/LICENSES.md','docs/AUTHORIZED_BASE_IMPORT.md'],guilds:[],license:'NOASSERTION',reviewed:'2026-10-01'},
-  'coding-audit-harness':{author:'小艾老師',repo:'weiwei-alvin/Coding-Audit-Harness',sha:'c4526624f65530c009c57b9add233b1060fa01df',title:'Coding Audit Harness：AI 寫的程式，驗過才算數',reading:'README.md',evidence:['README.md','LICENSE','skills/matt-upstream/UPSTREAM.md'],guilds:[],license:'MIT',reviewed:'2026-10-01'},
+  'coding-audit-harness':{author:'小艾老師',repo:'weiwei-alvin/software-development-assurance-harness',sha:'c4526624f65530c009c57b9add233b1060fa01df',title:'Coding Audit Harness：AI 寫的程式，驗過才算數',reading:'README.md',evidence:['README.md','LICENSE','skills/matt-upstream/UPSTREAM.md'],guilds:[],license:'MIT',reviewed:'2026-10-01'},
   'hrflow':{author:'Shiang',relationship:'author',repo:'tesdano-crypto/HRSystem-OpenSource',sha:'a60cd7b14d25b5a8ab90574247e48a4b4038b11c',title:'HRFlow：開源人資管理系統',reading:'README.md',evidence:['README.md','LICENSE','NOTICE'],guilds:[],license:'Apache-2.0',reviewed:'2026-10-20'},
   'hdsljp-api':{author:'ken-kk',relationship:'author',repo:'kieiken/hdsljp-api',sha:'a3fc3b4ff2a3acf0df541da1b83a3688e0be8a19',title:'hdsljp-api：日文人類圖命盤計算 API',reading:'README.md',evidence:['README.md','LICENSE'],guilds:[],license:'AGPL-3.0',reviewed:'2026-10-20'},
   'usage':{author:'ken-kk',relationship:'maintainer',repo:'kieiken/usage',sha:'e6298d1af0e2127b587b2ff609942896635bdd66',title:'usage：macOS 選單列 Claude／Codex 用量',reading:'README.md',evidence:['README.md','LICENSE','NOTICE.md'],guilds:[],license:'AGPL-3.0',reviewed:'2026-10-20'},
@@ -35,6 +35,7 @@ const communityAuthorSourceList = {
   'human-mode':{author:'啪哩啪啦',relationship:'curator',repo:'madeofroc-arch/AI-Detox-Center',sha:'b2f5bc19f2f22b18285dfe360a5d77acbda63ca1',title:'Human Mode：五階提示與自主思考',reading:'README.md',evidence:['README.md','LICENSE','skill/README.md'],guilds:[],license:'MIT',reviewed:'2026-10-20'},
   'project-hub':{author:'ken-kk',relationship:'author',repo:'kieiken/project-hub',sha:'cfe3ab221f03f84d334ae7b97608dd31f3e643be',title:'Project Hub：在一個畫面管理專案與 Claude Code／Codex',reading:'README.zh-TW.md',evidence:['README.zh-TW.md','hub/README.zh-TW.md','README.md','hub/package.json','CONTRIBUTING.zh-TW.md','LICENSE','THIRD_PARTY_NOTICES.zh-TW.md'],guilds:[],license:'MIT',reviewed:'2026-11-03'},
   'taiwanese-english-checker':{author:'Wilson',relationship:'author',repo:'WilsonAImaster/taiwanese-english-checker',sha:'52532373959436a875fd94209bf32df48bfe8dc9',title:'台式英文抓蟲器：抓出你以為是對的台式英文',reading:'README.md',evidence:['README.md','SKILL.md','references/rules.md','LICENSE'],guilds:[],license:'MIT',reviewed:'2026-11-03'},
+  'training-system':{author:'teddashh',relationship:'author',repo:'teddashh/Training-System',sha:'68e365c9a2603fdb9ef786dea14f5f1ae645d8e4',title:'Training System：開源內訓系統',reading:'docs/README.zh-TW.md',evidence:['docs/README.zh-TW.md','README.md','LICENSE','THIRD_PARTY_NOTICES.md'],guilds:[],license:'BSD 3-Clause（新增程式碼），上游元件依各自授權',reviewed:'2026-12-25'},
 } satisfies Record<string,AuthorSource>;
 type Id=keyof typeof communityAuthorSourceList;
 export const communityAuthorSources:Record<Id,AuthorSource>=communityAuthorSourceList;
@@ -186,6 +187,19 @@ const details:Record<Id,Details>={
     first_result:'一份「暫定答案 → 讀論證後的選擇 → 揭曉回看」練習紀錄，附選用提示層與單次樣本的限制。',
     contribution:'沿啪哩啪啦策展的原作 Issues 回饋可查證題目、誤導線索或螢幕閱讀器問題，附遊戲 seed 與重現步驟；保留原作作者與 MIT 資訊，不把遊玩比例寫成人格評分。',
     beginner:{category:'定位與社群',purpose:'先選自己的答案，再看主持人的論證；用遊玩紀錄挑適合自己的五階提示。',for_whom:'想練習辨識流暢卻錯誤論證的人、希望 AI 先提示、仍能隨時要完整答案的學習者。',make:'一份「暫定答案 → 讀論證後的選擇 → 揭曉回看」練習紀錄，附選用提示層與單次樣本的限制。',workshop_use:'和夥伴比較同一題中哪段論證影響選擇，討論提示層是否有幫助；回饋題目與可及性，不替彼此貼能力標籤。',next_step:'先讀 skill/README.md 的五階說明，挑一題寫下自己的暫定答案；不想裝遊戲可先閱讀繁中 dist 指引。'},
+  },
+  'training-system':{
+    format:'自架內訓系統與瀏覽器示範',
+    summary:'工單開 120 件，推車上只有 108 件。哪些貨可以放行，你敢簽名嗎？用 Training System 練習現場判斷，分開追蹤出席、完課和考試成績。',
+    audience:['需要安排新人、工安或人資訓練的講師','想把實際工作案例改成教材與測驗的團隊'],
+    status:'原作者提供免安裝的示範站，使用模擬資料。正式使用需要自行架設。範例試卷的解答已公開，正式考核前請另行出題。',
+    features:['用 Studio 編排教材，匯入 SCORM 套件，安排線上自學與實體工作坊。','用不計分的情境練習即時回饋，下載工作檢核表，考後可從錯題回看教材。','分別查看各梯次出席、部門完課率與考試通過率。'],
+    prerequisites:['使用瀏覽器開啟作者網站，選擇繁體中文。','示範時使用範例工單，不要填入公司或員工資料。'],
+    first_steps:['在作者網站開啟示範，選「消失的十二件」。','比對工單、推車與待驗標籤，找出差額並交代放行依據。','確認完課並關閉教材，再參加課後考試。從成績頁回到需要複習的單元。'],
+    first_result:'一張可帶回現場的交班檢核表，以及分開記錄的完課狀態和測驗成績。',
+    contribution:'向原作回報可重現的課程操作問題，或提供去識別的工作情境與教材翻譯建議。',
+    beginner:{category:'小隊與協作',purpose:'用一張數量對不上的工單，練習如何做交班判斷。',for_whom:'想確認新人能不能獨立作業的帶班主管和講師。',make:'一份交班檢核表和一份課後成績。',workshop_use:'小隊共用同一份交班規則，再用不同情境驗收。',next_step:'在原作者示範站試做「消失的十二件」。'},
+    website_url:'https://teddashh.github.io/Training-System/',
   },
   'project-hub':{
     format:'本機專案與 AI CLI 管理工具（Mac App／瀏覽器畫面）',

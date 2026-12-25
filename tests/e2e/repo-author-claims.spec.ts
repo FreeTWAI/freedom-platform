@@ -49,7 +49,7 @@ test('member submits an original-author claim and an admin verification changes 
     await page.getByRole('button', {name: '登入', exact: true}).click();
     const card = await videoCard(page);
     await card.getByRole('button', {name: /^(閱讀|預覽)技能書$/}).click();
-    const dialog = page.getByRole('dialog', {name: '影片自動化工具包', exact: true});
+    const dialog = page.getByRole('dialog', {name: '影片自動化工具包（已退休）', exact: true});
     const notes = dialog.locator('.skill-intro-usage-notes');
     await notes.locator('summary').click();
     await expect(dialog.getByRole('heading', {name: '認領這件原作', exact: true})).toBeVisible();

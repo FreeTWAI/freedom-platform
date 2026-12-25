@@ -104,15 +104,24 @@ test('opening the first editor preserves visible collaboration tasks and actual 
  assert.equal(await service.readSkillEditorial(pool,book),null);
  const video='video-autopilot';await service.appointSkillMaintainer(pool,adm({user_id:actors[0].user_id,active:true,reason:'協作剪輯框架維護'}),video);
  const initial=await service.skillEditor(pool,actors[0],video);
- assert.equal(initial.aggregate_version,0);assert.equal(initial.tasks.length,5);assert.equal(initial.milestones.length,1);
- assert.deepEqual(initial.tasks.map(task=>task.id),['issue-1','issue-2','issue-3','issue-4','issue-5']);
- assert.deepEqual(initial.tasks.map(task=>task.issue_url),[1,2,3,4,5].map(n=>`https://github.com/FreeTWAI/video-autopilot-kit/issues/${n}`));
+ assert.equal(initial.aggregate_version,0);assert.equal(initial.tasks.length,1);assert.equal(initial.milestones.length,1);
+ assert.deepEqual(initial.tasks.map(task=>task.id),['proposal-1']);
+ assert.deepEqual(initial.tasks.map(task=>task.issue_url),[null]);
  assert.ok(initial.tasks.every(task=>task.status==='todo'&&task.milestone_id==='first-contribution'&&task.acceptance.length>0));
  assert.match(initial.collaboration_intro,/Hao/);assert.equal(await service.readSkillEditorial(pool,video),null);
  const {book_id,aggregate_version,updated_at,...fields}=initial;
- const saved=await service.saveSkillEditorial(pool,cmd(actors[0],{...fields,summary:'更新摘要，保留大家正在看的五項共創任務。'}),video);
+ const saved=await service.saveSkillEditorial(pool,cmd(actors[0],{...fields,summary:'更新摘要，保留原作者的移轉說明。'}),video);
  assert.equal(saved.aggregate_version,1);assert.deepEqual(saved.tasks,initial.tasks);
  assert.deepEqual((await service.skillEditor(pool,actors[0],video)).tasks,initial.tasks);
+ const oldTasks=[{...fields.tasks[0],issue_url:'https://github.com/FreeTWAI/video-autopilot-kit/issues/1'}];
+ await assert.rejects(service.saveSkillEditorial(pool,cmd(actors[0],{...fields,tasks:oldTasks},1),video),denied(422));
+ await pool.query('UPDATE skill_book_editorial SET tasks=$1::jsonb WHERE book_id=$2',[JSON.stringify(oldTasks),video]);
+ const prior=await service.skillEditor(pool,actors[0],video);
+ const retained=await service.saveSkillEditorial(pool,cmd(actors[0],{...fields,tasks:oldTasks},prior.aggregate_version),video);
+ assert.deepEqual(retained.tasks,oldTasks);
+ const relocated=[{...oldTasks[0],issue_url:'https://github.com/FreeTWAI/video-autopilot-kit/issues/2'}];
+ await assert.rejects(service.saveSkillEditorial(pool,cmd(actors[0],{...fields,tasks:relocated},retained.aggregate_version),video),denied(422));
+
 });
 
 test('editorial rejects foreign issue targets, missing milestones, duplicate tasks and oversized UTF8 payloads',async()=>{

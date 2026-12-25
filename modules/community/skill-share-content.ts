@@ -13,6 +13,7 @@ import memberShared9 from './share-introductions/gemini-voice-lab.json' with {ty
 import memberShared10 from './share-introductions/story-bible.json' with {type:'json'};
 import memberShared11 from './share-introductions/human-mode.json' with {type:'json'};
 import memberShared12 from './share-introductions/project-hub.json' with {type:'json'};
+import trainingSystem from './share-introductions/training-system.json' with {type:'json'};
 import memberShared13 from './share-introductions/taiwanese-english-checker.json' with {type:'json'};
 import communityAuthor0 from './share-introductions/bidding-radar-concept.json' with {type:'json'};
 import communityAuthor1 from './share-introductions/aiwff-runtime.json' with {type:'json'};
@@ -57,7 +58,7 @@ import supplierClient from './share-introductions/supplier-client.json' with {ty
 import typoStudio from './share-introductions/typo-studio.json' with {type:'json'};
 import videoAutopilot from './share-introductions/video-autopilot.json' with {type:'json'};
 
-export const skillShareContentVersion='2026-11-07.1';
+export const skillShareContentVersion='2026-12-25.1';
 export type SkillShareContent = {introductions:string[];illustration_url:string;illustration_alt:string};
 
 const content:Record<string,string[]> = {
@@ -75,6 +76,7 @@ const content:Record<string,string[]> = {
   'human-mode':memberShared11,
   'project-hub':memberShared12,
   'taiwanese-english-checker':memberShared13,
+  'training-system':trainingSystem,
 
   'bidding-radar-concept':communityAuthor0,
   'aiwff-runtime':communityAuthor1,

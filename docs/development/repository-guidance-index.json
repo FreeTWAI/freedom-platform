@@ -31,10 +31,10 @@
       "contribution_default_branch": "main"
     },
     {
-      "purpose": "行銷與媒體公會的 AI 影像、影片、音樂提示詞與執行知識來源。",
-      "current_scope": "保留上游 Skill、平台能力檔、提示詞 templates、automation profiles 與 eval 案例。",
-      "future_scope": "工坊尚未提供共用生成帳號、免費模型額度或平台自動渲染服務；每個 provider 的能力需按當前版本確認。",
-      "upstream": "https://github.com/Hao0321/ai-media-generator",
+      "purpose": "把影像或音樂構想整理成分鏡與適合目標平台的提示，而不是只堆「電影感」形容詞。",
+      "current_scope": "影音提示與生成 Skill",
+      "future_scope": "提供提示參考、分鏡模板與部分平台瀏覽器流程；平台功能、登入、額度及付費需在使用時確認。",
+      "upstream": null,
       "key_paths": [
         "SKILL.md",
         "automation/",
@@ -45,30 +45,23 @@
       "validation_commands": [
         "git diff --check"
       ],
-      "validation_note": "命令入口已對照此 repo 的 package scripts／來源檔；本次純文件修改不宣稱已重跑所有上游產品測試。",
+      "validation_note": "依原作目前的貢獻說明核對命令與環境。這些是檢查入口，不代表工坊已完成驗收。",
       "guide_files": [
         "README.md",
-        "AGENTS.md",
-        "CONTRIBUTING.md"
+        "CONTRIBUTING.md",
+        "LICENSE"
       ],
       "contribution_target": "https://github.com/Hao0321/ai-media-generator",
-      "repository": "FreeTWAI/ai-media-generator",
+      "repository": "Hao0321/ai-media-generator",
       "default_branch": "main",
-      "kind": "upstream_fork",
-      "contribution_default_branch": "main",
-      "fork_lineage": {
-        "repository_id": "1382968207",
-        "parent": "Hao0321/ai-media-generator",
-        "source": "Hao0321/ai-media-generator",
-        "verified_at": "2026-09-23",
-        "provider": "github_public_api"
-      }
+      "kind": "author_source",
+      "contribution_default_branch": "main"
     },
     {
-      "purpose": "資安公會的授權範圍檢查與報告工具來源。",
-      "current_scope": "工坊保留上游桌面／CLI、scanner adapters 與報告程式，可用於有權測試的自有環境練習。",
-      "future_scope": "此 fork 沒有串接平台掃描服務或授予任何掃描目標權限；上游候選包／Release 狀態以原 repo 為準。",
-      "upstream": "https://github.com/teddashh/ai-security-scanner",
+      "purpose": "把自己的程式碼、網站或內部系統檢查結果整理成一份有優先順序的報告。",
+      "current_scope": "安全檢查桌面工具",
+      "future_scope": "收錄版本已有桌面與 Agent Skill 流程；三平台候選安裝檔仍標 HOLD，先依來源區分已發布版本與自行建置。",
+      "upstream": null,
       "key_paths": [
         "docs/product-spec.md",
         "src/",
@@ -82,30 +75,25 @@
         "npm run test:component",
         "npm run typecheck"
       ],
-      "validation_note": "命令入口已對照此 repo 的 package scripts／來源檔；本次純文件修改不宣稱已重跑所有上游產品測試。",
+      "validation_note": "依原作目前的貢獻說明核對命令與環境。這些是檢查入口，不代表工坊已完成驗收。",
       "guide_files": [
         "README.md",
+        "README.zh-TW.md",
         "AGENTS.md",
-        "CONTRIBUTING.md"
+        "CONTRIBUTING.md",
+        "LICENSE"
       ],
-      "contribution_target": "https://github.com/teddashh/ai-security-scanner",
-      "repository": "FreeTWAI/ai-security-scanner",
+      "contribution_target": "https://github.com/TED-H-com/ai-security-scanner",
+      "repository": "TED-H-com/ai-security-scanner",
       "default_branch": "main",
-      "kind": "upstream_fork",
-      "contribution_default_branch": "main",
-      "fork_lineage": {
-        "repository_id": "1382968296",
-        "parent": "teddashh/ai-security-scanner",
-        "source": "teddashh/ai-security-scanner",
-        "verified_at": "2026-09-23",
-        "provider": "github_public_api"
-      }
+      "kind": "author_source",
+      "contribution_default_branch": "main"
     },
     {
-      "purpose": "媒體與音樂公會的短劇敘事、製作包與剪輯交接技能來源。",
-      "current_scope": "保留上游 Skill、故事／Studio schemas、lint、範例和測試。",
-      "future_scope": "核心 Skill 可產出製作規劃；成片渲染依賴另外的執行器，不因 Fork 就有雲端生成或自動發布。",
-      "upstream": "https://github.com/Hao0321/ai-short-drama",
+      "purpose": "把一句短劇點子展開成角色設定、單集轉折與可交接的製作包。",
+      "current_scope": "短劇策劃 Skill",
+      "future_scope": "核心處理故事、連載狀態與製作包驗證；產生媒體和組成影片需要另外的生成／剪輯工具。",
+      "upstream": null,
       "key_paths": [
         "SKILL.md",
         "scripts/drama_lint.py",
@@ -118,30 +106,23 @@
         "python3 -m unittest discover -s tests -v",
         "python3 scripts/studio_lint.py examples/studio-plan.example.json --studio-ready"
       ],
-      "validation_note": "命令入口已對照此 repo 的 package scripts／來源檔；本次純文件修改不宣稱已重跑所有上游產品測試。",
+      "validation_note": "依原作目前的貢獻說明核對命令與環境。這些是檢查入口，不代表工坊已完成驗收。",
       "guide_files": [
         "README.md",
-        "AGENTS.md",
-        "CONTRIBUTING.md"
+        "CONTRIBUTING.md",
+        "LICENSE"
       ],
       "contribution_target": "https://github.com/Hao0321/ai-short-drama",
-      "repository": "FreeTWAI/ai-short-drama",
+      "repository": "Hao0321/ai-short-drama",
       "default_branch": "main",
-      "kind": "upstream_fork",
-      "contribution_default_branch": "main",
-      "fork_lineage": {
-        "repository_id": "1382968134",
-        "parent": "Hao0321/ai-short-drama",
-        "source": "Hao0321/ai-short-drama",
-        "verified_at": "2026-09-23",
-        "provider": "github_public_api"
-      }
+      "kind": "author_source",
+      "contribution_default_branch": "main"
     },
     {
-      "purpose": "AI 導入與開發公會可研究的本機記憶／桌面工具。",
-      "current_scope": "保留上游本機記錄、記憶、CLI brain 與 consent 邊界的程式與產品文件。",
-      "future_scope": "工坊 fork 沒有平台會員同步、雲端記憶儲存或新的桌面 release；平台整合仍需獨立設計與本人同意。",
-      "upstream": "https://github.com/teddashh/AI-Sister",
+      "purpose": "練習把看到過的資訊存成本機記憶，查詢時能回到答案的畫面來源。",
+      "current_scope": "本機記憶桌面助理",
+      "future_scope": "來源記錄至 alpha.168，已有記錄、OCR、記憶與可點出處的問答；各作業系統支援與發布狀態不同。",
+      "upstream": null,
       "key_paths": [
         "docs/PRODUCT.md",
         "docs/PHASES.md",
@@ -155,30 +136,23 @@
         "cargo test --workspace",
         "./scripts/check-no-network.sh"
       ],
-      "validation_note": "命令入口已對照此 repo 的 package scripts／來源檔；本次純文件修改不宣稱已重跑所有上游產品測試。",
+      "validation_note": "依原作目前的貢獻說明核對命令與環境。這些是檢查入口，不代表工坊已完成驗收。",
       "guide_files": [
         "README.md",
         "AGENTS.md",
-        "CONTRIBUTING.md"
+        "LICENSE"
       ],
-      "contribution_target": "https://github.com/teddashh/AI-Sister",
-      "repository": "FreeTWAI/AI-Sister",
+      "contribution_target": "https://github.com/TED-H-com/AI-Sister",
+      "repository": "TED-H-com/AI-Sister",
       "default_branch": "main",
-      "kind": "upstream_fork",
-      "contribution_default_branch": "main",
-      "fork_lineage": {
-        "repository_id": "1382968338",
-        "parent": "teddashh/AI-Sister",
-        "source": "teddashh/AI-Sister",
-        "verified_at": "2026-09-23",
-        "provider": "github_public_api"
-      }
+      "kind": "author_source",
+      "contribution_default_branch": "main"
     },
     {
-      "purpose": "行銷公會的社群內容、聲線與經確認發布技能来源。",
-      "current_scope": "保留上游 social-post 工作流、模板、腳本、browser contracts 與離線自測。",
-      "future_scope": "加入公會／Fork 不代表已連接本人社群帳號，也不表示 live 回覆／發布全面驗收或已自動上線。",
-      "upstream": "https://github.com/Hao0321/claude-skill-social-post",
+      "purpose": "把自己的口吻與內容方向整理給 AI，產出可以逐篇確認的社群貼文。",
+      "current_scope": "社群內容 Skill",
+      "future_scope": "收錄版本含內容規劃、聲線學習與貼文草稿；三平台真實自動回覆仍未全面驗收，不能當作全自動代管。",
+      "upstream": null,
       "key_paths": [
         "social-post/SKILL.md",
         "social-post/scripts/",
@@ -189,24 +163,17 @@
       "validation_commands": [
         "python3 social-post/scripts/self_test.py"
       ],
-      "validation_note": "命令入口已對照此 repo 的 package scripts／來源檔；本次純文件修改不宣稱已重跑所有上游產品測試。",
+      "validation_note": "依原作目前的貢獻說明核對命令與環境。這些是檢查入口，不代表工坊已完成驗收。",
       "guide_files": [
         "README.md",
-        "AGENTS.md",
-        "CONTRIBUTING.md"
+        "CONTRIBUTING.md",
+        "LICENSE"
       ],
       "contribution_target": "https://github.com/Hao0321/claude-skill-social-post",
-      "repository": "FreeTWAI/claude-skill-social-post",
+      "repository": "Hao0321/claude-skill-social-post",
       "default_branch": "main",
-      "kind": "upstream_fork",
-      "contribution_default_branch": "main",
-      "fork_lineage": {
-        "repository_id": "1382967983",
-        "parent": "Hao0321/claude-skill-social-post",
-        "source": "Hao0321/claude-skill-social-post",
-        "verified_at": "2026-09-23",
-        "provider": "github_public_api"
-      }
+      "kind": "author_source",
+      "contribution_default_branch": "main"
     },
     {
       "purpose": "讓不同 AI 工具使用同一份平台協定與會員狀態入口。",
@@ -655,10 +622,10 @@
       "contribution_default_branch": "main"
     },
     {
-      "purpose": "行銷與媒體公會可研究的品牌作品網站來源。",
-      "current_scope": "目前 fork 包含静態網站、作品／資源頁、素材與部分獨立 API／工具來源。",
-      "future_scope": "工坊尚未把它改為通用白標模板，也未授予重用所有品牌／影像素材的額外權利或部署新的網站。",
-      "upstream": "https://github.com/Hao0321/Hao0321-Studio-WEB",
+      "purpose": "研究 Hao 如何把作品、文章、遊戲與社群入口放在同一個品牌網站。",
+      "current_scope": "網站實作參考",
+      "future_scope": "收錄的是實際靜態網站及獨立遊戲 API 程式，沒有根目錄 README；不是已接自由工坊的會員或影片平台。",
+      "upstream": null,
       "key_paths": [
         "index.html",
         "site.css",
@@ -672,66 +639,49 @@
         "node --check site.js",
         "git diff --check"
       ],
-      "validation_note": "命令入口已對照此 repo 的 package scripts／來源檔；本次純文件修改不宣稱已重跑所有上游產品測試。",
+      "validation_note": "依原作目前的貢獻說明核對命令與環境。這些是檢查入口，不代表工坊已完成驗收。",
       "guide_files": [
-        "README.md",
-        "AGENTS.md",
-        "CONTRIBUTING.md"
+        "index.html",
+        "game-api/README.md"
       ],
       "contribution_target": "https://github.com/Hao0321/Hao0321-Studio-WEB",
-      "repository": "FreeTWAI/Hao0321-Studio-WEB",
+      "repository": "Hao0321/Hao0321-Studio-WEB",
       "default_branch": "main",
-      "kind": "upstream_fork",
-      "contribution_default_branch": "main",
-      "fork_lineage": {
-        "repository_id": "1382968172",
-        "parent": "Hao0321/Hao0321-Studio-WEB",
-        "source": "Hao0321/Hao0321-Studio-WEB",
-        "verified_at": "2026-09-23",
-        "provider": "github_public_api"
-      }
+      "kind": "author_source",
+      "contribution_default_branch": "main"
     },
     {
-      "purpose": "AI 開發公會可用的 Chrome 側欄多模型協作工具來源。",
-      "current_scope": "保留 Chrome extension、頁面 adapters 與同步對話介面。",
-      "future_scope": "工坊 fork 沒有發布自己的 Chrome Web Store 版本，也不共用平台登入或會員 cookie。",
-      "upstream": "https://github.com/teddashh/multi-ai-chat",
+      "purpose": "用瀏覽器側欄協調已登入的 AI 分頁，快速比較回答或跑一輪交叉審查。",
+      "current_scope": "Chrome 側欄外掛",
+      "future_scope": "來源記錄 GitHub 與 Chrome 商店均為 v0.3.0；實驗性 Meta 備用功能預設關閉，商店更新可能逐步送達。",
+      "upstream": null,
       "key_paths": [
         "src/",
         "public/",
-        "test/",
-        "scripts/check-version.js",
-        "webpack.config.js"
+        "test/"
       ],
       "validation_commands": [
         "npm run typecheck",
         "npm test",
         "npm run check:version"
       ],
-      "validation_note": "命令入口已對照此 repo 的 package scripts／來源檔；本次純文件修改不宣稱已重跑所有上游產品測試。",
+      "validation_note": "依原作目前的貢獻說明核對命令與環境。這些是檢查入口，不代表工坊已完成驗收。",
       "guide_files": [
         "README.md",
-        "AGENTS.md",
-        "CONTRIBUTING.md"
+        "README.zh-TW.md",
+        "LICENSE"
       ],
-      "contribution_target": "https://github.com/teddashh/multi-ai-chat",
-      "repository": "FreeTWAI/multi-ai-chat",
+      "contribution_target": "https://github.com/TED-H-com/multi-ai-chat",
+      "repository": "TED-H-com/multi-ai-chat",
       "default_branch": "master",
-      "kind": "upstream_fork",
-      "contribution_default_branch": "master",
-      "fork_lineage": {
-        "repository_id": "1382968424",
-        "parent": "teddashh/multi-ai-chat",
-        "source": "teddashh/multi-ai-chat",
-        "verified_at": "2026-09-23",
-        "provider": "github_public_api"
-      }
+      "kind": "author_source",
+      "contribution_default_branch": "master"
     },
     {
-      "purpose": "AI 開發公會可用的多模型桌面協作工具來源。",
-      "current_scope": "保留 Tauri 桌面端、provider adapters、注入腳本與 Agent source lane。",
-      "future_scope": "工坊 fork 沒有平台 SSO、代管 provider 帳號或新桌面 release；登入仍由本人完成。",
-      "upstream": "https://github.com/teddashh/multi-ai-chat-desktop",
+      "purpose": "在獨立桌面視窗安排多個 AI 輪流提案、審查與收斂，而不是反覆手動貼同一段問題。",
+      "current_scope": "多 AI 桌面工作台",
+      "future_scope": "收錄 v1.9.5，核心功能已凍結維護；Meta AI 為實驗備用，各平台實機驗證程度不同。",
+      "upstream": null,
       "key_paths": [
         "src/",
         "src-tauri/",
@@ -745,30 +695,24 @@
         "pnpm test",
         "pnpm agent:verify"
       ],
-      "validation_note": "命令入口已對照此 repo 的 package scripts／來源檔；本次純文件修改不宣稱已重跑所有上游產品測試。",
+      "validation_note": "依原作目前的貢獻說明核對命令與環境。這些是檢查入口，不代表工坊已完成驗收。",
       "guide_files": [
         "README.md",
-        "AGENTS.md",
-        "CONTRIBUTING.md"
+        "README.zh-TW.md",
+        "CONTRIBUTING.md",
+        "LICENSE"
       ],
-      "contribution_target": "https://github.com/teddashh/multi-ai-chat-desktop",
-      "repository": "FreeTWAI/multi-ai-chat-desktop",
+      "contribution_target": "https://github.com/TED-H-com/multi-ai-chat-desktop",
+      "repository": "TED-H-com/multi-ai-chat-desktop",
       "default_branch": "main",
-      "kind": "upstream_fork",
-      "contribution_default_branch": "main",
-      "fork_lineage": {
-        "repository_id": "1382968388",
-        "parent": "teddashh/multi-ai-chat-desktop",
-        "source": "teddashh/multi-ai-chat-desktop",
-        "verified_at": "2026-09-23",
-        "provider": "github_public_api"
-      }
+      "kind": "author_source",
+      "contribution_default_branch": "main"
     },
     {
-      "purpose": "電商與銷售公會可研究的單店 POS／庫存／對帳工具來源。",
-      "current_scope": "保留上游 Electron/PWA、單店資料儲存與選用 Supabase 同步程式。",
-      "future_scope": "工坊 fork 未與中央會員、供貨或商店資料雙向同步，也不是平台支付 gateway 或多租戶正式部署。",
-      "upstream": "https://github.com/Hao0321/pos-pro",
+      "purpose": "在自己的裝置練習收銀、庫存與報表，理解一間小店的營運資料怎麼流動。",
+      "current_scope": "離線零售 POS",
+      "future_scope": "收錄 v2.5.0，桌面 SQLite／瀏覽器 localStorage；Supabase 同步是選配，尚未自動連自由工坊商品與帳務。",
+      "upstream": null,
       "key_paths": [
         "src/",
         "src/utils/",
@@ -781,30 +725,22 @@
         "npm test",
         "npm run build"
       ],
-      "validation_note": "命令入口已對照此 repo 的 package scripts／來源檔；本次純文件修改不宣稱已重跑所有上游產品測試。",
+      "validation_note": "依原作目前的貢獻說明核對命令與環境。這些是檢查入口，不代表工坊已完成驗收。",
       "guide_files": [
         "README.md",
-        "AGENTS.md",
-        "CONTRIBUTING.md"
+        "LICENSE"
       ],
       "contribution_target": "https://github.com/Hao0321/pos-pro",
-      "repository": "FreeTWAI/pos-pro",
+      "repository": "Hao0321/pos-pro",
       "default_branch": "main",
-      "kind": "upstream_fork",
-      "contribution_default_branch": "main",
-      "fork_lineage": {
-        "repository_id": "1382968255",
-        "parent": "Hao0321/pos-pro",
-        "source": "Hao0321/pos-pro",
-        "verified_at": "2026-09-23",
-        "provider": "github_public_api"
-      }
+      "kind": "author_source",
+      "contribution_default_branch": "main"
     },
     {
-      "purpose": "行銷公會的中文輪播貼文排版與圖像輸出工具來源。",
-      "current_scope": "保留上游離線 editor、PWA／Electron shell、排版及匯出程式。",
-      "future_scope": "工坊 fork 尚未發布自己的桌面／PWA 版本，也沒有中央會員同步或代發社群貼文。",
-      "upstream": "https://github.com/Hao0321/typo-studio",
+      "purpose": "把中文內容做成能匯出的 IG 輪播圖，減少字級、斷行與對比的反覆調整。",
+      "current_scope": "排版工具",
+      "future_scope": "收錄 v2.2.0，提供瀏覽器／PWA 與 Electron 桌面版；字型首次使用可能需要連網。",
+      "upstream": null,
       "key_paths": [
         "index.html",
         "vendor/app.jsx",
@@ -818,61 +754,41 @@
         "node --check preload.js",
         "npm run compile"
       ],
-      "validation_note": "命令入口已對照此 repo 的 package scripts／來源檔；本次純文件修改不宣稱已重跑所有上游產品測試。",
+      "validation_note": "依原作目前的貢獻說明核對命令與環境。這些是檢查入口，不代表工坊已完成驗收。",
       "guide_files": [
         "README.md",
-        "AGENTS.md",
-        "CONTRIBUTING.md"
+        "LICENSE"
       ],
       "contribution_target": "https://github.com/Hao0321/typo-studio",
-      "repository": "FreeTWAI/typo-studio",
+      "repository": "Hao0321/typo-studio",
       "default_branch": "main",
-      "kind": "upstream_fork",
-      "contribution_default_branch": "main",
-      "fork_lineage": {
-        "repository_id": "1382968035",
-        "parent": "Hao0321/typo-studio",
-        "source": "Hao0321/typo-studio",
-        "verified_at": "2026-09-23",
-        "provider": "github_public_api"
-      }
+      "kind": "author_source",
+      "contribution_default_branch": "main"
     },
     {
-      "purpose": "媒體自動化公會的剪輯框架與第一個公開共創試點。",
-      "current_scope": "保留 Hao 的 Editkin v4 流程、素材／QA 工具、範例，以及工坊 Issue／PR 任務入口。",
-      "future_scope": "工坊 fork 尚未因此完成新的剪輯功能、啟用自動發布或取得真人收入；上游 release 的聲明不自動成為此 fork 的驗證。",
-      "upstream": "https://github.com/Hao0321/video-autopilot-kit",
+      "purpose": "查閱 Hao 的退休公告，確認舊剪輯專案如何移到 Editkin。",
+      "current_scope": "v0.29.0 保留退休公告與移轉說明。",
+      "future_scope": "Video Autopilot 已於 2026-11-19 退休。剪輯請改用 Hao 維護的 Editkin。",
+      "upstream": null,
       "key_paths": [
-        "src/",
-        "scripts/",
-        "examples/",
-        "templates/",
-        "TASKS.md",
-        "collaboration/"
+        "README.md",
+        "CHANGELOG.md",
+        "codex-skill/video-autopilot/SKILL.md"
       ],
       "validation_commands": [
-        "python3 src/system_health.py --quick",
-        "python3 examples/02_caption_broll_match.py",
-        "python3 examples/04_shorts_gate.py"
+        "git diff --check"
       ],
-      "validation_note": "命令入口已對照此 repo 的 package scripts／來源檔；本次純文件修改不宣稱已重跑所有上游產品測試。",
+      "validation_note": "依原作目前的貢獻說明選擇測試。git diff --check 只檢查差異格式。",
       "guide_files": [
         "README.md",
-        "AGENTS.md",
-        "CONTRIBUTING.md"
+        ".github/CONTRIBUTING.md",
+        "LICENSE"
       ],
       "contribution_target": "https://github.com/Hao0321/video-autopilot-kit",
-      "repository": "FreeTWAI/video-autopilot-kit",
+      "repository": "Hao0321/video-autopilot-kit",
       "default_branch": "main",
-      "kind": "upstream_fork",
-      "contribution_default_branch": "main",
-      "fork_lineage": {
-        "repository_id": "1382968090",
-        "parent": "Hao0321/video-autopilot-kit",
-        "source": "Hao0321/video-autopilot-kit",
-        "verified_at": "2026-09-23",
-        "provider": "github_public_api"
-      }
+      "kind": "author_source",
+      "contribution_default_branch": "main"
     },
     {
       "purpose": "活動與場地規劃的原創手冊、模板與共同開發入口。",
@@ -1365,8 +1281,8 @@
         "README.md",
         "skills/matt-upstream/UPSTREAM.md"
       ],
-      "contribution_target": "https://github.com/weiwei-alvin/Coding-Audit-Harness",
-      "repository": "weiwei-alvin/Coding-Audit-Harness",
+      "contribution_target": "https://github.com/weiwei-alvin/software-development-assurance-harness",
+      "repository": "weiwei-alvin/software-development-assurance-harness",
       "default_branch": "main",
       "kind": "author_source",
       "contribution_default_branch": "main"
@@ -1682,6 +1598,31 @@
       ],
       "contribution_target": "https://github.com/WilsonAImaster/taiwanese-english-checker",
       "repository": "WilsonAImaster/taiwanese-english-checker",
+      "default_branch": "main",
+      "kind": "author_source",
+      "contribution_default_branch": "main"
+    },
+    {
+      "purpose": "在瀏覽器試做交班課程，區分出席、完課和考試成績。",
+      "current_scope": "Training System 的開源自架版本與原作示範。",
+      "future_scope": "示範站使用模擬資料。正式開課需自行部署與換題。",
+      "upstream": null,
+      "key_paths": [
+        "docs/README.zh-TW.md",
+        "docs/E2E-AUDIT.zh-TW.md"
+      ],
+      "validation_commands": [
+        "git diff --check"
+      ],
+      "validation_note": "示範課程可在原作網站試用。自架環境的檢查請讀原作 README。",
+      "guide_files": [
+        "docs/README.zh-TW.md",
+        "README.md",
+        "LICENSE",
+        "THIRD_PARTY_NOTICES.md"
+      ],
+      "contribution_target": "https://github.com/teddashh/Training-System",
+      "repository": "teddashh/Training-System",
       "default_branch": "main",
       "kind": "author_source",
       "contribution_default_branch": "main"

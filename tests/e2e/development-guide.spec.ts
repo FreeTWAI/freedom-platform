@@ -113,20 +113,20 @@ test('a visitor without JavaScript can follow real repo links and read a complet
   await page.goto('/development/skills/security-scanner');
   await expect(page.locator('.public-skill-entry .public-skill-actions a').first()).toHaveAttribute('href','#skill-start');
   await expect(page.getByRole('heading',{name:'開始用',exact:true})).toBeVisible();
-  await expect(page.locator('.public-skill-entry').getByRole('link',{name:'到 GitHub 加星 ↗',exact:true})).toHaveAttribute('href','https://github.com/teddashh/ai-security-scanner');
+  await expect(page.locator('.public-skill-entry').getByRole('link',{name:'到 GitHub 加星 ↗',exact:true})).toHaveAttribute('href','https://github.com/TED-H-com/ai-security-scanner');
   await page.locator('#skill-usage-notes > summary').click();
-  await expect(page.getByRole('link',{name:'前往作者網站 ↗',exact:true})).toHaveAttribute('href','https://teddashh.github.io/ai-security-scanner/');
+  await expect(page.getByRole('link',{name:'前往作者網站 ↗',exact:true})).toHaveAttribute('href','https://ted-h-com.github.io/ai-security-scanner/');
   await expect(page.locator('.public-skill-source').getByText('指南核對來源',{exact:true})).toBeVisible();
-  await expect(page.locator('.public-skill-source').getByRole('link',{name:'https://github.com/teddashh/ai-security-scanner ↗',exact:true})).toHaveAttribute('href','https://github.com/teddashh/ai-security-scanner');
-  await expect(page.locator('.public-skill-destination').first()).toHaveText('目的地：teddashh.github.io/ai-security-scanner/');
+  await expect(page.locator('.public-skill-source').getByRole('link',{name:'https://github.com/TED-H-com/ai-security-scanner ↗',exact:true})).toHaveAttribute('href','https://github.com/TED-H-com/ai-security-scanner');
+  await expect(page.locator('.public-skill-destination').first()).toHaveText('目的地：ted-h-com.github.io/ai-security-scanner/');
   await expect(page.getByRole('heading',{name:'一起開發',exact:true})).toBeVisible();
-  await expect(page.getByRole('link',{name:'從原作開始共創 ↗',exact:true})).toHaveAttribute('href','https://github.com/teddashh/ai-security-scanner/fork');
-  await expect(page.locator('.collaboration-repository')).toHaveText('預設 PR → teddashh/ai-security-scanner:main');
-  await expect(page.getByRole('link',{name:'查看原作 PR ↗',exact:true})).toHaveAttribute('href','https://github.com/teddashh/ai-security-scanner/pulls');
-  await expect(page.getByRole('link',{name:'https://github.com/FreeTWAI/ai-security-scanner',exact:true}).first()).toBeVisible();
+  await expect(page.getByRole('link',{name:'從原作開始共創 ↗',exact:true})).toHaveAttribute('href','https://github.com/TED-H-com/ai-security-scanner/fork');
+  await expect(page.locator('.collaboration-repository')).toHaveText('預設 PR → TED-H-com/ai-security-scanner:main');
+  await expect(page.getByRole('link',{name:'查看原作 PR ↗',exact:true})).toHaveAttribute('href','https://github.com/TED-H-com/ai-security-scanner/pulls');
+  await expect(page.locator('a[href^="https://github.com/FreeTWAI/ai-security-scanner"]')).toHaveCount(0);
   await expect(page.getByRole('link',{name:'下載 Agent SKILL.md',exact:true}).first()).toBeVisible();
   await expect(page.getByRole('heading',{name:'第一個練習'})).toBeVisible();
-  await expect(page.getByRole('link',{name:'https://github.com/teddashh/ai-security-scanner/fork',exact:true}).first()).toBeVisible();
+  await expect(page.getByRole('link',{name:'https://github.com/TED-H-com/ai-security-scanner/fork',exact:true}).first()).toBeVisible();
   for(const width of [320,390]){
    await page.setViewportSize({width,height:844});
    const dimensions=await page.locator('body').evaluate(element=>({scroll:element.scrollWidth,viewport:window.innerWidth}));
@@ -146,7 +146,7 @@ test('public skill share previews and copies the chosen introduction with its pe
  await page.goto('/development/skills/video-autopilot');
  await page.locator('#skill-usage-notes > summary').click();
  await expect(page.getByRole('heading',{name:'一起開發',exact:true})).toBeVisible();
- await expect(page.getByRole('heading',{name:'建立可重現的剪輯測試素材',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'核對移轉說明',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'分享技能書',exact:true}).click();
  const preview=page.locator('[data-share-dialog]');
  await expect(preview).toBeVisible();
@@ -201,4 +201,18 @@ test('an anonymous community introduction shows plain usage, real destinations a
  await expect(dialog.getByRole('status')).toHaveText('已複製介紹與連結');
  expect(await page.evaluate(()=>(window as any).__copiedIntroduction)).toBe(skill.share_introductions[0]+'\n'+new URL(baseURL!).origin+path+'?intro=1');
  await page.keyboard.press('Escape');await expect(page.getByRole('button',{name:'分享技能書',exact:true})).toBeFocused();
+});
+
+test('Training System opens the author site from 開始用 and keeps collaboration on the original',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const response=await page.goto('/development/skills/training-system');
+  expect(response?.status()).toBe(200);
+  await expect(page.getByRole('heading',{name:'Training System：開源內訓系統',level:1})).toBeVisible();
+  await page.locator('.public-skill-entry').getByRole('link',{name:'開始用',exact:true}).click();
+  const site=page.getByRole('link',{name:'前往作者網站 ↗',exact:true});
+  await expect(site).toBeInViewport();
+  await expect(site).toHaveAttribute('href','https://teddashh.github.io/Training-System/');
+  await expect(page.locator('a[href^="https://freetwai.github.io/skills/"],a[href^="https://github.com/FreeTWAI/Training-System"]')).toHaveCount(0);
+  await page.locator('#skill-usage-notes > summary').click();
+  await expect(page.getByRole('link',{name:'從原作開始共創 ↗',exact:true})).toHaveAttribute('href','https://github.com/teddashh/Training-System/fork');
 });

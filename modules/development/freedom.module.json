@@ -41,6 +41,7 @@
     "docs/development/repository-guidance-index.json",
     "migrations/179_member_shared_skill_books.sql",
     "migrations/198_member_shared_skill_books_language_guild.sql",
+    "migrations/220_training_system_skill_book.sql",
     "tests/e2e/skill-sharing.spec.ts",
     "tests/runtime/member-shared-skill-books.test.ts",
     "tests/runtime/member-shared-skill-books-2026-11-03.test.ts",

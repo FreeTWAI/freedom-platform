@@ -17,7 +17,7 @@ test.beforeEach(async({page,e2eAuthPool})=>{
   await page.route('**/api/v1/skill-submissions/published',route=>route.fulfill({json:{items:[]}}));
 });
 // Catalog books no guild designates: they sit on the 社群技能書 shelf and are not granted by joining a guild.
-const communityBookIds=['anti-gambling-trader-tw','web-card-game-skill','ai-avatar-bot','ai-manga-translator','line-persona','hao-studio','ai-sister','multi-ai-desktop','multi-ai-chat','video-to-podcast-toolkit','autovtuber','coding-audit-harness','hrflow','hdsljp-api','usage','photo-border-remover','ga4-lp-analytics','sns-feedback-collect','ultracode-token-optimization','keynote-pptx-doctor','webchat-mcp','gemini-voice-lab','story-bible','human-mode','project-hub','taiwanese-english-checker'];
+const communityBookIds=['training-system','anti-gambling-trader-tw','web-card-game-skill','ai-avatar-bot','ai-manga-translator','line-persona','hao-studio','ai-sister','multi-ai-desktop','multi-ai-chat','video-to-podcast-toolkit','autovtuber','coding-audit-harness','hrflow','hdsljp-api','usage','photo-border-remover','ga4-lp-analytics','sns-feedback-collect','ultracode-token-optimization','keynote-pptx-doctor','webchat-mcp','gemini-voice-lab','story-bible','human-mode','project-hub','taiwanese-english-checker'];
 
 async function openFilterDrawer(shelf:Locator){
   const drawer=shelf.locator('details.skill-library-filter-drawer');
@@ -122,15 +122,15 @@ test('guild skill book introduces a real first deliverable before external readi
 });
 
 
-test('the guild shelf and 社群技能書 hold all 55 books once each; guild search intersects workshop categories without granting books',async({page})=>{
+test('the guild shelf and 社群技能書 hold all 56 books once each; guild search intersects workshop categories without granting books',async({page})=>{
   const library=await openLibrary(page),cards=library.locator('article.skill-library-book');
   const community=page.locator('.community-skill-library'),communityCards=community.locator('article.skill-library-book');
   const grantedBefore=await (await page.request.get('/api/v1/me/skill-books')).json();
   await expect(library.getByRole('status')).toHaveText('顯示 29 / 29 個原作資源');
-  await expect(community.getByRole('status')).toHaveText('顯示 26 / 26 個社群原作資源');
+  await expect(community.getByRole('status')).toHaveText('顯示 27 / 27 個社群原作資源');
   await expect(communityCards).toHaveCount(20);
   await community.locator('> .actions').getByRole('button',{name:'更多',exact:true}).click();
-  await expect(communityCards).toHaveCount(26);
+  await expect(communityCards).toHaveCount(27);
   const catalog=await (await page.request.get('/api/v1/community')).json() as {skill_books:SkillBook[]};
   const shelved=async(cards:Locator)=>(await cards.evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-book-id')!))).sort();
   expect(await shelved(communityCards)).toEqual([...communityBookIds].sort());
@@ -138,12 +138,12 @@ test('the guild shelf and 社群技能書 hold all 55 books once each; guild sea
   expect([...await shelved(cards),...await shelved(communityCards)].sort()).toEqual(catalog.skill_books.map(book=>book.id).sort());
   // One badge slot: guild designations above, 社群技能書 below; never both on one book.
   await expect(cards.getByText('社群技能書',{exact:true})).toHaveCount(0);
-  await expect(communityCards.locator('.skill-badge-community')).toHaveCount(26);
+  await expect(communityCards.locator('.skill-badge-community')).toHaveCount(27);
   await expect(communityCards.locator('.skill-badge-official')).toHaveCount(0);
   const illustrations=page.locator('.skill-shelves article.skill-library-book .skill-book-illustration');
-  await expect(illustrations).toHaveCount(55);
+  await expect(illustrations).toHaveCount(56);
   const urls=await illustrations.evaluateAll(images=>images.map(image=>image.getAttribute('src')));
-  expect(new Set(urls).size).toBe(55);
+  expect(new Set(urls).size).toBe(56);
   for(const url of urls){
     expect(url).toMatch(/^\/art\/skills\/[a-z0-9-]+\.webp$/);
     const response=await page.request.get(url!);
@@ -235,9 +235,8 @@ test('book cards credit the original GitHub author and offer direct reading acti
   await expect.poll(()=>practice.locator('.skill-intro-art').evaluate(image=>(image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   await expect(practice.getByRole('link',{name:'閱讀核對版本說明 ↗',exact:true})).toHaveAttribute('href',book.guide!.reading_url);
   await expect(practice.getByRole('link',{name:'Fork 原作 ↗',exact:true})).toHaveAttribute('href',`${book.upstream_url}/fork`);
-  const copyUrl=distinctCopyUrl(book.fork_url,book.repository_url)!;
-  expect(copyUrl).toBeTruthy();
-  await expect(practice.getByRole('link',{name:copyUrl,exact:true})).toHaveAttribute('href',copyUrl);
+  expect(distinctCopyUrl(book.fork_url,book.repository_url)).toBeNull();
+  await expect(practice.getByText(/歷史紀錄（工坊整合副本）/)).toHaveCount(0);
   for(const step of book.guide!.first_steps)await expect(practice.getByText(step,{exact:true})).toBeVisible();
   await expect(practice.getByRole('link',{name:'完整頁面 ↗',exact:true})).toHaveAttribute('href','/development/skills/social-post');
   await expect(practice.getByText(book.guide!.status,{exact:true})).toBeVisible();
@@ -251,7 +250,7 @@ test('book cards credit the original GitHub author and offer direct reading acti
 test('all public book pages and Markdown preserve beginner summaries, covers, original stars and source facts',async({page,request})=>{
   const response=await request.get('/api/v1/development-map');expect(response.status()).toBe(200);
   const map=await response.json() as {skill_books:(SkillBook&{guide_url:string;markdown_url:string})[]};
-  expect(map.skill_books).toHaveLength(55);
+  expect(map.skill_books).toHaveLength(56);
   for(const book of map.skill_books){
     const htmlResponse=await request.get(book.guide_url),markdownResponse=await request.get(book.markdown_url);
     expect(htmlResponse.status(),book.id).toBe(200);expect(markdownResponse.status(),book.id).toBe(200);
@@ -281,9 +280,8 @@ test('all public book pages and Markdown preserve beginner summaries, covers, or
   await expect(details.locator('.public-skill-source').getByRole('link',{name:example.guide!.reading_url,exact:true})).toHaveAttribute('href',example.guide!.reading_url);
   await expect(details.locator('.public-skill-source').getByRole('link',{name:`${example.upstream_url} ↗`,exact:true})).toHaveAttribute('href',example.upstream_url);
   await expect(details.getByRole('link',{name:'從原作開始共創 ↗',exact:true})).toHaveAttribute('href',`${example.upstream_url}/fork`);
-  const exampleCopyUrl=distinctCopyUrl(example.fork_url,example.repository_url)!;
-  expect(exampleCopyUrl).toBeTruthy();
-  await expect(details.getByRole('link',{name:exampleCopyUrl,exact:true}).first()).toHaveAttribute('href',exampleCopyUrl);
+  expect(distinctCopyUrl(example.fork_url,example.repository_url)).toBeNull();
+  await expect(details.getByText(/歷史紀錄（工坊整合副本）/)).toHaveCount(0);
   await expect(details.locator('.public-skill-cover img')).toHaveAttribute('src',example.cover_url!);
   await expect.poll(()=>details.locator('.public-skill-cover img').evaluate(image=>(image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   await expect(details.getByText(example.guide!.beginner.workshop_use,{exact:true})).toBeVisible();
@@ -302,15 +300,15 @@ test('the original repository leads member introductions and public skill pages'
   await library.getByLabel('搜尋技能書',{exact:true}).fill('AI Security Scanner');
   await card.getByRole('button',{name:'預覽技能書',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'AI Security Scanner',exact:true});
-  const website='https://teddashh.github.io/ai-security-scanner/';
-  const original='https://github.com/teddashh/ai-security-scanner';
+  const website='https://ted-h-com.github.io/ai-security-scanner/';
+  const original='https://github.com/TED-H-com/ai-security-scanner';
   await expect(dialog.locator('.skill-intro-primary-actions > .btn-primary')).toHaveCount(1);
   await expect(dialog.getByRole('button',{name:'開始用',exact:true})).toHaveClass(/btn-primary/);
   await expect(dialog.getByRole('link',{name:'查看原作 Repo ↗',exact:true})).toHaveAttribute('href',original);
   await dialog.locator('.skill-intro-usage-notes > summary').click();
   await expect(dialog.getByRole('link',{name:'前往作者網站 ↗',exact:true})).toHaveAttribute('href',website);
   await expect(dialog.getByRole('link',{name:'Fork 原作 ↗',exact:true})).toHaveAttribute('href',original+'/fork');
-  await expect(dialog.getByRole('link',{name:'https://github.com/FreeTWAI/ai-security-scanner',exact:true})).toHaveAttribute('href','https://github.com/FreeTWAI/ai-security-scanner');
+  await expect(dialog.locator('a[href^="https://github.com/FreeTWAI/ai-security-scanner"]')).toHaveCount(0);
   for(const width of [1440,768,390]){
     await page.setViewportSize({width,height:900});
     expect(await dialog.evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);
@@ -630,7 +628,7 @@ for(const width of [1280,390])test(`both shelves combine content uses, business 
   const guild=await openLibrary(page),community=page.locator('.community-skill-library');
   for(const [shelf,searchLabel,id,use,category,total,noun,countNoun] of [
     [guild,'搜尋技能書','social-post','文字','內容與行銷',29,'技能書','原作資源'],
-    [community,'搜尋社群技能書','photo-border-remover','圖片','內容與行銷',26,'社群技能書','社群原作資源'],
+    [community,'搜尋社群技能書','photo-border-remover','圖片','內容與行銷',communityBookIds.length,'社群技能書','社群原作資源'],
   ] as const){
     await openFilterDrawer(shelf);
     const search=shelf.getByRole('searchbox',{name:searchLabel,exact:true});
@@ -669,9 +667,9 @@ for(const width of [1280,390])test(`skill introductions defer unvisited content 
   const community=page.locator('.community-skill-library');
   await expect(community.locator('article.skill-library-book')).toHaveCount(20);
   await community.locator('> .actions').getByRole('button',{name:'更多',exact:true}).click();
-  await expect(community.locator('article.skill-library-book')).toHaveCount(26);
+  await expect(community.locator('article.skill-library-book')).toHaveCount(27);
   const allShells=page.locator('.community-library .skill-intro-dialog, .community-skill-library .skill-intro-dialog');
-  await expect(allShells).toHaveCount(55);
+  await expect(allShells).toHaveCount(56);
   await expect(allShells.locator(':scope > *')).toHaveCount(0);
   expect(reads).toBe(0);
   const trigger=card.getByRole('button',{name:'預覽技能書',exact:true});
@@ -713,17 +711,17 @@ test('original-first UI displays cached README, ahead-of-pin notice, dated notes
   const originalCommunity=await communityResponse.json() as {skill_books:SkillBook[];guilds:unknown[]};
   const baseBook=originalCommunity.skill_books.find(item=>item.id==='security-scanner')!;
   const cache={
-    url:'https://github.com/teddashh/ai-security-scanner',
-    full_name:'teddashh/ai-security-scanner',
-    original_author:'teddashh',
+    url:'https://github.com/TED-H-com/ai-security-scanner',
+    full_name:'TED-H-com/ai-security-scanner',
+    original_author:'TED-H-com',
     description:'Cached upstream scanner description.',
     stars:321,
-    latest_release:{tag_name:'v2.4.0',name:'Release 2.4',html_url:'https://github.com/teddashh/ai-security-scanner/releases/tag/v2.4.0',published_at:'2026-10-28T00:00:00Z'},
+    latest_release:{tag_name:'v2.4.0',name:'Release 2.4',html_url:'https://github.com/TED-H-com/ai-security-scanner/releases/tag/v2.4.0',published_at:'2026-10-28T00:00:00Z'},
     readme_html:'<p>Cached upstream README usage guide.</p>',
     quick_start:'npx ai-security-scanner',
     head_sha:'f'.repeat(40),
     ahead_of_pin:true,
-    latest_version_url:'https://github.com/teddashh/ai-security-scanner/releases/tag/v2.4.0',
+    latest_version_url:'https://github.com/TED-H-com/ai-security-scanner/releases/tag/v2.4.0',
     latest_version_label:'v2.4.0',
   };
   const updatedBooks=originalCommunity.skill_books.map(book=>book.id==='security-scanner'?{...book,original_cache:cache}:book.id==='social-post'?{...book,upstream_url:baseBook.upstream_url,original_cache:null}:book);

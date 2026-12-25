@@ -7,7 +7,6 @@ import {developmentPages} from '../../modules/development/pages.js';
 import {TAB_TITLES} from '../../apps/portal-web/src/features/metadata.js';
 import {interfaceMessages} from '../../apps/portal-web/src/interface-messages.js';
 import {developmentMap,markdownBody} from '../../modules/development/service.js';
-import {distinctCopyUrl} from '../../modules/community/book-urls.js';
 import {PUBLIC_AUTHOR_CLAIM_SQL} from '../../modules/community/repo-author-claims.js';
 import {PUBLIC_BOOK_CACHE_SQL,PUBLIC_BOOK_METRICS_SQL} from '../../modules/shares/repository-cache.js';
 
@@ -36,7 +35,7 @@ for(const [id,title] of [['private-ai','私人 AI 工作室'],['workbench','任�
 
 test('every workspace page and entry flow maps to existing source, tests and an actual managed repository',()=>{
  const map=developmentMap(),repos=new Set(map.repositories.map(repo=>repo.repository));
- assert.equal(repos.size,61);assert.equal(map.skill_books.length,55);
+ assert.equal(repos.size,62);assert.equal(map.skill_books.length,56);
  const types=readFileSync('apps/portal-web/src/types.ts','utf8');
  const tabs=[...types.match(/export type TabId = ([^\n]+)/)![1].matchAll(/'([^']+)'/g)].map(match=>match[1]);
  for(const id of [...tabs,'registration','onboarding','admin','skillbooks'])assert.ok(developmentPages.some(page=>page.id===id),id);
@@ -47,8 +46,8 @@ test('every workspace page and entry flow maps to existing source, tests and an 
   for(const command of page.checks)for(const match of command.matchAll(/tests\/[\w/.-]+/g))assert.ok(existsSync(match[0]),match[0]);
  }
  for(const book of map.skill_books){
-  const copyUrl=distinctCopyUrl(book.fork_url,book.repository_url)??book.repository_url;
-  assert.ok(book.guide,book.id);assert.equal(book.repository_url,book.upstream_url,book.id);assert.ok(repos.has(new URL(copyUrl).pathname.slice(1)),book.id);
+  assert.equal(book.fork_url,book.repository_url+'/fork',book.id);
+  assert.ok(book.guide,book.id);assert.equal(book.repository_url,book.upstream_url,book.id);assert.ok(repos.has(new URL(book.upstream_url).pathname.slice(1)),book.id);
  }
 });
 
@@ -85,7 +84,7 @@ test('public skill guidance survives a repository cache outage without substitut
  const html=await response.text(),support=html.match(/<section class="public-github-social"[^>]*>[\s\S]*?<\/section>/)?.[0];
  assert.ok(support,'GitHub actions remain available when the public cache is unavailable');
  assert.equal(support.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim(),'☆ 加星');
- assert.ok(html.includes('href="https://github.com/teddashh/ai-security-scanner"'));
+ assert.ok(html.includes('href="https://github.com/TED-H-com/ai-security-scanner"'));
  assert.ok(html.includes('從原作開始共創 ↗'));
 
  // Cached original README, release, stars, author and ahead-of-pin notice render natively across HTML, .md and SKILL.md.
@@ -94,18 +93,18 @@ test('public skill guidance survives a repository cache outage without substitut
   if(normalized===normalizeSql(PUBLIC_BOOK_CACHE_SQL)){
    return Promise.resolve({rows:[{
     provider_repo_id:'9001',established_provider_repo_id:'9001',observed_needs_recheck:false,
-    full_name:'teddashh/ai-security-scanner',
-    current_url:'https://github.com/teddashh/ai-security-scanner',
+    full_name:'TED-H-com/ai-security-scanner',
+    current_url:'https://github.com/TED-H-com/ai-security-scanner',
     description:'Cached original scanner description from GitHub',
     topics:['security'],
     license_spdx:'MIT',
     readme_html:'<p>Cached original README body</p><pre><code>npx security-scan</code></pre>',
-    latest_release:{tag_name:'v2.4.0',name:'Scanner v2.4.0',html_url:'https://github.com/teddashh/ai-security-scanner/releases/tag/v2.4.0',published_at:'2026-11-10T00:00:00Z'},
-    facts:{owner_login:'teddashh',default_branch:'main',stars:421,head_sha:'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'},
+    latest_release:{tag_name:'v2.4.0',name:'Scanner v2.4.0',html_url:'https://github.com/TED-H-com/ai-security-scanner/releases/tag/v2.4.0',published_at:'2026-11-10T00:00:00Z'},
+    facts:{owner_login:'TED-H-com',default_branch:'main',stars:421,head_sha:'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'},
     fetched_at:'2026-11-12T00:00:00Z',
     fetch_state:'ready',
     observed_book_id:'security-scanner',
-    observed_requested_full_name:'teddashh/ai-security-scanner',
+    observed_requested_full_name:'TED-H-com/ai-security-scanner',
     metric_snapshot:null,
     metric_checked_at:null
    }]});
@@ -118,13 +117,13 @@ test('public skill guidance survives a repository cache outage without substitut
  assert.ok(cachedHtml.includes('v2.4.0'));
  assert.ok(cachedHtml.includes('★ 421'));
  assert.ok(cachedHtml.includes('原作者有新版本'));
- assert.ok(cachedHtml.includes('https://github.com/teddashh/ai-security-scanner/releases/tag/v2.4.0'));
+ assert.ok(cachedHtml.includes('https://github.com/TED-H-com/ai-security-scanner/releases/tag/v2.4.0'));
  const notesStart=cachedHtml.indexOf('id="skill-usage-notes"');
  const copyIdx=cachedHtml.indexOf('https://github.com/FreeTWAI/ai-security-scanner');
- assert.ok(notesStart>0&&copyIdx>notesStart,'integration copy stays inside 使用筆記 history');
+ assert.ok(notesStart>0&&copyIdx===-1,'no workshop fork appears in 使用筆記');
  const cachedMd=await (await cached.request(origin+'/development/skills/security-scanner.md')).text();
- assert.ok(cachedMd.includes('原作者有新版本：https://github.com/teddashh/ai-security-scanner/releases/tag/v2.4.0'));
- assert.ok(cachedMd.includes('## 使用筆記')&&cachedMd.indexOf('歷史紀錄（工坊整合副本）')>cachedMd.indexOf('## 使用筆記'));
+ assert.ok(cachedMd.includes('原作者有新版本：https://github.com/TED-H-com/ai-security-scanner/releases/tag/v2.4.0'));
+ assert.ok(cachedMd.includes('## 使用筆記')&&!cachedMd.includes('FreeTWAI/ai-security-scanner'));
 });
 
 test('unknown guide paths do not become an SPA fallback and authored text cannot inject executable HTML',async()=>{
@@ -208,12 +207,12 @@ test('book HTML and Markdown show stored description without claiming unbound or
  const html=await (await fallback.request('/development/skills/'+book.id)).text();
  assert.ok(html.includes(book.description));
  assert.ok(html.includes('data-repository="'+book.upstream_url+'"'));
- assert.match(html,/class="sp-author-name"[^>]*><span>teddashh<\/span>/);
+ assert.match(html,/class="sp-author-name"[^>]*><span>TED-H-com<\/span>/);
  assert.doesNotMatch(html, /class="sp-original-stat">★/);
  for(const suffix of ['.md','/SKILL.md']){
   const text=await (await fallback.request('/development/skills/'+book.id+suffix)).text();
   assert.ok(text.includes('原作 Repo：'+book.upstream_url));
-  assert.ok(text.includes('原作作者／帳號：teddashh'));
+  assert.ok(text.includes('原作作者／帳號：TED-H-com'));
   assert.doesNotMatch(text,/原作 Stars：/);
  }
 });
@@ -223,18 +222,18 @@ test('book HTML unescapes Markdown prose without double-escaping and .md export 
   if(normalizeSql(sql)===normalizeSql(PUBLIC_BOOK_CACHE_SQL)){
    return Promise.resolve({rows:[{
     provider_repo_id:'9002',established_provider_repo_id:'9002',observed_needs_recheck:false,
-    full_name:'teddashh/ai-security-scanner',
-    current_url:'https://github.com/teddashh/ai-security-scanner',
+    full_name:'TED-H-com/ai-security-scanner',
+    current_url:'https://github.com/TED-H-com/ai-security-scanner',
     description:'Scanner for A & B <x>',
     topics:['security'],
     license_spdx:'MIT',
     readme_html:'<p>Intro</p><pre>    four space line\n\t\ttab line &amp;lt;keep&amp;gt;</pre>',
-    latest_release:{tag_name:'v2.4.0',name:'Release 2.4',html_url:'https://github.com/teddashh/ai-security-scanner/releases/tag/v2.4.0',published_at:'2026-11-10T00:00:00Z'},
-    facts:{owner_login:'teddashh',default_branch:'main',stars:421},
+    latest_release:{tag_name:'v2.4.0',name:'Release 2.4',html_url:'https://github.com/TED-H-com/ai-security-scanner/releases/tag/v2.4.0',published_at:'2026-11-10T00:00:00Z'},
+    facts:{owner_login:'TED-H-com',default_branch:'main',stars:421},
     fetched_at:'2026-11-12T00:00:00Z',
     fetch_state:'ready',
     observed_book_id:'security-scanner',
-    observed_requested_full_name:'teddashh/ai-security-scanner',
+    observed_requested_full_name:'TED-H-com/ai-security-scanner',
     metric_snapshot:null,
     metric_checked_at:null
    }]});
@@ -247,7 +246,7 @@ test('book HTML unescapes Markdown prose without double-escaping and .md export 
  assert.equal(html.includes('v2\\.4\\.0'),false,'HTML must not contain escaped dots in v2.4.0');
  assert.equal(renderedMarkdown.includes('&amp;amp;'),false,'rendered Markdown HTML must not double-escape ampersands');
  assert.ok(renderedMarkdown.includes('Scanner for A &amp; B &lt;x&gt;'));
- assert.ok(renderedMarkdown.includes('最新 Release：v2.4.0（<a href="https://github.com/teddashh/ai-security-scanner/releases/tag/v2.4.0">https://github.com/teddashh/ai-security-scanner/releases/tag/v2.4.0</a>）'));
+ assert.ok(renderedMarkdown.includes('最新 Release：v2.4.0（<a href="https://github.com/TED-H-com/ai-security-scanner/releases/tag/v2.4.0">https://github.com/TED-H-com/ai-security-scanner/releases/tag/v2.4.0</a>）'));
  assert.ok(renderedMarkdown.includes('&amp;lt;keep&amp;gt;'));
 
  for(const suffix of ['.md','/SKILL.md']){

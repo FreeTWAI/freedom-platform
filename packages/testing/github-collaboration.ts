@@ -2,7 +2,7 @@
 // Real Platform routes, authentication, migrations and PostgreSQL are exercised.
 export function collaborationGitHubFixture(input:string|URL|Request):Response {
   const url=new URL(input instanceof Request?input.url:String(input));
-  const base='/repos/FreeTWAI/video-autopilot-kit';
+  const base='/repos/Hao0321/video-autopilot-kit';
   if(url.pathname==='/repos/freetwai-test/shared-repo'||url.pathname==='/repositories/88009903')return Response.json({id:88009903,full_name:'freetwai-test/shared-repo',private:false,visibility:'public',default_branch:'main',fork:false,archived:false,owner:{id:88009900,login:'freetwai-test'},description:'合成分享測試工具',stargazers_count:42,topics:['testing'],license:{spdx_id:'MIT'}});
   if(url.pathname==='/repos/freetwai-test/shared-repo/readme')return new Response('<h2>快速開始</h2><pre><code>npm install synthetic-share</code></pre><p>這是原作 README 的合成錄製內容。</p><script>window.shareXss=true</script><img src="https://evil.example/x" onerror="window.shareXss=true"><svg><foreignObject><img src=x onerror="window.shareXss=true"></foreignObject></svg>',{headers:{'Content-Type':'text/html',etag:'"synthetic-readme"'}});
   if(url.pathname==='/repos/freetwai-test/shared-repo/releases/latest')return Response.json({tag_name:'v1.0.0',name:'合成初版',html_url:'https://github.com/freetwai-test/shared-repo/releases/tag/v1.0.0',published_at:'2026-11-01T00:00:00Z'});
@@ -27,7 +27,7 @@ export function collaborationGitHubFixture(input:string|URL|Request):Response {
       {number:15,title:'更新技能書說明',state:'open',user:{login:'member-demo'},created_at:'2026-09-28T12:00:00Z',updated_at:'2026-09-28T12:00:00Z',pull_request:{merged_at:null}},
       {number:17,title:'關閉未合併的說明',state:'closed',user:{login:'contributor-demo'},created_at:'2026-09-22T12:00:00Z',updated_at:'2026-09-22T18:00:00Z',pull_request:{merged_at:null}},
     ]);
-    if(url.pathname==='/repos/FreeTWAI/video-autopilot-kit/issues')return Response.json([
+    if(url.pathname==='/repos/Hao0321/video-autopilot-kit/issues')return Response.json([
       {number:1,title:'建立可重現的剪輯測試素材',body:'## 完成條件\n提供授權清楚的合成素材、README 與可重跑的檢查。',state:'open',state_reason:null,user:{login:'member-demo'},labels:[{name:'good first issue'}],assignees:[],created_at:'2026-09-20T00:00:00Z',updated_at:'2026-09-20T00:00:00Z',closed_at:null},
       {number:8,title:'補上剪輯測試說明',state:'closed',user:{login:'contributor-demo'},created_at:'2026-09-22T00:00:00Z',updated_at:'2026-09-23T08:00:00Z',closed_at:'2026-09-23T08:00:00Z',pull_request:{merged_at:'2026-09-23T08:00:00Z'}},
     ]);
@@ -48,9 +48,8 @@ export function collaborationGitHubFixture(input:string|URL|Request):Response {
     {id:'page-test-3',type:'PullRequestReviewEvent',actor:{login:'maintainer-demo'},created_at:'2026-09-26T13:00:00Z',payload:{action:'created',pull_request:{number:13,title:'改善手機導覽',html_url:'https://github.com/FreeTWAI/freedom-platform/pull/13'},review:{state:'approved',html_url:'https://github.com/FreeTWAI/freedom-platform/pull/13#pullrequestreview-3'}}},
     {id:'page-test-4',type:'IssueCommentEvent',actor:{login:'designer-demo'},created_at:'2026-09-26T14:00:00Z',payload:{action:'created',issue:{number:12,title:'讓會員首頁的文字更清楚',html_url:'https://github.com/FreeTWAI/freedom-platform/issues/12'},comment:{body:'願意接手設計\n\n<!-- freedom-design-claim -->',html_url:'https://github.com/FreeTWAI/freedom-platform/issues/12#issuecomment-4'}}},
   ]);
-  if(url.pathname===base)return Response.json({id:1382968090,full_name:'FreeTWAI/video-autopilot-kit',private:false,visibility:'public',archived:false});
+  if(url.pathname===base)return Response.json({id:1256183716,full_name:'Hao0321/video-autopilot-kit',private:false,visibility:'public',archived:false,fork:false,html_url:'https://github.com/Hao0321/video-autopilot-kit'});
   if(url.pathname===base+'/issues')return Response.json([{number:1,title:'建立可重現的剪輯測試素材',body:'## 完成條件\n提供授權清楚的合成素材、README 與可重跑的檢查。',state:'open',labels:[{name:'good first issue'}],assignees:[]}]);
   if(url.pathname===base+'/pulls')return Response.json([{number:8,title:'補上剪輯測試說明',user:{id:12345,login:'contributor-demo',type:'User'},merged_at:'2026-09-23T08:00:00Z',merge_commit_sha:'b'.repeat(40)}]);
-  if(url.pathname==='/repos/Hao0321/video-autopilot-kit')return Response.json({id:88001122,full_name:'Hao0321/video-autopilot-kit',private:false,visibility:'public',fork:false,html_url:'https://github.com/Hao0321/video-autopilot-kit'});
   throw Error('Unexpected outbound GitHub test request: '+url.pathname);
 }
