@@ -1,3 +1,4 @@
+import {MemberCardCases} from './MemberCardCases';
 import {legacyHash} from '../portal-route';
 import {useEffect,useId,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {useModuleMutation,type ModulePanelProps} from './shared';
@@ -214,6 +215,7 @@ function AccountSettings({client,session,lineEnabled,registerLeave,children,prof
       </div>
     </details>
     {publicPage&&<details ref={publicPageRef} className="card account-settings-section" data-settings-section="public-page" data-public-page open={openSection==='public-page'}><summary onClick={event=>{event.preventDefault();selectSection('public-page');}}><strong>公開個人頁</strong><span>誰能看你的個人頁、介紹、封面和版面</span></summary><div className="stack account-settings-body">{publicPageVisited&&publicPage(publicPageGuards.register)}</div></details>}
+    <details className="card account-settings-section"><summary><strong>名片收到的聯絡</strong><span>查看問題、以 Email 回覆及結案</span></summary><div className="stack account-settings-body"><MemberCardCases client={client} token="" owner name={account?.nickname??session.user.display_name}/></div></details>
     <details className="card account-settings-section" data-settings-section="member-share" open={openSection==='member-share'}><summary onClick={event=>{event.preventDefault();selectSection('member-share');}}><strong>分享名片設定（免登入）</strong><span>見面時出示 QR Code，先確認你願意公開的內容</span></summary><div className="stack account-settings-body"><MemberShare client={client}/></div></details>
     <details className="card account-settings-section" data-settings-section="visibility" open={openSection==='visibility'}>
       <summary data-guide-anchor="account:email-visibility" onClick={event=>{event.preventDefault();selectSection('visibility');}}><strong>誰能看到我</strong><span>聯絡方式和分享名片</span></summary>

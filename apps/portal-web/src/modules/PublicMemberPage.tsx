@@ -1,3 +1,4 @@
+import {MemberCardCases} from './MemberCardCases';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {ApiError,type PortalClient} from '../api';
 import type {SessionPayload} from '../types';
@@ -106,6 +107,7 @@ function PublicMemberContent({client,token,session,onLogin,onReturn,onEdit}:Prop
     {loadError&&<div className="card stack" role="alert"><h1>暫時無法開啟這張名片</h1><p>{loadError}</p><button type="button" className="btn btn-ghost" onClick={()=>memberCodeFailed?window.location.reload():void load()}>重新載入名片</button><button type="button" className="btn btn-primary" disabled={busy||unknown} onClick={()=>leave(onReturn)}>前往自由工坊</button></div>}
     {!loading&&!loadError&&card&&<>
       <MemberCardDownload shareUrl={shareUrl}>{downloadCard}</MemberCardDownload>
+      <MemberCardCases key={`${token}:${session?.user.user_id??'guest'}`} client={client} token={token} owner={member?.is_self===true} name={card.nickname}/>
       {member?.is_self&&<p className="ecard-owner-note">這是你的名片，訪客看到的就是這個樣子。<button type="button" className="btn btn-ghost" disabled={busy||unknown} onClick={()=>leave(onEdit)}>編輯名片</button></p>}
       {member&&!member.is_self&&MemberCardView&&<MemberCardView member={member} labels={labels} client={client}/>}
       {session&&!member&&<p className="field-hint public-card-fallback-hint">這是作者目前公開的名片；會員資訊與好友邀請暫不可用。</p>}

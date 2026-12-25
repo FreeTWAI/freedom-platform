@@ -197,7 +197,7 @@ test('focusPublicPage opens only public page with one primary button and intra-s
    '../portal-route':portalRoute,'./shared':shared,'./account-settings-leave':leaveMod,'./authoring-drafts':authoringDrafts,
    './AccountDeactivation':stub(['AccountDeactivation']),'./EmailChange':stub(['EmailChangePanel']),'./AvatarEditor':stub(['AvatarEditor']),
    './GitHubSocial':stub(['GitHubConnectionPanel']),'./TotpSettings':stub(['TotpSettings']),'./MemberSocialLinks':stub(['MemberSocialLinks']),
-   './MemberShare':stub(['MemberShare']),'./EmailVerification':stub(['EmailVerificationPanel']),'./AccountSecurity':stub(['AccountSecurity']),
+   './MemberShare':stub(['MemberShare']),'./MemberCardCases':stub(['MemberCardCases']),'./EmailVerification':stub(['EmailVerificationPanel']),'./AccountSecurity':stub(['AccountSecurity']),
    './GoogleAccount':stub(['GoogleAccount']),'../line/LineAccount':stub(['LineAccount']),'./PasswordSetup':stub(['PasswordSetup']),'./MemberReporting':stub(['OwnReports']),
    './Membership':{MemberCard:()=>null,Status:()=>null,loadLabels:async()=>({}),identityLabels:{},contactLabels:{email:'聯絡 E-mail',discord:'Discord',github:'GitHub',line:'LINE'}},
   };

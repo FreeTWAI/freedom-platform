@@ -424,3 +424,14 @@ test('a completed request detaches its caller abort listener',async t=>{
   assert.equal(add.mock.callCount(),1);assert.equal(remove.mock.callCount(),1);
   assert.deepEqual(requestActivity.snapshot(),{pending:0,mutations:0});
 });
+
+test('only exact public member-card case intake skips CSRF; owner actions and lookalike paths remain protected',async t=>{
+ const fetcher=t.mock.method(globalThis,'fetch',async()=>Response.json({status:'received'}));
+ const client=new PortalClient(),token='a'.repeat(43);
+ await client.post(`/public/member-cards/${token}/cases`,{request_id:'synthetic'},{suppressConsole:true});
+ assert.equal(fetcher.mock.callCount(),1);
+ for(const path of [`/public/member-cards/${token}/cases/close`,`/public/member-cards/${token}/cases-other`,`/public/member-cards/${token.slice(1)}/cases`,`/me/member-card-cases/${'a'.repeat(36)}/close`]){
+  await assert.rejects(client.post(path,{},{suppressConsole:true}),error=>error instanceof ApiError&&error.status===400);
+ }
+ assert.equal(fetcher.mock.callCount(),1,'protected writes never reached transport without CSRF');
+});

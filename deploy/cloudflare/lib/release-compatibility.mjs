@@ -280,6 +280,8 @@ const FOUNDATION_NAMES = [
   '218_share_link_types.sql',
   // Allow line in member_login_identities.provider and add line_webhook_events to de-duplicate LINE webhook deliveries.
   '219_line_identities.sql',
+  // Private public-card help inbox and bounded notification outbox; no new administrative or release authority.
+  '220_member_card_cases.sql',
 ];
 // Not in SHAPES or CAPABILITIES: candidate enablement and host arrays cannot name it.
 export const INTERNAL_V2_SHAPE = Object.freeze({
