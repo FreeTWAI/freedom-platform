@@ -67,7 +67,7 @@ for (const width of [1280, 390]) {
       expect(catalog.skill_books).toHaveLength(56);
       await page.getByRole('button', { name: '免費預覽技能書', exact: true }).click();
       await expect(page.getByRole('button', { name: '未解鎖', exact: true })).toHaveAttribute('aria-pressed', 'true');
-      // The catalog's 26 社群技能書 sit on their own shelf; the guild shelf previews the other 29.
+      // The catalog's 27 社群技能書 sit on their own shelf; the guild shelf previews the other 29.
       await expect(page.getByText('顯示 29 / 29 個原作資源', { exact: true })).toBeVisible();
       await expect(page.locator('.community-library article[data-access="locked"]')).toHaveCount(20);
       await page.locator('.community-library > .actions').getByRole('button', { name: '更多', exact: true }).click();

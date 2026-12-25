@@ -24,12 +24,16 @@ async function openFilterDrawer(shelf:Locator){
   if(await drawer.count()>0&&!await drawer.evaluate(element=>(element as HTMLDetailsElement).open))await drawer.locator(':scope > summary').click();
 }
 
-async function openLibrary(page:Page){
+async function visitSkills(page:Page){
   await page.goto('/');
   await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');
   await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');
   await page.getByRole('button',{name:'登入',exact:true}).click();
   await navigate(page, '技能書架');
+}
+
+async function openLibrary(page:Page){
+  await visitSkills(page);
   const library=page.locator('.community-library');
   await expect(page.getByRole('heading',{name:'探索',level:1,exact:true})).toBeVisible();
   await page.getByRole('button',{name:'未解鎖',exact:true}).click();
@@ -172,6 +176,23 @@ test('the guild shelf and 社群技能書 hold all 56 books once each; guild sea
   expect(grantedAfter).toEqual(grantedBefore);
   await page.setViewportSize({width:390,height:844});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test('Training System is visible before 更多 and searchable on the community shelf',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await visitSkills(page);
+  const shelf=page.locator('.community-skill-library');
+  const card=shelf.locator('article[data-book-id="training-system"]');
+  await expect(card).toBeVisible();
+  const search=shelf.getByLabel('搜尋社群技能書',{exact:true});
+  for(const term of ['Training System','Training-System','內訓','teddashh']){
+    await search.fill(term);
+    await expect(card).toContainText('Training System：開源內訓系統');
+  }
+  await card.getByRole('button',{name:'閱讀技能書',exact:true}).click();
+  const modal=page.locator('dialog.skill-intro-dialog[data-book-id="training-system"]');
+  await expect(modal.getByRole('link',{name:'查看原作 Repo ↗',exact:true})).toHaveAttribute('href','https://github.com/teddashh/Training-System');
+  await expect(modal.locator('a[href="https://teddashh.github.io/Training-System/"]').first()).toBeVisible();
 });
 
 test('new member books are discoverable by author, retain original links and work on a narrow phone',async({page})=>{
