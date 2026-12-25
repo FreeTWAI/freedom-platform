@@ -208,7 +208,7 @@ test('Training System opens the author site from 開始用 and keeps collaborati
   const response=await page.goto('/development/skills/training-system');
   expect(response?.status()).toBe(200);
   await expect(page.getByRole('heading',{name:'Training System：開源內訓系統',level:1})).toBeVisible();
-  await page.locator('.public-skill-entry').getByRole('link',{name:'開始用',exact:true}).click();
+  await page.locator('.public-skill-entry').getByRole('link',{name:/^開始用( ↓)?$/}).click();
   const site=page.getByRole('link',{name:'前往作者網站 ↗',exact:true});
   await expect(site).toBeInViewport();
   await expect(site).toHaveAttribute('href','https://teddashh.github.io/Training-System/');
