@@ -181,3 +181,27 @@ test('page tools load on demand, ignore cancelled or older opens, and recover a 
     expect(errors).toEqual([]);
   }finally{mode='pass';release();await page.unrouteAll({behavior:'wait'})}
 });
+
+test('page tools keep the full development guide out of the signed-out startup until explicitly opened',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const marker='驗證過期資料取消、人工接管與不可信留言隔離。';
+  const scripts:Promise<{path:string;bytes:number;hasGuide:boolean}>[]=[];
+  page.on('response',response=>{
+    const path=new URL(response.url()).pathname;
+    if(response.ok()&&path.startsWith('/assets/')&&path.endsWith('.js'))scripts.push(response.body().then(body=>({path,bytes:body.length,hasGuide:body.toString().includes(marker)})));
+  });
+  await page.goto('/');
+  const email=page.getByLabel('電子郵件',{exact:true});
+  await expect(email).toBeVisible();await email.fill('preview-reader@example.test');
+  await page.waitForLoadState('networkidle');
+  await openLoginMore(page);await openPageTools(page);
+  const before=await Promise.all(scripts);
+  console.log('PAGE_TOOLS_STARTUP',JSON.stringify(before));
+  expect(before.some(asset=>asset.hasGuide)).toBe(false);
+  await page.getByRole('button',{name:'頁面說明',exact:true}).click();
+  const help=page.getByRole('dialog',{name:'註冊與登入：頁面說明'});
+  await expect(help).toBeVisible();await expect(help.locator('pre')).toContainText('常見問題');
+  expect((await Promise.all(scripts)).some(asset=>asset.hasGuide)).toBe(true);
+  await help.getByRole('button',{name:'關閉',exact:true}).click();
+  await expect(email).toHaveValue('preview-reader@example.test');
+});
