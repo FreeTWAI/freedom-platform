@@ -2,7 +2,7 @@
   "generated_at": "2026-09-23",
   "mode": "builtin-imagegen",
   "style_anchor": "apps/portal-web/public/brand/freedom-workshop.webp",
-  "description": "55 separately generated original skill-book covers. No original logo edits; only mechanical WebP encoding for delivery.",
+  "description": "56 separately generated original skill-book covers. No original logo edits; only mechanical WebP encoding for delivery.",
   "assets": [
     {
       "id": "career-guide",
@@ -637,7 +637,21 @@
       "source_path": "/home/thuang/.codex/generated_images/01a1a343-7f14-75b0-89a7-2aac3975ed5e/exec-eff36039-6ab1-48ce-9d33-1df2b46410d0.png",
       "attempts": 1,
       "source_note": "工坊依固定 README 重新繪製的功能隱喻；非原作素材或實際畫面。逐張全尺寸與縮圖目視核對；sharp 僅縮放與編碼。"
+    },
+    {
+      "id": "training-system",
+      "prompt": "Use case: stylized-concept. Create an original new landscape 3:2 collectible skill book cover render for the Freedom Workshop catalog. One closed cobalt blue #3044ff hardcover book with vivid acid lime #c4ff20 page edges, brushed chrome spine at left and shiny chrome protective corners, floating in a three-quarter view against charcoal black with generous margins, a soft floor shadow and a single very thin lime orbit accent with two tiny luminous dots behind the book. Front cover clearly seen, book fills most of height but entirely in frame. Premium clean polished 3D catalog product photography. On the face of the book a large sculpted bas-relief diorama in cobalt, silver chrome and electric lime. It tells a story of learning to check a shipment at work: a clearly recognizable small silver warehouse platform pushcart with lime wheels carrying two bold cobalt shipping cartons banded with lime straps, next to a standing chrome clipboard with one oversized green check mark. Behind it a small shelf holds one unverified contrasting silver parcel. Strong, clear iconic shapes visible at thumbnail scale, beautiful material contrast, controlled reflections. No typography, no letters, no numerals, no barcodes, no pseudo-text, no logos or watermarks, no characters or faces, no screenshots. One book only.",
+      "path": "apps/portal-web/public/art/skills/training-system.webp",
+      "width": 768,
+      "height": 512,
+      "bytes": 43118,
+      "sha256": "42686494e097edeb0fe4b7e5342545fd2ff0061c264ef30796afc42729343219",
+      "generated_at": "2026-12-25",
+      "mode": "builtin-imagegen",
+      "source_path": "generated_images/01a2a67b-f455-7ae0-aa28-aa4efcb165a1/exec-1c43cb7c-0817-4130-94ee-51d64b926753.png",
+      "attempts": 1,
+      "source_note": "站內目錄封面。依作者的交班課程繪製推車、箱子與檢核表，以 sharp 縮放及編碼。"
     }
   ],
-  "updated_at": "2026-11-03"
+  "updated_at": "2026-12-25"
 }

@@ -49,7 +49,7 @@ test('member submits an original-author claim and an admin verification changes 
     await page.getByRole('button', {name: '登入', exact: true}).click();
     const card = await videoCard(page);
     await card.getByRole('button', {name: /^(閱讀|預覽)技能書$/}).click();
-    const dialog = page.getByRole('dialog', {name: '影片自動化工具包', exact: true});
+    const dialog = page.getByRole('dialog', {name: '影片自動化工具包（已退休）', exact: true});
     const notes = dialog.locator('.skill-intro-usage-notes');
     await notes.locator('summary').click();
     await expect(dialog.getByRole('heading', {name: '認領這件原作', exact: true})).toBeVisible();
@@ -81,7 +81,8 @@ test('member submits an original-author claim and an admin verification changes 
     await adminNavigate(adminPage,'author-claims');
     const claim = adminPage.locator('article', {hasText: STATEMENT});
     await expect(claim).toBeVisible();
-    await expect(claim).toContainText('88001122');
+    await expect(claim).toContainText('Hao0321/video-autopilot-kit');
+    await expect(claim).toContainText('1256183716');
     await expect(adminPage.getByText('1382968090')).toHaveCount(0);
     for (const width of [1280, 820, 390]) {
       await adminPage.setViewportSize({width, height: 900});

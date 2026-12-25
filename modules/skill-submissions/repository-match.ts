@@ -1,5 +1,5 @@
 import { communityCatalog } from '../community/catalog.js';
-import { bookRepositoryUrls } from '../community/book-urls.js';
+import { legacyBookPath } from '../community/legacy-book-links.js';
 
 export interface CatalogBookMatch {
   book_id: string;
@@ -30,8 +30,7 @@ export function repositoryDisplayName(url: string | null | undefined): string | 
 const booksByRepository = new Map<string, CatalogBookMatch>();
 for (const book of communityCatalog.skill_books) {
   const match: CatalogBookMatch = { book_id: book.id, title: book.title, public_path: `/development/skills/${book.id}` };
-  for (const url of bookRepositoryUrls(book)) {
-    const key = repositoryKey(url);
+  for (const key of [repositoryKey(book.upstream_url),legacyBookPath(book.id)?.toLowerCase()]) {
     if (key && !booksByRepository.has(key)) booksByRepository.set(key, match);
   }
 }

@@ -28,8 +28,12 @@ test('every catalog and featured skill book carries a complete, specific guide w
     const upstream=new URL(book.upstream_url);
     for(const evidence of guide.source_evidence){const url=new URL(evidence.url);assert.equal(url.protocol,'https:');assert.equal(url.hostname,'github.com');assert.equal(url.username,'');assert.equal(url.pathname,`${upstream.pathname}/blob/${guide.source_commit}/${encodeURI(evidence.path)}`);}
     assert.ok(guide.source_evidence.some(evidence=>evidence.url===guide.reading_url),book.id);
-    const copyUrl=distinctCopyUrl(book.fork_url,book.repository_url)??book.repository_url;
-    assert.equal(new URL(guide.contribution_url).pathname,`${new URL(copyUrl).pathname}/issues`);
+    assert.equal(book.repository_url,book.upstream_url,book.id);
+    assert.equal(book.fork_url,book.upstream_url+'/fork',book.id);
+    assert.equal(guide.contribution_url,book.upstream_url+'/issues',book.id);
+    if(!book.upstream_url.startsWith('https://github.com/FreeTWAI/')){
+      assert.notEqual(new URL(book.introduction_url??book.upstream_url).hostname,'freetwai.github.io',book.id);
+    }
     if(guide.website_url){const url=new URL(guide.website_url);assert.equal(url.protocol,'https:');assert.equal(url.username,'');}
     if(guide.quickstart){assert.ok(guide.quickstart.commands.trim());assert.match(guide.quickstart.context,/在自己.*執行/);assert.doesNotMatch(guide.quickstart.commands,/curl.*\|\s*(sh|bash)|wrangler deploy|sudo|--remote/);}
     summaries.add(guide.summary);deliverables.add(guide.first_result);
@@ -49,7 +53,7 @@ test('guides keep working client, local demo, alpha and unimplemented service bo
   assert.match(skillBookGuides['social-post'].status,/未全面驗收/);
 });
 
-test('all 55 books expose distinct covers, original-author stars and the same beginner guidance in public formats',()=>{
+test('all 56 books expose distinct covers, original-author stars and the same beginner guidance in public formats',()=>{
   const covers=new Set<string>();
   for(const book of developmentMap().skill_books){
     const guide=book.guide!;
@@ -68,17 +72,17 @@ test('all 55 books expose distinct covers, original-author stars and the same be
     assert.ok(html.includes('href="#skill-start">開始用'),book.id);
     assert.ok(html.includes(`href="${book.upstream_url}/fork"`),book.id);
   }
-  assert.equal(covers.size,55);
+  assert.equal(covers.size,56);
   const external=communityCatalog.skill_books.find(book=>book.id==='social-post')!;
   assert.equal(external.repository_url,external.star_url);
-  assert.ok(distinctCopyUrl(external.fork_url,external.star_url));
+  assert.equal(distinctCopyUrl(external.fork_url,external.star_url),null);
   assert.equal(external.star_url,'https://github.com/Hao0321/claude-skill-social-post');
   for(const book of skillBooksForGuild('guild_marketing'))assert.ok(book.cover_url&&book.star_url&&book.guide?.beginner);
 });
 
-test('all 55 books keep values checked by raw public HTML assertions unchanged by escapeHtml',()=>{
+test('all 56 books keep values checked by raw public HTML assertions unchanged by escapeHtml',()=>{
   const books=developmentMap().skill_books;
-  assert.equal(books.length,55);
+  assert.equal(books.length,56);
   for(const book of books){
     const guide=book.guide!;
     const fields={

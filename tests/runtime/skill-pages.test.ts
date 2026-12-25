@@ -70,7 +70,7 @@ test('schematic text breaks after punctuation or between words before it splits 
  assert.deepEqual(wrapFlowText('跑測試與預覽',15,200),['跑測試與預覽']);
 });
 
-test('all skill pages show original start before dated usage notes and optional project details',()=>{
+test('all skill pages show the original website at the start, before dated usage notes',()=>{
  for(const book of communityCatalog.skill_books){
   const html=render(book.id),content=getSkillPageContent(book.id)!;
   assert.ok(html.startsWith('<!doctype html><html lang="zh-Hant" class="skill-page">'),book.id);
@@ -85,7 +85,10 @@ test('all skill pages show original start before dated usage notes and optional 
   assert.equal((html.match(/class="sf-connector"/g)??[]).length,2,book.id);
   assert.match(html,/<details class="public-skill-details sp-usage-notes" id="skill-usage-notes"><summary>使用筆記/);
   assert.doesNotMatch(html,/流程圖僅供參考|功能示意圖，非實際操作截圖|以下連結在新分頁開啟外部網站/);
-  const order=['class="public-skill-entry"','data-skill-author','class="public-github-social"','data-share-launch','class="public-skill-purpose"','id="skill-start"','id="skill-usage-notes"','id="skill-flow-title"','id="skill-use-title"',...(book.introduction_url?['class="public-skill-next"']:[]),'data-share-root','id="join-workshop"'].map(marker=>html.indexOf(marker));
+  assert.equal((html.match(/id="skill-start"/g)??[]).length,1,book.id);
+  assert.equal((html.match(/id="skill-practice"/g)??[]).length,1,book.id);
+  assert.ok(!html.includes('開始用這個專案'),book.id);
+  const order=['class="public-skill-entry"','data-skill-author','class="public-github-social"','data-share-launch','class="public-skill-purpose"','id="skill-start"',...(book.introduction_url?['class="public-skill-next"']:[]),'id="skill-usage-notes"','id="skill-flow-title"','id="skill-use-title"','data-share-root','id="join-workshop"'].map(marker=>html.indexOf(marker));
   assert.ok(order.every((index,position)=>index>0&&(position===0||index>order[position-1]!)),book.id+': '+order.join(','));
  }
  assert.doesNotMatch(indexHtml(),/class="skill-page"/);
@@ -168,10 +171,11 @@ test('UX-V-09: public skill page has one btn-primary, no inline style, no duplic
  assert.ok(cached.includes('加星 42'));
 });
 
-test('social-post page shows the FreeTWAI copy in history while its first repository link is the original',()=>{
+test('social-post page links only to the original repository, including in the history panel',()=>{
  const html=render('social-post');
- const repoLinks=[...html.matchAll(/<a\b[^>]*\bhref="(https:\/\/github\.com\/[^/"#?]+\/[^/"#?]+)(?:\/[^"]*)?"/g)].map(m=>m[1]!);
- assert.equal(repoLinks[0],'https://github.com/Hao0321/claude-skill-social-post');
- assert.match(html,/工坊整合副本（歷史紀錄）：<a href="https:\/\/github\.com\/FreeTWAI\/claude-skill-social-post">/);
- assert.match(html,/歷史紀錄（工坊整合副本）<\/dt><dd><a href="https:\/\/github\.com\/FreeTWAI\/claude-skill-social-post"/);
+ const original='https://github.com/Hao0321/claude-skill-social-post';
+ const repoLinks=[...html.matchAll(/<a\b[^>]*\bhref="(https:\/\/github\.com\/[^/"#?]+\/[^"]+)"/g)].map(m=>m[1]!);
+ assert.equal(repoLinks[0],original);
+ assert.ok(repoLinks.every(href=>href==='https://github.com/FreeTWAI/freedom-platform/issues'||href===original||href.startsWith(original+'/')));
+ assert.ok(new Set(repoLinks).has(original+'/issues'));
 });

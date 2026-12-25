@@ -126,7 +126,9 @@ before(async () => {
   await parkSideFeeds();
   keys = (await pool.query<{repository_key: string}>('SELECT repository_key FROM github_sync_repositories ORDER BY repository_key')).rows.map(row => row.repository_key);
   assert.ok(keys.includes(PLATFORM));
-  assert.ok(keys.includes('freetwai/video-autopilot-kit'));
+  assert.ok(keys.includes('hao0321/video-autopilot-kit'));
+  assert.ok(keys.includes('teddashh/training-system'));
+  assert.equal(keys.includes('freetwai/video-autopilot-kit'), false);
   assert.ok(keys.length >= 2);
 });
 after(async () => {
@@ -1334,7 +1336,7 @@ test('migration 057 clears issue cursors and the next run reads without since', 
 });
 
 test('NUL and an emoji on the excerpt boundary still commit, and the next repository syncs', async () => {
-  const second = 'freetwai/video-autopilot-kit';
+  const second = 'hao0321/video-autopilot-kit';
   const excerpt = `${'a'.repeat(11999)}😀`;
   const issueTitle = `${'題'.repeat(299)}😀`;
   const eventTitle = `${'事'.repeat(299)}😀`;

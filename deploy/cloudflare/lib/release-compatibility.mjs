@@ -280,6 +280,8 @@ const FOUNDATION_NAMES = [
   '218_share_link_types.sql',
   // Allow line in member_login_identities.provider and add line_webhook_events to de-duplicate LINE webhook deliveries.
   '219_line_identities.sql',
+  // Register the Training System catalog publication without changing existing entries.
+  '220_training_system_skill_book.sql',
 ];
 // Not in SHAPES or CAPABILITIES: candidate enablement and host arrays cannot name it.
 export const INTERNAL_V2_SHAPE = Object.freeze({

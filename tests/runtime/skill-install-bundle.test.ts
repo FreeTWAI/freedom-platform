@@ -381,13 +381,12 @@ test('install bundle follows a single repository-id rename and classifies missin
   }
 });
 
-test('skillBookIdForFullName resolves both original upstream_url and integration repository_url',()=>{
+test('skillBookIdForFullName recognizes the original and rejects the former workshop fork',()=>{
   const security=communityCatalog.skill_books.find(item=>item.id==='security-scanner');
   assert.ok(security?.upstream_url);
   const origFull=security.upstream_url.replace('https://github.com/','');
-  const copyFull=security.repository_url.replace('https://github.com/','');
   assert.equal(skillBookIdForFullName(origFull),'security-scanner');
-  assert.equal(skillBookIdForFullName(copyFull),'security-scanner');
+  assert.equal(skillBookIdForFullName('FreeTWAI/ai-security-scanner'),null);
 });
 
 test('a cold multi-file bundle stays within a small GitHub request budget',async()=>{

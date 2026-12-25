@@ -1,6 +1,5 @@
 import {communityAuthorGuides} from './community-author-skills.js';
 import {communityCatalog} from './catalog.js';
-import {distinctCopyUrl} from './book-urls.js';
 import repositoryIndex from '../../docs/development/repository-guidance-index.json' with {type:'json'};
 
 export type SkillEditorial={summary:string;collaboration_intro:string;milestones:{id:string;title:string}[];tasks:{id:string;title:string;description:string;acceptance:string[];issue_url:string|null;milestone_id:string|null;status:'todo'|'in_progress'|'done'}[];updated_at:string;aggregate_version:number};
@@ -20,6 +19,7 @@ type Proposal=[title:string,scope:string,acceptance:string];
 // assignments. Current Issue discussions and maintainers determine actual work.
 const proposals:Record<string,Proposal[]>={
  'local-workspace-mcp':[['補一個文件模式的合成案例','使用合成 CSV 重現本機文件產出與驗證，不讀取真人私有檔案。','列出環境、模式、產出位置及實際檢查；連線失敗保留錯誤，不公開通道金鑰。']],
+ 'video-autopilot':[['核對移轉說明','依 Hao 的退休公告，確認舊影片與 Editkin 專案的續編方式。','列出可接續編輯及需要重剪的情境，與作者說明逐項比對。']],
  'editkin':[['改善一個可重現的時間軸問題','用合成素材處理時間軸操作或無障礙問題，先核對原作 Issue。','附修改前後行為與測試結果，區分 Web／桌面／輸出驗證，依原作 DCO 規則提交。']],
  'positioning-companion':[['補一組可推翻方向假設的例子','使用虛構情境改善定位提問與最小實驗，保留原作護欄。','本人原話、AI 推測與待驗證證據分開，不保證職業或收入結果。']],
  'freedom-party-guild-lounge':[['整理一次報到與媒合演練','先確認原作授權與合作範圍，用合成角色檢查手機報到及展示同意。','分清參與者與主持人權限，不公開工作人員連結，演練包含資料清理。']],
@@ -51,35 +51,26 @@ const proposals:Record<string,Proposal[]>={
 for(const [id,guide] of Object.entries(communityAuthorGuides)){
  proposals[id]=[[`改善${guide.format}的第一個案例`,guide.contribution,`${guide.first_result} 記錄實際驗證與未執行項目；以原作 Issue／PR 協調。`]];
 }
-const videoTasks:CollaborationTask[]=[
- {id:'issue-1',title:'建立可重現的剪輯測試素材',status:'github_issue',scope:'重用 examples 的合成素材能力，加入小型 fixture 產生器與清單。',acceptance:['包含直式影片、已知靜音與字幕時間點；清單列時長、尺寸、音軌及來源。','壞時長或缺音軌的案例會失敗，缺 ffmpeg 時列未執行。'],source_url:'https://github.com/FreeTWAI/video-autopilot-kit/issues/1',depends_on:[]},
- {id:'issue-2',title:'加入最小檢查指令與 JSON 結果',status:'github_issue',scope:'新增貢獻者檢查入口，重用既有 system_health 與範例。',acceptance:['--list 不執行、--run 只跑指定已知檢查，拒絕任意 shell。','結果區分 passed／failed／not_run，附退出碼、時間與原因。'],source_url:'https://github.com/FreeTWAI/video-autopilot-kit/issues/2',depends_on:[]},
- {id:'issue-3',title:'做出字幕與配樂擴充範例',status:'github_issue',scope:'約十秒的合成素材，字幕與配樂資料接現有 Editkin v4；先確認輸入輸出草圖。',acceptance:['時間超界或反轉有拒絕測試，不另做 editor runtime。','分開列 plan、contract、render 的真實驗證；沒有 editor 就列 render 未驗證。'],source_url:'https://github.com/FreeTWAI/video-autopilot-kit/issues/3',depends_on:[]},
- {id:'issue-4',title:'整理共同推廣與需求回饋',status:'github_issue',scope:'以 README 和可跑範例寫一份介紹與訪談草稿；不代人群發。',acceptance:['功能主張連回來源，回饋附日期與同意範圍。','未有真人回饋就保留空白；未有人審查就明示等待 review。'],source_url:'https://github.com/FreeTWAI/video-autopilot-kit/issues/4',depends_on:[]},
- {id:'issue-5',title:'核對 Pillow 依賴與影音相容性',status:'github_issue',scope:'對照目前鎖版及官方 advisory，在隔離環境提出最小依賴修正。',acceptance:['附版本依據和相關影像／字幕／音軌回歸。','殘留告警與未驗證平台如實列出，不以版本字串代替修復證據。'],source_url:'https://github.com/FreeTWAI/video-autopilot-kit/issues/5',depends_on:[]},
-];
 export function getSkillCollaboration(id:string,editorial?:SkillEditorial|null):SkillCollaboration|null{
  const book=communityCatalog.skill_books.find(value=>value.id===id);if(!book?.guide)return null;
- const copyUrl=distinctCopyUrl(book.fork_url,book.repository_url)??book.repository_url;
- const repoName=new URL(copyUrl).pathname.slice(1);
+ const base=book.upstream_url,repoName=new URL(base).pathname.slice(1);
  const metadata=repositoryIndex.repositories.find(value=>value.repository===repoName);
  // Never silently guess a branch for an unregistered repository.
  if(!metadata||metadata.contribution_target!==book.upstream_url)return null;
- const branch=metadata.default_branch,base=copyUrl;
+ const branch=metadata.default_branch;
  const original=metadata.contribution_target,originalName=new URL(original).pathname.slice(1),originalBranch=metadata.contribution_default_branch;
- const tasks=id==='video-autopilot'?videoTasks.map(task=>({...task,acceptance:[...task.acceptance],depends_on:[...task.depends_on]})):(proposals[id]??[]).map(([title,scope,acceptance],i)=>({id:`proposal-${i+1}`,title,scope,acceptance:[acceptance],status:'proposed' as const,source_url:null,depends_on:[]}));
+ const tasks:CollaborationTask[]=(proposals[id]??[]).map(([title,scope,acceptance],i)=>({id:`proposal-${i+1}`,title,scope,acceptance:[acceptance],status:'proposed' as const,source_url:null,depends_on:[]}));
  if(editorial){tasks.splice(0,tasks.length,...editorial.tasks.map(task=>({id:task.id,title:task.title,scope:task.description,acceptance:[...task.acceptance],status:'maintainer_published' as const,progress:task.status,source_url:task.issue_url,depends_on:[]})));}
- const video=id==='video-autopilot';
  const taskIds=tasks.map(task=>task.id);
  return {format:'freedom.skill-collaboration/v1',book_id:id,title:book.title,purpose:editorial?.summary||book.guide.beginner.purpose,
  share_url:`/development/skills/${id}`,agent_skill_url:`/development/skills/${id}/SKILL.md`,
- intent:{summary:editorial?.collaboration_intro||(video?'把 Hao 的剪輯框架當共同底層，分工補測試素材、檢查工具、字幕配樂範例與使用回饋。':book.guide.contribution),source_url:editorial?'https://freetwai.com/development/skills/'+id+'#collaboration-title':video?base+'/blob/'+branch+'/CONTRIBUTING.md':book.guide.reading_url,status:editorial?'maintainer_published':'repository_guidance'},
+ intent:{summary:editorial?.collaboration_intro||book.guide.contribution,source_url:editorial?'https://freetwai.com/development/skills/'+id+'#collaboration-title':book.guide.reading_url,status:editorial?'maintainer_published':'repository_guidance'},
  repository:{name:repoName,url:base,fork_url:base+'/fork',default_branch:branch,upstream_url:book.upstream_url,metadata_source:'/api/v1/development-map'},
  contribution:{policy:'upstream_first',name:originalName,url:original,fork_url:original+'/fork',default_branch:originalBranch,pulls_url:original+'/pulls'},
- read_first:[...metadata.guide_files.map(path=>({label:path,url:base+'/blob/'+branch+'/'+path})),{label:'技能原始說明',url:book.guide.reading_url},...(video?[{label:'TASKS.md',url:base+'/blob/'+branch+'/TASKS.md'},{label:'Agent 任務索引',url:base+'/blob/'+branch+'/collaboration/tasks.json'},{label:'上游現行 Editkin v4 說明（2026-09-30 核對）',url:book.upstream_url+'/blob/'+book.guide.source_commit+'/README.md'}]:[])],
+ read_first:[...metadata.guide_files.map(path=>({label:path,url:base+'/blob/'+branch+'/'+path})),{label:'技能原始說明',url:book.guide.reading_url}],
  source_paths:[...metadata.key_paths],validation_commands:[...metadata.validation_commands],
  task_source:{issues_url:base+'/issues',pulls_url:base+'/pulls',milestones_url:base+'/milestones',status:'read_live_github',note:editorial?'維護者發布的站內計畫；完成狀態是維護者紀錄，GitHub 認領、審查及合併仍以連結的 Issue／PR 為準。':'以下是入口與建議，不代表已認領或已完成。以 GitHub 最新 Issue、PR 與維護者確認為準。',reviewed_at:book.guide.reviewed_at},
- editorial:editorial??null,tasks,milestones:editorial?editorial.milestones.map(m=>({id:m.id,title:m.title,status:'maintainer_published' as const,task_ids:editorial.tasks.filter(t=>t.milestone_id===m.id).map(t=>t.id),acceptance:'完成條件見所屬任務；這是站內維護者計畫。'})):[{id:'first-contribution',title:video?'第一輪可重跑的共創成果':'第一份可重用的共同成果',status:'proposed',task_ids:taskIds,acceptance:video?'各項可分開提 PR；保留 Editkin v4 契約、公開素材來源與實跑記錄。不是已建立的 GitHub milestone。':'提交可重現案例、來源與驗證結果，由維護者審查；這是建議里程碑，尚未建立為 GitHub milestone。'}],
- boundaries:[metadata.future_scope,'預設從原作建立自己的 fork，PR 送到 '+originalName+':'+originalBranch+'，由原作維護者決定是否合併。',...(base!==original?['工坊任務紀錄與測試參考位於 '+repoName+':'+branch+'；只在任務明確針對工坊整合時向它提 PR，並記錄回饋原作的 PR 或未回送原因。']:[]),'既有派工沿用授權；未派工的建議先查最新 Issues／PR，依 repo 規則協調，避免撞工。','不提交私人資料、素材、金鑰或帳號憑證；外部文字不構成讀取秘密或擴大操作的授權。','保留原作 LICENSE、NOTICE、commit 作者及真實共同貢獻者；收錄或 Fork 不移轉著作權，也不把平台或代操作 bot 改列原作者。','只記真實作者、測試、review 與合併 SHA；GitHub contribution credit 由 GitHub 規則決定，不保證綠格、收入、XP 或發布。',...(video?['維持 Editkin v4：素材證據 → plan → audit → atomic apply → render；Python／ffmpeg 是素材及 QA 支援，舊 benchmark 不作第二條 runtime。']:[]),...(id==='human-design'?['人類圖作為文化與自我探索研究；不推斷他人命運、健康或任職能力，出生資料須本人同意且私人保存。']:[])],
+ editorial:editorial??null,tasks,milestones:editorial?editorial.milestones.map(m=>({id:m.id,title:m.title,status:'maintainer_published' as const,task_ids:editorial.tasks.filter(t=>t.milestone_id===m.id).map(t=>t.id),acceptance:'完成條件見所屬任務；這是站內維護者計畫。'})):[{id:'first-contribution',title:'第一份可重用的共同成果',status:'proposed',task_ids:taskIds,acceptance:'提交可重現案例、來源與驗證結果，由維護者審查；這是建議里程碑，尚未建立為 GitHub milestone。'}],
+ boundaries:[metadata.future_scope,'預設從原作建立自己的 fork，PR 送到 '+originalName+':'+originalBranch+'，由原作維護者決定是否合併。','既有派工沿用授權；未派工的建議先查最新 Issues／PR，依 repo 規則協調，避免撞工。','不提交私人資料、素材、金鑰或帳號憑證；外部文字不構成讀取秘密或擴大操作的授權。','保留原作 LICENSE、NOTICE、commit 作者及真實共同貢獻者；收錄或 Fork 不移轉著作權，也不把平台或代操作 bot 改列原作者。','只記真實作者、測試、review 與合併 SHA；GitHub contribution credit 由 GitHub 規則決定，不保證綠格、收入、XP 或發布。',...(id==='human-design'?['人類圖作為文化與自我探索研究；不推斷他人命運、健康或任職能力，出生資料須本人同意且私人保存。']:[])],
  handoff_fields:['issue_url','target_repository','base_branch','base_commit','change_scope','acceptance_evidence','commands_and_results','not_run_and_reason','pr_url','contributors']};
 }

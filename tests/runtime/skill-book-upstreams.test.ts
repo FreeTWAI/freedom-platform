@@ -5,7 +5,7 @@ import {distinctCopyUrl} from '../../modules/community/book-urls.js';
 import {checkSkillBookUpstreams,formatSkillBookUpstreamReport,hasUpstreamFailures,validateSkillBookPin} from '../../scripts/check-skill-book-upstreams.js';
 
 test('all official books have internally consistent commit-pinned reading and evidence links',()=>{
-  assert.equal(communityCatalog.skill_books.length,55);
+  assert.equal(communityCatalog.skill_books.length,56);
   for(const book of communityCatalog.skill_books)validateSkillBookPin(book);
 });
 
@@ -63,8 +63,8 @@ test('a mismatched guide pin is reported before any upstream request',async()=>{
 });
 
 test('missing original repo or missing pinned commit fails without reading copy repository',async()=>{
-  // p3-o2: repository_url is the original; the workshop copy's address lives in fork_url.
-  const copyBook=communityCatalog.skill_books.find(item=>distinctCopyUrl(item.fork_url,item.repository_url))!;
+  // A stale client may still hold a former fork URL. Never query it as a fallback.
+  const copyBook={...communityCatalog.skill_books.find(item=>item.id==='social-post')!,fork_url:'https://github.com/FreeTWAI/claude-skill-social-post/fork'};
   const copySlug=distinctCopyUrl(copyBook.fork_url,copyBook.repository_url)!.replace('https://github.com/','');
   const origSlug=copyBook.upstream_url.replace('https://github.com/','');
   const latest='b'.repeat(40);
@@ -102,8 +102,8 @@ test('missing original repo or missing pinned commit fails without reading copy 
 });
 
 test('weekly check reads originals only and omits org copy install report section',async()=>{
-  // p3-o2: repository_url is the original; the workshop copy's address lives in fork_url.
-  const copyBook=communityCatalog.skill_books.find(item=>distinctCopyUrl(item.fork_url,item.repository_url))!;
+  // A stale client may still hold a former fork URL. Never query it as a fallback.
+  const copyBook={...communityCatalog.skill_books.find(item=>item.id==='social-post')!,fork_url:'https://github.com/FreeTWAI/claude-skill-social-post/fork'};
   const origSlug=copyBook.upstream_url.replace('https://github.com/','');
   const requested:string[]=[];
   const checks=await checkSkillBookUpstreams([copyBook],async input=>{

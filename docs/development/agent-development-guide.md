@@ -27,7 +27,7 @@
 - 頁面路徑、用途與驗證命令：`modules/development/pages.ts`。
 - HTML、Markdown、JSON 與 crawler index：`modules/development/service.ts`。
 - Repo 清單：`repository-guidance-index.json`，只存公開資料，不存 checkout 的本機絕對路徑。
-- `contribution_target`／`contribution_default_branch` 是原作優先的預設 PR 目標；`repository`／`default_branch` 仍描述工坊整合工作區。兩者不可混用。11 筆個人原作 fork 的 parent／source 已於 2026-09-23 由 GitHub public API 核對；開始任務前仍須核對當下分支與 HEAD。
+- 技能書的 `repository` 和 `contribution_target` 都指向原作，兩個預設分支欄位也以原作為準。開始任務前核對目前的分支與 HEAD。工坊曾經保留的 Fork 只供辨認舊連結，不能用來判定原作維護權。
 - 技能書的實際內容、來源 commit 與第一個練習：`modules/community/skill-book-guides.ts`；書架歸屬：`modules/community/catalog.ts`。
 - 修改前端後先 `npm run build`，再跑 Playwright。使用隔離的測試資料庫；不把正式會員或客戶資料放入測試。
 

@@ -2,7 +2,7 @@
   "generated_at": "2026-09-23",
   "mode": "builtin-imagegen",
   "style_anchor": "apps/portal-web/public/brand/freedom-workshop.webp",
-  "description": "55 distinct functional workflow illustrations for skill introduction pages and social thumbnails; mechanical WebP resizing and encoding, original logo unchanged.",
+  "description": "56 distinct functional workflow illustrations for skill introduction pages and social thumbnails; mechanical WebP resizing and encoding, original logo unchanged.",
   "assets": [
     {
       "id": "local-workspace-mcp",
@@ -335,6 +335,17 @@
       "mode": "rendered-share-card"
     },
     {
+      "id": "training-system",
+      "path": "apps/portal-web/public/brand/skill-illustrations/training-system.webp",
+      "width": 1200,
+      "height": 630,
+      "bytes": 40130,
+      "sha256": "e06e8602357672c093d3aff588887ef4754b4c42e415a61f26a830772931faf0",
+      "source_sha256": "5a8a40fb14d13d537dfe37b8f1e193f52be1d2df2aece86eb42311ae71d1426c",
+      "generated_at": "2026-12-25",
+      "mode": "rendered-share-card"
+    },
+    {
       "id": "career-guide",
       "path": "apps/portal-web/public/brand/skill-illustrations/career-guide.webp",
       "width": 1200,
@@ -460,10 +471,10 @@
       "path": "apps/portal-web/public/brand/skill-illustrations/video-autopilot.webp",
       "width": 1200,
       "height": 630,
-      "bytes": 44306,
-      "sha256": "f2c027aaf85389fb213578cc742c7e12965e2206555c80e513bd5c45028dc981",
-      "source_sha256": "81c79dd5ba8817d5eab13e48b41f79c9a8ebdcc234485bc9f438c157adee6eeb",
-      "generated_at": "2026-11-07",
+      "bytes": 37314,
+      "sha256": "f0248f325c970bb5f58b16a5cb6a4ff365047affb089f08584db34c75ff46e2c",
+      "source_sha256": "aa67b58d29e5e23737d0021a0a1ab401a61dba75a7ecfa6e4c7e37f6d508662e",
+      "generated_at": "2026-12-25",
       "mode": "rendered-share-card"
     },
     {
@@ -610,5 +621,5 @@
       "mode": "rendered-share-card"
     }
   ],
-  "updated_at": "2026-11-07"
+  "updated_at": "2026-12-25"
 }
