@@ -173,8 +173,9 @@ test('UX-V-09: public skill page has one btn-primary, no inline style, no duplic
 
 test('social-post page links only to the original repository, including in the history panel',()=>{
  const html=render('social-post');
- const repoLinks=[...html.matchAll(/<a\b[^>]*\bhref="(https:\/\/github\.com\/[^/"#?]+\/[^/"#?]+)(?:\/[^"]*)?"/g)].map(m=>m[1]!);
- assert.equal(repoLinks[0],'https://github.com/Hao0321/claude-skill-social-post');
- assert.ok(repoLinks.every(url=>url!=='https://github.com/FreeTWAI/claude-skill-social-post'));
- assert.ok(html.includes('https://github.com/Hao0321/claude-skill-social-post/issues'));
+ const original='https://github.com/Hao0321/claude-skill-social-post';
+ const repoLinks=[...html.matchAll(/<a\b[^>]*\bhref="(https:\/\/github\.com\/[^/"#?]+\/[^"]+)"/g)].map(m=>m[1]!);
+ assert.equal(repoLinks[0],original);
+ assert.ok(repoLinks.every(href=>href==='https://github.com/FreeTWAI/freedom-platform/issues'||href===original||href.startsWith(original+'/')));
+ assert.ok(new Set(repoLinks).has(original+'/issues'));
 });
