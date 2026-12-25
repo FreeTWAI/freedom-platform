@@ -85,6 +85,9 @@ test('all skill pages show the original website at the start, before dated usage
   assert.equal((html.match(/class="sf-connector"/g)??[]).length,2,book.id);
   assert.match(html,/<details class="public-skill-details sp-usage-notes" id="skill-usage-notes"><summary>使用筆記/);
   assert.doesNotMatch(html,/流程圖僅供參考|功能示意圖，非實際操作截圖|以下連結在新分頁開啟外部網站/);
+  assert.equal((html.match(/id="skill-start"/g)??[]).length,1,book.id);
+  assert.equal((html.match(/id="skill-practice"/g)??[]).length,1,book.id);
+  assert.ok(!html.includes('開始用這個專案'),book.id);
   const order=['class="public-skill-entry"','data-skill-author','class="public-github-social"','data-share-launch','class="public-skill-purpose"','id="skill-start"',...(book.introduction_url?['class="public-skill-next"']:[]),'id="skill-usage-notes"','id="skill-flow-title"','id="skill-use-title"','data-share-root','id="join-workshop"'].map(marker=>html.indexOf(marker));
   assert.ok(order.every((index,position)=>index>0&&(position===0||index>order[position-1]!)),book.id+': '+order.join(','));
  }

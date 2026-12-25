@@ -164,7 +164,7 @@ export function markdownBody(markdown:string){
 }
 export type PublicSkillDestination = {url:string;kind:'source'|'website'|'demo'|'guide'};
 /** Render only destinations supplied by the existing published/catalog projection. No redirect endpoint. */
-export function publicSkillDestinations(destinations:readonly PublicSkillDestination[]){
+export function publicSkillDestinations(destinations:readonly PublicSkillDestination[],placement:'standalone'|'start'='standalone'){
  const cards=destinations.flatMap(({url,kind})=>{
   let target:URL;try{target=new URL(url);}catch{return [];}
   if(!['https:','http:'].includes(target.protocol)||target.username||target.password)return [];
@@ -172,7 +172,10 @@ export function publicSkillDestinations(destinations:readonly PublicSkillDestina
   const purpose=kind==='source'?'查看程式碼、README 與原作的發行資訊。':kind==='demo'?'打開線上範例，看看實際操作與成果。':kind==='website'?'查看作者的產品介紹與使用入口。':'核對本書收錄版本的準備條件、安裝與操作說明。';
   return ['<li><a href="'+escape(target.href)+'" target="_blank" rel="noopener noreferrer">'+label+' ↗</a><p class="public-skill-destination">目的地：<bdi>'+escape(target.host+target.pathname)+'</bdi></p><p>'+purpose+'</p></li>'];
  });
- return cards.length?'<section class="public-skill-next" aria-labelledby="skill-next-title"><h2 id="skill-next-title">開始用這個專案</h2><ul class="public-skill-destinations">'+cards.join('')+'</ul></section>':'';
+ if(!cards.length)return '';
+ const list='<ul class="public-skill-destinations">'+cards.join('')+'</ul>';
+ if(placement==='start')return '<section class="public-skill-next" aria-label="原作網站">'+list+'</section>';
+ return '<section class="public-skill-next" aria-labelledby="skill-next-title"><h2 id="skill-next-title">開始用這個專案</h2>'+list+'</section>';
 }
 export type PublicSkillIntroduction = {
  audience?:readonly string[];scope?:readonly string[];prerequisites?:readonly string[];
@@ -239,7 +242,7 @@ export function pageHtml(title:string,markdown:string,markdownUrl:string,metrics
    originalCache?.latest_release?'<div class="sp-result"><div><h3>最新 Release</h3><p>'+escape(originalCache.latest_release.name||originalCache.latest_release.tag_name)+'（'+escape(originalCache.latest_release.tag_name)+'）</p></div></div>':'',
    originalCache?.readme_html?'<div class="sp-readme-cache"><h3>原作 README（快取）</h3><div class="sp-readme-body">'+originalCache.readme_html+'</div></div>':'<p>尚未快取原作說明，請看下方「使用筆記」。</p>',
   ].join('');
-  const destinations=book.introduction_url&&book.introduction_url!==originalUrl?publicSkillDestinations([{url:book.introduction_url,kind:'website'}]):'';
+  const destinations=book.introduction_url&&book.introduction_url!==originalUrl?publicSkillDestinations([{url:book.introduction_url,kind:'website'}],'start'):'';
   const startSection='<section class="sp-band sp-start" id="skill-start" aria-labelledby="skill-start-title"><div class="sp-wrap"><h2 id="skill-start-title">開始用</h2>'+destinations+startBody+'</div></section>';
   const page=getSkillPageContent(book.id);
   const cooperation=getSkillCollaboration(book.id,editorial);
@@ -250,7 +253,7 @@ export function pageHtml(title:string,markdown:string,markdownUrl:string,metrics
   const source='<section class="public-skill-source"><h2>版本與來源歷史紀錄</h2><p>GitHub 原作帳號：<a href="'+author+'" target="_blank" rel="noopener noreferrer">'+escape(originalOwner)+'</a></p><dl><dt>原作 Repo</dt><dd><a href="'+original+'" target="_blank" rel="noopener noreferrer">'+original+' ↗</a></dd><dt>指南核對來源</dt><dd><a href="'+escape(book.guide.reading_url)+'" target="_blank" rel="noopener noreferrer">'+escape(book.guide.reading_url)+'</a></dd><dt>記錄的授權</dt><dd>'+escape(originalCache?.license_spdx??book.license_status)+'</dd><dt>指南核對版本</dt><dd><code>'+escape(book.guide.source_commit)+'</code></dd><dt>核對日期</dt><dd>'+escape(book.guide.reviewed_at)+'</dd>'+'</dl></section>';
   const notesBanner='<p class="sp-notes-banner"><strong>使用筆記</strong>：以下導讀、插畫與範例係針對核對版本 <code>'+escape(book.guide.source_commit)+'</code>（核對日期：'+escape(book.guide.reviewed_at)+'）整理，不等同原作最新程式碼說明。'+(originalCache?.ahead_of_pin&&originalCache.latest_version_url?' 原作者已更新至 <a href="'+escape(originalCache.latest_version_url)+'" target="_blank" rel="noopener noreferrer">'+escape(originalCache.latest_version_label??'最新版本')+' ↗</a>。':'')+'</p>';
   const curatedCredit=book.guide.credit_role==='策展'&&book.guide.author_name?'<p>策展筆記 · '+escape(book.guide.author_name)+' · 共 '+pad2(page?.outcomes.length??0)+' 項核對成果</p>':'';
-  const introduction=skillPageUsage(book.guide,page?.flow.lead);
+  const introduction=skillPageUsage(book.guide,page?.flow.lead,'skill-practice');
   const usageNotes='<section class="sp-band sp-details-band" aria-label="使用筆記"><div class="sp-wrap"><details class="public-skill-details sp-usage-notes" id="skill-usage-notes"><summary>使用筆記（核對版本 '+escape(book.guide.source_commit.slice(0,7))+' · 核對日期：'+escape(book.guide.reviewed_at)+'）</summary>'+notesBanner+coverFigure+curatedCredit+curatedSummaryHtml+(page?skillPageFlow(page):'')+introduction+'<div class="sp-facts"><p><a href="'+(discoveryEnabled?'/?return_to='+encodeURIComponent('/development/skills/'+book.id):'/#explore/resources')+'">登入工坊 Star</a></p>'+authorClaimMarkup(authorClaim)+source+'</div>'+(cooperation?collaborationHtml(cooperation):'')+eventBacklinksHtml+markdownLink+markdownBody(markdown)+'</details></div></section>';
   const share=publicSkillShareMarkup({title:book.title,path:'/development/skills/'+book.id,introductions:content.introductions,selected,origin});
   const join=publicSkillAcquisition('/development/skills/'+book.id,selected);
