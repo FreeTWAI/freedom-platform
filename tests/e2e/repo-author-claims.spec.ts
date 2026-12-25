@@ -81,7 +81,8 @@ test('member submits an original-author claim and an admin verification changes 
     await adminNavigate(adminPage,'author-claims');
     const claim = adminPage.locator('article', {hasText: STATEMENT});
     await expect(claim).toBeVisible();
-    await expect(claim).toContainText('88001122');
+    await expect(claim).toContainText('Hao0321/video-autopilot-kit');
+    await expect(claim).toContainText('1256183716');
     await expect(adminPage.getByText('1382968090')).toHaveCount(0);
     for (const width of [1280, 820, 390]) {
       await adminPage.setViewportSize({width, height: 900});
