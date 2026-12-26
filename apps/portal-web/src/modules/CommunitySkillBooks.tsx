@@ -23,37 +23,43 @@ export function CommunitySkillBooks({client,revision=0,guildIds=[],eventLinksEna
   const [books,setBooks]=useState<CatalogBook[]|null>(null),[bookError,setBookError]=useState(false);
   const [items,setItems]=useState<Submission[]|null>(null),[itemError,setItemError]=useState(false);
   const searchInput=useRef<HTMLInputElement>(null);
+  const generation=client.sessionGeneration;
   const [retry,setRetry]=useState(0),[search,setSearch]=useState(''),[category,setCategory]=useState(''),[use,setUse]=useState(''),[limit,setLimit]=useState(20),discovery=useSkillDiscovery();
   useEffect(()=>{setLimit(20);},[search,category,use]);
   useEffect(()=>{
     let active=true;setBookError(false);
-    void loadCommunityCatalog(client).then(data=>{if(active)setBooks(data.skill_books);}).catch(()=>{if(active)setBookError(true);});
+    void loadCommunityCatalog(client).then(data=>{if(active&&client.sessionGeneration===generation)setBooks(data.skill_books);}).catch(()=>{if(active&&client.sessionGeneration===generation)setBookError(true);});
     return()=>{active=false;};
-  },[client,retry]);
+  },[client,generation,retry]);
   useEffect(()=>{
     let active=true;setItemError(false);
-    void client.get<{items:Submission[]}>('/skill-submissions/published').then(result=>{if(active)setItems(result.items);}).catch(()=>{if(active)setItemError(true);});
+    void client.get<{items:Submission[]}>('/skill-submissions/published').then(result=>{if(active&&client.sessionGeneration===generation)setItems(result.items);}).catch(()=>{if(active&&client.sessionGeneration===generation)setItemError(true);});
     return()=>{active=false;};
-  },[client,revision,retry]);
+  },[client,generation,revision,retry]);
   const meta=new Map(discovery.data?.books.map(book=>[book.book_id,book]));
   // Approved guild bindings arrive with discovery; wait for it (or its failure) so a guild book never flashes on this shelf.
   const designationsKnown=Boolean(discovery.data||discovery.error);
-  const entries:Entry[]=[...(items??[]).map(item=>({kind:'submission' as const,item})),...(books??[]).filter(book=>!isGuildBook(book,meta.get(book.id),guildIds)).map(book=>({kind:'book' as const,book}))];
+  // Published submissions are the stable prefix of the shelf. They can be read immediately;
+  // a catalog-first response must wait for that prefix so an open card cannot fall off page one.
+  const catalog=designationsKnown&&(items!==null||itemError)?books??[]:[];
+  const entries:Entry[]=[...(items??[]).map(item=>({kind:'submission' as const,item})),...catalog.filter(book=>!isGuildBook(book,meta.get(book.id),guildIds)).map(book=>({kind:'book' as const,book}))];
   const categories=[...new Set(entries.flatMap(entry=>entry.kind==='book'&&entry.book.guide?.beginner?.category?[entry.book.guide.beginner.category]:[]))];
   const shown=entries.filter(entry=>matchesSkillBookUse(entry.kind==='book'?entry.book.id:undefined,use)&&(!category||(entry.kind==='book'&&entry.book.guide?.beginner?.category===category))).filter(entry=>entry.kind==='submission'?matchesSkillSearch(search,[entry.item.title,entry.item.description,entry.item.source.repository_full_name])
     :matchesSkillSearch(search,[entry.book.title,entry.book.description,entry.book.guide?.author_name,entry.book.upstream_url,...Object.values(entry.book.guide?.beginner??{})]));
   const loading=(books===null&&!bookError)||(items===null&&!itemError)||!designationsKnown;
+  const countOriginals=(values:Entry[])=>distinctOriginalRepoCount(values.map(entry=>entry.kind==='submission'?{id:entry.item.submission_id,repository_url:entry.item.source.repository_url}:entry.book));
+  const shownCount=countOriginals(shown);
   return <div className="stack community-skill-library">
     {(bookError||itemError)&&<div role="alert"><p>{bookError&&itemError?'社群技能書暫時無法載入。':'部分社群技能書暫時無法載入。'}</p><button type="button" className="btn btn-ghost" onClick={()=>setRetry(value=>value+1)}>重新載入社群技能書</button></div>}
-    {loading?<p role="status">正在載入社群技能書…</p>:entries.length>0?<>
+    {entries.length>0?<>
       <div className="skill-library-filters"><label className="field">搜尋社群技能書<input ref={searchInput} type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="例如：漫畫、角色、交易…"/></label><SkillBookPurposeFilters category={category} onCategory={setCategory} use={use} onUse={setUse} categories={categories}/>{(search||category||use)&&<button type="button" className="btn btn-ghost" onClick={()=>{setSearch('');setCategory('');setUse('');searchInput.current?.focus();}}>清除篩選</button>}</div>
-      <p className="skill-library-count" role="status">顯示 {distinctOriginalRepoCount(shown.map(entry=>entry.kind==='submission'?{id:entry.item.submission_id,repository_url:entry.item.source.repository_url}:entry.book))} / {distinctOriginalRepoCount(entries.map(entry=>entry.kind==='submission'?{id:entry.item.submission_id,repository_url:entry.item.source.repository_url}:entry.book))} 個社群原作資源</p>
+      <p className="skill-library-count" role="status">{loading?`目前符合 ${shownCount} 個已載入的社群原作資源，其餘資源仍在載入…`:`顯示 ${shownCount} / ${countOriginals(entries)} 個社群原作資源`}</p>
       <div className="card-grid community-book-grid">{shown.slice(0,limit).map(entry=>entry.kind==='submission'
         ?<SubmissionBookCard key={`submission:${entry.item.submission_id}`} item={entry.item} eventLinksEnabled={eventLinksEnabled}/>
         :<SkillBookCard key={entry.book.id} book={entry.book} className="community-book" headingLevel={3} community eventLinksEnabled={eventLinksEnabled}/>)}</div>
       {shown.length>limit&&<div className="actions"><button type="button" className="btn btn-secondary" onClick={()=>setLimit(count=>count+20)}>更多</button></div>}
-      {!shown.length&&<p className="muted">沒有符合的社群技能書。試試另一個關鍵字或用途。</p>}
-    </>:!bookError&&!itemError&&<p className="muted">目前還沒有社群技能書。</p>}
+      {!shown.length&&!loading&&<p className="muted">沒有符合的社群技能書。試試另一個關鍵字或用途。</p>}
+    </>:loading?<p role="status">正在載入社群技能書…</p>:!bookError&&!itemError&&<p className="muted">目前還沒有社群技能書。</p>}
   </div>;
 }
 
