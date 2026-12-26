@@ -33,7 +33,9 @@ export function SkillBookIntro({book,guildName,label='閱讀技能書',community
   const startSection=useRef<HTMLElement>(null),practice=useRef<HTMLDetailsElement>(null),quickstartCode=useRef<HTMLPreElement>(null);
   const [cooperation,setCooperation]=useState<{purpose:string;summary:string;original_cache?:OriginalCacheData|null}|null>(null),[cooperationError,setCooperationError]=useState('');
   const [illustration,setIllustration]=useState<{bookId:string;url:string;alt:string}|null>(null);
+  const [visitedNotes,setVisitedNotes]=useState<string|null>(null);
   const bookId=book.id??book.book_id,discovery=useSkillDiscovery(),summaryOverride=discovery.data?.books.find(item=>item.book_id===bookId)?.summary_override??book.summary_override;
+  const notesKey=bookId??book.title,notesRequested=visitedNotes===notesKey;
   const guide=book.guide,beginner=guide?.beginner,repository=httpsLink(book.repository_url),upstream=httpsLink(book.upstream_url)||repository;
   const cache=cooperation?.original_cache??book.original_cache??null;
   const originalUrl=httpsLink(cache?.url)||upstream;
@@ -49,12 +51,12 @@ export function SkillBookIntro({book,guildName,label='閱讀技能書',community
     return()=>{active=false;controller.abort();};
   },[open,bookId]);
   useEffect(()=>{
-    if(!open||!bookId)return;
+    if(!open||!bookId||!notesRequested)return;
     const controller=new AbortController();setIllustration(null);
     // The landscape illustration is supplementary; a missing asset or content leaves the compact cover in place.
     void fetchSkillShareContent(bookId,controller.signal).then(content=>{if(!controller.signal.aborted&&content.illustration_url)setIllustration({bookId,url:content.illustration_url,alt:content.illustration_alt});}).catch(()=>{});
     return()=>controller.abort();
-  },[open,bookId]);
+  },[open,bookId,notesRequested]);
   function close(){dialog.current?.close();setOpen(false);trigger.current?.focus();}
   return <><span className="skill-intro-entry"><button ref={trigger} type="button" className="btn btn-ghost skill-intro-trigger" aria-haspopup="dialog" aria-describedby={describedBy} disabled={disabled} onClick={()=>{setVisited(true);setOpen(true);}}>{label}</button>{guildName&&<SkillBookBadges bookId={bookId}/>}</span>
     <dialog ref={dialog} className="skill-intro-dialog" aria-label={visited?undefined:book.title} aria-labelledby={visited?id:undefined} aria-describedby={visited?`${id}-purpose`:undefined} data-book-id={book.id??book.book_id} onCancel={event=>{if(event.target!==event.currentTarget)return;event.preventDefault();close();}} onClose={event=>{if(event.target===event.currentTarget)setOpen(false);}}>
@@ -78,7 +80,7 @@ export function SkillBookIntro({book,guildName,label='閱讀技能書',community
           {isStorefrontReading(bookId,originalUrl)&&<StorefrontBookUsage onNavigate={close}/>}
           {open&&bookId&&book.source_commit&&/^[0-9a-f]{40}$/.test(book.source_commit)&&<SkillInstall key={bookId} bookId={bookId}/>}
         </section>
-        <details ref={practice} id={`${id}-practice`} className="skill-intro-details skill-intro-start skill-intro-usage-notes"><summary>使用筆記{guide?.reviewed_at?`（核對版本 ${guide.source_commit.slice(0,7)} · 核對日期：${guide.reviewed_at}）`:''}</summary><div className="stack">
+        <details key={notesKey} ref={practice} id={`${id}-practice`} className="skill-intro-details skill-intro-start skill-intro-usage-notes" onToggle={event=>{if(event.currentTarget.open)setVisitedNotes(notesKey);}}><summary>使用筆記{guide?.reviewed_at?`（核對版本 ${guide.source_commit.slice(0,7)} · 核對日期：${guide.reviewed_at}）`:''}</summary>{notesRequested&&<div className="stack">
           <p className="field-hint skill-intro-notes-banner">{guide?`以下導讀、插畫與範例係針對核對版本 ${guide.source_commit}（核對日期：${guide.reviewed_at}）整理的使用筆記，非原作最新程式碼說明。`:'以下為版本紀錄與協作筆記。'}</p>
           <div className="skill-intro-cover"><div className="skill-intro-cover-copy"><p className="skill-intro-purpose multiline-text">{cooperation?.purpose??summaryOverride??beginner?.purpose??guide?.summary??book.description}</p></div>{open&&<SkillBookCover book={book} className="skill-intro-art"/>}</div>
           {open&&illustration&&illustration.bookId===bookId&&<figure className="skill-intro-illustration"><img src={illustration.url} alt={illustration.alt} width="1200" height="630" decoding="async" onError={()=>setIllustration(null)}/></figure>}
@@ -95,7 +97,7 @@ export function SkillBookIntro({book,guildName,label='閱讀技能書',community
           <div className="stack skill-intro-source">{guide&&/^[0-9a-f]{40}$/.test(guide.source_commit)&&<p className="field-hint">指南閱讀版本：<code>{guide.source_commit.slice(0,12)}</code> · 核對日期：{guide.reviewed_at}</p>}<SkillBookSourceAccount book={{...book,original_cache:cache}}/>{book.license_status&&<p>{book.license_status==='NOASSERTION'?'來源未明確宣告授權條款；Fork 不代表額外取得作品、素材或程式的使用權。':`來源記錄的程式授權：${book.license_status}。素材與引用內容請另外查看專案說明。`}</p>}{guide&&<><p className="field-hint">介紹核對：{guide.reviewed_at}</p><ul>{guide.source_evidence.map(evidence=>{const url=httpsLink(evidence.url);return url?<li key={evidence.path}><a href={url} target="_blank" rel="noopener noreferrer">{evidence.path} ↗</a></li>:null;})}</ul></>}{book.source_commit&&/^[0-9a-f]{40}$/.test(book.source_commit)&&<p className="field-hint">收錄版本：<code>{book.source_commit.slice(0,12)}</code></p>}</div>
           {bookId&&<AuthorClaimPanel key={bookId} bookId={bookId}/>}
           {bookId&&<section className="skill-intro-collaboration"><h3>一起開發</h3><DevelopmentEntry kind="skill" target={bookId} label="加入共同開發"/><p className="multiline-text">{cooperation?.summary??guide?.contribution??'在專案任務中認領一項修改，完成後提交 PR。'}</p>{cooperationError&&<p className="field-hint">{cooperationError}</p>}<div className="actions"><a className="btn btn-ghost" href={skillSharePath(bookId)} target="_blank" rel="noopener noreferrer">查看里程碑與任務 ↗</a><a className="btn btn-ghost" href={`${skillSharePath(bookId)}/SKILL.md`} target="_blank" rel="noopener noreferrer">Agent 說明 ↗</a>{originalUrl&&<a className="btn btn-ghost" href={`${originalUrl}/pulls`} target="_blank" rel="noopener noreferrer">查看原作 PR ↗</a>}{fork&&<a className="btn btn-ghost" href={fork} target="_blank" rel="noopener noreferrer">Fork 原作 ↗</a>}{contribute&&<a className="btn btn-ghost" href={contribute} target="_blank" rel="noopener noreferrer">查看協調任務 ↗</a>}</div><p className="field-hint">修改預設以 PR 回饋原作，由原作維護者審查；保留來源授權與實際作者，Fork 不會自動回饋原作。</p></section>}
-        </div></details>
+        </div>}</details>
 
       </div></HideExternalStarContext.Provider>}
     </dialog>

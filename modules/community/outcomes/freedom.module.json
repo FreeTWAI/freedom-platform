@@ -22,6 +22,7 @@
     "tests/worker/event-highlight-assets.test.ts",
     "apps/portal-web/src/modules/CommunitySkillBooks.tsx",
     "apps/portal-web/src/modules/SkillBookIntro.tsx",
+    "tests/e2e/skill-book-notes-boundary.spec.ts",
     "apps/portal-web/src/modules/SkillBookUsage.tsx"
   ],
   "public_exports": [],
