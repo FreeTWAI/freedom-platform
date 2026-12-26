@@ -116,6 +116,65 @@ async function insertGuild(guildKey: string, name: string, purpose = '搜尋測�
     VALUES($1,$2,$3,$4,'不應出現在搜尋結果的第一步','positioning')`, [guildKey, guildKey.slice(6), name, purpose]);
 }
 
+test('narrow directory labels preserve full catalog order, member admission and exact names without rich fields',async()=>{
+  const custom='guild_custom_1234567890abcdef1234567890abcdef';
+  const params=new URLSearchParams({projection:'labels'});
+  const ids=[custom,'guild_security','guild_marketing'];
+  const actor=member.actor;
+  const projection=async(session:Session,target=app)=>{
+    const full=await request(new URLSearchParams(),session,target);
+    assert.equal(full.status,200);
+    const rich=z.object({items:z.array(z.object({guild_key:z.string(),name:z.string(),skill_books:z.array(z.unknown())}).passthrough())}).parse(await full.json());
+    const response=await request(params,session,target);
+    assert.equal(response.status,200);
+    const body=await response.json() as {items:Record<string,unknown>[]};
+    assert.deepEqual(Object.keys(body),['items']);
+    assert.ok(body.items.length>0);
+    for(const item of body.items)assert.deepEqual(Object.keys(item).sort(),['guild_key','name']);
+    assert.deepEqual(body.items,rich.items.map(({guild_key,name})=>({guild_key,name})));
+    privateResponse(response);
+    return body.items;
+  };
+  await insertGuild(custom,'合成自訂公會');
+  try{
+    assert.equal((await pool.query('SELECT 1 FROM guild_member_preferences WHERE community_id=$1 AND user_id=$2',[actor.community_id,actor.user_id])).rowCount,0);
+    for(const [i,guild] of ids.entries())await pool.query('INSERT INTO positioning_profession_memberships(membership_id,community_id,user_id,guild_key,state) VALUES($1,$2,$3,$4,$5)',[randomUUID(),actor.community_id,actor.user_id,guild,i===2?'left':'active']);
+    await pool.query('INSERT INTO guild_member_preferences(community_id,user_id,primary_guild_key) VALUES($1,$2,$3)',[actor.community_id,actor.user_id,custom]);
+    const before=await writeFacts();
+    const ordered=await projection(member);
+    assert.deepEqual(ordered.slice(0,2).map(item=>item.guild_key),[custom,'guild_security']);
+    const other=await projection(otherMember);
+    assert.ok(other.some(item=>item.guild_key===custom));
+    assert.notEqual(other[0].guild_key,custom);
+    assert.deepEqual(await projection(secondLogin),ordered);
+    const disabled=createApp(pool,origin,'local',{communitySearchEnabled:false,guildLaunchpadEnabled:false});
+    assert.deepEqual(await projection(member,disabled),ordered);
+    for(const raw of ['projection=unknown','projection=labels&projection=labels']){
+      const legacy=await request(new URLSearchParams(raw));
+      assert.equal(legacy.status,200);const data=await legacy.json() as {items:Record<string,unknown>[]};
+      assert.ok(data.items.every(item=>Array.isArray(item.skill_books)));
+    }
+    await rejected(await app.request(`${origin}/api/v1/guilds/directory?${params}`),401,'login_required',false);
+    assert.deepEqual(await writeFacts(),before);
+    const saved=(await pool.query('SELECT onboarding_required,onboarding_completed_at FROM users WHERE user_id=$1',[actor.user_id])).rows[0];
+    try{
+      await pool.query('UPDATE users SET onboarding_required=true,onboarding_completed_at=NULL WHERE user_id=$1',[actor.user_id]);
+      assert.deepEqual(await projection(member),ordered);
+    }finally{await pool.query('UPDATE users SET onboarding_required=$2,onboarding_completed_at=$3 WHERE user_id=$1',[actor.user_id,saved.onboarding_required,saved.onboarding_completed_at]);}
+    try{
+      await pool.query('UPDATE sessions SET revoked_at=clock_timestamp() WHERE token_hash=$1',[actor.session_hash]);
+      const response=await request(params,member);assert.equal(response.status,401);assert.equal((await response.text()).includes(custom),false);
+    }finally{await pool.query("UPDATE sessions SET revoked_at=NULL,expires_at=clock_timestamp()+interval '1 hour' WHERE token_hash=$1",[actor.session_hash]);}
+    try{
+      await pool.query('UPDATE users SET active=false WHERE user_id=$1',[actor.user_id]);
+      const response=await request(params,member);assert.equal(response.status,401);assert.equal((await response.text()).includes(custom),false);
+    }finally{await pool.query('UPDATE users SET active=true WHERE user_id=$1',[actor.user_id]);}
+  }finally{
+    await pool.query('DELETE FROM guild_member_preferences WHERE community_id=$1 AND user_id=$2 AND primary_guild_key=$3',[actor.community_id,actor.user_id,custom]);
+    await pool.query('DELETE FROM positioning_profession_memberships WHERE community_id=$1 AND user_id=$2 AND guild_key=ANY($3)',[actor.community_id,actor.user_id,ids]);
+    await pool.query('DELETE FROM positioning_guild_catalog WHERE guild_key=$1',[custom]);
+  }
+});
 test('member search returns the real Chinese catalog metadata, exact launchpad paths and no authority or metric writes', async () => {
   const before = await writeFacts();
   const expected = (await pool.query<{ guild_key: string; name: string; purpose: string }>(`
@@ -304,14 +363,14 @@ function deadlinePool(session: Session, seconds: number) {
   return { pool: wrapped, state };
 }
 
-async function blockedCatalogRead(q: string, expires: boolean) {
+async function blockedCatalogRead(q: string|URLSearchParams, expires: boolean) {
   const watched = deadlinePool(member, expires ? 1 : 300);
   const target: App = createApp(watched.pool, origin, 'local', enabled);
   const gate = await pool.connect(); let pending: Promise<Response> | undefined, failure: unknown;
   try {
     await gate.query('BEGIN'); await gate.query('LOCK TABLE positioning_guild_catalog IN ACCESS EXCLUSIVE MODE');
     const holder = (await gate.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0].pid;
-    pending = Promise.resolve(request(query(q), member, target));
+    pending = Promise.resolve(request(typeof q==='string'?query(q):q, member, target));
     // Observe early transport rejection now; the original promise is still awaited below.
     void pending.catch(() => {});
     const deadline = Date.now() + 4000;
@@ -339,6 +398,11 @@ async function blockedCatalogRead(q: string, expires: boolean) {
     const catalogIndex = watched.state.trace.findIndex(sql => /FROM positioning_guild_catalog\b/.test(sql));
     assert.ok(watched.state.trace.slice(catalogIndex + 1).some(sql => /FROM sessions\b/.test(sql) && /clock_timestamp\(\)/.test(sql)), 'decision clock must run after the final domain query');
     assert.equal(watched.state.trace.at(-1), expires ? 'ROLLBACK' : 'COMMIT');
+    if(q instanceof URLSearchParams&&q.get('projection')==='labels'){
+      assert.equal(watched.state.trace.filter(sql=>/FROM positioning_guild_catalog\b/.test(sql)).length,1);
+      assert.match(watched.state.trace[catalogIndex],/SELECT g\.guild_key,g\.name/);
+      assert.equal(watched.state.trace.some(sql=>/skill_book|visible_avatars/i.test(sql)),false);
+    }
     return response;
   } catch (error) { failure = error; throw error; }
   finally {
@@ -363,4 +427,15 @@ test('a still-valid member succeeds after the identical native catalog barrier',
   const result = await page(await blockedCatalogRead('資安', false));
   assert.ok(result.items.some(row => row.guild_key === 'guild_security'));
   assert.deepEqual(await page(await blockedCatalogRead('GuildSearchNoSuchCatalogEntry', false)), { items: [], next_cursor: null });
+});
+
+test('the labels projection checks the live session after its single native catalog query',async()=>{
+  const params=new URLSearchParams({projection:'labels'}),before=await writeFacts();
+  await rejected(await blockedCatalogRead(params,true),401,'session_expired');
+  const response=await blockedCatalogRead(params,false);
+  assert.equal(response.status,200);privateResponse(response);
+  const data=await response.json() as {items:Record<string,unknown>[]};
+  assert.ok(data.items.some(row=>row.guild_key==='guild_security'));
+  for(const item of data.items)assert.deepEqual(Object.keys(item).sort(),['guild_key','name']);
+  assert.deepEqual(await writeFacts(),before);
 });

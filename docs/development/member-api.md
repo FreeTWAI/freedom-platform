@@ -1263,6 +1263,13 @@ reads only, not provider or object-store I/O.
   `secondary_position:1|2|null`. Member cards add `joined_guilds` for remaining
   active memberships; `secondary_guilds` contains at most two in chosen order.
   Each guild entry retains `guild_key`, `name`, and `joined_at`.
+- The exact member URL `GET /guilds/directory?projection=labels` is an additive
+  presentation projection for share filters and guild links: `{items:[{guild_key,name}]}`
+  in the same primary/active/key order as the full directory. It reads only those
+  columns, uses the existing member boundary plus a current session transaction,
+  and returns `private, no-store`, `Vary: Cookie`, and no validators. This is not
+  membership or permission evidence. The no-projection directory and the separate
+  `view=search` contract retain their previous shape and behavior.
 - Migration `027_secondary_guild_preferences.sql` saves existing choices as the
   first two active non-primary guild keys in ascending key order (or `[]`).
   Setting a primary for the first time also saves the initial choices. Later
