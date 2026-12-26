@@ -1,4 +1,5 @@
-import {eventAppPath} from './navigation.js';
+import {eventAppPath,navigate} from './navigation.js';
+import {DEMO_COMMUNITY,DEMO_USERS} from '../../packages/testing/seed.js';
 import {randomUUID} from 'node:crypto';
 import {test,expect,type Page,type Request,type Route} from './fixtures.js';
 import {quickJoin} from './quick-join.js';
@@ -111,4 +112,94 @@ test('1280px path detail waits for initial list load before reading B once and r
   if(directoryInstalled)await page.unroute(directoryMatches,directoryHandle);
   await routes.cleanup();
  }
+});
+
+
+test('real events and calendar remain usable before the optional bulletin response arrives',async({page,e2eAuthPool})=>{
+ await page.setViewportSize({width:390,height:844});
+ const id=randomUUID(),title=`公告獨立載入活動 ${id.slice(0,8)}`,message=`合成活動公告 ${id.slice(0,8)}`;
+ await e2eAuthPool.query(`INSERT INTO community_events(event_id,community_id,organizer_ref,title,description,starts_at,ends_at,mode,location,state,visibility,event_kind)
+   VALUES($1,$2,$3,$4,'合成說明',now()+interval '2 days',now()+interval '2 days 1 hour','online','合成場地','published','open','other')`,[id,DEMO_COMMUNITY,DEMO_USERS[1].user_id,title]);
+ await e2eAuthPool.query(`INSERT INTO community_event_bulletins(bulletin_id,event_id,community_id,kind,actor_name,message) VALUES($1,$2,$3,'approved','合成主辦', $4)`,[randomUUID(),id,DEMO_COMMUNITY,message]);
+ await login(page);
+ const gate=deferred();let held=false,listDelivered=false;
+ await page.route(url=>url.pathname==='/api/v1/events/bulletins',async route=>{const response=await route.fetch();held=true;await gate.promise;await route.fulfill({response});});
+ await page.route(url=>url.pathname==='/api/v1/events',async route=>{if(route.request().method()!=='GET'){await route.continue();return;}const response=await route.fetch();expect(response.status()).toBe(200);expect((await response.json()).items.some((item:CommunityEvent)=>item.event_id===id)).toBe(true);await route.fulfill({response});listDelivered=true;});
+ try{
+  await navigate(page,'社群活動');
+  const region=page.getByRole('region',{name:'活動發佈區'});
+  await expect.poll(()=>held&&listDelivered).toBe(true);
+  const card=region.locator('article').filter({has:page.getByRole('heading',{name:title,exact:true})});
+  await expect(card).toBeVisible({timeout:4000});
+  await expect(region.getByRole('region',{name:'活動行事曆',exact:true})).toBeVisible();
+  await expect(region.getByText('目前沒有活動公告。',{exact:true})).toHaveCount(0);
+  await expect(region.getByText('正在載入公告…',{exact:true})).toBeVisible();
+  await region.getByRole('button',{name:'辦活動',exact:true}).click();
+  const name=region.getByLabel('活動名稱',{exact:true});
+  await name.fill('公告尚未抵達時的草稿');
+  await expect(name).toBeFocused();
+  gate.resolve();
+  await expect(region.getByText(message,{exact:true})).toBeVisible();
+  await expect(name).toHaveValue('公告尚未抵達時的草稿');
+  await expect(name).toBeFocused();
+ }finally{
+  gate.resolve();await page.unrouteAll({behavior:'wait'});
+  await e2eAuthPool.query("UPDATE community_events SET state='cancelled' WHERE event_id=$1",[id]);
+ }
+});
+
+
+test('bulletin failure retries only announcements without losing an activity draft',async({page,e2eAuthPool})=>{
+ await page.setViewportSize({width:390,height:844});
+ const id=randomUUID(),title=`公告錯誤活動 ${id.slice(0,8)}`,message=`公告重試成功 ${id.slice(0,8)}`;
+ await e2eAuthPool.query(`INSERT INTO community_events(event_id,community_id,organizer_ref,title,description,starts_at,ends_at,mode,location,state,visibility,event_kind)
+   VALUES($1,$2,$3,$4,'合成說明',now()+interval '2 days',now()+interval '2 days 1 hour','online','合成場地','published','open','other')`,[id,DEMO_COMMUNITY,DEMO_USERS[1].user_id,title]);
+ await e2eAuthPool.query(`INSERT INTO community_event_bulletins(bulletin_id,event_id,community_id,kind,actor_name,message) VALUES($1,$2,$3,'approved','合成主辦', $4)`,[randomUUID(),id,DEMO_COMMUNITY,message]);
+ await login(page);
+ let bulletinReads=0,listReads=0,directoryReads=0,mode:'fail'|'malformed'|'real'='fail';
+ page.on('request',request=>{const path=new URL(request.url()).pathname;if(request.method()!=='GET')return;if(path==='/api/v1/events')listReads++;if(path==='/api/v1/guilds/directory')directoryReads++;});
+ await page.route(url=>url.pathname==='/api/v1/events/bulletins',async route=>{bulletinReads++;if(mode==='fail')await route.fulfill({status:503,json:{code:'temporarily_unavailable'}});else if(mode==='malformed')await route.fulfill({json:{items:[null]}});else await route.continue();});
+ try{
+  await navigate(page,'社群活動');
+  const region=page.getByRole('region',{name:'活動發佈區'}),announcements=region.getByRole('region',{name:'系統公告欄'});
+  await expect(region.getByRole('heading',{name:title,exact:true})).toBeVisible();
+  await expect(announcements.getByRole('alert')).toContainText('公告暫時無法載入');
+  await expect(announcements.getByText('目前沒有活動公告。',{exact:true})).toHaveCount(0);
+  await region.getByRole('button',{name:'辦活動',exact:true}).click();
+  const name=region.getByLabel('活動名稱',{exact:true});await name.fill('公告錯誤期間保留草稿');
+  const mainReads=[listReads,directoryReads];
+  mode='malformed';await announcements.getByRole('button',{name:'重新載入公告',exact:true}).click();
+  await expect(announcements.getByRole('alert')).toContainText('回應格式不正確');
+  await expect(name).toHaveValue('公告錯誤期間保留草稿');
+  await expect(region.getByRole('heading',{name:title,exact:true})).toBeVisible();
+  mode='real';await announcements.getByRole('button',{name:'重新載入公告',exact:true}).click();
+  await expect(announcements.getByText(message,{exact:true})).toBeVisible();
+  await expect(announcements.getByRole('alert')).toHaveCount(0);
+  await expect(name).toHaveValue('公告錯誤期間保留草稿');
+  expect([listReads,directoryReads]).toEqual(mainReads);expect(bulletinReads).toBe(3);
+ }finally{await page.unrouteAll({behavior:'wait'});await e2eAuthPool.query("UPDATE community_events SET state='cancelled' WHERE event_id=$1",[id]);}
+});
+
+test('unlisted authorized event starts exactly one detail read without waiting for bulletins',async({page,e2eAuthPool})=>{
+ const id=randomUUID(),title=`公告獨立活動深連結 ${id.slice(0,8)}`;
+ await e2eAuthPool.query(`INSERT INTO community_events(event_id,community_id,organizer_ref,title,description,starts_at,ends_at,mode,location,state,visibility,event_kind)
+   VALUES($1,$2,$3,$4,'合成說明',now()+interval '2 days',now()+interval '2 days 1 hour','online','合成場地','published','open','other')`,[id,DEMO_COMMUNITY,DEMO_USERS[1].user_id,title]);
+ await login(page);
+ const gate=deferred();let held=false,detailReads=0;
+ await page.route(url=>url.pathname==='/api/v1/events/bulletins',async route=>{const response=await route.fetch();held=true;await gate.promise;await route.fulfill({response});});
+ await page.route(url=>url.pathname==='/api/v1/events',async route=>{
+  const response=await route.fetch();const body=await response.json();
+  // Keep the real authorization result, but omit the event from the bounded list.
+  await route.fulfill({response,json:{...body,items:body.items.filter((item:CommunityEvent)=>item.event_id!==id)}});
+ });
+ page.on('request',request=>{if(request.method()==='GET'&&new URL(request.url()).pathname===`/api/v1/events/${id}`)detailReads++;});
+ try{
+  await page.goto(`/#events/${id}`);
+  await expect.poll(()=>held).toBe(true);
+  await expect(detail(page).getByRole('heading',{name:title,exact:true})).toBeVisible({timeout:4000});
+  await expect(detail(page).getByRole('button',{name:'我要參加',exact:true})).toBeEnabled();
+  expect(detailReads).toBe(1);
+  gate.resolve();await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+  await expect(detail(page).getByRole('heading',{name:title,exact:true})).toBeVisible();expect(detailReads).toBe(1);
+ }finally{gate.resolve();await page.unrouteAll({behavior:'wait'});await e2eAuthPool.query("UPDATE community_events SET state='cancelled' WHERE event_id=$1",[id]);}
 });
