@@ -38,6 +38,7 @@
     "apps/portal-web/src/types.ts",
     "apps/portal-web/src/interface-messages.ts",
     "apps/portal-web/src/page-help.ts",
+    "apps/portal-web/src/member-page-help.ts",
     "apps/portal-web/src/auth-messages.ts",
     "apps/portal-web/src/game-console-routing.ts",
     "apps/portal-web/src/LazyPage.tsx",
