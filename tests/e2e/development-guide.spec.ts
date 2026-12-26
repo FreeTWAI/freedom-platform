@@ -208,6 +208,7 @@ test('Training System opens the author site from 開始用 and keeps collaborati
   const response=await page.goto('/development/skills/training-system');
   expect(response?.status()).toBe(200);
   await expect(page.getByRole('heading',{name:'Training System：開源內訓系統',level:1})).toBeVisible();
+  await expect(page.locator('[data-skill-author]')).toContainText('Ted Huang');
   await page.locator('.public-skill-entry').getByRole('link',{name:/^開始用( ↓)?$/}).click();
   const site=page.getByRole('link',{name:'前往作者網站 ↗',exact:true});
   await expect(site).toBeInViewport();
@@ -215,4 +216,18 @@ test('Training System opens the author site from 開始用 and keeps collaborati
   await expect(page.locator('a[href^="https://freetwai.github.io/skills/"],a[href^="https://github.com/FreeTWAI/Training-System"]')).toHaveCount(0);
   await page.locator('#skill-usage-notes > summary').click();
   await expect(page.getByRole('link',{name:'從原作開始共創 ↗',exact:true})).toHaveAttribute('href','https://github.com/teddashh/Training-System/fork');
+});
+
+test('Web ComfyUI opens the original demo on mobile with Ted Huang credited',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const response=await page.goto('/development/skills/web-comfyui');
+  expect(response?.status()).toBe(200);
+  await expect(page.getByRole('heading',{name:/Web ComfyUI/,level:1})).toBeVisible();
+  await expect(page.locator('[data-skill-author]')).toContainText('Ted Huang');
+  await expect(page.locator('a[href="https://github.com/TED-H-com/Web_Comfyui"]').first()).toBeAttached();
+  await page.locator('.public-skill-entry').getByRole('link',{name:/^開始用( ↓)?$/}).click();
+  const site=page.getByRole('link',{name:'前往作者網站 ↗',exact:true});
+  await expect(site).toBeInViewport();
+  await expect(site).toHaveAttribute('href','https://ted-h-com.github.io/Web_Comfyui/demo/');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });

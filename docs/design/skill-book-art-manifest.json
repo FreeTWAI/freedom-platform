@@ -2,7 +2,7 @@
   "generated_at": "2026-09-23",
   "mode": "builtin-imagegen",
   "style_anchor": "apps/portal-web/public/brand/freedom-workshop.webp",
-  "description": "56 separately generated original skill-book covers. No original logo edits; only mechanical WebP encoding for delivery.",
+  "description": "57 separately generated original skill-book covers. No original logo edits; only mechanical WebP encoding for delivery.",
   "assets": [
     {
       "id": "career-guide",
@@ -651,7 +651,21 @@
       "source_path": "generated_images/01a2a67b-f455-7ae0-aa28-aa4efcb165a1/exec-1c43cb7c-0817-4130-94ee-51d64b926753.png",
       "attempts": 1,
       "source_note": "站內目錄封面。依作者的交班課程繪製推車、箱子與檢核表，以 sharp 縮放及編碼。"
+    },
+    {
+      "id": "web-comfyui",
+      "prompt": "Use case: stylized-concept. A single new text-free collectible skill book cover render for the Freedom Workshop library. Landscape 3:2 composition with an oversized closed cobalt-blue #3044ff hardcover book floating in a small dark blue studio. Front-facing isometric three-quarter view. Its physical front cover has a dimensional recessed image editing window of one white mountain and one round sun. A thin vertical luminous yellow-lime divider splits the SAME mountain illustration: on the left gray sketch, on the right brightly colored teal and blue mountain with a blazing orange sun against a peach sky. Add one small glossy chrome editing wand with two bright chartreuse sparkle stars hovering just beside the cover on the right. A restrained, understated network of a few connected workflow nodes in the deep indigo background. Bold silhouette and strong contrast legible at thumbnail scale, crafted toy materials, premium three-dimensional product lighting, intact edges and silver page block. One book only, centered, big and fully visible with a little breathing room. No people, no lettering, typography, numbers, logos, watermarks, captions, frames, UI copy, pseudo text or external borders.",
+      "path": "apps/portal-web/public/art/skills/web-comfyui.webp",
+      "width": 768,
+      "height": 512,
+      "bytes": 45404,
+      "sha256": "55916b9de08b69f591f93bbb3bb9458d82513d05e58049a112d24a3cfe2c4ce3",
+      "generated_at": "2026-12-26",
+      "mode": "builtin-imagegen",
+      "source_path": "generated_images/01a2a67b-f455-7ae0-aa28-aa4efcb165a1/exec-e91903b2-14ed-474b-844b-5e0bab4144a7.png",
+      "attempts": 1,
+      "source_note": "以左右對照的同一座山表現指令改圖。書架專用插畫，使用 sharp 縮放及編碼。"
     }
   ],
-  "updated_at": "2026-12-25"
+  "updated_at": "2026-12-26"
 }

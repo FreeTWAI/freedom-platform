@@ -1,5 +1,6 @@
 import {escapeHtml} from '../../packages/shared/html.js';
 import {developmentPages,type DevelopmentPage} from './pages.js';
+import {communityAuthorSource} from '../community/community-author-skills.js';
 import {communityCatalog,officialGuildKeys} from '../community/catalog.js';
 import repositoryIndex from '../../docs/development/repository-guidance-index.json' with {type:'json'};
 import type {SkillDiscoveryBook} from '../community/discovery.js';
@@ -220,8 +221,10 @@ export function pageHtml(title:string,markdown:string,markdownUrl:string,metrics
   const guildBadges=official?(discovery?.official_guilds?.length?discovery.official_guilds.map(guild=>'<span title="自由工坊公會指定技能；不代表原作者背書">✦ '+escape(guild.name)+'指定技能</span>').join(''):'<span title="自由工坊公會指定技能；不代表原作者背書">✦ 官方公會技能</span>'):'<span title="社群成員分享的技能書；不隨加入公會解鎖，所有人都能閱讀">社群技能書</span>';
   const badges='<div class="public-skill-badges" aria-label="技能書徽章">'+guildBadges+(discovery?.is_new_today?'<span>每日新技能</span>':'')+(discovery?.week_rank?'<span>工坊週榜 #'+discovery.week_rank+'</span>':'')+(discovery?.month_rank?'<span>工坊月榜 #'+discovery.month_rank+'</span>':'')+'</div>';
   const verifiedAuthors=authorClaim?.status==='verified_original_author'?authorClaim.verified.filter((person,index,people)=>(person.role==='original_author'||person.role==='co_original_author')&&people.findIndex(other=>(other.role==='original_author'||other.role==='co_original_author')&&other.github_login.toLowerCase()===person.github_login.toLowerCase())===index):[];
-  const authorName=verifiedAuthors.length?verifiedAuthors[0].display_name+(verifiedAuthors.length>1?' 等 '+verifiedAuthors.length+' 位':''):originalCache?.original_author??originalOwner;
-  const authorRole=verifiedAuthors.length?'原創作者':'作者帳號';
+  const authorSource=communityAuthorSource(book.id);
+  const byline=authorSource?.showByline&&authorSource.relationship==='author'?authorSource.author:undefined;
+  const authorName=verifiedAuthors.length?verifiedAuthors[0].display_name+(verifiedAuthors.length>1?' 等 '+verifiedAuthors.length+' 位':''):byline??originalCache?.original_author??originalOwner;
+  const authorRole=verifiedAuthors.length?'原創作者':byline?'作者':'作者帳號';
   const authorButton='<div class="sp-author"><span class="sp-author-role">'+escape(authorRole)+'</span><button type="button" class="sp-author-name" data-skill-author data-author-endpoint="'+escape('/api/v1/skills/'+book.id+'/author-card')+'" aria-haspopup="dialog" aria-controls="skill-author-dialog"><span>'+escape(authorName)+'</span><span class="sp-author-arrow" aria-hidden="true">↗</span></button><noscript><a href="'+author+'" target="_blank" rel="noopener noreferrer">查看原作 GitHub</a></noscript></div>'
    +'<dialog id="skill-author-dialog" class="sp-author-dialog" aria-labelledby="skill-author-title"><div class="sp-author-dialog-head"><h2 id="skill-author-title">自由工坊名片</h2><button type="button" data-author-close aria-label="關閉作者名片">關閉</button></div><div data-author-card></div><p class="sp-author-source"><a href="'+author+'" target="_blank" rel="noopener noreferrer">查看原作 GitHub ↗</a></p></dialog>';
   const releaseChip=originalCache?.latest_release?'<a class="sp-original-stat" href="'+escape(originalCache.latest_release.html_url)+'" target="_blank" rel="noopener noreferrer">最新版本 '+escape(originalCache.latest_release.tag_name)+' ↗</a>':'';
@@ -231,7 +234,7 @@ export function pageHtml(title:string,markdown:string,markdownUrl:string,metrics
   const originalSummary=originalCache?.description??book.description;
   const entry='<section class="public-skill-entry"><div class="sp-hero sp-hero-single"><div class="sp-hero-copy"><div class="sp-eyebrow">'+(official?'公會指定技能書':'社群技能書')+' · '+escape(book.guide.beginner.category)+'</div>'
    +'<h1 class="sp-title">'+escape(book.title)+'</h1>'
-   +'<div class="sp-original-bar">'+(!originalCache||originalCache.original_author?authorButton:'')+(starCount?'<span class="sp-original-stat">★ '+starCount+'</span>':'')+releaseChip+'</div>'
+   +'<div class="sp-original-bar">'+(byline||!originalCache||originalCache.original_author?authorButton:'')+(starCount?'<span class="sp-original-stat">★ '+starCount+'</span>':'')+releaseChip+'</div>'
    +aheadNotice
    +'<div class="public-skill-actions">'+actions+'</div>'
    +'<p class="public-skill-purpose">'+escape(originalSummary)+'</p>'

@@ -96,7 +96,7 @@ test('both books have exact-size WebP art recorded in the manifests: cover promp
     ['docs/design/skill-illustration-manifest.json',1200,630],
   ] as const){
     const manifest=JSON.parse(await readFile(manifestPath,'utf8'));
-    assert.equal(manifest.assets.length,56);
+    assert.equal(manifest.assets.length,57);
     for(const [id] of expected){
       const entries=manifest.assets.filter((entry:{id:string})=>entry.id===id);assert.equal(entries.length,1,id);
       const entry=entries[0],bytes=await readFile(entry.path),metadata=await sharp(bytes).metadata();

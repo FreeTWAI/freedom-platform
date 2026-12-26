@@ -1,3 +1,4 @@
+import { communityAuthorSource } from '../community/community-author-skills.js';
 import { communityCatalog } from '../community/catalog.js';
 import { legacyBookPath } from '../community/legacy-book-links.js';
 
@@ -40,4 +41,13 @@ export const catalogRepositoryKeys: readonly string[] = [...booksByRepository.ke
 export function catalogBookForRepository(key: string | null | undefined): CatalogBookMatch | null {
   if (!key) return null;
   return booksByRepository.get(key.toLowerCase()) ?? null;
+}
+
+/** Opt-in only. Match an existing public edition, never a fork, draft or newer submission. */
+export function catalogEditionPath(source: { repository_full_name: string; commit_sha: string }): string | null {
+  const book = catalogBookForRepository(source.repository_full_name);
+  if (!book) return null;
+  const author = communityAuthorSource(book.book_id);
+  if (!author?.previousSubmissionCommit || author.previousSubmissionCommit !== source.commit_sha) return null;
+  return author.repo.toLowerCase() === source.repository_full_name.toLowerCase() ? book.public_path : null;
 }

@@ -2,7 +2,7 @@
   "generated_at": "2026-09-23",
   "mode": "builtin-imagegen",
   "style_anchor": "apps/portal-web/public/brand/freedom-workshop.webp",
-  "description": "56 distinct functional workflow illustrations for skill introduction pages and social thumbnails; mechanical WebP resizing and encoding, original logo unchanged.",
+  "description": "57 distinct functional workflow illustrations for skill introduction pages and social thumbnails; mechanical WebP resizing and encoding, original logo unchanged.",
   "assets": [
     {
       "id": "local-workspace-mcp",
@@ -46,6 +46,28 @@
       "sha256": "16a922000f0d0b8f23fdabeb742fa33eab9791ba7445575d7ceb381a67f5086c",
       "source_sha256": "294d82f93d9d4dd00983d1e598ad00c508e883f1ae258164aea5df8c54178ea4",
       "generated_at": "2026-11-07",
+      "mode": "rendered-share-card"
+    },
+    {
+      "id": "web-comfyui",
+      "path": "apps/portal-web/public/brand/skill-illustrations/web-comfyui.webp",
+      "width": 1200,
+      "height": 630,
+      "bytes": 41036,
+      "sha256": "85ea8f5283336dc76fe32837b0d6453eb9f72a9f65504d524bc8ac3a53da4404",
+      "source_sha256": "ffb9b75fc3da77e1409c253454b99f6f501d13a2b3f054bf74a984f1e67b55b6",
+      "generated_at": "2026-12-26",
+      "mode": "rendered-share-card"
+    },
+    {
+      "id": "training-system",
+      "path": "apps/portal-web/public/brand/skill-illustrations/training-system.webp",
+      "width": 1200,
+      "height": 630,
+      "bytes": 40130,
+      "sha256": "e06e8602357672c093d3aff588887ef4754b4c42e415a61f26a830772931faf0",
+      "source_sha256": "5a8a40fb14d13d537dfe37b8f1e193f52be1d2df2aece86eb42311ae71d1426c",
+      "generated_at": "2026-12-25",
       "mode": "rendered-share-card"
     },
     {
@@ -335,17 +357,6 @@
       "mode": "rendered-share-card"
     },
     {
-      "id": "training-system",
-      "path": "apps/portal-web/public/brand/skill-illustrations/training-system.webp",
-      "width": 1200,
-      "height": 630,
-      "bytes": 40130,
-      "sha256": "e06e8602357672c093d3aff588887ef4754b4c42e415a61f26a830772931faf0",
-      "source_sha256": "5a8a40fb14d13d537dfe37b8f1e193f52be1d2df2aece86eb42311ae71d1426c",
-      "generated_at": "2026-12-25",
-      "mode": "rendered-share-card"
-    },
-    {
       "id": "career-guide",
       "path": "apps/portal-web/public/brand/skill-illustrations/career-guide.webp",
       "width": 1200,
@@ -621,5 +632,5 @@
       "mode": "rendered-share-card"
     }
   ],
-  "updated_at": "2026-12-25"
+  "updated_at": "2026-12-26"
 }

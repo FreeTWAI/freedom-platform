@@ -1626,6 +1626,31 @@
       "default_branch": "main",
       "kind": "author_source",
       "contribution_default_branch": "main"
+    },
+    {
+      "purpose": "用原作互動示範比較指令改圖、換背景和運算位置。",
+      "current_scope": "Web ComfyUI v1.0.0 的本機操作表單、工作庫及展示站。",
+      "future_scope": "真實生成需另備執行環境，供應商與模型授權需分別核對。",
+      "upstream": null,
+      "key_paths": [
+        "README.zh-TW.md",
+        "docs/site.md"
+      ],
+      "validation_commands": [
+        "git diff --check"
+      ],
+      "validation_note": "先用原作示範站核對流程。自架與測試依原作 README。",
+      "guide_files": [
+        "README.zh-TW.md",
+        "README.md",
+        "LICENSE",
+        "NOTICE.md"
+      ],
+      "contribution_target": "https://github.com/TED-H-com/Web_Comfyui",
+      "repository": "TED-H-com/Web_Comfyui",
+      "default_branch": "main",
+      "kind": "author_source",
+      "contribution_default_branch": "main"
     }
   ]
 }

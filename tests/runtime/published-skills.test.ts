@@ -136,3 +136,22 @@ test('structured member pages and private previews render the same factual probl
  const markdown=submittedSkillAgentMarkdown(source);
  assert.ok(markdown.includes('"page_content"'));assert.ok(markdown.includes(syntheticSkillPage.mechanism));
 });
+
+test('only the still-published prior Web ComfyUI revision redirects to the author edition',async()=>{
+  const row={...skill,...skill.source,payload:skill,repository_full_name:'TED-H-com/Web_Comfyui',repository_url:'https://github.com/TED-H-com/Web_Comfyui',commit_sha:'95e2079ed3ae47f76ff67948f80673f410abd407',has_image:false};
+  let visible=true;
+  const app=createPublishedSkillRoutes({query:async(sql:string)=>({rows:visible && !sql.includes('s.upgrades_submission_id=$1')?[row]:[]})} as never);
+  for(const suffix of ['','/SKILL.md']){
+    const response=await app.request(skill.public_path+suffix+'?intro=3');
+    assert.equal(response.status,302);
+    assert.equal(response.headers.get('Location'),'/development/skills/web-comfyui'+suffix+'?intro=3');
+  }
+  assert.equal((await app.request('/api/v1/skill-submissions/'+skill.submission_id)).status,200);
+  row.repository_full_name='example/Web_Comfyui';
+  assert.equal((await app.request(skill.public_path)).status,200);
+  row.repository_full_name='TED-H-com/Web_Comfyui';
+  row.commit_sha='b'.repeat(40);
+  assert.equal((await app.request(skill.public_path)).status,200);
+  visible=false;
+  assert.equal((await app.request(skill.public_path)).status,404);
+});
