@@ -328,7 +328,7 @@ test('upgrade from 075 preserves every legacy table and receipt; migration/backf
   // Migrations 179 and 198 add exactly these publications without changing legacy rows.
   const addedBookIds = ['hrflow', 'hdsljp-api', 'usage', 'photo-border-remover', 'ga4-lp-analytics', 'sns-feedback-collect',
     'ultracode-token-optimization', 'keynote-pptx-doctor', 'webchat-mcp', 'gemini-voice-lab', 'story-bible', 'human-mode',
-    'project-hub', 'taiwanese-english-checker', 'training-system'];
+    'project-hub', 'taiwanese-english-checker', 'training-system', 'web-comfyui'];
   const upgradeSchema = schema + '_upgrade', upgrade = new Pool({ connectionString, options: `-c search_path=${upgradeSchema}`, max: 4 });
   await admin.query(`CREATE SCHEMA ${upgradeSchema}`);
   try {

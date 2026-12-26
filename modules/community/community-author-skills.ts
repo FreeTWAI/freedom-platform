@@ -7,9 +7,10 @@ import type {SkillBookGuide} from './skill-book-guides.js';
 // Books reviewed 2026-11-03 follow the same rule. A custom guild (guild_custom_*) designates a book through guild_skill_book_bindings, not `guilds`; see migration 198.
 // Empty `guilds` keeps a work as a 社群技能書 instead of a guild designation.
 // Pinned upstream documentation reviewed on each source's `reviewed` date; site demos do not certify self-hosted deployments.
-type AuthorSource={author:string;relationship?:'author'|'maintainer'|'curator';repo:string;sha:string;title:string;reading:string;evidence:string[];guilds:string[];license:string;reviewed:string};
+type AuthorSource={author:string;showByline?:boolean;previousSubmissionCommit?:string;relationship?:'author'|'maintainer'|'curator';repo:string;sha:string;title:string;reading:string;evidence:string[];guilds:string[];license:string;reviewed:string};
 const communityAuthorSourceList = {
-  'training-system':{author:'teddashh',relationship:'author',repo:'teddashh/Training-System',sha:'68e365c9a2603fdb9ef786dea14f5f1ae645d8e4',title:'Training System：開源內訓系統',reading:'docs/README.zh-TW.md',evidence:['docs/README.zh-TW.md','README.md','LICENSE','THIRD_PARTY_NOTICES.md'],guilds:[],license:'BSD 3-Clause（新增程式碼），上游元件依各自授權',reviewed:'2026-12-25'},
+  'web-comfyui':{author:'Ted Huang',showByline:true,relationship:'author',repo:'TED-H-com/Web_Comfyui',previousSubmissionCommit:'95e2079ed3ae47f76ff67948f80673f410abd407',sha:'0836b10f783886df7c5193e8d7ba129d5fea6ddb',title:'Web ComfyUI：用表單改圖、換背景、做影片',reading:'README.zh-TW.md',evidence:['README.zh-TW.md','docs/site.md','docs/compute-platforms.md','docs/community-workflows.md','docs/voice-examples.md','webui/static/app.js','LICENSE','NOTICE.md'],guilds:[],license:'GPL-3.0（WebUI 程式碼），工作流、模型與節點依各自授權',reviewed:'2026-12-25'},
+  'training-system':{author:'Ted Huang',showByline:true,relationship:'author',repo:'teddashh/Training-System',sha:'68e365c9a2603fdb9ef786dea14f5f1ae645d8e4',title:'Training System：開源內訓系統',reading:'docs/README.zh-TW.md',evidence:['docs/README.zh-TW.md','README.md','LICENSE','THIRD_PARTY_NOTICES.md'],guilds:[],license:'BSD 3-Clause（新增程式碼），上游元件依各自授權',reviewed:'2026-12-25'},
   'bidding-radar-concept':{author:'綠豆',repo:'greenQQQ/bidding-radar-concept',sha:'a02db6cb6ef754bff3622e88eb10167cf772ca72',title:'領標雷達：標案與補助設計',reading:'README.md',evidence:['README.md','實作指南.md','LICENSE'],guilds:['guild_opportunity_partnership'],license:'MIT',reviewed:'2026-09-24'},
   'aiwff-runtime':{author:'隊長',repo:'zaxardery8011-design/aiwff-runtime',sha:'94b94abf6d0656de0a5998da4c4141d2e9971a7c',title:'小主腦：本機 AI 任務系統',reading:'README.zh-TW.md',evidence:['README.zh-TW.md','AGENTS.md','LICENSE'],guilds:['guild_ai_vibe','guild_ai_field'],license:'MIT',reviewed:'2026-09-30'},
   'n8n-marketing-flows':{author:'Yuri',repo:'YuriCrystal/n8n-marketing-flows',sha:'46c8e2535430ebe1e9bb4d8b6b335465c4702ffb',title:'n8n 行銷自動化模板',reading:'README.md',evidence:['README.md','LICENSE'],guilds:['guild_marketing'],license:'MIT',reviewed:'2026-09-24'},
@@ -39,6 +40,10 @@ const communityAuthorSourceList = {
 } satisfies Record<string,AuthorSource>;
 type Id=keyof typeof communityAuthorSourceList;
 export const communityAuthorSources:Record<Id,AuthorSource>=communityAuthorSourceList;
+// Display credits are editorial. They never grant a member claim or repository permissions.
+export function communityAuthorSource(id:string):AuthorSource|undefined{
+  return Object.hasOwn(communityAuthorSources,id)?communityAuthorSources[id as Id]:undefined;
+}
 type Details=Omit<SkillBookGuide,'author_name'|'reading_url'|'source_commit'|'reviewed_at'|'source_evidence'|'contribution_url'>;
 const details:Record<Id,Details>={
   'hrflow':{
@@ -187,6 +192,19 @@ const details:Record<Id,Details>={
     first_result:'一份「暫定答案 → 讀論證後的選擇 → 揭曉回看」練習紀錄，附選用提示層與單次樣本的限制。',
     contribution:'沿啪哩啪啦策展的原作 Issues 回饋可查證題目、誤導線索或螢幕閱讀器問題，附遊戲 seed 與重現步驟；保留原作作者與 MIT 資訊，不把遊玩比例寫成人格評分。',
     beginner:{category:'定位與社群',purpose:'先選自己的答案，再看主持人的論證；用遊玩紀錄挑適合自己的五階提示。',for_whom:'想練習辨識流暢卻錯誤論證的人、希望 AI 先提示、仍能隨時要完整答案的學習者。',make:'一份「暫定答案 → 讀論證後的選擇 → 揭曉回看」練習紀錄，附選用提示層與單次樣本的限制。',workshop_use:'和夥伴比較同一題中哪段論證影響選擇，討論提示層是否有幫助；回饋題目與可及性，不替彼此貼能力標籤。',next_step:'先讀 skill/README.md 的五階說明，挑一題寫下自己的暫定答案；不想裝遊戲可先閱讀繁中 dist 指引。'},
+  },
+  'web-comfyui':{
+    format:'繁中與英文的 ComfyUI 操作介面與互動示範',
+    summary:'老闆要一張行銷圖，你還在接節點？用 Web ComfyUI 的表單把工作服換成西裝，再比較換背景前後的人物細節。免安裝示範可看預先完成的成果。',
+    audience:['想用現有照片做行銷素材的上班族與電商團隊','想讓同事用表單操作常用 ComfyUI 流程的創作者'],
+    status:'v1.0.0。示範站使用預先完成的結果。硬體選單用來規劃執行位置，圖片上的 RTX 5090 是 Ted Huang 本機實測紀錄。自行生成要另外安裝 ComfyUI、模型與所需節點。雲端依功能、帳號及額度開放，可能產生費用。',
+    features:['用表單文生圖、依指令改圖、換背景、圖生影片、對嘴與舞蹈。集中管理角色、素材與任務，交件前逐張核對細節。','依步驟評估本機、Google Colab、AutoIP、Comfy Cloud 或 RunningHub。工作庫有 248 項，46 份可下載 JSON，另附方法與上游參考。','管理員可貼文字，或把 PPTX 每頁的備忘稿分段配音。只讀備忘稿，不讀投影片正文。中文範例由 VoxCPM2 預先生成，Custom English 需在本機設定 LoRA 與參考音訊。'],
+    prerequisites:['用瀏覽器即可看示範。先用內建範例，不必上傳個人照片。','實作前確認素材使用權、模型授權及雲端資料處理方式。'],
+    first_steps:['開啟作者的互動示範，進入「創作」，找指令改圖範例。','選「志遠：西裝與城市辦公室」，比較衣服和背景，核對臉部及相機背帶。','換看雪山背景範例，再檢查執行步驟與本機實測紀錄，決定自己的工作要在哪裡跑。'],
+    first_result:'一組換裝與換景的前後對照，以及一份實際生成前要確認的環境清單。',
+    contribution:'把可重現的表單問題、使用平台及去識別的操作步驟回報給原作，或協助核對工作流來源與授權。',
+    beginner:{category:'內容與行銷',purpose:'用一張人物照試做兩種行銷圖，先看前後差異。',for_whom:'需要替商品或品牌製作不同情境圖的團隊。',make:'一份人物細節與背景合成的檢查清單。',workshop_use:'先用範例對齊畫面需求，再按設備與預算選擇工作流。',next_step:'在作者的示範站比較換裝和換背景的差異。'},
+    website_url:'https://ted-h-com.github.io/Web_Comfyui/demo/',
   },
   'training-system':{
     format:'自架內訓系統與瀏覽器示範',

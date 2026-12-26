@@ -5,7 +5,7 @@ import {distinctCopyUrl} from '../../modules/community/book-urls.js';
 import {checkSkillBookUpstreams,formatSkillBookUpstreamReport,hasUpstreamFailures,validateSkillBookPin} from '../../scripts/check-skill-book-upstreams.js';
 
 test('all official books have internally consistent commit-pinned reading and evidence links',()=>{
-  assert.equal(communityCatalog.skill_books.length,56);
+  assert.equal(communityCatalog.skill_books.length,57);
   for(const book of communityCatalog.skill_books)validateSkillBookPin(book);
 });
 
