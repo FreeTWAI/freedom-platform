@@ -1,6 +1,7 @@
 import sharp from 'sharp';
 import {randomUUID} from 'node:crypto';
 import type {Pool} from 'pg';
+import {fixtureRoleConnection} from '../runtime/fixture-role-password.js';
 import {expect,type Page,type Locator} from './fixtures.js';
 import {DEMO_COMMUNITY,DEMO_PASSWORD} from '../../packages/testing/seed.js';
 import {hashPassword} from '../../modules/identity-membership/service.js';
@@ -87,7 +88,8 @@ export async function startGalleryBrowserServer(options:{variants?:boolean;appea
  const {createStorefrontProductPhotoLifecycle}=await import('../../modules/assets/storefront-product-photo.js');
  const {TENANT_CURSOR_TEST_KEY}=await import('../runtime/tenant-cursor-fixture.js');
  const url=new URL(connectionString);url.username=schema+'_app';url.password='';
- const pool=new Pool({connectionString:url.toString(),options:`-c search_path=${schema}`});
+ const connection=fixtureRoleConnection(url.toString(),process.env.FREEDOM_E2E_ROLE_PASSWORD);
+ const pool=new Pool({...connection,options:`-c search_path=${schema}`});
  const authority=(await pool.query("SELECT r.rolsuper,r.rolbypassrls,has_table_privilege(current_user,'commerce_publication_galleries','UPDATE,DELETE') unsafe FROM pg_roles r WHERE r.rolname=current_user")).rows[0];
  expect(authority).toEqual({rolsuper:false,rolbypassrls:false,unsafe:false});
  let app:ReturnType<typeof createApp>|undefined;

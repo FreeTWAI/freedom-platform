@@ -6,6 +6,7 @@ import {FixtureEmailSender} from '../modules/agent-commerce/operations/notificat
 import {CommerceCredentialKeyring} from '../modules/agent-commerce/payments/credentials.js';
 import {randomBytes} from 'node:crypto';
 import {readCommerceSettings} from '../modules/agent-commerce/operations/runtime-settings.js';
+import { fixtureRoleConnection, setFixtureRolePasswords } from '../tests/runtime/fixture-role-password.js';
 import { TENANT_CURSOR_TEST_KEY } from '../tests/runtime/tenant-cursor-fixture.js';
 import { spawn } from 'node:child_process';
 import { rmSync } from 'node:fs';
@@ -138,6 +139,9 @@ try{
     await admin.query(`CREATE ROLE ${productRole} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT;
       GRANT USAGE ON SCHEMA ${schema} TO ${productRole}`);
     productRoleCreated=true;
+    // Disposable, low-privilege fixture roles also need to work on password-authenticated PostgreSQL.
+    const fixturePassword=process.env.FREEDOM_E2E_ROLE_PASSWORD ?? randomBytes(32).toString('hex');
+    await setFixtureRolePasswords(admin,[productRole],fixturePassword);
     const template=await readFile(new URL('../deploy/cloudflare/sql/20-runtime-grants.psql',import.meta.url),'utf8');
     const prefix=template.slice(template.indexOf('BEGIN;'),template.indexOf('-- BEGIN PRIVATE POLICY GRANTS'))
       .replaceAll('SCHEMA public',`SCHEMA ${schema}`).replaceAll(':"runtime"',`"${productRole}"`);
@@ -158,7 +162,7 @@ try{
       await q.query('COMMIT');}
     catch(error){await q.query('ROLLBACK');throw error;}finally{q.release();}
     const runtimeUrl=new URL(url);runtimeUrl.username=productRole;runtimeUrl.password='';
-    productPool=new Pool({connectionString:runtimeUrl.toString(),options:`-c search_path=${schema} -c application_name=${schema}`});
+    productPool=new Pool({...fixtureRoleConnection(runtimeUrl.toString(),fixturePassword),options:`-c search_path=${schema} -c application_name=${schema}`});
     productPool.on('error',()=>{});
     if(process.env.FREEDOM_E2E_PRIVATE_AI_FIXTURE==='1'){
       const {createPrivateAiBrowserFixture}=await import('../packages/testing/private-ai-product-fixture.js');

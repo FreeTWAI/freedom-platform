@@ -3,7 +3,7 @@ import {AdminRequestError,type AdminClient} from './admin-client';
 import {pendingLabels,type AdminTab,type PendingKind} from './admin-places';
 type Row={id:string;kind:PendingKind;title:string;at:string|null};
 type Page={items:Record<string,any>[];next_offset?:number|null};
-export function AdminInbox({client,filter,certifications,attention=false,stores=true,tools=true,onOpen,onFilter,onHistory}:{client:AdminClient;filter:AdminTab;certifications:boolean;attention?:boolean;stores?:boolean;tools?:boolean;onOpen:(kind:AdminTab,id:string)=>void;onFilter:(kind:AdminTab)=>void;onHistory:(kind:AdminTab)=>void}){
+export function AdminInbox({client,filter,certifications,attention=false,stores=true,tools=true,onAvailable,onOpen,onFilter,onHistory}:{client:AdminClient;filter:AdminTab;certifications:boolean;attention?:boolean;stores?:boolean;tools?:boolean;onAvailable?:(kinds:PendingKind[])=>void;onOpen:(kind:AdminTab,id:string)=>void;onFilter:(kind:AdminTab)=>void;onHistory:(kind:AdminTab)=>void}){
  const [mobile,setMobile]=useState(()=>window.matchMedia('(max-width: 600px)').matches);
  useEffect(()=>{const media=window.matchMedia('(max-width: 600px)'),changed=()=>{setMobile(media.matches);setPage(0);};media.addEventListener('change',changed);return()=>media.removeEventListener('change',changed);},[]);
  const [rows,setRows]=useState<Row[]>([]),[available,setAvailable]=useState<PendingKind[]>([]),[errors,setErrors]=useState<string[]>([]),[loading,setLoading]=useState(true),[refresh,setRefresh]=useState(0),[page,setPage]=useState(0);
@@ -29,10 +29,13 @@ export function AdminInbox({client,filter,certifications,attention=false,stores=
     if(value.next_offset<=offset)throw Error('清單分頁未前進');offset=value.next_offset;
    }throw Error('清單超過讀取上限');}
    catch(error){if(error instanceof AdminRequestError&&error.status===404)return null;return {kind:source.kind,rows:[] as Row[],error:`${pendingLabels[source.kind]}：${error instanceof Error?error.message:'無法讀取'}`};}
-  })).then(results=>{if(!alive)return;const loaded=results.filter(r=>r!==null);setAvailable([...new Set(loaded.map(r=>r.kind))]);setErrors(loaded.flatMap(r=>r.error?[r.error]:[]));
+  })).then(results=>{if(!alive)return;const loaded=results.filter(r=>r!==null);const kinds = [...new Set(loaded.map(r => r.kind))];
+   setAvailable(kinds);
+   onAvailable?.(kinds);
+   setErrors(loaded.flatMap(r=>r.error?[r.error]:[]));
    const unique=new Map(loaded.flatMap(r=>r.rows).map(r=>[`${r.kind}:${r.id}`,r]));setRows([...unique.values()].sort((a,b)=>(a.at?Date.parse(a.at):Infinity)-(b.at?Date.parse(b.at):Infinity)||`${a.kind}:${a.id}`.localeCompare(`${b.kind}:${b.id}`)));setLoading(false);
   });return()=>{alive=false;};
- },[client,certifications,stores,tools,refresh]);
+ },[client,certifications,stores,tools,refresh,onAvailable]);
  useEffect(()=>setPage(0),[filter]);
  const size=mobile?Math.max(1,3-Number(attention)-Number(errors.length>0)):20;
  const shown=rows.filter(row=>filter==='inbox'||row.kind===filter),slice=shown.slice(page*size,(page+1)*size);

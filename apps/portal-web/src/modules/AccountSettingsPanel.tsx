@@ -1,5 +1,6 @@
+import {settingsSection, revealSettingsView, type SettingsSection, type SettingsView} from './account-settings-view';
 import {legacyHash} from '../portal-route';
-import {useEffect,useId,useRef,useState,type FormEvent,type ReactNode} from 'react';
+import {Suspense,useEffect,useId,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {useModuleMutation,type ModulePanelProps} from './shared';
 import {AccountDeactivation} from './AccountDeactivation';
 import {EmailChangePanel} from './EmailChange';
@@ -11,7 +12,7 @@ import {TotpSettings} from './TotpSettings';
 import {MemberSocialLinks} from './MemberSocialLinks';
 import {MemberShare} from './MemberShare';
 import {sharingMutationState} from './authoring-drafts';
-import {createSettingsLeaveRegistry,initialSettingsSection,settingsMutationBlocksLeave,type RegisterSettingsLeave,type SettingsSection} from './account-settings-leave';
+import {createSettingsLeaveRegistry,settingsMutationBlocksLeave,type RegisterSettingsLeave} from './account-settings-leave';
 import {EmailVerificationPanel} from './EmailVerification';
 import {AccountSecurity} from './AccountSecurity';
 import {GoogleAccount} from './GoogleAccount';
@@ -28,11 +29,11 @@ type Account={user_id:string;avatar:AvatarMetadata;nickname:string;identity_labe
 const audienceOptions: [Audience,string][]=[['public','平台公開'],['friends','平台好友'],['squad','小隊夥伴'],['guild','公會夥伴']];
 const fail=(e:unknown)=>e instanceof Error?e.message:'暫時無法讀取，請稍後再試。';
 
-type AccountPanelProps=ModulePanelProps&{lineEnabled?:boolean;registerLeave?:(guard:((hash:string|null)=>boolean)|null)=>void;children?:ReactNode|((registerLeave:RegisterSettingsLeave)=>ReactNode);profileExtras?:(registerLeave:RegisterSettingsLeave)=>ReactNode;focusProfileExtras?:boolean;focusConnections?:boolean;publicPage?:(register:RegisterSettingsLeave)=>ReactNode;focusPublicPage?:boolean};
+type AccountPanelProps=ModulePanelProps&{lineEnabled?:boolean;registerLeave?:(guard:((hash:string|null)=>boolean)|null)=>void;children?:ReactNode|((registerLeave:RegisterSettingsLeave)=>ReactNode);profileExtras?:(registerLeave:RegisterSettingsLeave)=>ReactNode;requestedView?:SettingsView|null;publicPage?:(register:RegisterSettingsLeave)=>ReactNode;focusPublicPage?:boolean};
 export function AccountPanel(props:AccountPanelProps){
   return <AccountSettings key={`${props.session.user.user_id}:${props.client.sessionGeneration}`} {...props}/>;
 }
-function AccountSettings({client,session,lineEnabled,registerLeave,children,profileExtras,focusProfileExtras,focusConnections,publicPage,focusPublicPage}:AccountPanelProps){
+function AccountSettings({client,session,lineEnabled,registerLeave,children,profileExtras,requestedView=null,publicPage}:AccountPanelProps){
   const [account,setAccount]=useState<Account|null>(null),[nickname,setNickname]=useState(''),[identityLabel,setIdentityLabel]=useState<IdentityLabel|''>(''),[contacts,setContacts]=useState<Account['contacts']|null>(null),[loadError,setLoadError]=useState(''),[notice,setNotice]=useState(''),[member,setMember]=useState<MemberCardData|null>(null),[labels,setLabels]=useState<Record<string,string>>({});
   const mutationScope={userId:session.user.user_id,type:'account-settings'};
   const {mutate,busy,error,lastFailureUnknown}=useModuleMutation(client,mutationScope);
@@ -40,63 +41,25 @@ function AccountSettings({client,session,lineEnabled,registerLeave,children,prof
   const formId=useId(),generation=client.sessionGeneration;
   const childGuards=useRef(createSettingsLeaveRegistry()).current;
   const publicPageGuards=useRef(createSettingsLeaveRegistry()).current;
-  const profileExtrasRef=useRef<HTMLDetailsElement>(null);
-  const connectionsRef=useRef<HTMLDetailsElement>(null);
-  const hasPublicPage=Boolean(publicPage);
-  const [openSection,setOpenSection]=useState<SettingsSection|null>(()=>initialSettingsSection({focusPublicPage,hasPublicPage,focusConnections}));
-  // Load the optional editor on first use, then keep its draft and leave guard mounted.
-  const [publicPageVisited,setPublicPageVisited]=useState(Boolean(focusPublicPage&&hasPublicPage));
-  const publicPageRef=useRef<HTMLDetailsElement>(null);
-  // The hash picks the open section; going back to plain #account reopens 個人資料. Sections stay mounted, so drafts survive.
-  const focusSection:SettingsSection|null=focusPublicPage&&hasPublicPage?'public-page':focusConnections?'security':focusProfileExtras?'profile':null;
-  const lastFocusSection=useRef(focusSection);
-  useEffect(()=>{
-    const previous=lastFocusSection.current;lastFocusSection.current=focusSection;
-    if(focusSection==='public-page')setPublicPageVisited(true);
-    if(focusSection)setOpenSection(focusSection);
-    else if(previous)setOpenSection('profile');
-  },[focusSection]);
-  useEffect(()=>{
-    const details=publicPageRef.current;
-    if(!focusPublicPage||!details)return;
-    let ancestor=details.parentElement;
-    while(ancestor){if(ancestor instanceof HTMLDetailsElement)ancestor.open=true;ancestor=ancestor.parentElement;}
-    details.open=true;
-    // The shell focuses main after navigation. Reveal this explicit destination
-    // afterwards, without stealing focus from a modal or a newly used control.
-    const frame=requestAnimationFrame(()=>{
-      const summary=details.querySelector('summary');
-      const active=document.activeElement;
-      if(!details.isConnected||!details.open||legacyHash(window.location.hash)!=='#account?view=page'||document.querySelector('dialog[open],[aria-modal="true"]'))return;
-      if(active===document.body||active?.id==='main-content'||active===summary)summary?.focus();
-    });
-    return()=>cancelAnimationFrame(frame);
-  },[focusPublicPage]);
-  useEffect(()=>{
-    const details=connectionsRef.current;
-    if(!focusConnections||!details)return;
-    let ancestor=details.parentElement;
-    while(ancestor){if(ancestor instanceof HTMLDetailsElement)ancestor.open=true;ancestor=ancestor.parentElement;}
-    details.open=true;
-    // The shell focuses main after navigation. Reveal this explicit destination
-    // afterwards, without stealing focus from a modal or a newly used control.
-    const frame=requestAnimationFrame(()=>{
-      const summary=details.querySelector('summary');
-      const active=document.activeElement;
-      if(!details.isConnected||!details.open||legacyHash(window.location.hash)!=='#account?view=connections'||document.querySelector('dialog[open],[aria-modal="true"]'))return;
-      if(active===document.body||active?.id==='main-content'||active===summary)summary?.focus();
-    });
-    return()=>cancelAnimationFrame(frame);
-  },[focusConnections]);
-  const hasProfileExtras=Boolean(profileExtras);
-  useEffect(()=>{
-    const details=profileExtrasRef.current;
-    if(!focusProfileExtras||!hasProfileExtras||!details)return;
-    // Reveal the containing personal-data disclosure as well as this inner one.
-    let ancestor=details.parentElement;
-    while(ancestor){if(ancestor instanceof HTMLDetailsElement)ancestor.open=true;ancestor=ancestor.parentElement;}
-    details.open=true;details.querySelector('summary')?.focus();
-  },[focusProfileExtras,hasProfileExtras]);
+  const panel = useRef<HTMLElement>(null);
+  const hasPublicPage = Boolean(publicPage);
+  const activeView = requestedView === 'page' && !hasPublicPage ? null : requestedView;
+  const focusSection = settingsSection(activeView);
+  const [openSection, setOpenSection] = useState<SettingsSection | null>(focusSection ?? 'profile');
+  // Keep visited editors mounted so their drafts and pending-operation guards survive Back.
+  const [publicPageVisited, setPublicPageVisited] = useState(focusSection === 'public-page');
+  const accountReady = Boolean(account && contacts);
+  const extrasReady = Boolean(profileExtras);
+  useEffect(() => {
+    if (focusSection === 'public-page') setPublicPageVisited(true);
+    setOpenSection(focusSection ?? 'profile');
+  }, [activeView, focusSection]);
+  // Only wait for data needed by this target. Re-rendering a draft must not reopen a collapsed section.
+  const waitingForProfile = focusSection === 'profile' && (!accountReady || (activeView === 'recognition' && !extrasReady));
+  useEffect(() => {
+    if (!activeView || waitingForProfile || !panel.current) return;
+    return revealSettingsView(panel.current.querySelector<HTMLDetailsElement>(`[data-settings-view="${activeView}"]`), activeView);
+  }, [activeView, waitingForProfile]);
   const [saveLoading,setSaveLoading]=useState(false);
   const mounted=useRef(false),request=useRef(0),saving=useRef(false);
   const pending=useRef<{body:{nickname:string;identity_label:IdentityLabel|null;contacts:Record<string,unknown>};version:number}|null>(null);
@@ -173,7 +136,7 @@ function AccountSettings({client,session,lineEnabled,registerLeave,children,prof
   const locked=busy||saveLoading||lastFailureUnknown;
   const saveClass=loadError?'btn btn-secondary':'btn btn-primary';
   const saveButton=<button type="submit" form={formId} className={saveClass} disabled={locked}>{busy||saveLoading?'儲存中…':'儲存修改'}</button>;
-  return <section className="module-panel account-panel account-settings" onInvalidCapture={event=>{
+  return <section ref={panel} className="module-panel account-panel account-settings" onInvalidCapture={event=>{
     // Native validation must be able to reveal/focus a field in a closed disclosure.
     let parent=(event.target as HTMLElement).parentElement;
     while(parent&&parent!==event.currentTarget){
@@ -206,16 +169,18 @@ function AccountSettings({client,session,lineEnabled,registerLeave,children,prof
             <div className="actions">{saveButton}{dirty&&<span role="status">有修改尚未儲存</span>}</div>
             <p className="field-hint">儲存名字、聯絡方式和分享對象的修改；其他設定各自儲存。</p>
           </form>
-          <details className="account-settings-more"><summary>更換頭像</summary><AvatarEditor client={client} nickname={account.nickname} initial={account.avatar} onSaved={avatar=>{setAccount(current=>current?{...current,avatar}:current);setMember(current=>current?{...current,avatar_url:avatar.avatar_url}:current);}}/></details>
+          <details data-settings-view="avatar" className="account-settings-more"><summary>更換頭像</summary><AvatarEditor client={client} nickname={account.nickname} initial={account.avatar} onSaved={avatar=>{setAccount(current=>current?{...current,avatar}:current);setMember(current=>current?{...current,avatar_url:avatar.avatar_url}:current);}}/></details>
         </>}
-        {profileExtras&&<details ref={profileExtrasRef} className="account-settings-more" data-profile-recognition><summary>我的稱號與社群認證</summary><p>是否累積、是否展示，都由你自己選擇；不會自動公開個人頁。</p>{profileExtras(childGuards.register)}</details>}
-        <details className="account-settings-more"><summary>個人網站與社群連結</summary><MemberSocialLinks client={client} memberId={session.user.user_id}/></details>
+        {profileExtras&&<details data-settings-view="recognition" className="account-settings-more" data-profile-recognition><summary>我的稱號與社群認證</summary><p>是否累積、是否展示，都由你自己選擇；不會自動公開個人頁。</p>{profileExtras(childGuards.register)}</details>}
+        <details data-settings-view="socialLinks" className="account-settings-more"><summary>個人網站與社群連結</summary><MemberSocialLinks client={client} memberId={session.user.user_id}/></details>
         {member&&<details className="account-settings-more"><summary>查看目前的會員名片</summary><MemberCard member={member} labels={labels} client={client}/></details>}
       </div>
     </details>
-    {publicPage&&<details ref={publicPageRef} className="card account-settings-section" data-settings-section="public-page" data-public-page open={openSection==='public-page'}><summary onClick={event=>{event.preventDefault();selectSection('public-page');}}><strong>公開個人頁</strong><span>誰能看你的個人頁、介紹、封面和版面</span></summary><div className="stack account-settings-body">{publicPageVisited&&publicPage(publicPageGuards.register)}</div></details>}
-    <details className="card account-settings-section" data-settings-section="member-share" open={openSection==='member-share'}><summary onClick={event=>{event.preventDefault();selectSection('member-share');}}><strong>分享名片設定（免登入）</strong><span>見面時出示 QR Code，先確認你願意公開的內容</span></summary><div className="stack account-settings-body"><MemberShare client={client}/></div></details>
-    <details className="card account-settings-section" data-settings-section="visibility" open={openSection==='visibility'}>
+    {publicPage&&<details data-settings-view="page" className="card account-settings-section" data-settings-section="public-page" data-public-page open={openSection==='public-page'}><summary onClick={event=>{event.preventDefault();selectSection('public-page');}}><strong>公開個人頁</strong><span>誰能看你的個人頁、介紹、封面和版面</span></summary><div className="stack account-settings-body">{publicPageVisited && <Suspense fallback={<p role="status">載入公開個人頁…</p>}>
+      {publicPage(publicPageGuards.register)}
+    </Suspense>}</div></details>}
+    <details className="card account-settings-section" data-settings-section="member-share" data-settings-view="cardSharing" open={openSection==='member-share'}><summary onClick={event=>{event.preventDefault();selectSection('member-share');}}><strong>分享名片設定（免登入）</strong><span>見面時出示 QR Code，先確認你願意公開的內容</span></summary><div className="stack account-settings-body"><MemberShare client={client}/></div></details>
+    <details className="card account-settings-section" data-settings-section="visibility" data-settings-view="privacy" open={openSection==='visibility'}>
       <summary data-guide-anchor="account:email-visibility" onClick={event=>{event.preventDefault();selectSection('visibility');}}><strong>誰能看到我</strong><span>聯絡方式和分享名片</span></summary>
       <div className="stack account-settings-body">
         <p>名字和頭像可由同工坊已加入的會員看見。下方只設定聯絡方式，不會隱藏已發布的貼文或其他內容。</p>
@@ -230,7 +195,7 @@ function AccountSettings({client,session,lineEnabled,registerLeave,children,prof
         </>}
       </div>
     </details>
-    <details className="card account-settings-section" data-settings-section="security" open={openSection==='security'}>
+    <details className="card account-settings-section" data-settings-section="security" data-settings-view="security" open={openSection==='security'}>
       <summary onClick={event=>{event.preventDefault();selectSection('security');}}><strong>帳號與安全</strong><span>密碼、登入裝置和進階設定</span></summary>
       <div className="stack account-settings-body">
         {account&&<EmailVerificationPanel client={client} email={account.login_email} verified={account.email_verified}/>}
@@ -238,10 +203,10 @@ function AccountSettings({client,session,lineEnabled,registerLeave,children,prof
         {account&&lineEnabled&&<LineAccount client={client} hasPassword={account.has_password!==false}/>}
         {account?.has_password===false&&<PasswordSetup client={client} email={account.login_email}/>}
         <AccountSecurity client={client} hasPassword={account?account.has_password!==false:false} secondary={Boolean(loadError)} onAccountChanged={refreshSecurityVersion}/>
-        <details className="account-settings-more"><summary>兩步驟驗證</summary>{account&&account.has_password!==false&&<TotpSettings key={session.user.user_id} client={client} email={account.login_email}/>}</details>
-        <details className="account-settings-more"><summary>更換登入信箱</summary>{account&&account.has_password!==false&&<EmailChangePanel client={client} email={account.login_email}/>}</details>
+        <details data-settings-view="twoFactor" className="account-settings-more"><summary>兩步驟驗證</summary>{account&&account.has_password!==false&&<TotpSettings key={session.user.user_id} client={client} email={account.login_email}/>}</details>
+        <details data-settings-view="loginEmail" className="account-settings-more"><summary>更換登入信箱</summary>{account&&account.has_password!==false&&<EmailChangePanel client={client} email={account.login_email}/>}</details>
         {typeof children==='function'?children(childGuards.register):children}
-        <details ref={connectionsRef} className="account-settings-more" data-account-connections><summary>連結 GitHub 與其他工具</summary><GitHubConnectionPanel/><a className="btn btn-secondary btn-small" href="#automation/connections">工具連線</a></details>
+        <details data-settings-view="connections" className="account-settings-more" data-account-connections><summary>連結 GitHub 與其他工具</summary><GitHubConnectionPanel/><a className="btn btn-secondary btn-small" href="#automation/connections">工具連線</a></details>
         <OwnReports client={client}/>
         <details className="account-settings-more"><summary>停用帳號</summary>{account&&account.has_password!==false&&<AccountDeactivation client={client} version={account.aggregate_version} disabled={locked}/>}</details>
       </div>

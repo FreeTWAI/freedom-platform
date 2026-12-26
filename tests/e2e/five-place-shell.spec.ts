@@ -1,10 +1,7 @@
+import {loginToHome} from './navigation';
 import {test,expect} from './fixtures';
 test('five places preserve aliases, browser history and the existing share composer',async({page})=>{
- await page.goto('/');
- await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');
- await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');
- await page.getByRole('button',{name:'登入',exact:true}).click();
- await expect(page.locator('.home-timeline')).toBeVisible();
+ await loginToHome(page);
  await expect(page.locator('.nav-primary button')).toHaveText(['動態','探索','公會','自動化','我的']);
  await expect(page.locator('.nav-more')).toHaveCount(0);
  await page.getByRole('navigation',{name:'主要工作區'}).getByRole('button',{name:'探索',exact:true}).click();
@@ -49,11 +46,7 @@ test('legacy credit and private-work links retain queries and the selected objec
  });
  await page.route('**/api/v1/site',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),private_ai_enabled:true}});});
  await page.route('**/api/v1/me/model-step-overview',route=>route.fulfill({json:{persistenceAvailable:true,configuration:'unavailable',runs:[],models:[],connections:[],grants:[],approvals:[],steps:[],allowedSelections:[]}}));
- await page.goto('/');
- await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');
- await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');
- await page.getByRole('button',{name:'登入',exact:true}).click();
- await expect(page.locator('.shell')).toBeVisible();
+ await loginToHome(page);
  await page.evaluate(hash=>{window.location.hash=hash;},`#private-ai/${ids[0]}?source=a%2Bb`);
  await expect.poll(()=>new URL(page.url()).hash).toBe(`#automation/work/${ids[0]}?source=a%2Bb`);
  await expect(page.getByLabel('自動化檢視')).toHaveValue('#automation/work');

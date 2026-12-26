@@ -1,6 +1,6 @@
 import { test, expect, type Page } from './fixtures.js';
 import { Pool } from 'pg';
-import { navigate,openPageTools } from './navigation.js';
+import { findFeature, loginToHome, navigate, openPageTools } from './navigation.js';
 
 const fixtureEnabled = process.env.FREEDOM_E2E_PRIVATE_AI_FIXTURE === '1';
 test.describe('Social Post uses the existing isolated member model pipeline',()=>{
@@ -133,6 +133,20 @@ test('the unconfigured member page hides unavailable automation tabs and routes 
 
 test.describe('isolated SQL and loopback synthetic model fixture', () => {
   test.skip(!fixtureEnabled, 'Requires FREEDOM_E2E_PRIVATE_AI_FIXTURE=1; never accesses a real provider.');
+  test('mobile shortcuts open the configured automation tools without starting a model run', async ({page}) => {
+    await page.setViewportSize({width: 390, height: 760});
+    await loginToHome(page);
+    const runs: string[] = [];
+    page.on('request', req => {
+      if (req.method() === 'POST' && req.url().includes('/me/model-steps')) runs.push(req.url());
+    });
+    for (const [name, view] of [['裝置連線','devices'], ['模型設定','models'], ['私人 AI 工作室','work']]) {
+      await findFeature(page,name);
+      await expect(page.getByLabel('自動化檢視')).toHaveValue('#automation/' + view);
+    }
+    await expect(page.locator('.private-ai-panel')).toBeVisible();
+    expect(runs).toEqual([]);
+  });
   test('a member explicitly approves exact context, executes once and reads provenance with responsive navigation', async ({ page }, testInfo) => {
     const errors: string[] = []; page.on('pageerror', value => errors.push(value.message));
     const executes: { key: string | undefined; version: string | undefined; body: string | null }[] = [];

@@ -2,6 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import ts from '@typescript/typescript6';
 import { readFileSync } from 'node:fs';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { PlaceView } from '../../apps/portal-web/src/features/PlaceView.js';
+import { placeViews } from '../../apps/portal-web/src/features/destinations.js';
+import type { PortalFeatureContext } from '../../apps/portal-web/src/features/types.js';
 import { developmentPages } from '../../modules/development/pages.js';
 import { PORTAL_PLACES, resolvePortalRoute } from '../../apps/portal-web/src/portal-route.js';
 import { GUILD_TOOLS } from '../../apps/portal-web/src/guild-tools/catalog.js';
@@ -194,12 +199,25 @@ test('tester-map: event registration is not behind event_participation_enabled, 
 
 test('tester-map quest: five-place words appear in every language and match visible navigation and screen titles', () => {
   const step = steps.find(item => item.id === 'explore.features')!;
-  const view = readFileSync('apps/portal-web/src/features/PlaceView.tsx', 'utf8');
+  // Check the rendered picker instead of depending on how its options are declared in source.
+  function pickerLabels(locationHash: string) {
+    const route = resolvePortalRoute(locationHash);
+    const context = { locationHash, site: null } as PortalFeatureContext;
+    const html = renderToStaticMarkup(createElement(PlaceView, { context, defaultTab: route.tab, render: () => null }));
+    assert.ok(html.includes('>檢視<select'), route.place);
+    const labels = new Map<string, string>();
+    for (const { tab, title } of placeViews(route, context).choices) {
+      assert.ok(html.includes('>' + title + '</option>'), title);
+      labels.set(tab, title);
+    }
+    return labels;
+  }
+  const pickers = { me: pickerLabels('#me'), explore: pickerLabels('#explore/members') };
   const directory = readFileSync('apps/portal-web/src/guild-tools/GuildToolDirectory.tsx', 'utf8');
   const navigation = readFileSync('apps/portal-web/src/Navigation.tsx', 'utf8');
   assert.ok(navigation.includes('{item.title}'));
-  const message = /choice\('([^']+)','messages'\)/.exec(view)![1];
-  assert.ok(view.includes('>檢視<select'));
+  const message = pickers.me.get('messages');
+  assert.ok(message, 'me: messages');
   assert.ok(directory.includes('>公會工具<select'));
   const tools = ['store', 'catalog'].map(id => GUILD_TOOLS.find(tool => tool.tool_id === id)!);
   const labels = ['me', 'guilds'].map(id => PORTAL_PLACES.find(place => place.id === id)!.title);
@@ -219,8 +237,9 @@ test('tester-map quest: five-place words appear in every language and match visi
     ['profile.todos', 'me', 'todos'], ['social.people', 'explore', 'members'],
     ['market.orders', 'me', 'reservations'], ['market.orders', 'me', 'business'],
     ['builder.promotion', 'explore', 'services'], ['builder.promotion', 'me', 'promotion'],
-  ]) {
-    const label = new RegExp("choice\\('([^']+)','" + tab + "'").exec(view)![1];
+  ] as const) {
+    const label = pickers[place].get(tab);
+    assert.ok(label, place + ': ' + tab);
     const placeTitle = PORTAL_PLACES.find(item => item.id === place)!.title;
     for (const task of steps.find(item => item.id === id)!.task) {
       assert.ok(task.includes(placeTitle), `${id}: ${placeTitle}`);

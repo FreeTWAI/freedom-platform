@@ -1,3 +1,4 @@
+import {adminNavigate, openAdminNavigation} from './admin-navigation.js';
 import {randomUUID} from 'node:crypto';
 import {test,expect,type Page} from './fixtures.js';
 const labels={'guild-applications':'公會申請','community-certifications':'社群認證審核','author-claims':'作者認領審核','organizer-claims':'主辦認領','held-shares':'檢舉處理','store-admissions':'商店准入','tool-reports':'工具檢舉',events:'公開活動審核','review-center':'PR 審核'};
@@ -98,6 +99,10 @@ test('organizer rejection uses the same reason and version protected API',async(
 });
 test('capabilities and absent endpoints hide unavailable kinds and GitHub setup',async({page})=>{
  await fixture(page,true);await page.route('**/admin/api/author-claims?*',route=>route.fulfill({status:404,json:{detail:'not found'}}));await page.goto('/admin');await expect(page.locator('.admin-place-list button')).toHaveCount(5);
+ const jump = page.getByLabel('直接開啟管理功能');
+ for(const kind of ['store-admissions','community-certifications','tool-reports','author-claims','github','member-reports','social-achievements']){
+  await expect(jump.locator(`option[value="${kind}"]`)).toHaveCount(0);
+ }
  for(const kind of ['store-admissions','community-certifications','tool-reports','author-claims'])await expect(page.getByLabel('種類',{exact:true}).locator(`option[value="${kind}"]`)).toHaveCount(0);
  await page.getByRole('button',{name:'系統',exact:true}).click();await expect(page.getByLabel('系統項目').locator('option[value="github"]')).toHaveCount(0);await expect(page.locator('.admin-summary-strip')).toHaveCount(0);
 });
@@ -335,4 +340,31 @@ test('UX-G-15: mobile admin navigation dialog traps Tab/Shift+Tab focus cleanly 
  await page.keyboard.press('Escape');
  await expect(dialog).toBeHidden();
  await expect(trigger).toBeFocused();
+});
+
+for (const width of [320, 1280]) test(`management shortcuts reach every enabled workspace in three steps at ${width}px`, async ({page}) => {
+  await fixture(page);
+  await page.setViewportSize({width, height: 740});
+  await page.goto('/admin');
+  await expect(page.locator('.admin-place-list button').first()).toBeVisible();
+  const menu = await openAdminNavigation(page);
+  const jump = menu.getByRole('combobox', {name: '直接開啟管理功能'});
+  await expect(jump.locator('option[value="github"]')).toHaveCount(1);
+  expect(await jump.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+  for (const key of [...Object.keys(labels), 'members', 'admins', 'guilds', 'guild-workspace', 'github', 'audit', 'errors', 'credentials']) {
+    await test.step(key, async () => {
+      await adminNavigate(page, key);
+      await expect.poll(() => new URL(page.url()).searchParams.get('view')).toBe(key);
+      const systemPage = ['github', 'audit', 'errors', 'credentials'].includes(key);
+      expect(new URL(page.url()).searchParams.get('manage')).toBe(systemPage ? '0' : '1');
+      await expect(page.locator('.admin-content')).toBeFocused();
+      await expect(page.getByRole('dialog', {name:'切換管理功能'})).toBeHidden();
+    });
+  }
+  // Choosing the current workspace again should close the menu without adding history.
+  await adminNavigate(page, 'credentials');
+  await expect(page.locator('.admin-content')).toBeFocused();
+  await expect(page.getByRole('dialog', {name:'切換管理功能'})).toBeHidden();
+  await page.goBack();
+  await expect(page.getByLabel('系統項目')).toHaveValue('errors');
 });

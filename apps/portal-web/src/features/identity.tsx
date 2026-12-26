@@ -1,3 +1,4 @@
+import {settingsView} from '../modules/account-settings-view';
 import React, { lazy } from 'react';
 import {legacyHash} from '../portal-route';
 import {parseProfileRoute,visitorProfileHash} from '../modules/profile-publication-route';
@@ -15,7 +16,6 @@ const MembersPanel = lazy(() => import('../modules/Membership').then(m => ({defa
 const MemberTasks = lazy(() => import('../modules/MemberTasks').then(m => ({default: m.MemberTasks})))
 
 // Page entries only compose existing features. Session, navigation and leave guards stay in the shell.
-const accountView = (hash: string) => new URLSearchParams(legacyHash(hash).split('?')[1] ?? '').get('view');
 export const identityFeatures = {
   profile: {moduleId: "personal-content", placement: 'page', render: ({client,session,site,locationHash,selectTab,registerPageLeave,openMemberMessage}) => {
     const route=parseProfileRoute(legacyHash(locationHash));
@@ -25,12 +25,24 @@ export const identityFeatures = {
   }},
   "account": {
     moduleId: "member-card", placement: 'page',
-    render: ({client, session, site, selectTab, registerPageLeave,locationHash}) => <AccountPanel client={client} session={session} lineEnabled={site?.line_enabled===true} onNavigate={selectTab} registerLeave={registerPageLeave} publicPage={register=><ProfilePublicationSettings client={client} session={session} registerLeave={register} embedded onView={()=>selectTab('profile',visitorProfileHash(session.user.user_id))}/>} focusPublicPage={accountView(locationHash)==='page'} focusConnections={/(?:^|[?&])view=connections(?:&|$)/.test(locationHash.split('?')[1]??'')} focusProfileExtras={/(?:^|[?&])view=recognition(?:&|$)/.test(locationHash.split('?')[1]??'')} profileExtras={site?.community_certification_enabled===true||site?.social_achievements_enabled===true?registerLeave=><>
-      {site?.community_certification_enabled===true&&<CommunityCertificationPanel key={session.user.user_id+':'+client.sessionGeneration} client={client} registerLeave={registerLeave}/>}
-      {site?.social_achievements_enabled===true&&<SocialAchievements key={session.user.user_id+':'+client.sessionGeneration} client={client} registerLeave={registerLeave}/>}
-    </>:undefined}>
-      {site?.notification_preferences_enabled===true&&<details className="account-settings-more"><summary>通知設定</summary><NotificationPreferencesPanel key={session.user.user_id+':'+client.sessionGeneration} client={client} followingEnabled={site.community_relations_enabled===true}/></details>}
-    </AccountPanel>,
+    render: ({client, session, site, selectTab, registerPageLeave, locationHash}) => {
+      const key = session.user.user_id + ':' + client.sessionGeneration;
+      const certifications = site?.community_certification_enabled === true;
+      const achievements = site?.social_achievements_enabled === true;
+      return <AccountPanel client={client} session={session} lineEnabled={site?.line_enabled === true}
+        onNavigate={selectTab} registerLeave={registerPageLeave} requestedView={settingsView(locationHash)}
+        publicPage={registerLeave => <ProfilePublicationSettings client={client} session={session}
+          registerLeave={registerLeave} embedded onView={() => selectTab('profile', visitorProfileHash(session.user.user_id))}/>}
+        profileExtras={certifications || achievements ? registerLeave => <>
+          {certifications && <CommunityCertificationPanel key={key} client={client} registerLeave={registerLeave}/>}
+          {achievements && <SocialAchievements key={key} client={client} registerLeave={registerLeave}/>}
+        </> : undefined}>
+        {site?.notification_preferences_enabled && <details className="account-settings-more" data-settings-view="notifications">
+          <summary>通知設定</summary>
+          <NotificationPreferencesPanel key={key} client={client} followingEnabled={site.community_relations_enabled === true}/>
+        </details>}
+      </AccountPanel>;
+    },
   },
   "todos": {
     moduleId: "work", placement: 'page',

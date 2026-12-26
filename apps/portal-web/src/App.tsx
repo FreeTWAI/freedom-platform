@@ -1,3 +1,4 @@
+import {FeatureFinder} from './features/FeatureFinder';
 import {mayHaveGuestTesterProgress} from '../../../modules/tester-map/progress-storage';
 import {RecentEvents} from './share/RecentEvents';
 import {ToolShareResume} from './frame-tools/ToolShareResume';
@@ -54,7 +55,7 @@ import { PublicDiscovery, publicDiscoveryPath, publicShareReturnPath, validatePu
 import {storefrontReturnFromSearch, successfulStorefrontReturn} from '../../../modules/agent-commerce/storefront-return'
 import {anonymousSharedPost,memberPostReturn,publicPostReturn} from './modules/public-post-return'
 import { TOOL_ONLY_GUILDS, guildKeyFromHash, guildActionFromHash } from './modules/guild-launchpad-route'
-import {SHARE_TARGETS,type ShareTarget} from './share/share-targets'
+import {useShareNavigation} from './share/useShareNavigation'
 import {ShareBoxLauncher as ShareLauncher} from './share/ShareBox'
 const isShareRoute = (hash: string) => /^#shares\/[0-9a-f-]{36}(?:\?|$)/.test(hash)
 import { setSharingDraftAccount } from './modules/authoring-drafts'
@@ -939,9 +940,6 @@ function Workspace({
     }
     openMessages()
   },[openMessages])
-  const [shareEntry,setShareEntry]=useState<{target:ShareTarget;tab:TabId;sequence:number}|null>(null)
-  const [shareNotice,setShareNotice]=useState('')
-  const shareSequence=useRef(0)
   const menuToggle = useRef<HTMLButtonElement>(null)
   const mainContent = useRef<HTMLElement>(null)
   const workspaceTopbar = useRef<HTMLElement>(null)
@@ -1011,38 +1009,7 @@ function Workspace({
     selectTab(action.tab,action.tab==='events'&&action.resource_id?`#events/${action.resource_id}`:undefined)
     setNotificationTarget({...action,sequence:++notificationSequence.current})
   }
-  function chooseShare(target:ShareTarget){
-    const definition=SHARE_TARGETS[target]
-    const destination=target==='post'?'home':definition.tab
-    setShareNotice('');setShareEntry({target,tab:destination,sequence:++shareSequence.current});selectTab(destination,definition.hash)
-    // A refused page-leave leaves the current hash, so this entry must not settle on the page that stayed.
-    if(acceptedHash.current!==canonicalHash(definition.hash??'#'+destination))setShareEntry(null)
-  }
-  useEffect(()=>{
-    if(!shareEntry)return
-    if(tab!==shareEntry.tab){setShareEntry(null);return}
-    const root=mainContent.current;if(!root)return
-    let done=false
-    const definition=SHARE_TARGETS[shareEntry.target]
-    const settle=()=>{
-      if(done)return
-      const target=root.querySelector<HTMLElement>(definition.selector)
-      if(target&&!target.matches(':disabled')){
-        done=true;observer.disconnect()
-        if(definition.activate)target.click()
-        else{target.scrollIntoView({block:'center',behavior:'instant'});target.focus({preventScroll:true})}
-        setShareEntry(current=>current?.sequence===shareEntry.sequence?null:current)
-      }else if(root.querySelector('[role="alert"]')){
-        done=true;observer.disconnect();setShareNotice('分享入口暫時無法載入，請使用頁面的重新載入。')
-        setShareEntry(current=>current?.sequence===shareEntry.sequence?null:current)
-      }
-    }
-    // The existing lazy page and data load own their requests. Only move focus
-    // after the chosen real control mounts; never submit a form or upload here.
-    const observer=new MutationObserver(settle)
-    observer.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled']});settle()
-    return()=>{done=true;observer.disconnect()}
-  },[shareEntry,tab])
+  const {chooseShare, shareStatus} = useShareNavigation(mainContent, acceptedHash, locationHash, selectTab)
   useEffect(()=>{
     const open=(event:Event)=>{const value=(event as CustomEvent).detail;if(!isChatEntry(value))return;selectTab('messages');setChatEntry({...value,request:++chatEntrySequence.current})}
     window.addEventListener(CHAT_ENTRY_EVENT,open);return()=>window.removeEventListener(CHAT_ENTRY_EVENT,open)
@@ -1180,6 +1147,15 @@ function Workspace({
     }
   }
 
+  function workspaceTitle() {
+    if (isShareRoute(locationHash)) return '分享'
+    if (consoleRoute) return t(consoleRoute.titleKey)
+    if (sellerRoute) return t(sellerRoute.titleKey)
+    const route = resolvePortalRoute(locationHash || '#' + tab)
+    if (route.guildKey && route.toolId) return guildTool(route.guildKey, route.toolId)?.title ?? '工具'
+    return PORTAL_PLACES.find(place => place.id === route.place)?.title ?? t(`nav.${tab}`)
+  }
+
   return (
     <PortalContext.Provider value={value}>
       <div className="app-frame social-layout seasonal-surface" data-season={seasonal.season??undefined} data-seasonal-home={tab==='home'&&!consoleRoute&&!sellerRoute}>
@@ -1203,14 +1179,24 @@ function Workspace({
             <button ref={menuToggle} type="button" className="btn btn-ghost mobile-menu-toggle" aria-label={t(mobileOpen?'nav.closeMenu':'nav.openMenu')} aria-expanded={mobileOpen} aria-controls="workspace-navigation" onClick={() => setMobileOpen(value => !value)}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true" focusable="false"><path d={mobileOpen?'M6 6L18 18M18 6L6 18':'M4 6H20M4 12H20M4 18H20'}/></svg>
             </button></div>
-            <Navigation current={tab} currentHash={locationHash} onSelect={selectTab} canManageGuild={canManageGuild} canManagePlatform={canManagePlatform} guildLaunchpadEnabled={site?.guild_launchpad_enabled === true} communitySearchEnabled={site?.community_search_enabled === true} personalContentEnabled={site?.personal_content_enabled === true} mobileOpen={mobileOpen} onCloseMobile={returnFocus => { setMobileOpen(false); if (returnFocus) menuToggle.current?.focus(); }}/>
+            <Navigation current={tab} currentHash={locationHash} onSelect={selectTab} mobileOpen={mobileOpen} onCloseMobile={returnFocus => { setMobileOpen(false); if (returnFocus) menuToggle.current?.focus(); }}/>
           </aside>
-          <div className="topbar-actions community-account-tools"><NotificationBell key={session.user.user_id+':'+session.csrf_token} client={client} preferencesEnabled={site?site.notification_preferences_enabled===true:null} onNavigate={navigateNotification}/><SettingsMenu seasonalPreference={seasonal.preference} onSeasonalPreference={seasonal.selectPreference} current={tab} onSelect={selectTab} name={headerMember?.nickname??session.user.display_name} avatar={<MemberAvatar nickname={headerMember?.nickname??session.user.display_name} avatarUrl={headerMember?.avatar_url} className="topbar-avatar"/>} onLogout={() => void logout()} logoutDisabled={Boolean(pending)}/></div>
+          <div className="topbar-actions community-account-tools">
+            <FeatureFinder key={session.user.user_id + ':' + client.sessionGeneration + ':' + locationHash}
+              site={site} canManageGuild={canManageGuild} chooseShare={chooseShare}
+              disabled={Boolean(pending || error?.accessExpired || messagesOpen)}
+              selectTab={(id, hash) => {
+                selectTab(id, hash)
+                if (id !== 'messages' && acceptedHash.current === hash) {
+                  workspaceTopbar.current?.scrollIntoView({block: 'start', behavior: 'instant'})
+                }
+              }}/>
+            <NotificationBell key={session.user.user_id+':'+session.csrf_token} client={client} preferencesEnabled={site?site.notification_preferences_enabled===true:null} onNavigate={navigateNotification}/><SettingsMenu seasonalPreference={seasonal.preference} onSeasonalPreference={seasonal.selectPreference} current={tab} onSelect={selectTab} name={headerMember?.nickname??session.user.display_name} avatar={<MemberAvatar nickname={headerMember?.nickname??session.user.display_name} avatarUrl={headerMember?.avatar_url} className="topbar-avatar"/>} onLogout={() => void logout()} logoutDisabled={Boolean(pending)}/></div>
           </header>
           <section className="main workspace-main">
             <header ref={workspaceTopbar} className="topbar workspace-topbar">
               <div>
-                {launchpadOpen ? null : <h1 id="workspace-page-title">{isShareRoute(locationHash)?'分享':consoleRoute ? t(consoleRoute.titleKey) : sellerRoute ? t(sellerRoute.titleKey) : tab === 'stores' && (locationHash === '#stores/supply' || /^#stores\/[^/]+\/[^/]+\/supply(?:[/?]|$)/.test(locationHash)) ? t('stores.supplyTitle') : (resolvePortalRoute(locationHash||'#'+tab).toolId ? guildTool(resolvePortalRoute(locationHash||'#'+tab).guildKey!,resolvePortalRoute(locationHash||'#'+tab).toolId!)?.title ?? '工具' : PORTAL_PLACES.find(p=>p.id===resolvePortalRoute(locationHash||'#'+tab).place)?.title ?? t(`nav.${tab}`))}</h1>}
+                {launchpadOpen ? null : <h1 id="workspace-page-title">{workspaceTitle()}</h1>}
               </div>
               <PageTools pageId={consoleRoute ? 'supplier-console' : tab} client={client} compact/>
               <div className="topbar-actions"><PlatformHelperHost pageId={consoleRoute ? 'supplier-console' : tab} routeIdentity={locationHash}
@@ -1222,7 +1208,7 @@ function Workspace({
                 helperAction={helperReady?.scope===helperScope?helperReady.action:undefined}
                 memberAccess={!error?.accessExpired && !mobileOpen && !pending && (tab !== 'guild-workspace' || canManageGuild) && (tab !== 'stores' || site?.guild_launchpad_enabled === true)}/>
               <main ref={mainContent} className="workspace-page" id="main-content" tabIndex={-1} aria-labelledby="workspace-page-title">
-            {(shareEntry||shareNotice)&&<p className="share-entry-status" role="status">{shareEntry?`正在開啟${SHARE_TARGETS[shareEntry.target].label}…`:shareNotice}</p>}
+            {shareStatus && <p className="share-entry-status" role="status">{shareStatus}</p>}
             {error && (
               <ErrorPanel
                 error={error}

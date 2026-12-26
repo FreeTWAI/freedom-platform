@@ -3,8 +3,8 @@ import type {TabId} from './types';
 import {PORTAL_PLACES, resolvePortalRoute} from './portal-route';
 export {TAB_TITLES} from './features/metadata';
 export function Navigation({current,onSelect,mobileOpen,onCloseMobile,currentHash=`#${current}`}:{
- current:TabId;onSelect:(id:TabId,hash?:string)=>void;currentHash?:string;canManageGuild:boolean;canManagePlatform?:boolean;
- guildLaunchpadEnabled:boolean;communitySearchEnabled:boolean;personalContentEnabled:boolean;mobileOpen:boolean;onCloseMobile?:(returnFocus:boolean)=>void;
+ current:TabId;onSelect:(id:TabId,hash?:string)=>void;currentHash?:string;
+ mobileOpen:boolean;onCloseMobile?:(returnFocus:boolean)=>void;
 }) {
  const nav=useRef<HTMLElement>(null),closeMobile=useRef(onCloseMobile);
  closeMobile.current=onCloseMobile;

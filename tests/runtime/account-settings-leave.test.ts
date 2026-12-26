@@ -1,3 +1,5 @@
+import * as accountViews from '../../apps/portal-web/src/modules/account-settings-view.js';
+const {settingsSection, settingsView}=accountViews;
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createSettingsLeaveRegistry} from '../../apps/portal-web/src/modules/account-settings-leave.js';
@@ -65,19 +67,16 @@ test('confirmed command failure is distinguished from an unknown response synchr
   setSharingDraftAccount(null,103);
 });
 
-test('actual profile-extra reveal effect opens ancestors on late availability without dependency on render-function identity',async()=>{
- const {readFileSync}=await import('node:fs');const {runInNewContext}=await import('node:vm');
- const source=readFileSync(new URL('../../apps/portal-web/src/modules/AccountSettingsPanel.tsx',import.meta.url),'utf8');
- const effect=source.match(/useEffect\(\(\)=>\{\n    const details=profileExtrasRef.current;[\s\S]*?\},\[focusProfileExtras,hasProfileExtras\]\);/);assert.ok(effect);
- class Details{open=false;parentElement:Details|null=null;focused=false;querySelector(){return {focus:()=>{this.focused=true;}};}}
- const parent=new Details(),child=new Details();child.parentElement=parent;
- let captured:(()=>void)|undefined,deps:unknown[]=[];
- const run=(available:boolean)=>{runInNewContext(effect[0],{profileExtrasRef:{current:available?child:null},focusProfileExtras:true,hasProfileExtras:available,HTMLDetailsElement:Details,useEffect:(callback:()=>void,dependencies:unknown[])=>{captured=callback;deps=dependencies;}});captured!();};
- run(false);assert.deepEqual(Array.from(deps),[true,false]);assert.equal(parent.open,false);
- run(true);assert.deepEqual(Array.from(deps),[true,true]);assert.equal(parent.open,true);assert.equal(child.open,true);assert.equal(child.focused,true);
- // The dependency array has only booleans; ordinary draft renders do not rerun
- // React's effect or reopen a disclosure the member manually collapsed.
- assert.equal(effect[0].includes('[focusProfileExtras,profileExtras]'),false);
+test('nested settings use only declared views and restore the correct parent',()=>{
+ for(const [view,section] of Object.entries({
+   recognition:'profile',avatar:'profile',socialLinks:'profile',connections:'security',notifications:'security',
+   twoFactor:'security',loginEmail:'security',privacy:'visibility',cardSharing:'member-share',page:'public-page',security:'security',
+ })){
+   const target=settingsView('#account?view='+view);
+   assert.equal(target,view);
+   assert.equal(settingsSection(target),section);
+ }
+ for(const hash of ['#account?view=constructor','#account?view=__proto__','#me?view=avatar','#account?view=unknown'])assert.equal(settingsView(hash),null);
 });
 
 test('AccountPanel opens only the requested deep-link section and inner tools render no second primary button',async()=>{
@@ -115,11 +114,11 @@ test('AccountPanel opens only the requested deep-link section and inner tools re
  assert.equal(countOpenSections(defaultHtml),1);
  assert.deepEqual(openSectionTitles(defaultHtml),['個人資料']);
 
- const pageHtml=renderToStaticMarkup(createElement(AccountPanel,{client,session,publicPage:()=>createElement('div',null,'pub'),focusPublicPage:true}));
+ const pageHtml=renderToStaticMarkup(createElement(AccountPanel,{client,session,publicPage:()=>createElement('div',null,'pub'),requestedView:'page'}));
  assert.equal(countOpenSections(pageHtml),1,'?view=page should leave only 公開個人頁 open');
  assert.deepEqual(openSectionTitles(pageHtml),['公開個人頁']);
 
- const connHtml=renderToStaticMarkup(createElement(AccountPanel,{client,session,publicPage:()=>createElement('div',null,'pub'),focusConnections:true}));
+ const connHtml=renderToStaticMarkup(createElement(AccountPanel,{client,session,publicPage:()=>createElement('div',null,'pub'),requestedView:'connections'}));
  assert.equal(countOpenSections(connHtml),1,'?view=connections should leave only 帳號與安全 open');
  assert.deepEqual(openSectionTitles(connHtml),['帳號與安全']);
 
@@ -194,7 +193,7 @@ test('focusPublicPage opens only public page with one primary button and intra-s
   const mod={exports:{} as any};
   const stub=(names:string[])=>Object.fromEntries(names.map(n=>[n,()=>null]));
   const stubMap:Record<string,any>={
-   '../portal-route':portalRoute,'./shared':shared,'./account-settings-leave':leaveMod,'./authoring-drafts':authoringDrafts,
+   '../portal-route':portalRoute,'./shared':shared,'./account-settings-leave':leaveMod,'./account-settings-view':accountViews,'./authoring-drafts':authoringDrafts,
    './AccountDeactivation':stub(['AccountDeactivation']),'./EmailChange':stub(['EmailChangePanel']),'./AvatarEditor':stub(['AvatarEditor']),
    './GitHubSocial':stub(['GitHubConnectionPanel']),'./TotpSettings':stub(['TotpSettings']),'./MemberSocialLinks':stub(['MemberSocialLinks']),
    './MemberShare':stub(['MemberShare']),'./EmailVerification':stub(['EmailVerificationPanel']),'./AccountSecurity':stub(['AccountSecurity']),
@@ -217,7 +216,7 @@ test('focusPublicPage opens only public page with one primary button and intra-s
   let leaveGuard:((hash:string|null)=>boolean)|null=null;
   const root=createRoot(container);
   const renderPanel=(focusPublicPage:boolean)=>React.act(()=>flushSync(()=>{
-   root.render(React.createElement(AccountPanel,{client,session:{user:{user_id:account.user_id,display_name:'原本名字'},csrf_token:'t'} as any,onNavigate:()=>{},registerLeave:(g:any)=>{leaveGuard=g;},focusPublicPage,publicPage:()=>React.createElement('button',{type:'submit',className:'btn btn-primary'},'儲存')}));
+   root.render(React.createElement(AccountPanel,{client,session:{user:{user_id:account.user_id,display_name:'原本名字'},csrf_token:'t'} as any,onNavigate:()=>{},registerLeave:(g:any)=>{leaveGuard=g;},requestedView:focusPublicPage?'page':null,publicPage:()=>React.createElement('button',{type:'submit',className:'btn btn-primary'},'儲存')}));
   }));
   await renderPanel(true);
   await React.act(async()=>{await new Promise(r=>setImmediate(r));await new Promise(r=>setImmediate(r));});
