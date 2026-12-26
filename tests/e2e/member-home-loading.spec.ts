@@ -1,5 +1,5 @@
 import {test, expect, type Page} from './fixtures.js';
-import {expandHomeSections, openHomeGuide,openHomeLearning} from './navigation.js';
+import {expandHomeSections, openHomeGuide,openHomeLearning,signOut} from './navigation.js';
 
 const memberId = '20000000-0000-4000-8000-000000000001';
 const guild = {guild_key: 'guild_security', name: '測試資安公會'};
@@ -55,6 +55,65 @@ async function returnAfterStale(page: Page) {
   });
 }
 
+test('closed personal home section does not read assessment labels until opened',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  let labelReads=0;
+  await prepare(page);
+  await stub(page,`/api/v1/members/${memberId}`,{...memberCard,capabilities:['synthetic-skill','custom:自訂能力']});
+  await page.route(url=>url.pathname==='/api/v1/assessment-definition',route=>{
+    labelReads++;
+    return route.fulfill({json:{capability_categories:[{id:'synthetic',label:'合成能力',options:[{id:'synthetic-skill',label:'公開能力名稱'}]}],equipment_categories:[]}});
+  });
+  // Unlike the existing login helper, leave both optional home disclosures closed.
+  await page.goto('/');
+  await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');
+  await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');
+  await page.getByRole('button',{name:'登入',exact:true}).click();
+  await expect(page.locator('.home-timeline')).toBeVisible();
+  const personal=page.locator('.home-personal'),summary=personal.locator('.home-member-summary');
+  await expect(personal).toHaveJSProperty('open',false);
+  await expect(summary).toHaveAttribute('aria-busy','false');
+  await page.waitForLoadState('networkidle');
+  expect(labelReads).toBe(0);
+  await personal.locator(':scope > summary').click();
+  await expect(summary).toContainText('公開能力名稱');
+  await expect(summary).toContainText('自訂能力');
+  await expect(summary).not.toContainText('synthetic-skill');
+  await page.waitForLoadState('networkidle');
+  const settled=labelReads;expect(settled).toBeGreaterThanOrEqual(1);
+  await personal.locator(':scope > summary').click();await personal.locator(':scope > summary').click();
+  await expect(summary).toContainText('公開能力名稱');
+  await page.waitForLoadState('networkidle');
+  expect(labelReads).toBe(settled);
+});
+test('a pending personal label read cannot populate a fresh login generation',async({page})=>{
+  const held=barrier();let old=true,oldReads=0;
+  await prepare(page);
+  await stub(page,`/api/v1/members/${memberId}`,{...memberCard,capabilities:['synthetic-skill']});
+  const definition=(label:string)=>({capability_categories:[{id:'synthetic',label:'合成能力',options:[{id:'synthetic-skill',label}]}],equipment_categories:[]});
+  await page.route(url=>url.pathname==='/api/v1/assessment-definition',async route=>{
+    if(old){oldReads++;await held.promise;await route.fulfill({json:definition('舊世代能力名稱')}).catch(()=>{});}
+    else await route.fulfill({json:definition('新世代能力名稱')});
+  });
+  try{
+    await login(page);
+    const personal=page.locator('.home-personal'),summary=personal.locator('.home-member-summary');
+    await expect.poll(()=>oldReads).toBeGreaterThan(0);
+    await expect(summary).toContainText('synthetic-skill');
+    await signOut(page);
+    await expect(page.getByLabel('電子郵件',{exact:true})).toBeVisible();old=false;
+    await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');
+    await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');
+    await page.getByRole('button',{name:'登入',exact:true}).click();
+    await expect(page.locator('.home-timeline')).toBeVisible();
+    await expect(personal).toHaveJSProperty('open',false);
+    await personal.locator(':scope > summary').click();
+    await expect(summary).toContainText('新世代能力名稱');
+    held.release();await page.waitForLoadState('networkidle');
+    await expect(summary).toContainText('新世代能力名稱');
+    await expect(summary).not.toContainText('舊世代能力名稱');
+  }finally{held.release();}
+});
 test('home shows the granted book while work and task requests remain held', async ({page}) => {
   const held = barrier();
   let waiting = 0;
