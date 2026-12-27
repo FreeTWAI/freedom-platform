@@ -44,6 +44,8 @@ export type PlatformRuntime = {
   guildToolSigner?:import('../../../modules/guild-tools/tokens.js').ToolSigner;
   /** Outbound signed wake-up ping transport for member agent connections; absent uses default fetch. */
   agentPingFetch?: AgentPingFetch;
+  /** FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED: member Agents may use object group and forum operations. */
+  agentObjectCommunityEnabled?: boolean;
   /** Kill switch for agent wake-up test pings and scheduled sweeps. */
   agentPingsDisabled?: boolean;
   /** Optional Google login; false/absent is OFF. Secrets never enter public config. */

@@ -257,6 +257,80 @@ export const agentOperations = [
     "screen": "shares"
   },
   {
+    "id": "shares.community",
+    "method": "GET",
+    "route": "/api/v1/shares/:share_id/community",
+    "scope": "read",
+    "title": "查看物件社群",
+    "screen": "shares",
+    "featureFlag": "FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED"
+  },
+  {
+    "id": "shares.forum.topics",
+    "method": "GET",
+    "route": "/api/v1/shares/:share_id/forum/topics",
+    "scope": "read",
+    "title": "查看討論主題",
+    "screen": "shares",
+    "featureFlag": "FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED"
+  },
+  {
+    "id": "shares.forum.read",
+    "method": "GET",
+    "route": "/api/v1/shares/:share_id/forum/topics/:topic_id",
+    "scope": "read",
+    "title": "閱讀主題與回覆",
+    "screen": "shares",
+    "featureFlag": "FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED"
+  },
+  {
+    "id": "shares.group.join",
+    "method": "POST",
+    "route": "/api/v1/shares/:share_id/group/join",
+    "scope": "react",
+    "title": "加入物件群組",
+    "screen": "shares",
+    "featureFlag": "FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED",
+    "example": {}
+  },
+  {
+    "id": "shares.group.leave",
+    "method": "POST",
+    "route": "/api/v1/shares/:share_id/group/leave",
+    "scope": "react",
+    "title": "退出物件群組",
+    "screen": "shares",
+    "featureFlag": "FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED",
+    "example": {}
+  },
+  {
+    "id": "shares.forum.create",
+    "method": "POST",
+    "route": "/api/v1/shares/:share_id/forum/topics",
+    "scope": "share",
+    "title": "發表討論主題",
+    "screen": "shares",
+    "featureFlag": "FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED",
+    "publicItem": true,
+    "example": {
+      "title": "一起試用",
+      "body": "有人想一起測試嗎？"
+    }
+  },
+  {
+    "id": "shares.forum.reply",
+    "method": "POST",
+    "route": "/api/v1/shares/:share_id/forum/topics/:topic_id/replies",
+    "scope": "share",
+    "title": "回覆討論主題",
+    "screen": "shares",
+    "featureFlag": "FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED",
+    "publicItem": true,
+    "example": {
+      "body": "我可以協助測試。"
+    }
+  },
+  {
     "id": "shares.retract",
     "method": "POST",
     "route": "/api/v1/shares/:share_id/retract",

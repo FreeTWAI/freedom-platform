@@ -278,6 +278,17 @@ test('AgentTokens groups operations by screen including 公會與工具', async 
   assert.ok(items.some(text => text.includes('查看公會工具')));
 });
 
+test('AgentTokens lists the static object operations and shows the exact pending forum body', async t => {
+  const pending = { operation: 'POST /api/v1/shares/fixture/forum/topics', body: { title: '主題', body: '待確認正文' }, request_sha256: 'a'.repeat(64), approved_at: null };
+  const ui = await mountTokens(t, [tokenRow({ pending_publication: pending })]);
+  const group = ui.nodes().find(n => n.nodeName === 'H3' && n.textContent === '分享')?.parentNode;
+  assert.ok(group);
+  const items = descendants(group).filter(n => n.nodeName === 'LI').map(n => n.textContent);
+  for (const title of ['查看物件社群', '查看討論主題', '閱讀主題與回覆', '加入物件群組', '退出物件群組', '發表討論主題', '回覆討論主題']) assert.ok(items.includes(title));
+  assert.equal(ui.nodes().find(n => n.nodeName === 'PRE')?.textContent, JSON.stringify(pending.body, null, 2));
+  assert.equal(ui.buttons('確認公開此內容').length, 1);
+});
+
 test('AgentTokens groups posts under 貼文 and includes notification read operations', async t => {
   const ui = await mountTokens(t, []);
   const headings = ui.nodes().filter(n => n.nodeName === 'H3').map(n => n.textContent);

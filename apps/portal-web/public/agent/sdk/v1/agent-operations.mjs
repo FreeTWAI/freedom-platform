@@ -89,7 +89,8 @@ export const agentOperations = [
     "method": "POST",
     "path": "/events/{id}/waitlist",
     "scope": "rsvp",
-    "if_match": true
+    "if_match": true,
+    "featureFlag": "FREEDOM_EVENT_PARTICIPATION_ENABLED"
   },
   {
     "id": "repositories.share",
@@ -117,7 +118,8 @@ export const agentOperations = [
     "method": "GET",
     "path": "/me/social-achievements",
     "scope": "read",
-    "if_match": false
+    "if_match": false,
+    "featureFlag": "FREEDOM_SOCIAL_ACHIEVEMENTS_ENABLED"
   },
   {
     "id": "notifications.list",
@@ -174,6 +176,62 @@ export const agentOperations = [
     "path": "/shares/{share_id}",
     "scope": "read",
     "if_match": false
+  },
+  {
+    "id": "shares.community",
+    "method": "GET",
+    "path": "/shares/{share_id}/community",
+    "scope": "read",
+    "if_match": false,
+    "featureFlag": "FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED"
+  },
+  {
+    "id": "shares.forum.topics",
+    "method": "GET",
+    "path": "/shares/{share_id}/forum/topics",
+    "scope": "read",
+    "if_match": false,
+    "featureFlag": "FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED"
+  },
+  {
+    "id": "shares.forum.read",
+    "method": "GET",
+    "path": "/shares/{share_id}/forum/topics/{topic_id}",
+    "scope": "read",
+    "if_match": false,
+    "featureFlag": "FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED"
+  },
+  {
+    "id": "shares.group.join",
+    "method": "POST",
+    "path": "/shares/{share_id}/group/join",
+    "scope": "react",
+    "if_match": false,
+    "featureFlag": "FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED"
+  },
+  {
+    "id": "shares.group.leave",
+    "method": "POST",
+    "path": "/shares/{share_id}/group/leave",
+    "scope": "react",
+    "if_match": false,
+    "featureFlag": "FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED"
+  },
+  {
+    "id": "shares.forum.create",
+    "method": "POST",
+    "path": "/shares/{share_id}/forum/topics",
+    "scope": "share",
+    "if_match": false,
+    "featureFlag": "FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED"
+  },
+  {
+    "id": "shares.forum.reply",
+    "method": "POST",
+    "path": "/shares/{share_id}/forum/topics/{topic_id}/replies",
+    "scope": "share",
+    "if_match": false,
+    "featureFlag": "FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED"
   },
   {
     "id": "shares.retract",

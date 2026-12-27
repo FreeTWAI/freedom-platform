@@ -16,7 +16,7 @@ const url=process.env.TEST_DATABASE_URL!;
 assert.ok(url?.includes('/fp_'),'explicit isolated database required');
 const schema=`fp_agent_${process.pid}_${Date.now()}`,admin=createPool(url),pool=new Pool({connectionString:url,options:`-c search_path=${schema}`,max:12});
 let shareFetchOffline=false,shareFetchCalls=0;
-const app=createApp(pool,origin,'local',{eventParticipationEnabled:true,socialAchievementsEnabled:true,linkPreviewFetch:async url=>{shareFetchCalls++;if(shareFetchOffline)throw Error('synthetic upstream offline');return new Response('<title>Synthetic '+new URL(String(url)).pathname+'</title>',{headers:{'Content-Type':'text/html'}});}});
+const app=createApp(pool,origin,'local',{agentObjectCommunityEnabled:true,eventParticipationEnabled:true,socialAchievementsEnabled:true,linkPreviewFetch:async url=>{shareFetchCalls++;if(shareFetchOffline)throw Error('synthetic upstream offline');return new Response('<title>Synthetic '+new URL(String(url)).pathname+'</title>',{headers:{'Content-Type':'text/html'}});}});
 before(async()=>{await admin.query(`CREATE SCHEMA ${schema}`);await migrate(pool);});
 after(async()=>{await pool.end();await admin.query(`DROP SCHEMA ${schema} CASCADE`);await admin.end();});
 beforeEach(async()=>{shareFetchOffline=false;shareFetchCalls=0;await pool.query('TRUNCATE communities,login_attempts,auth_rate_limits CASCADE');await seedLocal(pool);});
@@ -270,6 +270,10 @@ test('repository sharing uses existing import with hash-only credentials and mem
 test('public guide and generated contract describe exactly the granted operations without credentials',async()=>{
  const {agentOperations}=await import('../../apps/platform-api/src/agent-allowlist.js');
  const response=await app.request(origin+'/agent.md'),guide=await response.text();assert.equal(response.status,200);assert.match(response.headers.get('content-type')!,/text\/markdown/);
+ const off=createApp(pool,origin,'local');
+ assert.equal(await (await off.request(origin+'/agent.md')).text(),guide);
+ for(const copy of ['## 物件群組與討論區','物件已隱藏或權限異動時','"topic_id":"<topic uuid>"','每位會員每個台北日最多 100 則','原路徑、原 key 和相同內容'])assert.ok(guide.includes(copy));
+ assert.equal(guide.split('需 FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED=true').length-1,7);
  assert.ok(guide.includes('Idempotency-Key'));assert.ok(guide.includes(origin+'/api/v1/mcp'));assert.ok(guide.includes('tools/list'));assert.ok(guide.includes('2025-11-25'));assert.ok(!/fw_agent_[A-Za-z0-9_-]{43}/.test(guide));
  assert.ok(!guide.includes('分支'));
  assert.ok(guide.includes('read 讀取')&&guide.includes('share 分享')&&guide.includes('rsvp 報名'));
@@ -679,9 +683,16 @@ test('former guild registrants cannot receive or read private event notices thro
   const result=await req(`/api/v1/events/${id}/announcements`,{session:organizer,body:{message},headers:{'If-Match':`"${version}"`}});
   assert.equal(result.status,200,JSON.stringify(result.data));
  };
+ const forum=await issue(former,['read','share']),topics='/api/v1/shares/'+created.data.share_id+'/forum/topics';
+ const post={token:forum.access_token,body:{title:'公會主題',body:'公會內容'},key:randomUUID()};
+ assert.equal((await req(topics,post)).status,202);await confirmShare(former,forum.connection_id);
+ assert.equal((await req(topics,post)).status,201);
  await announce('離開前的私人通知');
  assert.ok(JSON.stringify((await req('/api/v1/me/notifications',{session:former})).data).includes('離開前的私人通知'));
  await pool.query("UPDATE positioning_profession_memberships SET state='left' WHERE community_id=$1 AND user_id=$2 AND guild_key=$3",[community,former.user.user_id,guild]);
+ assert.equal((await req(topics,{token:forum.access_token})).status,404);
+ assert.equal((await req(topics,post)).status,404);
+ assert.equal((await pool.query('SELECT public_items FROM agent_daily_usage WHERE connection_id=$1',[forum.connection_id])).rows[0].public_items,1);
  await announce('離開後的私人通知');
  assert.equal((await pool.query("SELECT count(*)::int n FROM member_notifications WHERE recipient_ref=$1 AND action_resource_id=$2 AND kind='event_announcement'",[former.user.user_id,id])).rows[0].n,1);
  for(const result of [await req('/api/v1/me/notifications',{session:former}),await req('/api/v1/me/notifications',{token})]){
@@ -912,7 +923,7 @@ test('agent member services enforce scope, If-Match, ownership, replay, and keep
  assert.equal(deleted.data.state,'deleted');
 });
 
-test('first public item confirmation and single 20/UTC-day cap apply together across all seven public item kinds',async t=>{
+test('first public item confirmation and single 20/UTC-day cap apply together across all ten public item kinds',async t=>{
  const owner=await ready(0),conn=await issue(owner,['read','share','rsvp','react']),token=conn.access_token;
  const basePost=await req('/api/v1/social-posts/notes',{session:owner,body:{text:'跨類型上限母貼文'}});
  assert.equal(basePost.status,201,JSON.stringify(basePost.data));
@@ -939,10 +950,15 @@ test('first public item confirmation and single 20/UTC-day cap apply together ac
   throw new Error('unexpected fixture request: '+url);
  });
 
- for(let i=0;i<3;i++)assert.equal((await req('/api/v1/events',{token,body:{...eventBody(),title:`跨類型活動 ${i}`}})).status,201);
+ const topics=`/api/v1/shares/${basePost.data.share_id}/forum/topics`;
+ const topic=await req(topics,{token,body:{title:'合成主題',body:'合成內文'}});
+ assert.equal(topic.status,201);
+ const replies=topics+'/'+topic.data.post_id+'/replies';
+ assert.equal((await req(replies,{token,body:{body:'合成回覆'}})).status,201);
+ for(let i=0;i<2;i++)assert.equal((await req('/api/v1/events',{token,body:{...eventBody(),title:`跨類型活動 ${i}`}})).status,201);
  for(let i=0;i<2;i++)assert.equal((await req('/api/v1/opensource/projects',{token,body:{repository_url:`https://github.com/example/cap-repo-${i}`,title:`跨類型專案 ${i}`,description:'專案介紹',use_notes:'使用方式',relationship:'curator',consent_to_share:true}})).status,201);
  for(let i=0;i<3;i++)assert.equal((await req('/api/v1/shares',{token,body:{kind:'link',url:`https://example.com/cap-share-${i}`}})).status,200);
- for(let i=0;i<3;i++)assert.equal((await req('/api/v1/social-posts/notes',{token,body:{text:`跨類型短文 ${i}`}})).status,201);
+ for(let i=0;i<2;i++)assert.equal((await req('/api/v1/social-posts/notes',{token,body:{text:`跨類型短文 ${i}`}})).status,201);
  for(let i=0;i<3;i++)assert.equal((await req('/api/v1/social-posts',{token,body:{url:`https://example.com/cap-post-${i}`}})).status,201);
  for(let i=0;i<2;i++)assert.equal((await req(`/api/v1/social-posts/${basePostId}/comments`,{token,body:{text:`跨類型留言 ${i}`}})).status,201);
  for(let i=0;i<2;i++)assert.equal((await req('/api/v1/member-services',{token,body:{title:`跨類型服務 ${i}`,category:'tech',summary:'服務摘要',service_mode:'online',contacts:[{label:'官網',url:'https://example.com/svc'}]}})).status,201);
@@ -952,6 +968,8 @@ test('first public item confirmation and single 20/UTC-day cap apply together ac
  assert.equal((await pool.query('SELECT count(*)::int AS n FROM agent_publications WHERE connection_id=$1 AND resource_id IS NOT NULL',[conn.connection_id])).rows[0].n,20);
 
  for(const attempt of [
+  await req(topics,{token,body:{title:'超額',body:'主題'}}),
+  await req(replies,{token,body:{body:'超額'}}),
   await req(`/api/v1/social-posts/${basePostId}/comments`,{token,body:{text:'第 21 件留言'}}),
   await req('/api/v1/social-posts/notes',{token,body:{text:'第 21 件短文'}}),
   await req('/api/v1/events',{token,body:{...eventBody(),title:'第 21 件活動'}}),
@@ -1405,4 +1423,95 @@ test('F5 agent read key accesses retail/supplier read routes with cross-member i
  const clientLaneDenied=await req('/client-api/v1/retail/catalog',{token:readOnly.access_token});
  assert.equal(clientLaneDenied.status,403);
  assert.equal(clientLaneDenied.data.code,'scope_required');
+});
+
+for(const kind of ['topic','reply'])test(`first forum ${kind} needs exact consent and concurrent retries publish once`,async()=>{
+ const owner=await ready(),session=await ready(1),issued=await issue(session,['share']),token=issued.access_token;
+ const id=(await req('/api/v1/shares',{session:owner,body:{url:'https://example.com/forum'}})).data.share_id;
+ const base='/api/v1/shares/'+id,topics=base+'/forum/topics';
+ const root=(await req(topics,{session:owner,body:{title:'主題',body:'正文'}})).data.post_id;
+ const path=kind==='topic'?topics:topics+'/'+root+'/replies';
+ const body=kind==='topic'?{title:' 新主題 ',body:' 測試內容 '}:{body:' 測試內容 '},key=randomUUID();
+ const send=()=>req(path,{token,body,key});
+ const pending=async()=> (await req('/api/v1/me/agent-tokens',{session})).data.items[0].pending_publication;
+ const confirmPath='/api/v1/me/agent-tokens/'+issued.connection_id+'/confirm';
+ const stats=async()=> (await pool.query(`SELECT
+   (SELECT count(*)::int FROM share_forum_posts WHERE author_user_id=$2) posts,
+   (SELECT count(*)::int FROM agent_publications WHERE connection_id=$1) publications,
+   (SELECT count(*)::int FROM command_receipts WHERE operation LIKE 'agent/'||$1::text||'/%') receipts,
+   (SELECT coalesce(sum(public_items),0)::int FROM agent_daily_usage WHERE connection_id=$1) charges,
+   (SELECT public_confirmed_at IS NOT NULL FROM agent_token_connections WHERE connection_id=$1) confirmed`,[issued.connection_id,session.user.user_id])).rows[0];
+ const empty={posts:0,publications:0,receipts:0,charges:0,confirmed:false};
+ for(const invalid of [{...body,body:'  '},{...body,author_user_id:owner.user.user_id},{...body,body:'x'.repeat(6001)}]){
+  assert.equal((await req(path,{token,body:invalid,key})).status,422);
+ }
+ assert.equal(await pending(),null);
+ const first=await send();
+ assert.equal(first.status,202);assert.equal(first.response.headers.get('cache-control'),'no-store');
+ const proposal=await pending();
+ assert.equal(proposal.operation,'POST '+path);assert.deepEqual(proposal.body,body);
+ assert.equal((await send()).status,202);assert.deepEqual(await pending(),proposal);
+ assert.equal((await req('/api/v1/me/agent-tokens',{session:owner})).data.items.length,0);
+ const approval={request_sha256:proposal.request_sha256};
+ assert.equal((await req(confirmPath,{session:owner,body:approval})).status,404);
+ for(const [target,data,intent] of [
+  [path.replace(id,randomUUID()),body,key],[path,{...body,body:'改變內容'},key],
+  [path,body,randomUUID()],['/api/v1/social-posts/notes',{text:'另一項操作'},key],
+ ] as const){
+  await confirmShare(session,issued.connection_id);
+  assert.equal((await req(target,{token,body:data,key:intent})).status,202);
+  assert.equal((await pending()).approved_at,null);
+  assert.equal((await req(confirmPath,{session,body:approval})).data.code,'publication_changed');
+  assert.equal((await send()).status,202);
+ }
+ const [confirmation,replacement]=await Promise.all([
+  req(confirmPath,{session,body:approval}),req(path,{token,body:{...body,body:'同時更換'},key}),
+ ]);
+ assert.ok([200,409].includes(confirmation.status));
+ assert.equal(replacement.status,202);
+ assert.equal((await pending()).approved_at,null);
+ assert.equal((await send()).status,202);
+ await confirmShare(session,issued.connection_id);
+ const approved=await pending();
+ assert.ok(approved.approved_at);
+ const off=createApp(pool,origin,'local');
+ const disabled=await off.request(origin+path,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify(body)});
+ assert.equal(disabled.status,404);assert.deepEqual(await pending(),approved);
+ await pool.query("UPDATE shares SET state='hidden' WHERE share_id=$1",[id]);
+ assert.equal((await send()).status,404);assert.deepEqual(await stats(),empty);
+ await pool.query("UPDATE shares SET state='published' WHERE share_id=$1",[id]);
+ const [created,retry]=await Promise.all([send(),send()]);
+ assert.equal(created.status,201);assert.equal(retry.status,201);assert.deepEqual(created.data,retry.data);
+ assert.equal(created.data.via_agent,true);assert.equal(created.data.author.user_id,session.user.user_id);
+ assert.equal(created.data.body,'測試內容');
+ assert.deepEqual(await stats(),{posts:1,publications:1,receipts:1,charges:1,confirmed:true});
+ assert.equal((await pool.query('SELECT resource_id FROM agent_publications WHERE connection_id=$1',[issued.connection_id])).rows[0].resource_id,created.data.post_id);
+ assert.equal((await req(path,{token,key,body:{...body,body:'衝突'}})).data.code,'idempotency_conflict');
+ assert.equal((await req(base+'/forum/posts/'+created.data.post_id+'/remove',{session,body:{}})).status,200);
+ assert.deepEqual((await send()).data,created.data);
+ if(kind==='reply'){
+  assert.equal((await req(base+'/forum/posts/'+root+'/remove',{session:owner,body:{}})).status,200);
+  assert.equal((await send()).data.code,'forum_post_not_found');
+ }
+ assert.equal((await req(base+'/retract',{session:owner,body:{}})).status,200);
+ assert.equal((await send()).data.code,'not_found');
+ assert.deepEqual(await stats(),{posts:1,publications:1,receipts:1,charges:1,confirmed:true});
+ assert.equal((await req('/api/v1/social-posts/notes',{token,body:{text:'同一連線的其他操作'}})).status,201);
+});
+
+test('group changes and likes share the UTC reaction budget, including fresh-key no-ops',async()=>{
+ const owner=await ready(),member=await ready(1),issued=await issue(member,['react']),token=issued.access_token;
+ const post=(await req('/api/v1/social-posts/notes',{session:owner,body:{text:'合成貼文'}})).data;
+ const group='/api/v1/shares/'+post.share_id+'/group/',key=randomUUID();
+ await pool.query("INSERT INTO agent_daily_usage(connection_id,day,reactions) VALUES($1,(now() AT TIME ZONE 'UTC')::date,97)",[issued.connection_id]);
+ assert.equal((await req('/api/v1/social-posts/'+post.post_id+'/like',{token,body:{liked:true}})).status,200);
+ const join=()=>req(group+'join',{token,key,body:{}});
+ assert.equal((await join()).status,200);
+ assert.equal((await req(group+'join',{token,body:{}})).status,200);
+ assert.equal((await join()).status,200);
+ assert.equal((await req(group+'leave',{token,body:{}})).data.code,'agent_daily_cap');
+ assert.equal((await pool.query('SELECT reactions FROM agent_daily_usage WHERE connection_id=$1',[issued.connection_id])).rows[0].reactions,100);
+ await pool.query('UPDATE agent_daily_usage SET day=day-1 WHERE connection_id=$1',[issued.connection_id]);
+ assert.equal((await req(group+'leave',{token,body:{}})).data.joined,false);
+ assert.deepEqual((await pool.query('SELECT reactions FROM agent_daily_usage WHERE connection_id=$1 ORDER BY day',[issued.connection_id])).rows.map(r=>r.reactions),[100,1]);
 });

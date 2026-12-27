@@ -13,6 +13,7 @@ const schema = `fp_object_community_${randomUUID().replaceAll('-', '')}`;
 const admin = new Pool({ connectionString: url });
 const pool = new Pool({ connectionString: url, options: `-c search_path=${schema}` });
 const origin = 'http://127.0.0.1:4310';
+const enabled = createApp(pool, origin, 'local', { agentObjectCommunityEnabled: true });
 const app = createApp(pool, origin, 'local', { linkPreviewFetch: async () => { throw Error('Manual shares do not fetch'); } });
 type Member = { user_id: string; headers: Record<string, string> };
 const members: Member[] = [];
@@ -24,8 +25,8 @@ async function signIn(email: string): Promise<Member> {
   const session = await r.json() as { csrf_token: string; user: { user_id: string } };
   return { user_id: session.user.user_id, headers: { Origin: origin, Cookie: r.headers.get('set-cookie')!.split(';')[0], 'X-CSRF-Token': session.csrf_token, 'Content-Type': 'application/json' } };
 }
-async function req(member: Member, path: string, body?: unknown, key = randomUUID()) {
-  const response = await app.request(origin + '/api/v1' + path, { method: body === undefined ? 'GET' : 'POST', headers: { ...member.headers, 'Idempotency-Key': key }, body: body === undefined ? undefined : JSON.stringify(body) });
+async function req(member: Member, path: string, body?: unknown, key = randomUUID(), host = app) {
+  const response = await host.request(origin + '/api/v1' + path, { method: body === undefined ? 'GET' : 'POST', headers: { ...member.headers, 'Idempotency-Key': key }, body: body === undefined ? undefined : JSON.stringify(body) });
   return { status: response.status, data: await response.json() as any };
 }
 async function expectStatus(member: Member, path: string, body: unknown | undefined, status = 200, code?: string) {
@@ -150,7 +151,10 @@ test('verification accounts are excluded from member and forum lists and counts'
     SELECT $1,community_id,'object-verification@example.invalid','合成驗證帳號',password_hash,$2,true,false FROM users WHERE user_id=$3`, [testUser, randomUUID(), DEMO_USERS[0].user_id]);
   const demo = await signIn('object-verification@example.invalid');
   await expectStatus(demo, `/shares/${id}/group/join`, {});
-  await expectStatus(demo, `/shares/${id}/forum/topics`, { title: '測試帳號', body: '內容' }, 201);
+  const hidden = await expectStatus(demo, `/shares/${id}/forum/topics`, { title: '測試帳號', body: '內容' }, 201);
+  const path = `/shares/${id}/forum/topics/${hidden.post_id}`;
+  await expectStatus(members[1], path, undefined, 404, 'forum_post_not_found');
+  await expectStatus(members[1], path + '/replies', { body: '回覆' }, 404, 'forum_post_not_found');
   const topic = await expectStatus(members[1], `/shares/${id}/forum/topics`, { title: '會員', body: '內容' }, 201);
   await expectStatus(demo, `/shares/${id}/forum/topics/${topic.post_id}/replies`, { body: '測試回覆' }, 201);
   const overview = await expectStatus(members[1], `/shares/${id}/community`, undefined);
@@ -158,6 +162,41 @@ test('verification accounts are excluded from member and forum lists and counts'
   assert.equal((await expectStatus(members[1], `/shares/${id}/group/members`, undefined)).items.length, 1);
   assert.equal((await expectStatus(members[1], `/shares/${id}/forum/topics`, undefined)).items.length, 1);
   assert.equal((await expectStatus(members[1], `/shares/${id}/forum/topics/${topic.post_id}`, undefined)).replies.items.length, 0);
+});
+
+test('stored blocks filter forum pages and counts both ways without limiting group participation', async () => {
+  const [leader, viewer, third] = members, base = `/shares/${await object()}`, topics = base + '/forum/topics';
+  const root = await expectStatus(third, topics, { title: '主題', body: '內容' }, 201);
+  const replies = topics + '/' + root.post_id + '/replies';
+  const hidden = await expectStatus(leader, topics, { title: '隱藏', body: '內容' }, 201);
+  await expectStatus(leader, replies, { body: '隱藏' }, 201);
+  await expectStatus(viewer, replies, { body: '保留' }, 201);
+  for (const [owner, target] of [[leader, viewer], [viewer, leader]]) {
+    await pool.query(`INSERT INTO member_interaction_blocks(community_id,owner_ref,target_ref,state)
+      VALUES($1,$2,$3,'active')`, [community, owner.user_id, target.user_id]);
+    assert.deepEqual(await expectStatus(viewer, base + '/group/join', {}), { joined: true, member_count: 2 });
+    const overview = await expectStatus(viewer, base + '/community', undefined);
+    assert.equal(overview.forum.topic_count, 1);
+    assert.equal(overview.group.member_count, 2);
+    assert.equal(overview.leader.user_id, leader.user_id);
+    const page = await expectStatus(viewer, topics + '?limit=1', undefined);
+    assert.equal(page.items[0].post_id, root.post_id);
+    assert.equal(page.items[0].reply_count, 1);
+    assert.equal(page.next_offset, 1);
+    assert.deepEqual((await expectStatus(viewer, topics + '?offset=1', undefined)).items, []);
+    const detail = await expectStatus(viewer, topics + '/' + root.post_id + '?limit=1', undefined);
+    assert.equal(detail.replies.items[0].body, '保留');
+    assert.equal((await expectStatus(third, topics + '/' + root.post_id, undefined)).replies.items.length, 2);
+    await expectStatus(viewer, topics + '/' + hidden.post_id, undefined, 404, 'forum_post_not_found');
+    await expectStatus(viewer, topics + '/' + hidden.post_id + '/replies', { body: '回覆' }, 404, 'forum_post_not_found');
+    const own = await expectStatus(viewer, topics, { title: '我的', body: '內容' }, 201);
+    await expectStatus(viewer, topics + '/' + own.post_id + '/replies', { body: '回覆' }, 201);
+    await expectStatus(leader, topics + '/' + own.post_id, undefined, 404, 'forum_post_not_found');
+    await expectStatus(viewer, base + '/forum/posts/' + own.post_id + '/remove', {});
+    assert.deepEqual(await expectStatus(viewer, base + '/group/leave', {}), { joined: false, member_count: 1 });
+    await pool.query("UPDATE member_interaction_blocks SET state='removed' WHERE owner_ref=$1 AND target_ref=$2", [owner.user_id, target.user_id]);
+    assert.equal((await expectStatus(viewer, base + '/community', undefined)).forum.topic_count, 2);
+  }
 });
 
 test('daily cap counts retained removed posts across objects, with Taipei day boundary', async () => {
@@ -172,13 +211,110 @@ test('daily cap counts retained removed posts across objects, with Taipei day bo
   await expectStatus(member, `/shares/${id}/forum/topics`, { title: '新一天', body: '內容' }, 201);
 });
 
-test('all nine routes deny an authenticated agent and have no agent operation', async () => {
-  const member = members[0], id = await object();
-  const issued = await expectStatus(member, '/me/agent-tokens', { name: '合成 Agent', scopes: ['read', 'share'] }, 201);
-  for (const [path, body] of routes(id)) {
-    const method = body === undefined ? 'GET' : 'POST';
-    assert.equal(agentOperations.some(op => op.method === method && new RegExp('^' + op.route.replace(/:[a-z_]+/g, '[^/]+') + '$').test('/api/v1' + path)), false);
-    const response = await app.request(origin + '/api/v1' + path, { method, headers: { Authorization: 'Bearer ' + issued.access_token, 'Content-Type': 'application/json', 'Idempotency-Key': randomUUID() }, body: body === undefined ? undefined : JSON.stringify(body) });
-    assert.equal(response.status, 403); assert.equal((await response.json() as any).code, 'scope_required');
+const grants = [
+  ['community', 'GET', 'community', 'read', false],
+  ['forum.topics', 'GET', 'forum/topics', 'read', false],
+  ['forum.read', 'GET', 'forum/topics/:topic_id', 'read', false],
+  ['group.join', 'POST', 'group/join', 'react', false],
+  ['group.leave', 'POST', 'group/leave', 'react', false],
+  ['forum.create', 'POST', 'forum/topics', 'share', true],
+  ['forum.reply', 'POST', 'forum/topics/:topic_id/replies', 'share', true],
+] as const;
+
+async function issue(member: Member, scopes = ['read', 'share', 'react', 'rsvp']) {
+  const { access_token, connection_id } = await expectStatus(member, '/me/agent-tokens', { name: '合成 Agent', scopes }, 201);
+  const agent = { user_id: member.user_id, headers: { Authorization: 'Bearer ' + access_token, 'Content-Type': 'application/json' } };
+  return { connection_id, agent, call: (path: string, body?: unknown, key = randomUUID()) => req(agent, path, body, key, enabled) };
+}
+
+test('exact seven grants are disabled before scope, key and domain checks, with three browser-only controls', async () => {
+  const member = members[0], id = await object(), base = '/shares/' + id;
+  const flagged = agentOperations.filter(op => op.featureFlag === 'FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED');
+  assert.equal(flagged.length, grants.length);
+  for (const [name, method, path, scope, publishes] of grants) {
+    const op = flagged.find(op => op.id === 'shares.' + name);
+    assert.ok(op && op.granted !== false);
+    assert.deepEqual([op.method, op.route, op.screen, op.scope, !!op.publicItem], [method, '/api/v1/shares/:share_id/' + path, 'shares', scope, publishes]);
   }
+  const disabled = createApp(pool, origin, 'local', { agentObjectCommunityEnabled: false });
+  for (const host of [app, disabled, enabled]) {
+    const { connection_id, agent } = await issue(member, host === enabled ? undefined : ['read', 'share']);
+    for (const [path, body] of [...routes(id), [base + '/category', { guild_key: null }]] as const) {
+      const method = body === undefined ? 'GET' : 'POST';
+      const onlyBrowser = /members$|remove$|category$/.test(path);
+      if (onlyBrowser) assert.equal(agentOperations.some(op => op.method === method && new RegExp('^' + op.route.replace(/:[a-z_]+/g, '[^/]+') + '$').test('/api/v1' + path)), false);
+      if (!onlyBrowser && host === enabled) continue;
+      const response = await host.request(origin + '/api/v1' + path, { method, headers: agent.headers, body: JSON.stringify(body) });
+      assert.equal(response.status, onlyBrowser ? 403 : 404);
+      assert.equal((await response.json() as any).code, onlyBrowser ? 'scope_required' : 'not_found');
+      assert.equal(response.headers.get('cache-control'), 'no-store');
+    }
+    for (const table of ['agent_daily_usage', 'agent_publications', 'agent_pending_publications']) {
+      assert.equal((await pool.query(`SELECT 1 FROM ${table} WHERE connection_id=$1`, [connection_id])).rowCount, 0);
+    }
+    assert.equal((await pool.query("SELECT 1 FROM command_receipts WHERE operation LIKE $1", ['%' + connection_id + '%'])).rowCount, 0);
+    assert.equal((await host.request(origin + '/api/v1' + base + '/community')).status, 401);
+    assert.equal((await req(member, base + '/community', undefined, randomUUID(), host)).status, 200);
+    for (const [header, value] of [['Origin', 'https://example.com'], ['X-CSRF-Token', 'wrong']]) {
+      const bad = { ...member, headers: { ...member.headers, [header]: value } };
+      assert.equal((await req(bad, base + '/group/join', {}, randomUUID(), host)).status, 403);
+    }
+  }
+  for (const table of ['share_forum_posts', 'share_group_members']) {
+    assert.equal((await pool.query(`SELECT 1 FROM ${table} WHERE share_id=$1`, [id])).rowCount, 0);
+  }
+});
+
+test('a known visible object has the member audience without expanding Agent discovery or endorsing it', async () => {
+  const [leader, member, third] = members, id = await object(), base = '/shares/' + id, topics = base + '/forum/topics';
+  const { call } = await issue(member), owner = await issue(leader);
+  const root = await expectStatus(third, topics, { title: '討論', body: '內容' }, 201);
+  const detail = topics + '/' + root.post_id;
+  for (const author of [leader, third]) await expectStatus(author, detail + '/replies', { body: author.user_id }, 201);
+  for (const path of [base + '/community', topics + '?limit=1', detail + '?limit=1&offset=1']) {
+    assert.deepEqual(await call(path), await req(member, path));
+  }
+  assert.deepEqual(await owner.call(base + '/community'), await req(leader, base + '/community'));
+  assert.equal((await owner.call(base + '/group/leave', {})).data.code, 'object_leader_cannot_leave');
+  for (const action of ['join', 'join', 'leave', 'join']) {
+    const joined = action === 'join';
+    assert.deepEqual((await call(base + '/group/' + action, {})).data, { joined, member_count: joined ? 2 : 1 });
+  }
+  assert.equal((await call(base)).status, 404);
+  assert.equal((await call(base + '/links', {})).status, 404);
+  assert.equal((await call('/shares')).data.items.some((i: any) => i.share_id === id), false);
+  assert.equal((await call(base + '/community?audience=default')).status, 422);
+  assert.equal((await call(topics + '?limit=51')).status, 422);
+  assert.equal((await call(detail + '?offset=10001')).status, 422);
+  assert.equal((await (await issue(foreign)).call(base + '/community')).status, 404);
+  const url = (await pool.query('SELECT canonical_url FROM shares WHERE share_id=$1', [id])).rows[0].canonical_url;
+  assert.equal((await expectStatus(member, '/shares', { kind: 'link', url, manual_title: '共同分享' })).share_id, id);
+  assert.equal((await expectStatus(member, base + '/retract', {})).state, 'published');
+  assert.equal((await call('/shares')).data.items.some((i: any) => i.share_id === id), false);
+  assert.equal((await call(base + '/community')).status, 200);
+  await pool.query("INSERT INTO member_interaction_blocks(community_id,owner_ref,target_ref,state) VALUES($1,$2,$3,'active')", [community, third.user_id, member.user_id]);
+  for (const path of [base + '/community', topics, detail]) assert.deepEqual(await call(path), await req(member, path));
+  assert.equal((await call(detail)).data.code, 'forum_post_not_found');
+});
+
+test('two connections race the last Taipei slot across objects and only the winner spends UTC quota', async () => {
+  const [leader, , member] = members, id = await object(), other = await object();
+  const topics = `/shares/${id}/forum/topics`, root = await expectStatus(leader, topics, { title: '討論', body: '內容' }, 201);
+  const body = { title: '發文', body: '測試' }, replies = topics + '/' + root.post_id + '/replies';
+  const a = await issue(member, ['share']), b = await issue(member, ['share']);
+  const ids = [a.connection_id, b.connection_id];
+  await pool.query('UPDATE agent_token_connections SET public_confirmed_at=now() WHERE connection_id=ANY($1)', [ids]);
+  await expectStatus(member, replies, { body: '本人' }, 201);
+  await pool.query(`INSERT INTO share_forum_posts(post_id,share_id,community_id,author_user_id,title,body,removed_at,removed_by_user_id)
+    SELECT gen_random_uuid(),$1,$2,$3,'移除','仍計入',now(),$3 FROM generate_series(1,99-(
+      SELECT count(*)::int FROM share_forum_posts WHERE author_user_id=$3 AND created_at>=date_trunc('day',now() AT TIME ZONE 'Asia/Taipei') AT TIME ZONE 'Asia/Taipei'))`,
+    [other, community, member.user_id]);
+  const race = await Promise.all([a.call(`/shares/${other}/forum/topics`, body), b.call(replies, { body: '回覆' })]);
+  assert.deepEqual(race.map(r => r.status).sort(), [201, 429]);
+  assert.equal(race.find(r => r.status === 429)!.data.code, 'forum_daily_limit');
+  assert.equal((await pool.query('SELECT sum(public_items)::int n FROM agent_daily_usage WHERE connection_id=ANY($1)', [ids])).rows[0].n, 1);
+  assert.equal((await pool.query('SELECT 1 FROM agent_publications WHERE connection_id=ANY($1)', [ids])).rowCount, 1);
+  await pool.query(`UPDATE share_forum_posts SET created_at=(date_trunc('day',now() AT TIME ZONE 'Asia/Taipei') AT TIME ZONE 'Asia/Taipei')-interval '1 second' WHERE author_user_id=$1`, [member.user_id]);
+  assert.equal((await a.call(topics, body)).status, 201);
+  assert.equal((await pool.query('SELECT sum(public_items)::int n FROM agent_daily_usage WHERE connection_id=ANY($1)', [ids])).rows[0].n, 2);
 });

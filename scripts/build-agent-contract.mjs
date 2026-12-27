@@ -1,18 +1,18 @@
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {resolve,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {agentOperations} from '../apps/platform-api/src/agent-allowlist.ts';
+import {agentOperations,isAgentObjectCommunity} from '../apps/platform-api/src/agent-allowlist.ts';
 import {tsImport} from 'tsx/esm/api';
 const {agentBodySchemas,agentPathSchemas,agentQuerySchemas,agentResponseSchemas,agentPendingSchema,agentErrorSchema,agentInputSchema,agentJsonSchema}=await tsImport('../apps/platform-api/src/agent-schemas.ts',import.meta.url);
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const active=agentOperations.filter(op=>op.granted!==false);
-const created=new Set(['events.share','repositories.share','posts.note','posts.link','posts.comment','services.create','works.create','skills.draft','skills.upload','journal.submit']);
+const created=new Set(['events.share','shares.forum.create','shares.forum.reply','repositories.share','posts.note','posts.link','posts.comment','services.create','works.create','skills.draft','skills.upload','journal.submit']);
 const pendingJson=agentJsonSchema(agentPendingSchema);
 const errorContent={content:{'application/json':{schema:agentJsonSchema(agentErrorSchema)}}};
 const paths={},sdkOperations=[];
 for(const op of active){
  const path=op.route.replace('/api/v1','').replace(/:([a-z_]+)/g,'{$1}');
- sdkOperations.push({id:op.id,method:op.method,path,scope:op.scope,if_match:Boolean(op.ifMatch)});
+ sdkOperations.push({id:op.id,method:op.method,path,scope:op.scope,if_match:Boolean(op.ifMatch),...(op.featureFlag?{featureFlag:op.featureFlag}:{})});
  const parameters=[...path.matchAll(/\{([^}]+)\}/g)].map(m=>({name:m[1],in:'path',required:true,schema:agentJsonSchema(agentPathSchemas[m[1]])}));
  if(op.method!=='GET')parameters.push({name:'Idempotency-Key',in:'header',required:true,schema:{type:'string',pattern:'^[A-Za-z0-9_-]{8,128}$'}});
  if(op.ifMatch)parameters.push({name:'If-Match',in:'header',required:true,description:'最新活動 aggregate_version，含雙引號。',schema:{type:'string'}});
@@ -30,6 +30,15 @@ for(const op of active){
  responses:{
   [success]:{description:successDesc,...successContent},
   ...(op.publicItem?{'202':{description:'pending_member：請會員確認後以相同內容和 key 重試。',content:{'application/json':{schema:pendingJson}}}}:{}),
+  ...(isAgentObjectCommunity(op)?{
+   '400':{description:'請求格式錯誤或混用憑證。',...errorContent},
+   '404':{description:'not_found 或 forum_post_not_found：功能未啟用或找不到物件或討論。',...errorContent},
+   ...(op.method==='POST'?{
+    '413':{description:'請求內容過大。',...errorContent},
+    '415':{description:'請使用 application/json。',...errorContent},
+   }:{}),
+   '422':{description:'validation_failed：欄位或參數不符規格。',...errorContent},
+  }:{}),
   '401':{description:'金鑰到期、撤銷或停用。',...errorContent},
   '403':{description:'權限不足或功能未開放。',...errorContent},
   '409':{description:'內容或狀態衝突，停止並詢問會員。',...errorContent},
