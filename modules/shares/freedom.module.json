@@ -29,6 +29,7 @@
     "migrations/217_share_object_community.sql",
     "tests/runtime/share-object-community.test.ts",
     "tests/e2e/share-object-community.spec.ts",
+    "tests/e2e/share-object-list-readiness.spec.ts",
     "tests/runtime/share-object-category.test.ts",
     "tests/e2e/share-object-category.spec.ts"
   ],
