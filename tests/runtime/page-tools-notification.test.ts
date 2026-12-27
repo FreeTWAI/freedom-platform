@@ -70,3 +70,12 @@ test('only the explicitly opened dialog may include the full development guide i
   }
   assert(inputs('modules/portal-shell/page-tools/Dialog.tsx').has('modules/development/pages.ts'),'actual selected dialog retains the complete guide');
 });
+
+test('development guide keeps the original Hao0321 repositories on their respective pages',async()=>{
+  const {developmentPages}=await import('../../modules/development/pages.js');
+  const repositories=(id:string)=>developmentPages.find(page=>page.id===id)?.related_repositories;
+  assert.ok(repositories('retail')?.includes('Hao0321/pos-pro'));
+  assert.ok(repositories('cocreation')?.includes('Hao0321/video-autopilot-kit'));
+  assert.ok(repositories('marketing')?.includes('Hao0321/claude-skill-social-post'));
+  assert.ok(repositories('marketing')?.includes('Hao0321/typo-studio'));
+});
