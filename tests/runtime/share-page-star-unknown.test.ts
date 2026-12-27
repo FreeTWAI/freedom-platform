@@ -216,7 +216,7 @@ async function renderCommunityWithDirectory(directory: () => Promise<unknown>) {
   const client = {
     sessionGeneration: 1,
     async get(path: string) {
-      if (path === '/guilds/directory') return directory();
+      if (path === '/guilds/directory?projection=labels') return directory();
       if (path === `/shares/${id}/community`) return {
         guild_key: 'guild_marketing', can_categorize: true, can_uncategorize: true,
         leader: { user_id: crypto.randomUUID(), display_name: '測試員' },
