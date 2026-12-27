@@ -175,6 +175,13 @@ test('shared object leader, group and forum work for two members on mobile and d
     await community.getByRole('button', { name: '送出回覆', exact: true }).click();
     const reply = community.getByRole('region', { name: '討論回覆', exact: true });
     await expect(reply).toContainText('公會長的合成回覆');
+    await second.goto('/#home');
+    await second.locator('.notification-bell-trigger').click();
+    const notice = second.locator('.notification-bell-item', { hasText: '回覆了你的討論「一起討論這個分享」' });
+    await expect(notice).toContainText('公會長的合成回覆');
+    await notice.click();
+    await expect.poll(() => new URL(second.url()).hash).toBe(hash);
+    await expect(forum).toBeVisible();
     const pair = [DEMO_USERS[0].user_id, DEMO_USERS[1].user_id];
     await e2eAuthPool.query(`INSERT INTO member_interaction_blocks(community_id,owner_ref,target_ref,state)
       SELECT community_id,user_id,$2,'active' FROM users WHERE user_id=$1`, pair);

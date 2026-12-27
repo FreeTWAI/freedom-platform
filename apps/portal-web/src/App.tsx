@@ -1021,6 +1021,10 @@ function Workspace({
       window.location.assign(destination.path);return
     }
     if(action.tab==='stores'||action.tab==='reservations')return
+    if(action.tab==='shares'){
+      if(action.resource_id)selectTab('community-search',`#shares/${action.resource_id}`)
+      return
+    }
     selectTab(action.tab,action.tab==='events'&&action.resource_id?`#events/${action.resource_id}`:undefined)
     setNotificationTarget({...action,sequence:++notificationSequence.current})
   }

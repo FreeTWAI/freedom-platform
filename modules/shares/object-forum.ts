@@ -4,6 +4,8 @@ import type { Pool, PoolClient } from 'pg';
 import { command, type Command } from '../../packages/db/index.js';
 import { requireCondition } from '../../packages/shared/problem.js';
 import type { Actor } from '../identity-membership/service.js';
+import { notifyForumPost } from '../member-communications/events.js';
+import type { ShareRow } from './types.js';
 import { lockInteractionPair } from '../identity-membership/blocks.js';
 import { communityPageInput, communityShare, visibleForumPost } from './object-community.js';
 
@@ -37,11 +39,18 @@ export async function objectForumTopics(q: PoolClient, actor: Actor, id: string,
 }
 export async function createObjectTopic(pool: Pool, input: Command, id: string) {
   const body = topicInput.parse(input.body);
-  return command(pool, input, q => communityShare(q, input.actor, id, true), async q => {
+  let share: ShareRow;
+  return command(pool, input, async q => {
+    share = await communityShare(q, input.actor, id, true);
+    if (share.first_sharer_user_id && share.first_sharer_user_id !== input.actor.user_id) {
+      await lockInteractionPair(q, input.actor, share.first_sharer_user_id);
+    }
+  }, async q => {
     await requireForumQuota(q, input.actor.user_id);
     const post = (await q.query(`INSERT INTO share_forum_posts(post_id,share_id,community_id,author_user_id,title,body)
       VALUES($1,$2,$3,$4,$5,$6) RETURNING post_id,title,body,created_at`, [randomUUID(), id, input.actor.community_id, input.actor.user_id, body.title, body.body])).rows[0];
     const author = (await q.query('SELECT user_id,display_name FROM users WHERE user_id=$1', [input.actor.user_id])).rows[0];
+    await notifyForumPost(q, input.actor, id, post, author.display_name, share);
     return { ...post, author };
   });
 }
@@ -60,18 +69,20 @@ export async function objectForumTopic(q: PoolClient, actor: Actor, id: string, 
 }
 export async function replyObjectTopic(pool: Pool, input: Command, id: string, topic: string) {
   const body = replyInput.parse(input.body);
+  let root: Post;
   return command(pool, input, async q => {
     await communityShare(q, input.actor, id, true);
-    const root = await visibleTopic(q, input.actor, id, topic);
+    root = await visibleTopic(q, input.actor, id, topic);
     if (root.author_user_id !== input.actor.user_id) {
       await lockInteractionPair(q, input.actor, root.author_user_id);
-      await visibleTopic(q, input.actor, id, topic);
+      root = await visibleTopic(q, input.actor, id, topic);
     }
   }, async q => {
     await requireForumQuota(q, input.actor.user_id);
     const post = (await q.query(`INSERT INTO share_forum_posts(post_id,share_id,community_id,parent_post_id,author_user_id,body)
       VALUES($1,$2,$3,$4,$5,$6) RETURNING post_id,body,created_at`, [randomUUID(), id, input.actor.community_id, topic, input.actor.user_id, body.body])).rows[0];
     const author = (await q.query('SELECT user_id,display_name FROM users WHERE user_id=$1', [input.actor.user_id])).rows[0];
+    await notifyForumPost(q, input.actor, id, post, author.display_name, root);
     return { ...post, author };
   });
 }
