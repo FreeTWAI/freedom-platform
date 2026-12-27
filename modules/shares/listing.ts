@@ -9,7 +9,8 @@ import type { AdapterContext, ShareKind } from './types.js';
 
 export function initialListing(actor:Actor,enabled:boolean|undefined,kind:ShareKind,requested?:boolean){
   const candidate=!actor.agent && (kind==='link'||kind==='repository') && requested!==false;
-  return {list:candidate && enabled===true,prompt:candidate && !enabled};
+  const list=candidate && enabled===true && requested===true;
+  return {list,prompt:candidate && !list};
 }
 
 async function policy(q:PoolClient,actor:Actor,context:AdapterContext) {

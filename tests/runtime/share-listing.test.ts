@@ -17,28 +17,30 @@ async function stored(id:string){
 }
 test('only session link and repository inserts capture listing choices, retries preserve them',async()=>{
   const {share,request}=await member();
-  for(const enabled of [true,false]){
-    for(const choice of [undefined,false,true]){
-      const body={...link('Wall'),public_listed:choice},key=randomUUID();
-      const id=await share(body,enabled,key);
-      assert.deepEqual(await stored(id),{listed:enabled&&choice!==false,pending:!enabled&&choice!==false});
-      assert.equal(await share(body,!enabled,key),id);
-      assert.equal((await request('/shares',{...body,public_listed:!choice},enabled,key)).status,409);
-      assert.deepEqual(await stored(id),{listed:enabled&&choice!==false,pending:!enabled&&choice!==false});
-    }
-    assert.deepEqual(initialListing({agent:{}} as Actor,enabled,'link'),{list:false,prompt:false});
-    assert.deepEqual(initialListing({} as Actor,enabled,'service'),{list:false,prompt:false});
+  for(const [enabled,choice,listed,pending] of [
+    [true,true,true,false],[true,undefined,false,true],[true,false,false,false],
+    [false,true,false,true],[false,undefined,false,true],[false,false,false,false],
+  ] as const){
+    const body={...link('Wall'),public_listed:choice},key=randomUUID();
+    const id=await share(body,enabled,key);
+    assert.deepEqual(await stored(id),{listed,pending});
+    assert.equal(await share(body,!enabled,key),id);
+    assert.equal((await request('/shares',{...body,public_listed:!choice},enabled,key)).status,409);
+    assert.deepEqual(await stored(id),{listed,pending});
+    assert.deepEqual(initialListing({} as Actor,enabled,'repository',choice),{list:listed,prompt:pending});
+    assert.deepEqual(initialListing({agent:{}} as Actor,enabled,'link',choice),{list:false,prompt:false});
+    assert.deepEqual(initialListing({} as Actor,enabled,'service',choice),{list:false,prompt:false});
   }
   assert.equal(shareInput.safeParse({...link('Agent'),public_listed:false}).success,false);
   assert.equal((await request('/shares/preview',{...link('Preview'),...consent})).status,422);
   assert.equal((await request('/shares',{...link('Forged'),public_listed_at:'now'})).status,422);
-  const repo=await share({kind:'repository',url:'https://github.com/fixture/original'});
+  const repo=await share({...consent,kind:'repository',url:'https://github.com/fixture/original'});
   assert.deepEqual(await stored(repo),{listed:true,pending:false});
   assert.deepEqual(await (await request(listing(repo))).json(),{...consent,can_list:true,visible:true});
 });
 
 test('first sharer only, OFF hides routes, repeats and co-endorsements preserve consent until first withdrawal',async()=>{
-  const a=await member(),b=await member(1),body=link('Together');
+  const a=await member(),b=await member(1),body={...link('Together'),...consent};
   const id=await a.share(body),path=listing(id);
   assert.equal(await b.share({...body,public_listed:false}),id);
   for(const p of [prompt,path]){

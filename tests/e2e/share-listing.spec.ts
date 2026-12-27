@@ -36,9 +36,10 @@ test('only link drafts show the listing choice and the first sharer can change i
   await open.click();
   await expect(toggle).not.toBeChecked();
   await expect(box.getByLabel('分享標題')).toHaveValue('我的新分享');
-  const created=page.waitForRequest(r=>r.method()==='POST'&&new URL(r.url()).pathname==='/api/v1/shares');
-  await box.getByRole('button',{name:'發布',exact:true}).click();
-  expect((await created).postDataJSON().public_listed).toBe(false);
+  const created=()=>page.waitForRequest(r=>r.method()==='POST'&&new URL(r.url()).pathname==='/api/v1/shares');
+  const publish=box.getByRole('button',{name:'發布',exact:true});
+  const [unlisted]=await Promise.all([created(),publish.click()]);
+  expect(unlisted.postDataJSON().public_listed).toBe(false);
   await page.getByRole('link',{name:'看分享頁',exact:true}).click();
   const control=page.locator('.share-page').getByLabel('公開列在首頁');
   await expect(control).toBeVisible();
@@ -51,6 +52,11 @@ test('only link drafts show the listing choice and the first sharer can change i
   await expect(control).not.toBeChecked();
   await open.click();
   await expect(toggle).toBeChecked();
+  await box.getByLabel('貼上連結').fill('https://example.org/'+randomUUID());
+  await box.getByLabel('分享標題').fill('公開分享');
+  const [listed]=await Promise.all([created(),publish.click()]);
+  expect(listed.postDataJSON().public_listed).toBe(true);
+  expect((await listed.response())?.status()).toBe(200);
 });
 
 for(const [index,choice] of [[1,'全部公開列出'],[2,'先不要']] as const)test(`prompt persists ${choice}`,async({page,e2eAuthPool:db})=>{

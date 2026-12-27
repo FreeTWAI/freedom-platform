@@ -21,7 +21,7 @@ test('upcoming open events, distinct designated originals and bounded cards only
   await events(4);
   const [past]=await events(1,'-1 day'),[privateEvent]=await events(1,'1 day','referral');
   const body=link('Reading');
-  const id=await (await member()).share(body);
+  const id=await (await member()).share({...body,public_listed:true});
   await (await member(1)).share(body);
   await pool.query('INSERT INTO share_group_members(share_id,community_id,user_id) VALUES($1,$2,$3)',[id,community,other]);
   await pool.query(`INSERT INTO share_forum_posts(post_id,share_id,community_id,author_user_id,title,body)

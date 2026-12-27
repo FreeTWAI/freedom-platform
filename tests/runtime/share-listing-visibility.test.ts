@@ -22,7 +22,7 @@ async function visible(id:string,expected:boolean,readable=true){
 }
 test('links keep direct previews but lose discovery on consent, source, membership and endorsement changes',async()=>{
   const a=await member();
-  const id=await a.share(link('Title <&"'));
+  const id=await a.share({...link('Title <&"'),public_listed:true});
   await visible(id,true);
   for(const [host,app] of [[origin,off],[live,publicApp]] as const){
     const page=await app.request(host+'/s/'+id+'?via=abcdefghij&extra=discard',{headers:{Host:'forged.example'}});
@@ -58,7 +58,7 @@ test('links keep direct previews but lose discovery on consent, source, membersh
 test('personal blocks do not affect public discovery, a first-sharer withdrawal does',async()=>{
   const first=await member(),second=await member(1);
   const body=link('Separate personal settings');
-  const id=await first.share(body);
+  const id=await first.share({...body,public_listed:true});
   await second.share(body);
   await pool.query(`INSERT INTO member_interaction_blocks(community_id,owner_ref,target_ref,state)
     VALUES($1,$2,$3,'active'),($1,$3,$2,'active')`,[community,owner,other]);
@@ -72,7 +72,7 @@ test('personal blocks do not affect public discovery, a first-sharer withdrawal 
 });
 
 test('repositories recheck upstream, moderation and every legacy association',async()=>{
-  const id=await (await member()).share({kind:'repository',url:'https://github.com/fixture/original'});
+  const id=await (await member()).share({public_listed:true,kind:'repository',url:'https://github.com/fixture/original'});
   await visible(id,true);
   for(const field of ["fetch_state='unavailable'",`facts=facts||'{"archived":true}'`,`facts=facts||'{"fork":true}'`,"source_repo_id='42'"]){
     await pool.query(`UPDATE canonical_repositories SET ${field} WHERE provider_repo_id='901'`);
