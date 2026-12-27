@@ -65,6 +65,16 @@ npm run start
 
 API 的 Node／Worker 共用 request middleware 僅在耗時 ≥ 1000 ms 或最終 status ≥ 500 時，以 `console.warn` 輸出一行 JSON：`{event, method, route, status, duration_ms}`。5xx 優先使用 `server_error`，其餘為 `slow_request`；耗時包含 I/O 等待，`route` 是含 sub-app prefix 的 Hono 路由樣板，未匹配時為 `unmatched`，不記錄實際 path／params、query、headers、cookie、body、user ID 或錯誤內容。快速 2xx／4xx 不新增 log，既有錯誤回應與 `request_failed` 保留。正式環境的 Worker 已部署這項記錄機制。
 
+0.16.0（2026-12-27）以分享的物件為主體：訪客先看得到，會員一步參與。新增 migrations 222–225（名片訪客協助案件、分享公開列出、信箱驗證碼、討論區通知）。發布設定在 staging 與正式環境開啟 `FREEDOM_COMMUNITY_DISCOVERY_ENABLED`、`FREEDOM_EMAIL_CODE_LOGIN_ENABLED`、`FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED`、`FREEDOM_EVENT_PARTICIPATION_ENABLED`、`FREEDOM_FIRST_PARTICIPATION_ENABLED`、`FREEDOM_SQUAD_OUTCOMES_ENABLED`、`FREEDOM_EVENT_OUTCOMES_ENABLED`；結帳、代發貨、AR、檢舉、私人 AI、社群認證、成就與商店延伸功能維持關閉，介面標示為預覽。
+
+- 訪客物件牆：首頁對訪客列出近期公開活動、技能書 repo 與會員分享。分享須由分享者明確同意「公開列出」，每位分享者最多顯示三則；卡片顯示公會長（首位分享者）的顯示名稱、成員數、主題數與轉分享數，不公開討論內容。0.16.0 之前的分享不會自動列出：分享者會看到一次提示（列出最多三則待決定分享的標題），可一次同意或略過，之後也能逐則調整。分享撤下、檢舉成立或不再符合條件時，即從牆、`/s/<id>` 索引與 `/sitemap.xml` 移除。已列出的 `/s/<id>` 顯示同一行公會長與群組數字，未列出的頁面不顯示名稱。
+- 預覽與索引：`/s/<id>` 與活動頁提供 Open Graph 與 Twitter 卡片。正式網域的 `/robots.txt` 允許內容頁並排除 API 與會員路徑，其他環境一律拒絕索引；`/sitemap.xml` 只列首頁、規則、隱私、公開活動與已列出的分享。
+- 規則與隱私：`/rules`、`/privacy` 依目前開啟的功能說明規則與資料處理，`/terms` 轉址到 `/rules`。
+- 信箱驗證碼：可用一次性信箱驗證碼登入或建立帳號，不需設定密碼。從分享或活動進入的會員可先加入群組、在討論區發文回覆或報名，再選主要公會。信箱尚未驗證的既有帳號用驗證碼登入會收到 409 `email_unverified_account`，請改用密碼登入或重設密碼。同一信箱的錯誤驗證碼 24 小時內最多 20 次，同一網路每小時最多送出 120 次驗證。
+- 物件群組與討論區：首位分享者與主題作者會收到討論區新動態的站內通知；討論區依讀者的封鎖關係隱藏作者；討論內容只給有權查看該物件的會員。會員授權的 Agent 可用七項操作查看物件社群與討論、加入或退出群組、發表主題與回覆，`/agent.md` 會標出此站目前未開放的操作。
+- 活動：時間標明台灣時間，檢視者時區不同時另列；未登入訪客在活動頁可從「登入報名」或訪客報名表旁的「會員登入」改用會員身分報名。
+- 其他：公開名片可收訪客協助案件，由名片主人在私人收件匣處理（#1394）；會員兩步可到常用功能，管理員三步開啟工作區（#1407）；頁面工具、問路助手、技能書、分享與活動列表改為按需讀取（Hao0321，#1396–#1406）；訪客開啟入口不再產生 401；用戶端中途中斷的請求回 499，不記為 `server_error`；移除未使用的分享開關；發布工具可由 GitHub Environment secrets 安裝 LINE 與 Google 登入設定，開啟仍須另作旗標決定。
+
 0.14.0 的深度優化（2026-12-23，已部署至 staging 與正式環境）不改對外 API、CLI、設定格式與既有資料結構：兩個連線池工廠都掛上 `error` 監聽，閒置連線中斷（例如 PostgreSQL 重啟）不再讓整個 API 行程結束；`transaction()` 與 `isolatedTransaction()` 合併為 [packages/db/transaction.ts](packages/db/transaction.ts) 的同一個生命週期，ROLLBACK 失敗時銷毀該連線並保留原始錯誤。Node 主機收到 SIGINT／SIGTERM 後依序停止接受新連線、等進行中的請求與回應後工作完成、關閉連線池一次再以 0 結束，25 秒內未完成才中斷剩餘連線並以 1 結束（[apps/platform-api/src/shutdown.ts](apps/platform-api/src/shutdown.ts)）。商店 manifest 匯入遇到 DNS／TLS／逾時或讀取中斷時回既有的 422 `manifest_fetch_failed`；商品照片、圖庫、供貨素材與商店外觀上傳在傳輸中斷時回 422 而非 500；管理員存取同步以 256 KiB 上限讀取外部回應。六種分享類型由單一 `SHARE_KINDS` 推導，分享專頁的讀取模型移入 `modules/shares`，九個公開頁面改用 [packages/shared/html.ts](packages/shared/html.ts) 的同一個 HTML 跳脫函式。會員入口啟動時只載入一種介面語言，其他語言在選用時才載入（本機量測：初始 JS 898,800 → 820,637 bytes，gzip 291,609 → 262,380 bytes）；MCP 工具的輸入驗證器與內建技能頁內容改為第一次使用時才建立。以上數字是本機量測；各環境實際執行的版本以 `/api/v1/health` 的 `version` 與發布收據為準。
 
 0.15.0（2026-12-24，已部署至 staging 與正式環境）將「我的內容」改為每頁讀取六筆，伺服器先依本人、類型與狀態篩選。舊客戶端不帶分頁參數時仍可取得完整清單。首頁只讀取近期六場活動，展開推薦時才載入夥伴。遊戲貼文發布後若來源登記失敗，可只補記來源或保留貼文；作品公開同意會在取得鎖後重新核對版本。[LINE 圖文選單與通知](modules/line-channel/README.md)預設關閉，正式環境仍關閉。圖文選單包含六個入口，個人推播及指定名單廣播須由營運者核對同意、額度與收件人數後送出。這些功能仍需設定 LINE 頻道與真機驗收。
