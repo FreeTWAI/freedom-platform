@@ -24,6 +24,7 @@ const table:Readonly<Record<InterfaceMessage,string>>={
   "listing.visible":"Listed publicly.",
   "listing.hidden":"Currently unlisted.",
   "listing.prompt":"You have {count} unlisted shares",
+  "listing.sample":"{titles} and more ({count} total)",
   "listing.explain":"Visitors can see the titles, links and your display name on the homepage. Search engines may index these shares. You can change each listing on its share page.",
   "listing.all":"List all publicly",
   "listing.later":"Not now",

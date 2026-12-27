@@ -24,6 +24,7 @@ const table:Readonly<Record<InterfaceMessage,string>>={
   "listing.visible":"已公開列出。",
   "listing.hidden":"目前未列出。",
   "listing.prompt":"你有 {count} 個分享還沒公開列出",
+  "listing.sample":"{titles}等 {count} 個",
   "listing.explain":"公開列出後，訪客可在首頁看到標題、連結和你的顯示名稱。搜尋引擎也可能收錄這些分享頁。你可以到各分享頁更改選擇。",
   "listing.all":"全部公開列出",
   "listing.later":"先不要",

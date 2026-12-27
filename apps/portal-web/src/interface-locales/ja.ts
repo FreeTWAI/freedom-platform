@@ -24,6 +24,7 @@ const table:Readonly<Record<InterfaceMessage,string>>={
   "listing.visible":"掲載しました。",
   "listing.hidden":"現在は掲載されていません。",
   "listing.prompt":"未掲載の共有が{count}件あります",
+  "listing.sample":"{titles}など全{count}件",
   "listing.explain":"掲載すると、ホームで訪問者にタイトル、リンク、あなたの表示名が公開されます。検索結果にも表示されることがあります。掲載設定は各共有ページで変更できます。",
   "listing.all":"すべて掲載",
   "listing.later":"今はしない",

@@ -25,6 +25,7 @@ export const interfaceMessages = {
   'listing.visible':['已公開列出。','Listed publicly.','掲載しました。','공개되었습니다.','Publicado.'],
   'listing.hidden':['目前未列出。','Currently unlisted.','現在は掲載されていません。','현재 비공개입니다.','Sin publicar en la portada.'],
   'listing.prompt':['你有 {count} 個分享還沒公開列出','You have {count} unlisted shares','未掲載の共有が{count}件あります','목록에 없는 공유가 {count}개 있습니다','Tienes {count} publicaciones fuera de la portada'],
+  'listing.sample':['{titles}等 {count} 個','{titles} and more ({count} total)','{titles}など全{count}件','{titles} 등 총 {count}개','{titles} y más ({count} en total)'],
   'listing.explain':['公開列出後，訪客可在首頁看到標題、連結和你的顯示名稱。搜尋引擎也可能收錄這些分享頁。你可以到各分享頁更改選擇。','Visitors can see the titles, links and your display name on the homepage. Search engines may index these shares. You can change each listing on its share page.','掲載すると、ホームで訪問者にタイトル、リンク、あなたの表示名が公開されます。検索結果にも表示されることがあります。掲載設定は各共有ページで変更できます。','홈에 게시하면 방문자에게 제목, 링크, 내 표시 이름이 보입니다. 공유 페이지는 검색 결과에도 나타날 수 있습니다. 각 공유 페이지에서 설정을 변경할 수 있습니다.','En la portada, los visitantes pueden ver los títulos, los enlaces y tu nombre para mostrar. Los buscadores pueden indexar estas páginas. Puedes cambiar tu elección en cada publicación.'],
   'listing.all':['全部公開列出','List all publicly','すべて掲載','모두 공개','Publicar todas'],
   'listing.later':['先不要','Not now','今はしない','나중에','Ahora no'],

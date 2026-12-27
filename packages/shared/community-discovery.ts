@@ -15,6 +15,12 @@ export const wallBook=z.strictObject({
   repository:z.string().regex(/^[\w.-]+\/[\w.-]+$/),
 });
 const count=z.int().nonnegative();
+export const listingTitleLimit=3;
+export const shareListingPromptSchema=z.strictObject({
+  pending_count:count,pending_titles:z.array(z.string()).max(listingTitleLimit),snapshot:z.string().regex(/^[a-f0-9]{64}$/).nullable(),
+});
+export type ShareListingPromptData=z.infer<typeof shareListingPromptSchema>;
+
 export const wallShare=z.strictObject({
   path:objectPath('/s/'),title:z.string(),domain:z.string().nullable(),
   object_type:z.enum(['repository','link','event','game','product']),leader_name:z.string(),

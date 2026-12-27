@@ -24,6 +24,7 @@ const table:Readonly<Record<InterfaceMessage,string>>={
   "listing.visible":"Publicado.",
   "listing.hidden":"Sin publicar en la portada.",
   "listing.prompt":"Tienes {count} publicaciones fuera de la portada",
+  "listing.sample":"{titles} y más ({count} en total)",
   "listing.explain":"En la portada, los visitantes pueden ver los títulos, los enlaces y tu nombre para mostrar. Los buscadores pueden indexar estas páginas. Puedes cambiar tu elección en cada publicación.",
   "listing.all":"Publicar todas",
   "listing.later":"Ahora no",

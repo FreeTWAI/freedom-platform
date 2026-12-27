@@ -1,11 +1,11 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
+import type {ShareListingPromptData} from '../../../../packages/shared/community-discovery';
 import {ApiError,type PortalClient} from '../api';
 import {useLanguage} from '../language';
 import {ListingToggle} from './ListingToggle';
 import {PolicyLinks} from '../modules/CommunityBrand';
 
 type Listing={public_listed:boolean;can_list:boolean;visible:boolean};
-type Prompt={pending_count:number;snapshot:string|null};
 type Write={body:object;idempotencyKey:string};
 
 // Reads from the current session only. A later read must never overwrite a newer write.
@@ -75,8 +75,8 @@ export function ShareListingControl({client,id}:{client:PortalClient;id:string})
 }
 
 export function ShareListingPrompt({client}:{client:PortalClient}){
-  const {t}=useLanguage();
-  const {data,busy,failed,save,read,retry}=useListing<Prompt,{decided:true;listed_count:number}>(client,'/me/share-listing');
+  const {language,t}=useLanguage();
+  const {data,busy,failed,save,read,retry}=useListing<ShareListingPromptData,{decided:true;listed_count:number}>(client,'/me/share-listing');
   const [saved,setSaved]=useState(false);
   const card=useRef<HTMLElement>(null);
   function finish(){
@@ -86,9 +86,12 @@ export function ShareListingPrompt({client}:{client:PortalClient}){
   }
   if(saved)return <p role="status">{t('listing.saved')}</p>;
   if(!data?.pending_count&&!failed)return null;
+  const titles=data?.pending_titles?.length?new Intl.ListFormat(language).format(data.pending_titles):'';
   return <section className="card listing-prompt" ref={card} aria-busy={busy}>
     {data&&data.pending_count>0&&<>
-      <h2>{t('listing.prompt',{count:data.pending_count})}</h2><p>{t('listing.explain')}</p>
+      <h2>{t('listing.prompt',{count:data.pending_count})}</h2>
+      {titles&&<p>{data.pending_count>data.pending_titles.length?t('listing.sample',{titles,count:data.pending_count}):titles}</p>}
+      <p>{t('listing.explain')}</p>
       <div className="actions">
         <button className="btn btn-small btn-secondary" disabled={busy||Boolean(retry)}
           onClick={()=>save({decision:'list_all',snapshot:data.snapshot},finish)}>{t('listing.all')}</button>

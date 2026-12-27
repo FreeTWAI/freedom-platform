@@ -1,10 +1,18 @@
 import {randomUUID} from 'node:crypto';
 import {test} from './discovery-fixture.js';
-import {expect,type Page} from './fixtures.js';
+import {expect,type Locator,type Page} from './fixtures.js';
 import {DEMO_COMMUNITY,DEMO_USERS,DEMO_PASSWORD} from '../../packages/testing/seed.js';
 
 test.use({discoveryOn:true});
 const disclosure='訪客可在首頁看到標題、連結和你的顯示名稱';
+
+async function fits(page:Page,element:Locator){
+  for(const width of [1280,320,390]){
+    await page.setViewportSize({width,height:844});
+    await expect(element).toBeVisible();
+    expect(await element.evaluate(el=>el.scrollWidth<=el.clientWidth&&el.getBoundingClientRect().right<=innerWidth)).toBe(true);
+  }
+}
 
 async function login(page:Page,index:number){
   await page.goto('/');
@@ -24,6 +32,7 @@ test('only link drafts show the listing choice and the first sharer can change i
   const toggle=box.getByLabel('公開列在首頁');
   await expect(toggle).toBeChecked();
   await expect(box.locator('.listing-toggle')).toContainText(disclosure);
+  await fits(page,box.locator('.listing-toggle'));
   await box.getByRole('button',{name:'貼文',exact:true}).click();
   await expect(toggle).toHaveCount(0);
   await box.getByRole('button',{name:'網址',exact:true}).click();
@@ -62,27 +71,32 @@ test('only link drafts show the listing choice and the first sharer can change i
 });
 
 for(const [index,choice] of [[1,'全部公開列出'],[2,'先不要']] as const)test(`prompt persists ${choice}`,async({page,e2eAuthPool:db})=>{
-  const user=DEMO_USERS[index].user_id,id=randomUUID();
-  await db.query(`INSERT INTO shares(share_id,community_id,kind,canonical_key,canonical_url,title,first_sharer_user_id)
-    VALUES($1,$2,'link','url:'||md5($1::uuid::text)||md5($2::uuid::text),'https://example.org/legacy','過去的分享',$3)`,[id,DEMO_COMMUNITY,user]);
-  await db.query('INSERT INTO share_endorsements(share_id,user_id) VALUES($1,$2)',[id,user]);
+  const user=DEMO_USERS[index].user_id,count=index===1?4:1;
+  const ids=(await db.query(`WITH added AS (
+    INSERT INTO shares(community_id,kind,canonical_key,canonical_url,title,first_sharer_user_id,created_at)
+    SELECT $1,'link','url:'||md5(gen_random_uuid()::text)||md5(i::text),'https://example.org/legacy/'||i,
+      '過去的分享 '||i,$2,now()+i*interval '1 microsecond' FROM generate_series(1,$3::int) i RETURNING share_id
+  ) INSERT INTO share_endorsements(share_id,user_id) SELECT share_id,$2 FROM added RETURNING share_id`,
+  [DEMO_COMMUNITY,user,count])).rows.map(row=>row.share_id);
   try{
     await login(page,index);
     const card=page.locator('.listing-prompt');
-    await expect(card).toContainText('你有 1 個分享還沒公開列出');
+    await expect(card).toContainText(`你有 ${count} 個分享還沒公開列出`);
+    await expect(card.locator('h2 + p')).toHaveText(count===1?'過去的分享 1':'過去的分享 4、過去的分享 3和過去的分享 2等 4 個');
+    await fits(page,card);
     await expect(card).toContainText(disclosure);
     await card.getByRole('button',{name:choice}).click();
     await expect(card).toHaveCount(0);
     await expect(page.locator('.home-timeline')).toBeFocused();
-    const result=await db.query('SELECT public_listed_at IS NOT NULL AS listed FROM shares WHERE share_id=$1',[id]);
-    expect(result.rows[0].listed).toBe(index===1);
+    const result=await db.query('SELECT public_listed_at IS NOT NULL AS listed FROM shares WHERE share_id=ANY($1::uuid[])',[ids]);
+    expect(result.rows.map(row=>row.listed)).toEqual(Array(count).fill(index===1));
     const read=page.waitForResponse(r=>r.url().endsWith('/me/share-listing'));
     await page.reload();
-    expect(await (await read).json()).toEqual({pending_count:0,snapshot:null});
+    expect(await (await read).json()).toEqual({pending_count:0,pending_titles:[],snapshot:null});
     await expect(card).toHaveCount(0);
   }finally{
-    await db.query('UPDATE share_endorsements SET withdrawn_at=now() WHERE share_id=$1',[id]);
-    await db.query("UPDATE shares SET state='retracted',public_listed_at=NULL,listing_prompt_eligible=false WHERE share_id=$1",[id]);
+    await db.query('UPDATE share_endorsements SET withdrawn_at=now() WHERE share_id=ANY($1::uuid[])',[ids]);
+    await db.query("UPDATE shares SET state='retracted',public_listed_at=NULL,listing_prompt_eligible=false WHERE share_id=ANY($1::uuid[])",[ids]);
     await db.query('UPDATE users SET share_listing_prompt_decided_at=NULL WHERE user_id=$1',[user]);
   }
 });

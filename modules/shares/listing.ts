@@ -1,6 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
 import { command, digest, type Command } from '../../packages/db/index.js';
+import { listingTitleLimit, type ShareListingPromptData } from '../../packages/shared/community-discovery.js';
 import { requireCondition } from '../../packages/shared/problem.js';
 import { resolvePublicCommunity } from '../community/member-services.js';
 import type { Actor } from '../identity-membership/service.js';
@@ -58,7 +59,7 @@ async function candidates(q:PoolClient,args:Policy,lock=false) {
   const {rows}=await q.query<{share_id:string;title:string;created_at:string}>(`
     SELECT x.share_id,x.title,(x.created_at AT TIME ZONE 'UTC')::text AS created_at
     ${ownerJoin} WHERE ${pending} ORDER BY x.share_id ${lock?'FOR UPDATE OF x':''}`,[...args]);
-  return {ids:rows.map(row=>row.share_id),snapshot:rows.length?digest(rows.map(r=>[r.share_id,r.title,r.created_at])):null};
+  return {rows,snapshot:rows.length?digest(rows.map(r=>[r.share_id,r.title,r.created_at])):null};
 }
 
 async function decided(q:PoolClient,actor:Actor) {
@@ -66,11 +67,13 @@ async function decided(q:PoolClient,actor:Actor) {
     [actor.community_id,actor.user_id])).rows[0].share_listing_prompt_decided_at!==null;
 }
 
-export async function readListingPrompt(q:PoolClient,actor:Actor,context:AdapterContext) {
+export async function readListingPrompt(q:PoolClient,actor:Actor,context:AdapterContext):Promise<ShareListingPromptData> {
   const args=await policy(q,actor,context);
-  if(await decided(q,actor))return {pending_count:0,snapshot:null};
-  const {ids,snapshot}=await candidates(q,args);
-  return {pending_count:ids.length,snapshot};
+  if(await decided(q,actor))return {pending_count:0,pending_titles:[],snapshot:null};
+  const {rows,snapshot}=await candidates(q,args);
+  // The snapshot and row locks keep their share_id order. Only the preview uses recency.
+  const newest=rows.toSorted((a,b)=>b.created_at.localeCompare(a.created_at)||b.share_id.localeCompare(a.share_id));
+  return {pending_count:rows.length,pending_titles:newest.slice(0,listingTitleLimit).map(row=>row.title),snapshot};
 }
 
 const decision=z.discriminatedUnion('decision',[
@@ -87,7 +90,8 @@ export async function decideListingPrompt(pool:Pool,input:Command,context:Adapte
   },async q=>{
     requireCondition(!await decided(q,actor),409,'listing_prompt_decided','已經完成選擇。');
     const args=await policy(q,actor,context);
-    const {ids,snapshot}=await candidates(q,args,body.decision==='list_all');
+    const {rows,snapshot}=await candidates(q,args,body.decision==='list_all');
+    const ids=rows.map(row=>row.share_id);
     requireCondition(ids.length && (body.decision==='later'||body.snapshot===snapshot),
       409,'listing_prompt_changed','待列出的分享有變動，請重新確認。');
     if(body.decision==='list_all'){

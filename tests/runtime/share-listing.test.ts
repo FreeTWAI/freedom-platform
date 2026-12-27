@@ -1,3 +1,4 @@
+import { shareListingPromptSchema } from '../../packages/shared/community-discovery.js';
 import { transaction } from '../../packages/db/index.js';
 import { attachRepositorySources } from '../../modules/shares/repository-sources.js';
 import { test } from 'node:test';
@@ -72,24 +73,38 @@ test('first sharer only, OFF hides routes, repeats and co-endorsements preserve 
   assert.deepEqual(await stored(id),{listed:false,pending:false});
 });
 
+test('prompt previews the newest three but its snapshot covers every pending share',async()=>{
+  const {request,share}=await member();
+  const oldest=await share(link('Oldest'));
+  for(const title of ['Second','Third','Newest'])await share(link(title));
+  await share({...link('Declined'),public_listed:false});
+  const data=shareListingPromptSchema.parse(await (await request(prompt)).json());
+  assert.equal(data.pending_count,4);
+  assert.deepEqual(data.pending_titles,['Newest','Third','Second']);
+  await pool.query("UPDATE shares SET title='Changed' WHERE share_id=$1",[oldest]);
+  assert.equal((await request(prompt,{decision:'list_all',snapshot:data.snapshot})).status,409);
+});
+
 test('batch snapshot detects equal-size substitutions, retries replay and individual declines stay private',async()=>{
   const {request,share}=await member();
-  const get=async()=>await (await request(prompt)).json() as {snapshot:string;pending_count:number};
+  const get=async()=>shareListingPromptSchema.parse(await (await request(prompt)).json());
   const one=await share(link('A'),false),two=await share(link('B'),false);
   const excluded=await share({...link('C'),public_listed:false});
   const first=await get();
   assert.equal(first.pending_count,2);
+  assert.deepEqual(first.pending_titles,['B','A']);
   assert.equal((await request(listing(one),{public_listed:false})).status,200);
   const three=await share(link('D'),false);
   assert.equal((await request(prompt,{decision:'list_all',snapshot:first.snapshot})).status,409);
   const second=await get();
   assert.equal(second.pending_count,2);
+  assert.deepEqual(second.pending_titles,['D','B']);
   assert.notEqual(second.snapshot,first.snapshot);
   const body={decision:'list_all',snapshot:second.snapshot},key=randomUUID();
   for(let i=0;i<2;i++)assert.deepEqual(await (await request(prompt,body,true,key)).json(),{decided:true,listed_count:2});
   assert.equal((await request(prompt,{decision:'later'})).status,409);
   for(const id of [one,excluded,two,three])assert.equal((await stored(id)).listed,[two,three].includes(id));
-  assert.deepEqual(await get(),{pending_count:0,snapshot:null});
+  assert.deepEqual(await get(),{pending_count:0,pending_titles:[],snapshot:null});
 });
 
 test('a partial batch rolls back before either of two competing decisions can win',async()=>{
@@ -98,7 +113,7 @@ test('a partial batch rolls back before either of two competing decisions can wi
   const [one,duplicate]=await Promise.all([share(body,false),share(body,false)]);
   assert.equal(one,duplicate);
   const two=await share(link('Other'),false);
-  const get=async()=>await (await request(prompt)).json() as {snapshot:string;pending_count:number};
+  const get=async()=>shareListingPromptSchema.parse(await (await request(prompt)).json());
   const first=await get();
   assert.equal(first.pending_count,2);
   const list={decision:'list_all',snapshot:first.snapshot};
@@ -113,7 +128,7 @@ test('a partial batch rolls back before either of two competing decisions can wi
   const responses=await Promise.all([request(prompt,list),request(prompt,{decision:'later'})]);
   assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);
   for(const id of [one,two])assert.equal((await stored(id)).listed,responses[0].status===200);
-  assert.deepEqual(await get(),{pending_count:0,snapshot:null});
+  assert.deepEqual(await get(),{pending_count:0,pending_titles:[],snapshot:null});
 });
 
 test('later persists once and leaves individual choice available',async()=>{
@@ -123,7 +138,7 @@ test('later persists once and leaves individual choice available',async()=>{
   const choices=await Promise.all([request(prompt,{decision:'later'}),request(prompt,{decision:'later'})]);
   assert.deepEqual(choices.map(r=>r.status).sort(),[200,409]);
   assert.equal((await stored(id)).listed,false);
-  assert.deepEqual(await (await request(prompt)).json(),{pending_count:0,snapshot:null});
+  assert.deepEqual(await (await request(prompt)).json(),{pending_count:0,pending_titles:[],snapshot:null});
   assert.equal((await request(listing(id),consent)).status,200);
 });
 

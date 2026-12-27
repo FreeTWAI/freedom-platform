@@ -24,6 +24,7 @@ const table:Readonly<Record<InterfaceMessage,string>>={
   "listing.visible":"공개되었습니다.",
   "listing.hidden":"현재 비공개입니다.",
   "listing.prompt":"목록에 없는 공유가 {count}개 있습니다",
+  "listing.sample":"{titles} 등 총 {count}개",
   "listing.explain":"홈에 게시하면 방문자에게 제목, 링크, 내 표시 이름이 보입니다. 공유 페이지는 검색 결과에도 나타날 수 있습니다. 각 공유 페이지에서 설정을 변경할 수 있습니다.",
   "listing.all":"모두 공개",
   "listing.later":"나중에",
