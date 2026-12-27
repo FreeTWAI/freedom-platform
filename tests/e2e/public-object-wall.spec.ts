@@ -18,12 +18,12 @@ test('OFF keeps the landing and requests no wall',async({page})=>{
 });
 
 test.describe('discovery wall',()=>{
-  test.use({discoveryOn:true});
+  test.use({discoveryOn:true,timezoneId:'America/New_York'});
   for(const width of [1280,390,320])test(`guest wall, return links, focus and pagination at ${width}px`,async({page,e2eAuthPool:db})=>{
     const organizer=DEMO_USERS[0].user_id;
     const event=randomUUID();
     await db.query(`INSERT INTO community_events(event_id,community_id,organizer_ref,title,description,starts_at,ends_at,mode,location,state,visibility,event_kind)
-      VALUES($1,$2,$3,'公開作品交流會','合成活動',now()+interval '1 hour',now()+interval '2 hours','online','線上','published','open','other')`,[event,DEMO_COMMUNITY,organizer]);
+      VALUES($1,$2,$3,'公開作品交流會','合成活動','2099-01-10T15:00:00Z','2099-01-10T16:00:00Z','online','線上','published','open','other')`,[event,DEMO_COMMUNITY,organizer]);
     const ids=await listedLinks(db,13);
     try{
       await page.setViewportSize({width,height:844});
@@ -33,6 +33,7 @@ test.describe('discovery wall',()=>{
       await expect(home.locator('.login-entry-logo')).toBeVisible();
       await expect(home.locator('form')).toHaveCount(0);
       await expect(home.locator(`a[href="/events/${event}"]`)).toBeVisible();
+      await expect(home.locator('time[datetime="2099-01-10T15:00:00.000Z"]')).toHaveText('台灣時間 2099/01/10 23:00（你的時間：2099/01/10 10:00）');
       await expect(home.locator('a[href^="/development/skills/"]').first()).toBeVisible();
       const cards=home.locator('a[href^="/s/"]');
       await expect(cards).toHaveCount(12);

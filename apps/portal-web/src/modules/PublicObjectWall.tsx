@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { publicObjectWallSchema, type PublicObjectWall as WallData } from '../../../../packages/shared/community-discovery';
+import { formatEventTime } from '../../../../packages/shared/event-time';
 import { useLanguage } from '../language';
 import { shareKindLabel } from '../share/share-labels';
 import { useDiscoveryRefresh } from './PublicDiscovery';
@@ -64,7 +65,7 @@ export function PublicObjectWall({onDisabled}:{onDisabled:()=>void}){
   return <>
     <WallSection compact title={t('wall.events')} loading={loading&&!cursor} section={data?.events} retry={refresh}>
       {data?.events?.items.map(event=><article className="wall-item" key={event.path}>
-        <time dateTime={event.starts_at}>{date(event.starts_at)}</time>
+        <time dateTime={event.starts_at}>{formatEventTime(event.starts_at)}</time>
         <h3><a href={event.path}>{event.title}</a></h3>
       </article>)}
     </WallSection>
