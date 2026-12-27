@@ -7,7 +7,8 @@ import {migrate} from '../../scripts/database.js';
 import {seedLocal} from '../../packages/testing/seed.js';
 import {createApp} from '../../apps/platform-api/src/app.js';
 import {sampleGuildAnswers} from '../../modules/positioning/guild-questions.js';
-import {deliverMemberCardCases} from '../../modules/identity-membership/member-card-cases.js';
+import {deliverMemberCardCases,openMemberCardCase} from '../../modules/identity-membership/member-card-cases.js';
+import {tokenHash} from '../../modules/identity-membership/service.js';
 const database=process.env.TEST_DATABASE_URL!;if(!database)throw new Error('TEST_DATABASE_URL required');
 const schema=`fp_card_cases_${process.pid}_${Date.now()}`,admin=createPool(database),pool=new Pool({connectionString:database,options:`-c search_path=${schema}`,max:8});
 const origin='http://127.0.0.1:4310',app=createApp(pool,origin);
@@ -65,6 +66,14 @@ test('disabled card rejects retries and foreign origin cannot write',async()=>{
 test('hourly network limit rejects fourth submission',async()=>{
  const {path}=await opened();for(let i=0;i<3;i++)assert.equal((await request(path,undefined,input())).status,201);
  assert.equal((await request(path,undefined,input())).status,429);
+});
+test('one owner receives at most five cases an hour and refused cases spend no site-wide quota',async()=>{
+ const first=await opened(),second=await opened(),token=first.path.split('/').at(-2)!;
+ for(let i=0;i<5;i++)assert.equal((await openMemberCardCase(pool,token,input(),false,`network-${i}`)).status,'received');
+ await assert.rejects(openMemberCardCase(pool,token,input(),false,'network-fresh'),(error:any)=>error.status===429&&error.code==='auth_rate_limited');
+ assert.equal((await pool.query('SELECT count(*)::int AS n FROM member_card_cases WHERE owner_user_id=$1',[first.owner.id])).rows[0].n,5);
+ assert.equal((await pool.query('SELECT attempts FROM auth_rate_limits WHERE bucket=$1',[tokenHash('card-case-global/global')])).rows[0].attempts,5);
+ assert.equal((await request(second.path,undefined,input())).status,201);
 });
 test('durable email retries exclude requester data and stop after success',async()=>{
  const {owner,path}=await opened(),body=input();assert.equal((await request(path,undefined,body)).status,201);

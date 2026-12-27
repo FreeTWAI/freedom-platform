@@ -22,6 +22,9 @@ export async function openMemberCardCase(pool:Pool,token:string,raw:unknown,emai
     await q.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`card-case:${input.request_id}`]);
     const previous=(await q.query('SELECT case_id,notification_status,request_hash,owner_user_id FROM member_card_cases WHERE case_id=$1',[input.request_id])).rows[0];
     if(previous){requireCondition(previous.request_hash===fingerprint&&previous.owner_user_id===owner.user_id,409,'case_request_conflict','這次聯絡內容已變更，請重新開始。');await q.query('COMMIT');return publicReceipt(previous);}
+    // One card owner first: a refused case rolls back every charge, so one card cannot flood its owner or spend the
+    // site-wide hour.
+    await authRateLimitInTransaction(q,'card-case-owner',owner.user_id,5,3600);
     await authRateLimitInTransaction(q,'card-case-network',network,3,3600);
     await authRateLimitInTransaction(q,'card-case-global','global',100,3600);
     const inserted=await q.query(`INSERT INTO member_card_cases(case_id,community_id,owner_user_id,request_hash,requester_name,requester_email,message,notification_status)
