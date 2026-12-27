@@ -112,9 +112,12 @@ the NULL-safe password guard/recovery code. Do not invent passwords, delete iden
 merge users or set NOT NULL to force a rollback. Operator review is required for a
 compatible rollback/recovery plan; no down migration is supplied.
 
-Node options and Worker bindings are explicit. FREEDOM_GOOGLE_LOGIN_ENABLED must
+Node options are explicit. FREEDOM_GOOGLE_LOGIN_ENABLED must
 be exactly `true`, and GOOGLE_LOGIN_CLIENT_ID / GOOGLE_LOGIN_CLIENT_SECRET and a
-mailbox sender must all exist. This PR supplies no values or live configuration.
+mailbox sender must all exist.
+For hosted Workers, register the exact `https://<origin>/google/callback` for each
+environment and follow [Enable LINE or Google login](../../../deploy/shared-release/README.md#enable-line-or-google-login)
+for credentials, mailbox recovery and the reviewed flag decision.
 
 ## Evidence requirements
 

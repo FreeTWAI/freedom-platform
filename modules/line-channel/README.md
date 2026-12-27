@@ -46,29 +46,8 @@ npx tsx --env-file=modules/line-channel/.env apps/platform-api/src/server.ts
 This is `npm start` with the file loaded. Variables already set in the environment win
 over the file. Check with `curl -s <origin>/api/v1/site`: `line_enabled` is `true`.
 
-**Cloudflare Worker** (`staging-next`, then `next`), by the release owner. A release
-changes only boolean `FREEDOM_*_ENABLED` variables, so there are two parts:
-
-1. Install the four values on the Worker with the private overlay, one command each
-   (`LINE_LOGIN_CHANNEL_ID`, `LINE_LIFF_ID`, `LINE_MESSAGING_CHANNEL_SECRET`,
-   `LINE_MESSAGING_CHANNEL_ACCESS_TOKEN`); the Worker reads a secret and a plain
-   variable the same way:
-
-   ```sh
-   npx wrangler secret put <NAME> --config <private-overlay.jsonc> --env staging-next
-   ```
-
-   The release floor records a digest of the Worker's variables and secret names.
-   After this step the next backup is refused with `release_backup_worker_changed`
-   and the next release with `release_entry_predecessor_changed` until the release
-   owner reconciles that digest; see
-   [the release runbook](../../deploy/shared-release/README.md). This is read from
-   the release code and has not been exercised for LINE.
-2. Record `FREEDOM_LINE_ENABLED` as `"true"` for the environment in
-   [`flag-decisions.json`](../../deploy/shared-release/flag-decisions.json) through a
-   reviewed pull request, then release that exact `main` commit: `staging-next`
-   first, `next` after it passes.
-
+**Cloudflare Worker**. Follow [Enable LINE or Google login](../../deploy/shared-release/README.md#enable-line-or-google-login)
+to install the values and approve the LINE flag for each environment.
 Run the first-device checklist below on `staging-next` before `next`.
 
 ## First-device checklist
@@ -115,7 +94,8 @@ before rerunning. On HTTP failure the CLI prints the step, status and LINE's JSO
 
 ## Turn off
 
-Set `FREEDOM_LINE_ENABLED=false` or remove either required public setting on every host.
+For Node, set `FREEDOM_LINE_ENABLED=false` or remove either required public setting.
+For hosted Workers, release an explicit `"false"` decision for `FREEDOM_LINE_ENABLED`.
 All LINE APIs close and the LIFF page shows an inactive state; existing password/Google
 sessions and the ordinary portal remain usable. Disable webhook delivery and remove
 or replace the default rich menu manually in LINE. Retain migration 219 and identities;
