@@ -389,3 +389,42 @@ test('changing only manage replaces a held event load and restores refresh', asy
   await expect(page.getByRole('button', {name:'更新', exact:true})).toBeEnabled();
   expect(loads).toBe(2);
 });
+
+async function moderationSession(page:Page) {
+  await page.route('**/api/v1/session', route => route.fulfill({json:{user:{user_id:'00000000-0000-4000-8000-000000000001'},csrf_token:'member-csrf'}}));
+  await page.route('**/api/v1/me/social-achievements',route=>route.fulfill({json:{can_moderate:true}}));
+  await page.route('**/api/v1/admin/social-achievements',route=>route.fulfill({json:{items:[],next_after:null}}));
+}
+
+test('unknown and unavailable queues stay out of shortcuts even before visiting inbox', async ({page}) => {
+  await fixture(page);
+  await moderationSession(page);
+  await page.route('**/api/v1/admin/reports?*', route => route.fulfill({status:403,json:{code:'admin_required'}}));
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/admin/api/author-claims?*', async route => {
+    await held;
+    await route.fulfill({status:404,json:{detail:'not found'}});
+  });
+  await page.goto('/admin?view=people');
+  const jump = page.getByLabel('直接開啟管理功能');
+  await expect(jump).toBeVisible();
+  await expect(jump.locator('option[value="author-claims"]')).toHaveCount(0);
+  release();
+  await expect(jump.locator('option[value="events"]')).toHaveCount(1);
+  await expect(jump.locator('option[value="author-claims"],option[value="member-reports"]')).toHaveCount(0);
+});
+
+test('reports shortcut expands a mounted empty queue on each selection', async ({page}) => {
+  await fixture(page);
+  await moderationSession(page);
+  await page.route('**/api/v1/admin/reports?*', route => route.fulfill({json:{items:[],next_cursor:null}}));
+  await page.goto('/admin');
+  const toggle = page.getByRole('button',{name:'平台檢舉案件',exact:true});
+  await expect(toggle).toHaveAttribute('aria-expanded','false');
+  await adminNavigate(page, 'member-reports');
+  await expect(page.getByLabel('案件狀態')).toBeVisible();
+  await toggle.click();
+  await adminNavigate(page, 'member-reports');
+  await expect(page.getByLabel('案件狀態')).toBeVisible();
+});
