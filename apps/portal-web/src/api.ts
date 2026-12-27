@@ -290,6 +290,15 @@ export class PortalClient {
     return this.get<SessionPayload>('/session', { skipAuthHandler: true })
   }
 
+  requestEmailCode(email:string,signal:AbortSignal) {
+    return this.post<{requested:true}>('/auth/email-code',{email},{signal,skipAuthHandler:true,suppressConsole:true})
+  }
+
+  verifyEmailCode(email:string,code:string,totp_code:string|undefined,signal:AbortSignal) {
+    return this.post<(SessionPayload & {registered:boolean;needs_display_name:boolean})|{totp_required:true}>(
+      '/auth/email-code/verify',{email,code,totp_code},{signal,skipAuthHandler:true,suppressConsole:true})
+  }
+
   async login(email: string, password: string, code?: string): Promise<SessionPayload> {
     return this.post<SessionPayload>(
       '/auth/login',
@@ -321,7 +330,7 @@ export class PortalClient {
       }
       headers['X-Event-Participation-Token'] = options.eventParticipationToken
     }
-    const publicAuth = method === 'POST' && (['/auth/login','/auth/register','/auth/google/start','/auth/google/complete','/auth/google/totp','/auth/google/cancel','/auth/google/activate','/auth/reset/request','/auth/reset/confirm','/auth/email-change/confirm','/auth/email-verification/confirm'].includes(path)||/^\/public\/events\/[0-9a-f-]{36}\/(?:register|participation-request)$/.test(path)||/^\/public\/member-cards\/[A-Za-z0-9_-]{43}\/cases$/.test(path))
+    const publicAuth = method === 'POST' && (['/auth/login','/auth/email-code','/auth/email-code/verify','/auth/register','/auth/google/start','/auth/google/complete','/auth/google/totp','/auth/google/cancel','/auth/google/activate','/auth/reset/request','/auth/reset/confirm','/auth/email-change/confirm','/auth/email-verification/confirm'].includes(path)||/^\/public\/events\/[0-9a-f-]{36}\/(?:register|participation-request)$/.test(path)||/^\/public\/member-cards\/[A-Za-z0-9_-]{43}\/cases$/.test(path))
     const needsCsrf = method !== 'GET' && !publicAuth && !guestParticipation
 
     if (options.body !== undefined) {
