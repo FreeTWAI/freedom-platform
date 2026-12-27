@@ -74,7 +74,7 @@ test('GET /api/v1/site reports private_ai_enabled without exposing provider name
   const offApp = createPlatformApp(pool, origin, 'local', nodeRuntime('local', origin));
   const offRes = await offApp.request(origin + '/api/v1/site');
   assert.equal(offRes.status, 200);
-  const offSite = await offRes.json() as Record<string, unknown>;
+  const offSite = await offRes.json() as SiteConfig;
   assert.equal(offSite.agent_object_community, false);
   assert.equal(offSite.private_ai_enabled, false);
 
@@ -87,7 +87,7 @@ test('GET /api/v1/site reports private_ai_enabled without exposing provider name
   const onApp = createPlatformApp(pool, origin, 'local', onRuntime);
   const onRes = await onApp.request(origin + '/api/v1/site');
   assert.equal(onRes.status, 200);
-  const onSite = await onRes.json() as Record<string, unknown>;
+  const onSite = await onRes.json() as SiteConfig;
   assert.equal(onSite.agent_object_community, true);
   assert.equal(onSite.private_ai_enabled, true);
   assert.deepEqual(Object.keys(onSite).sort(), Object.keys(offSite).sort());
