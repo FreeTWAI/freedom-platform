@@ -6,6 +6,8 @@ const trigger=(page:Page)=>card(page).getByRole('button',{name:'閱讀技能書'
 const dialog=(page:Page)=>page.locator(`dialog.skill-intro-dialog[data-book-id="${id}"][open]`);
 const notes=(page:Page)=>dialog(page).locator('.skill-intro-usage-notes');
 async function prepare(page:Page){
+  await page.route('**/api/v1/me/skill-books',route=>route.fulfill({json:{items:[]}}));
+  await page.route('**/api/v1/skill-submissions/published',route=>route.fulfill({json:{items:[]}}));
   await page.setViewportSize({width:390,height:844});
   await page.goto('/');
   await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');
@@ -49,8 +51,10 @@ test('slow optional note data does not block reading, and an old book cannot rep
     await notes(page).locator(':scope > summary').click();await expect.poll(()=>oldReads).toBe(1);
     await expect(notes(page).getByRole('heading',{name:'一起開發',exact:true})).toBeVisible();
     await page.keyboard.press('Escape');await expect(dialog(page)).toHaveCount(0);await expect(trigger(page)).toBeFocused();
-    const second=page.getByRole('region',{name:'社群技能書',exact:true}).locator('article.skill-library-book').filter({hasNot:page.locator(`[data-book-id="${id}"]`)}).nth(1);
-    const secondId=await second.getAttribute('data-book-id');expect(secondId).not.toBe(id);expect(secondId).toBeTruthy();
+    const secondId='training-system';
+    const second=page.getByRole('region',{name:'社群技能書',exact:true}).locator(`article.skill-library-book[data-book-id="${secondId}"]`);
+    await expect(second).toHaveAttribute('data-book-id',secondId);
+    await expect(second).not.toHaveAttribute('data-book-id',id);
     const nextTrigger=second.getByRole('button',{name:'閱讀技能書',exact:true});await nextTrigger.click();
     const nextDialog=page.locator(`dialog.skill-intro-dialog[data-book-id="${secondId}"][open]`);
     await expect(nextDialog.getByRole('button',{name:'開始用',exact:true})).toBeVisible();
