@@ -104,7 +104,11 @@ PostgreSQL 仍可能在等待該列之前就算好 expression。`COALESCE` 保�
 
 ## 獨立會員封鎖與部署邊界
 
-候選 `FREEDOM_MEMBER_BLOCKING_ENABLED` 精確為 `true` 才註冊 `/api/v1/me/blocks` 管理路由並顯示 UI；未設定或其他值均預設關閉，管理路由回 404。Node 與 Worker 使用相同旗標與服務；私訊、好友與小隊新互動的封鎖守衛不依賴旗標，所以已保存的封鎖在 OFF 時仍有效。
+候選 `FREEDOM_MEMBER_BLOCKING_ENABLED` 精確為 `true` 才註冊 `/api/v1/me/blocks` 管理路由並顯示 UI；未設定或其他值均預設關閉，管理路由回 404。Node 與 Worker 使用相同旗標與服務；私訊、好友、小隊新互動與物件討論區的封鎖守衛不依賴旗標，所以已保存的封鎖在 OFF 時仍有效。
+
+物件討論區依目前讀者過濾。任一方封鎖對方後，瀏覽器與會員的 Agent 都看不到對方的主題和回覆，分頁前即排除，主題數與回覆數也不計入。被封鎖的主題連同整串回覆都不可見，讀取或回覆該主題會收到 `404 forum_post_not_found`。回覆時先取得與主題作者共用的雙方鎖，再檢查一次主題是否可見，之後才處理重送。解除封鎖後，仍在架的內容恢復可見。
+
+封鎖物件公會長不影響物件社群概覽、群組進出、成員人數或另開主題。原本公會長不能退出群組的規則照舊。封鎖與移除貼文都不退還每日發文額度。
 
 `packages/shared/member-blocking.ts` 定義嚴格 DTO：單筆 `{user_id, blocked_by_me, aggregate_version}`；本人名單 `{items:[{user_id, nickname, blocked_at, aggregate_version}], next_offset}`。不提供反向封鎖者名單。不可用會員的本人名單暱稱為 `null`，但原擁有者仍可解除；跨社群、對自己及未授權的目標不可操作。GET 採 `private, no-store`，單筆已有保存列時提供版本 ETag。
 
