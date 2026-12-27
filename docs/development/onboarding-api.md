@@ -4,7 +4,7 @@ All paths below are under `/api/v1`; authenticated writes use CSRF, `Idempotency
 
 ## Participation before selecting a primary guild
 
-Email code login defaults to off. The flag is off in staging and production as of 2026-12-27. The 0.16.0 release configuration enables it in both environments. When `FREEDOM_EMAIL_CODE_LOGIN_ENABLED=true`, an authenticated browser member whose required onboarding is incomplete can use these additional v1 operations on a specific object. Each path is exact, each ID is a canonical UUID, and each route retains its own visibility, block, quota, CSRF and eligibility checks.
+Email code login defaults to off. Since 0.16.0 the flag is on in staging and production (checked 2026-12-27). When `FREEDOM_EMAIL_CODE_LOGIN_ENABLED=true`, an authenticated browser member whose required onboarding is incomplete can use these additional v1 operations on a specific object. Each path is exact, each ID is a canonical UUID, and each route retains its own visibility, block, quota, CSRF and eligibility checks.
 
 | Object path | GET suffixes | POST suffixes |
 |---|---|---|

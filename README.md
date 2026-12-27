@@ -65,7 +65,7 @@ npm run start
 
 API 的 Node／Worker 共用 request middleware 僅在耗時 ≥ 1000 ms 或最終 status ≥ 500 時，以 `console.warn` 輸出一行 JSON：`{event, method, route, status, duration_ms}`。5xx 優先使用 `server_error`，其餘為 `slow_request`；耗時包含 I/O 等待，`route` 是含 sub-app prefix 的 Hono 路由樣板，未匹配時為 `unmatched`，不記錄實際 path／params、query、headers、cookie、body、user ID 或錯誤內容。快速 2xx／4xx 不新增 log，既有錯誤回應與 `request_failed` 保留。正式環境的 Worker 已部署這項記錄機制。
 
-0.16.0（2026-12-27）以分享的物件為主體：訪客先看得到，會員一步參與。新增 migrations 222–225（名片訪客協助案件、分享公開列出、信箱驗證碼、討論區通知）。發布設定在 staging 與正式環境開啟 `FREEDOM_COMMUNITY_DISCOVERY_ENABLED`、`FREEDOM_EMAIL_CODE_LOGIN_ENABLED`、`FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED`、`FREEDOM_EVENT_PARTICIPATION_ENABLED`、`FREEDOM_FIRST_PARTICIPATION_ENABLED`、`FREEDOM_SQUAD_OUTCOMES_ENABLED`、`FREEDOM_EVENT_OUTCOMES_ENABLED`；結帳、代發貨、AR、檢舉、私人 AI、社群認證、成就與商店延伸功能維持關閉，介面標示為預覽。
+0.16.0（2026-12-27，已部署至 staging 與正式環境）以分享的物件為主體：訪客先看得到，會員一步參與。新增 migrations 222–225（名片訪客協助案件、分享公開列出、信箱驗證碼、討論區通知）。staging 與正式環境已開啟 `FREEDOM_COMMUNITY_DISCOVERY_ENABLED`、`FREEDOM_EMAIL_CODE_LOGIN_ENABLED`、`FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED`、`FREEDOM_EVENT_PARTICIPATION_ENABLED`、`FREEDOM_FIRST_PARTICIPATION_ENABLED`、`FREEDOM_SQUAD_OUTCOMES_ENABLED`、`FREEDOM_EVENT_OUTCOMES_ENABLED`；結帳、代發貨、AR、檢舉、私人 AI、社群認證、成就與商店延伸功能維持關閉，介面標示為預覽。
 
 - 訪客物件牆：首頁對訪客列出近期公開活動、技能書 repo 與會員分享。分享須由分享者明確同意「公開列出」，每位分享者最多顯示三則；卡片顯示公會長（首位分享者）的顯示名稱、成員數、主題數與轉分享數，不公開討論內容。0.16.0 之前的分享不會自動列出：分享者會看到一次提示（列出最多三則待決定分享的標題），可一次同意或略過，之後也能逐則調整。分享撤下、檢舉成立或不再符合條件時，即從牆、`/s/<id>` 索引與 `/sitemap.xml` 移除。已列出的 `/s/<id>` 顯示同一行公會長與群組數字，未列出的頁面不顯示名稱。
 - 預覽與索引：`/s/<id>` 與活動頁提供 Open Graph 與 Twitter 卡片。正式網域的 `/robots.txt` 允許內容頁並排除 API 與會員路徑，其他環境一律拒絕索引；`/sitemap.xml` 只列首頁、規則、隱私、公開活動與已列出的分享。
@@ -98,7 +98,7 @@ API 的 Node／Worker 共用 request middleware 僅在耗時 ≥ 1000 ms 或最�
 前版 0.9.7 修正 GitHub Star 權限錯誤提示，App 建立流程明確申請 Metadata 讀取，後台提供權限與 Repo 安裝入口。既有 App 仍需在 GitHub 補齊設定；站內連結成功不代表每個按星請求都已獲 GitHub 允許。
 
 公開會員入口：<https://freetwai.com>；內部入口：<https://staging.freetwai.com>（Cloudflare Access 限定名單）。
-0.16.0 發布前（2026-12-27 核對），正式環境的 Worker 執行 main `e72c84381`，staging 與正式環境均已套用至 migration 221（缺號 22）。上方現況快照保留當時的部署、功能狀態、R2／恢復限制及治理 pins。
+0.16.0 已部署至 staging 與正式環境（2026-12-27 核對）：Worker 執行 main `a7828fcc6`，兩個環境均已套用至 migration 225（缺號 22）。上方現況快照保留當時的部署、功能狀態、R2／恢復限制及治理 pins。
 [首次 Cloudflare 切換](docs/development/cloudflare-migration.md#14-切換後現況2026-09-25)、
 [PostgreSQL 移植](docs/platform-plan/execution/unified-foundation/actual-migration-2026-10-04.md)及
 [R2／恢復操作](docs/platform-plan/execution/unified-foundation/r2-recovery-retirement-2026-10-04.md)
@@ -115,17 +115,17 @@ API 的 Node／Worker 共用 request middleware 僅在耗時 ≥ 1000 ms 或最�
 
 #255 在「我的名片」提供本人通知偏好：好友、小隊、活動及已啟用的追蹤更新可選即時提醒、站內摘要或不提醒，另有指定 IANA 時區的安靜時段與目前可存取頻道的靜音。設定以版本比對、同筆 command 重送與帳號隔離保存；只改提醒投影，不刪除原通知／聊天、不改已讀位置，也不授予來源權限。摘要與追蹤每次重查目前來源，活動快訊同樣遵循偏好與活動資格；必要權限、安全及交易提醒不被一般社群偏好停用。通知偏好預設關閉，`FREEDOM_NOTIFICATION_PREFERENCES_ENABLED=true` 才開啟，正式環境已開啟（2026-12-27 核對）。需要 migration 149，已套用於 staging 與正式環境。追蹤仍需搜尋與關係兩個 flags。Email 摘要因尚缺獲授權的摘要寄送環境與訂閱／寄送政策，明確顯示未啟用、預設未訂閱，不提供假寄送或訂閱成功。已整合 #410 的留言／按讚／小隊互動通知；Email 以外的全 Issue 驗收也仍未完成。既有交易郵件能力不授予摘要寄送權限。
 
-#259「第一次參與」預設關閉，目前 staging 與正式環境均關閉，0.16.0 的發布設定開啟。`FREEDOM_FIRST_PARTICIPATION_ENABLED=true` 須同時啟用 `FREEDOM_PERSONAL_CONTENT_ENABLED`（與分享入口的旗標互相獨立）。需要 migration 152，已套用於 staging 與正式環境。合法快速加入公會後，可選原作品分享或所選公會原聊天室自我介紹；不用補做完整定位、綁 GitHub／AI 或加好友。只承認選擇後的原發布／訊息事實，私人草稿、點開頁面、舊作品及接待認領不算成果；原來源撤下或失去權限後不保留可讀標題／連結。
+#259「第一次參與」預設關閉，0.16.0 起 staging 與正式環境均已開啟（2026-12-27 核對）。`FREEDOM_FIRST_PARTICIPATION_ENABLED=true` 須同時啟用 `FREEDOM_PERSONAL_CONTENT_ENABLED`（與分享入口的旗標互相獨立）。需要 migration 152，已套用於 staging 與正式環境。合法快速加入公會後，可選原作品分享或所選公會原聊天室自我介紹；不用補做完整定位、綁 GitHub／AI 或加好友。只承認選擇後的原發布／訊息事實，私人草稿、點開頁面、舊作品及接待認領不算成果；原來源撤下或失去權限後不保留可讀標題／連結。
 
 選擇、略過、停止提示及明確接待意願存於本人版本化中繼資料；原私人草稿仍從「我的內容」找回，不複製內容。接待需求僅供目前有原來源讀取權的同社群會員自願認領／釋放，停止即退出，不會自動私訊或加好友；私人合作需求數不給接待者。教學範例明示虛構。詳見 [會員 API](docs/development/member-api.md#optional-first-participation-259)。原驗證僅使用隔離合成資料。公開提問型別與原生貼文計入完成（未實作，也未改動 #193）、正式營運接待認領與經同意的真人新手試用仍未驗，不代表全項 #259 驗收。
 
 #256 提供依目前活動權限下載的私人 ICS、自願開始提醒與 FIFO 候補。候補不自動報名；主辦者必須逐場明確設定正整數回覆分鐘數，截止不晚於開始時間，邀請仍須本人接受。名額計算包含已確認報名、短期訪客保留與有效邀請，降低容量時把較新的未接受邀請退回原排序。依本次產品決定，會員以 member ID、訪客以正規化 Email 各自去重，不憑自填 Email 推定兩者是同一人，也不宣稱真人身分驗證。只有已報名者可另行訂閱提醒；取消報名／活動停止尚未送出的提醒，寄件服務受理不代表送達，站內紀錄與報名都不代表出席。
 
-`FREEDOM_EVENT_PARTICIPATION_ENABLED=true` 才開放 #256 入口，預設關閉。目前 staging 與正式環境均關閉，0.16.0 的發布設定開啟。既有報名流程也需要 migrations 153、178，均已套用於 staging 與正式環境。178 將實際抵扣的候補邀請與獨立報名 attempt 持久綁定，不憑 Email 回填邀請身分，也不能回退到忽略此綁定的 writer。Worker 啟用時需要可用的 `EMAIL.send`；既有每十分鐘排程做有界輪巡，不保證分鐘級提醒或補位精度，Node 入口不自動排程。ICS 使用固定 UID、UTC 與版本序號，但不是公開訂閱連結，也不自動更新已匯入的副本。私人管理憑證只由 Email 連結 fragment 交給限定 API header，不保存至瀏覽器 storage 或匯出到 ICS。實作、命令與狀態邊界見 [會員 API](./docs/development/member-api.md#event-calendar-reminders-and-waitlists-256)。本機隔離資料庫／瀏覽器與獨立 ICS parser 驗證未涵蓋正式寄送或 Apple／Google Calendar 實際匯入。
+`FREEDOM_EVENT_PARTICIPATION_ENABLED=true` 才開放 #256 入口，預設關閉。0.16.0 起 staging 與正式環境均已開啟（2026-12-27 核對）。既有報名流程也需要 migrations 153、178，均已套用於 staging 與正式環境。178 將實際抵扣的候補邀請與獨立報名 attempt 持久綁定，不憑 Email 回填邀請身分，也不能回退到忽略此綁定的 writer。Worker 啟用時需要可用的 `EMAIL.send`；既有每十分鐘排程做有界輪巡，不保證分鐘級提醒或補位精度，Node 入口不自動排程。ICS 使用固定 UID、UTC 與版本序號，但不是公開訂閱連結，也不自動更新已匯入的副本。私人管理憑證只由 Email 連結 fragment 交給限定 API header，不保存至瀏覽器 storage 或匯出到 ICS。實作、命令與狀態邊界見 [會員 API](./docs/development/member-api.md#event-calendar-reminders-and-waitlists-256)。本機隔離資料庫／瀏覽器與獨立 ICS parser 驗證未涵蓋正式寄送或 Apple／Google Calendar 實際匯入。
 
 #257 活動精華／成果連結可在原活動集錦儲存自己的摘要草稿，明確選擇閱讀範圍與發布同意後，連結目前可閱讀的社群作品、技能書及真正的小隊成果；三者有詳細入口與返回原活動的連結。小隊成果由目前隊主本人撰寫、儲存私人草稿並明確發布，不把名冊、私人 Result、自填署名或 Going 回覆當成成果、出席、驗收或 XP。來源撤下或權限變更會停止顯示整份相依摘要、媒體與反向連結，不會退回成未綁定的公開照片。
 
-`FREEDOM_SQUAD_OUTCOMES_ENABLED`、`FREEDOM_EVENT_OUTCOMES_ENABLED` 均預設關閉。目前 staging 與正式環境均關閉，0.16.0 的發布設定開啟這兩項功能。活動集錦媒體的 `FREEDOM_EVENT_HIGHLIGHT_ENABLED` 預設關閉，正式環境已開啟。活動成果連結必須同時啟用小隊成果，否則 runtime 拒絕不完整設定。既有媒體讀取仍使用 binding 表核對目前權限，需要 migrations 154、155，均已套用於 staging 與正式環境。關閉 flags 不會取消已存 binding 的隱私檢查；不可盲退到忽略 binding 的舊 source。匿名集錦只讀公開／推薦活動，不揭露公會或會員限定活動、圖片、封面與 metadata；目前仍有閱讀權限的會員使用受驗證媒體入口。撤下阻止後續讀取，不承諾收回已下載或外站快取的副本。API、限制與命令契約見 [member API](docs/development/member-api.md#event-highlights-and-published-squad-outcomes-257)。正式 #261 政策與需求驗收仍須另行確認。
+`FREEDOM_SQUAD_OUTCOMES_ENABLED`、`FREEDOM_EVENT_OUTCOMES_ENABLED` 均預設關閉。0.16.0 起 staging 與正式環境均已開啟這兩項功能（2026-12-27 核對）。活動集錦媒體的 `FREEDOM_EVENT_HIGHLIGHT_ENABLED` 預設關閉，正式環境已開啟。活動成果連結必須同時啟用小隊成果，否則 runtime 拒絕不完整設定。既有媒體讀取仍使用 binding 表核對目前權限，需要 migrations 154、155，均已套用於 staging 與正式環境。關閉 flags 不會取消已存 binding 的隱私檢查；不可盲退到忽略 binding 的舊 source。匿名集錦只讀公開／推薦活動，不揭露公會或會員限定活動、圖片、封面與 metadata；目前仍有閱讀權限的會員使用受驗證媒體入口。撤下阻止後續讀取，不承諾收回已下載或外站快取的副本。API、限制與命令契約見 [member API](docs/development/member-api.md#event-highlights-and-published-squad-outcomes-257)。正式 #261 政策與需求驗收仍須另行確認。
 #739 Short 預設關閉，正式環境已開啟（2026-12-27 核對）。Node 與 Worker 皆只在 `FREEDOM_SHORT_VIDEOS_ENABLED=true` 時開啟，Worker 對 `true`、`false` 以外的設定值回報設定錯誤。無 migration。同一個開關涵蓋以下影片分享功能。（1）動態選項多一個「Short」，把成員已分享、網址為 `youtube.com/shorts/<11 字元 id>` 的 YouTube 連結貼文以垂直滑動播放，社群分享頁與首頁時間軸都有；`/shorts/` 只是網址分類，不檢查也不宣稱影片比例。（2）每則 Short 可直接按讚、開啟留言面板、分享貼文連結、進入貼文選項與檢舉（檢舉另受 #251 開關控制），沿用原本的授權、撤回、隱藏與檢舉流程；回到分頁需重新確認列表後才繼續播放。（3）一般 YouTube 單支影片連結的貼文卡片可按「▶ 站內播放」才載入播放器，未按之前不連線 YouTube。（4）分享外部連結時，輸入網址即顯示辨識結果（Short／影片／非單支影片）。播放器一律由 `https://www.youtube-nocookie.com/embed/<id>` 以固定參數重建，開啟後 CSP 才多一項 `frame-src https://www.youtube-nocookie.com;`（付款交接頁與 `/admin` 不加）；沒有新增其他外部來源。原驗證未涵蓋真機或 Safari。
 
 #251 檢舉與稽核案件預設關閉，`FREEDOM_MEMBER_REPORTING_ENABLED=true` 才開啟，正式環境仍關閉（2026-12-27 核對）。需要 migration 160，已套用於 staging 與正式環境。啟用後，會員只能檢舉當前可見內容、查看本人案件狀態；平台管理員依狀態與游標分頁，個別讀取當時的名片／私訊圖片證據，記錄處理理由與摘要。圖片收回後仍保留案件證據；撤銷管理權或 session 後拒絕讀取。#261 的規則、保存期限與申訴管道仍待核准。
@@ -166,9 +166,9 @@ API 的 Node／Worker 共用 request middleware 僅在耗時 ≥ 1000 ms 或最�
 
 ## 新人入口與會員交流
 
-信箱驗證碼登入（`FREEDOM_EMAIL_CODE_LOGIN_ENABLED`）預設關閉，目前 staging 與正式環境均關閉，0.16.0 的發布設定開啟，需要 migration 224。開啟後，可用信箱驗證碼或原密碼登入。從分享頁進入 `/#shares/<id>` 或從活動頁進入 `/events/<id>?app=1` 的會員，可先加入分享群組、討論或報名，再選主要公會。參與仍須本人操作，建立分享與公開列出分享各有獨立條件。詳見[註冊到首次使用](docs/development/registration-first-use.md)。
+信箱驗證碼登入（`FREEDOM_EMAIL_CODE_LOGIN_ENABLED`）預設關閉，0.16.0 起 staging 與正式環境均已開啟（2026-12-27 核對），需要 migration 224。開啟後，可用信箱驗證碼或原密碼登入。從分享頁進入 `/#shares/<id>` 或從活動頁進入 `/events/<id>?app=1` 的會員，可先加入分享群組、討論或報名，再選主要公會。參與仍須本人操作，建立分享與公開列出分享各有獨立條件。詳見[註冊到首次使用](docs/development/registration-first-use.md)。
 
-#249 訪客公開探索 **預設關閉**。目前 staging 與正式環境均關閉，0.16.0 的發布設定開啟。只有 `FREEDOM_COMMUNITY_DISCOVERY_ENABLED=true` 才啟用，Node 與 Worker 共用有效開關，`/api/v1/site` 回報 `community_discovery_enabled`。
+#249 訪客公開探索 **預設關閉**。0.16.0 起 staging 與正式環境均已開啟（2026-12-27 核對）。只有 `FREEDOM_COMMUNITY_DISCOVERY_ENABLED=true` 才啟用，Node 與 Worker 共用有效開關，`/api/v1/site` 回報 `community_discovery_enabled`。
 
 - 首頁與 `/api/v1/public/community-discovery` 提供公開資源、會員作品、近期活動、活動回顧及會員服務，每類最多 3 筆。來源為既有技能書目錄及目前合法公開的 PostgreSQL 投影；不使用私人草稿、會員 API、聯絡方式或隱藏內容數量。作品卡不新增公開會員顯示名稱，既有投稿 API 投影不變；資源保留原作來源，活動與服務沿用已公開的名稱。真實零內容與來源暫時不可用分開顯示，單一來源失敗不抹除其他內容，訪客可重試。
 - 保留原 Logo、三主題、登入／註冊、密碼重設與頁面工具。先探索不要求帳號；加入後只返回仍合法公開的同站內容，不新增強制定位。`return_to` 僅接受既有內容路徑，不接受外站、query、hash、推薦碼或 token；內容已撤銷或無法確認時，保留已建立的帳號並提示原因。
@@ -241,7 +241,7 @@ Freedom Platform 是社群的接點、共同資料庫、核心 codebase 協作�
 
 0.14.0 把分享物件當成社群的主體（migrations 217、218）：會員分享的活動、Repo、遊戲或商品就是一個物件，第一位分享者是該物件的公會長。同社群會員可在分享專頁（`#shares/:share_id`）加入或退出物件群組，並在物件討論區發主題與一層回覆；作者或公會長可移除貼文（保留原列），每位會員每個台北日最多 100 則。物件不必存在平台上：站外連結可由第一位分享者標示為活動、遊戲或商品（`link_type`，設定後不可更改），原本在平台上的類型與資料維持不變。物件可由其公會長歸入一個公會（`POST /api/v1/shares/:share_id/category`），該公會的現任公會長只能把它移出；「探索」首頁（`#explore`）與各公會頁以 `GET /api/v1/shares?type=&guild_key=` 列出物件。主體仍是物件：貢獻帳本以物件記帳，不隨公會移動。既有回應只新增欄位（分享專頁的 `object_type`、`link_type`，列表項目的 `object_type`、`guild_key`），Agent 分享輸入新增選填的 `link_type`。既有公會、小隊與公會長任命照舊保留。migrations 217、218 已套用於 staging 與正式環境。詳見 [modules/shares/README.md](modules/shares/README.md)。
 
-會員 Agent 的物件社群操作預設關閉，目前 staging 與正式環境均關閉，0.16.0 的發布設定開啟。啟用 `FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED=true` 後，既有與新金鑰依勾選的權限使用七項操作。會員提供可見物件的 `share_id` 後，Agent 可查看社群、主題與回覆（`read`）、加入或退出群組（`react`）、發表主題或回覆（`share`）。分享清單仍限本人。群組名單、分類和移除貼文只開放會員本人操作。檢舉下架的物件無法操作。討論內容限可查看物件的會員閱讀，雙向封鎖會隱藏對方的貼文，瀏覽器與 Agent 都適用。主題與回覆合計每位會員每個台北日最多 100 則，另計入每把金鑰每日 20 件公開發布額度，加入與退出共用每日 100 次回應額度（兩項金鑰額度皆以 UTC 計）。詳見[物件社群操作](docs/development/build-on-freedom.md#物件群組與討論區)。
+會員 Agent 的物件社群操作預設關閉，0.16.0 起 staging 與正式環境均已開啟（2026-12-27 核對）。啟用 `FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED=true` 後，既有與新金鑰依勾選的權限使用七項操作。會員提供可見物件的 `share_id` 後，Agent 可查看社群、主題與回覆（`read`）、加入或退出群組（`react`）、發表主題或回覆（`share`）。分享清單仍限本人。群組名單、分類和移除貼文只開放會員本人操作。檢舉下架的物件無法操作。討論內容限可查看物件的會員閱讀，雙向封鎖會隱藏對方的貼文，瀏覽器與 Agent 都適用。主題與回覆合計每位會員每個台北日最多 100 則，另計入每把金鑰每日 20 件公開發布額度，加入與退出共用每日 100 次回應額度（兩項金鑰額度皆以 UTC 計）。詳見[物件社群操作](docs/development/build-on-freedom.md#物件群組與討論區)。
 
 0.14.0 新增 LINE 官方帳號入口（[modules/line-channel](modules/line-channel/README.md)、migration 219），預設關閉，正式環境仍關閉（2026-12-27 核對）。Node 與 Worker 都只在 `FREEDOM_LINE_ENABLED` 為精確值 `true` 且設定 `LINE_LOGIN_CHANNEL_ID`、`LINE_LIFF_ID` 時啟用；關閉時六條 LINE API 一律回 404，`/api/v1/site` 的 `line_enabled` 為 false。LIFF 入口 `/liff` 把經 LINE 端點驗證的 ID token 換成與密碼登入相同的會員工作階段（兩步驟驗證照常），之後整個會員入口直接在 LINE 內使用；只有 `/liff` 的 CSP 允許 LINE SDK 來源。LINE 身分只能由本人以平台密碼連結，不會建立帳號或匯入 LINE 個人資料，可在帳號設定的「帳號與安全」解除。Messaging webhook（`POST /api/v1/line/webhook`，另需 `LINE_MESSAGING_CHANNEL_SECRET`）驗證 `x-line-signature`、以事件 ID 去重，只在一對一聊天的加入好友與文字訊息回覆入口連結（回覆另需 `LINE_MESSAGING_CHANNEL_ACCESS_TOKEN`），群組與多人聊天室不回覆。圖文選單六格對應「動態／探索／公會／自動化／我的」與「分享」；`node scripts/line-rich-menu.mjs` 預設只列出計畫，加 `--apply` 才呼叫 LINE。LINE 官方帳號、Login channel 與 LIFF app 須由營運者在 LINE 後台建立；真實 LINE App 內的 LIFF、webhook 投遞與圖文選單套用都尚未驗證。migration 219 已套用於 staging 與正式環境。旗標關閉時不讀寫 LINE 資料。
 

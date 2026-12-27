@@ -1,5 +1,32 @@
 # Foundation Complete 收尾
 
+## 2026-12-27：0.16.0 訪客物件牆與信箱驗證碼登入已發布，正式站驗收已核對
+
+14:11 UTC 完成本次觀察時，兩環境發布來源為 `a7828fcc6f1a5a002a8c9e3cbcf184e4e454aad7`（#1412，整合 #1394、#1407 與 @Hao0321 的 #1396–#1406），schema 由 221 升至 225。migrations 222–225 只新增資料表、欄位、索引，或以 `NOT VALID` 放寬檢查條件，沒有改寫既有資料。
+
+[發布前正式站備份 52104045547](https://github.com/FreeTWAI/freedom-platform/actions/runs/52104045547) 通過。[staging 52111436507](https://github.com/FreeTWAI/freedom-platform/actions/runs/52111436507) 五階段通過。透過臨時 Access 服務權杖以匿名身分核對：robots 拒絕索引、sitemap 空白，另核對規則與隱私頁、首頁物件牆與登入表單，涵蓋五種語言的桌面與手機版，225 項檢查全部通過，核對後即撤銷權杖。
+
+[正式發布 52114220632](https://github.com/FreeTWAI/freedom-platform/actions/runs/52114220632) 的 migration、部署與健康檢查通過，Worker 版本為 137（`3b32c5a3-6bf1-4d2d-a350-c44db33b0275`），13:28:24 UTC 起承接全部流量。程式回滾目標是 0.15.0 的版本 136 `a74f29ad-da6e-436e-8380-9dcbbe791009`；本次只演練回滾指令，沒有實際執行。
+
+13:36–13:38 UTC 以匿名 Chromium 核對正式站，252 項檢查全部通過，沒有 page error：
+
+- robots 允許內容頁並列出 sitemap。
+- sitemap 只列首頁、規則、隱私、公開活動與分享者已同意列出的分享；目前列出首頁、規則、隱私與兩個公開活動，還沒有分享者同意列出。
+- 活動頁有 Open Graph 與 Twitter 卡片。分享頁的卡片尚無已列出的分享可在正式站核對，依據是 CI 與本機測試。
+- 五種語言的桌面與手機版都已核對。
+
+新版 Worker 承接流量後的 30 分鐘內（13:28–13:58 UTC），713 個請求沒有 5xx。migration 期間（13:19–13:27 UTC），舊版 Worker 有 1 個請求等待 15 秒後回 503，admin-sync 排程也失敗 1 次，下一分鐘即恢復；發布前三天沒有任何 5xx。推定原因：migration 223 替 `users` 與 `shares` 加欄位，四個 migration 在同一交易內執行，這些表的鎖保留到交易提交。[發布後備份 52116579768](https://github.com/FreeTWAI/freedom-platform/actions/runs/52116579768) 通過。
+
+發布後備份通過後，13:51 UTC 重新開啟自動發布（`AUTO_RELEASE_ENABLED=true`）。依 `docs/development/share-promotion.md`（新增目錄技能書後要再跑一次）執行分享回填（13:59–14:05 UTC），先試跑再寫入：補上 1 個 repository 分享、2 則編者註記與 16 筆技能書連結，0 筆無法解析，期間沒有 5xx。14:06–14:09 UTC 再試跑一次，沒有剩餘項目。
+
+開啟的旗標見 `deploy/shared-release/flag-decisions.json`：社群探索、信箱驗證碼登入、會員 Agent 物件社群、活動參與、第一次參與、小隊成果與活動成果。結帳、代發貨、AR、檢舉、私人 AI、社群認證、成就與商店延伸功能維持關閉。LINE、Google 登入與 Turnstile 尚未設定金鑰，維持關閉。
+
+登入後的寫入流程沒有在正式站實測，包括寄送驗證碼、加入群組與發文，依據是 CI 與本機的瀏覽器測試。
+
+版本說明見 [GitHub Release v0.16.0](https://github.com/FreeTWAI/freedom-platform/releases/tag/v0.16.0)。[FreeTWAI.github.io](https://freetwai.github.io) 的目錄已更新為 0.16.0（FreeTWAI.github.io#35，[Pages 部署 52117194936](https://github.com/FreeTWAI/FreeTWAI.github.io/actions/runs/52117194936)），線上核對 28 項與隱私頁語言切換 6 項全部通過。
+
+2026-11-09 之後到 0.15.0 的部署沒有寫入本檔；0.14.0 起的版本說明見 [GitHub Releases](https://github.com/FreeTWAI/freedom-platform/releases)。下方保留具日期的歷史觀察；舊段落的「現為」限於該次紀錄時間。
+
 ## 2026-11-09：26 公會獨立啟動台發布，正式站收尾已核對
 
 06:26 UTC 完成本次觀察時，兩環境發布來源為 `bb6c34e6a5dc580a2e37a1768025d3ae245007f7`，包含 #1313 管理入口、#1311 公會獨立 Repo／啟動台、#1314 封存備份復原與 #1316 發布事件傳遞修正。18 個內建與 8 個已核准自訂公會各有自己的 Repo、CI 與 Pages 發布；會員身分、權限、私人資料和業務寫入仍由中央平台管理。

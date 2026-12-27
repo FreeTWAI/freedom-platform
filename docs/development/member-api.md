@@ -217,7 +217,7 @@ body/version/key and prevent list replacement until the same operation resolves.
 
 ## Email code login and signup
 
-`GET /api/v1/site` exposes `email_code_login_enabled`. Email code login requires migration 224 and `FREEDOM_EMAIL_CODE_LOGIN_ENABLED=true` (default off). The flag is off in staging and production as of 2026-12-27. The 0.16.0 release configuration enables it in both environments. With the flag off, the two code endpoints are absent and password registration and login continue as before. With it on, send same-origin JSON with the application's trusted Origin. Both POSTs use the browser flow cookie and require no existing session.
+`GET /api/v1/site` exposes `email_code_login_enabled`. Email code login requires migration 224 and `FREEDOM_EMAIL_CODE_LOGIN_ENABLED=true` (default off). Since 0.16.0 the flag is on in staging and production (checked 2026-12-27). With the flag off, the two code endpoints are absent and password registration and login continue as before. With it on, send same-origin JSON with the application's trusted Origin. Both POSTs use the browser flow cookie and require no existing session.
 
 | POST under `/api/v1/auth` | Body | Result |
 |---|---|---|
@@ -815,9 +815,7 @@ Migrations `154_squad_outcomes.sql` and `155_event_outcomes.sql` have been
 applied in staging and production. Existing highlight media readers always check
 persisted bindings, even with the features off.
 `FREEDOM_SQUAD_OUTCOMES_ENABLED` and
-`FREEDOM_EVENT_OUTCOMES_ENABLED` default off. Both flags are off in staging and
-production as of 2026-12-27. The 0.16.0 release configuration enables both
-flags in both environments. Event outcomes require squad outcomes, and an
+`FREEDOM_EVENT_OUTCOMES_ENABLED` default off. Since 0.16.0 both flags are on in staging and production (checked 2026-12-27). Event outcomes require squad outcomes, and an
 incomplete combination fails runtime configuration. Disabled new API routes
 return 404 before authentication. Flags off do not erase
 bindings or bypass their ACL. Do not roll back to a reader that ignores them.
@@ -927,8 +925,7 @@ acknowledgement paths also use their columns even with the feature off.
 The new routes and UI require
 `FREEDOM_EVENT_PARTICIPATION_ENABLED=true` (default off); disabled routes return
 404 before authentication. Worker enablement requires a usable `EMAIL.send`
-binding. The flag is off in staging and production as of 2026-12-27. The
-0.16.0 release configuration enables it in both environments. Sender authorization
+binding. Since 0.16.0 the flag is on in staging and production (checked 2026-12-27). Sender authorization
 and trusted CI require separate verification.
 
 All routes below use `/api/v1`. Member routes retain session, CSRF,
@@ -1138,8 +1135,7 @@ not upgrade the driver or establish Foundation acceptance.
 Migration `152_first_participation.sql` and #344's personal-content prerequisite
 have been applied in staging and production.
 `FREEDOM_FIRST_PARTICIPATION_ENABLED` defaults off
-in Node and Worker. The flag is off in staging and production as of 2026-12-27.
-The 0.16.0 release configuration enables it in both environments.
+in Node and Worker. Since 0.16.0 the flag is on in staging and production (checked 2026-12-27).
 `/site` exposes `first_participation_enabled`. Enabling it
 requires `FREEDOM_PERSONAL_CONTENT_ENABLED`. Disabled routes return 404 before
 authentication; invalid dependency combinations fail closed before pool/static work.
