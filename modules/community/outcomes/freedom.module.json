@@ -23,6 +23,7 @@
     "apps/portal-web/src/modules/CommunitySkillBooks.tsx",
     "tests/e2e/community-shelf-readiness.spec.ts",
     "apps/portal-web/src/modules/SkillBookIntro.tsx",
+    "tests/e2e/skill-book-notes-boundary.spec.ts",
     "apps/portal-web/src/modules/SkillBookUsage.tsx"
   ],
   "public_exports": [],
