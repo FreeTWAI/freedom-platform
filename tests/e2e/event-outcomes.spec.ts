@@ -140,6 +140,90 @@ test.describe('isolated authored outcomes',()=>{
     }finally{release();}
   });
 
+  test('an editor refresh invalidates both reads until retry and keeps the author’s draft and consent',async({page,e2eAuthPool})=>{
+    const author=await account(e2eAuthPool,'重讀來源作者'),eventId=await event(e2eAuthPool,author);
+    await login(page,author);
+    const section=await openEvent(page,eventId),title=`私人精華 ${randomUUID()}`;
+    const books=section.getByRole('checkbox',{name:/技能書 · /});
+    await books.first().check();
+    await saveRecap(section,title);
+    const consent=section.getByLabel(/我有權向所選範圍發布摘要/);
+    const publish=section.getByRole('button',{name:'發布已儲存精華與綁定媒體'});
+    const save=section.getByRole('button',{name:'儲存私人草稿',exact:true});
+    const history=section.getByRole('button',{name:'選取這份精華',exact:true});
+    const refresh=section.getByRole('button',{name:'重新載入精華與來源',exact:true});
+    await consent.check();
+    await expect(publish).toBeEnabled();
+    await expect(history).toBeVisible();
+    await expect(books.first()).toBeChecked();
+    let release!:()=>void,reads=0,writes=0;
+    const held=new Promise<void>(resolve=>{release=resolve;});
+    page.on('request',request=>{
+      if(request.method()==='POST'&&request.url().includes('/event-outcomes/'))writes++;
+    });
+    await page.route(`**/api/v1/event-highlights/${eventId}/outcomes/own`,async route=>{
+      if(++reads>1)return route.continue();
+      await held;
+      await route.fulfill({status:503,json:{error:'歷史暫時失敗'}});
+    });
+    async function expectUnavailable(){
+      await expect(history).toHaveCount(0);
+      await expect(books).toHaveCount(0);
+      await expect(section.getByText(/原來源目前不可閱讀/)).toHaveCount(0);
+      await expect(save).toBeDisabled();
+      await expect(publish).toBeDisabled();
+      await expect(consent).toBeDisabled();
+      await expect(consent).toBeChecked();
+      await expect(section.getByLabel('精華標題')).toHaveValue(title);
+    }
+    try{
+      await refresh.click();
+      await expect.poll(()=>reads).toBe(1);
+      await expectUnavailable();
+    }finally{release();}
+    await expect(section.getByRole('alert')).toContainText('503');
+    await expectUnavailable();
+    await refresh.click();
+    await expect(history).toBeVisible();
+    await expect(books.first()).toBeChecked();
+    await expect(consent).toBeChecked();
+    await expect(publish).toBeEnabled();
+    await expect(save).toBeEnabled();
+    await expect(section.getByRole('alert')).toHaveCount(0);
+    expect(reads).toBe(2);expect(writes).toBe(0);
+  });
+
+  test('confirmed withdrawal removes bound media even when the private reference refresh fails',async({page,e2eAuthPool})=>{
+    const author=await account(e2eAuthPool,'撤下刷新作者'),eventId=await event(e2eAuthPool,author);
+    await login(page,author);
+    const section=await openEvent(page,eventId),title=`撤下精華 ${randomUUID()}`;
+    await saveRecap(section,title);
+    await addPhoto(page,'撤下後應消失的照片');
+    await publishRecap(section);
+    const withdraw=section.getByRole('button',{name:'撤下這份精華',exact:true});
+    const photos=page.locator('.hl-photos img');
+    await expect(withdraw).toBeEnabled();
+    await expect(photos).toHaveCount(1);
+    let withdrawals=0;
+    page.on('request',request=>{
+      if(request.method()==='POST'&&request.url().endsWith('/withdraw'))withdrawals++;
+    });
+    await page.route(`**/api/v1/event-highlights/${eventId}/outcome-references`,route=>
+      route.fulfill({status:503,json:{error:'來源暫時失敗'}}),{times:1});
+    await withdraw.click();
+    await expect(section.getByRole('status')).toContainText('精華已撤下');
+    await expect(section.getByRole('alert')).toContainText('503');
+    await expect(section.getByRole('heading',{name:title,exact:true})).toHaveCount(0);
+    await expect(photos).toHaveCount(0);
+    await expect(withdraw).toHaveCount(0);
+    await expect(section.getByRole('button',{name:'儲存私人草稿',exact:true})).toBeDisabled();
+    await section.getByRole('button',{name:'重新載入精華與來源',exact:true}).click();
+    await expect(section.getByText(`${title} · 已撤下`,{exact:true})).toBeVisible();
+    await expect(section.getByRole('alert')).toHaveCount(0);
+    await expect(photos).toHaveCount(0);
+    expect(withdrawals).toBe(1);
+  });
+
   test('first editor failure does not hide published recap, pretend sources are unavailable or discard new text',async({page,e2eAuthPool})=>{
     await page.setViewportSize({width:390,height:844});
     const author=await account(e2eAuthPool,'精華來源重試作者'),eventId=await event(e2eAuthPool,author);
