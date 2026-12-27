@@ -57,6 +57,7 @@ function fixture(file: string, edit: (code: string) => string = code => code) {
     if (name === '../share/RecentEvents') return compile(source('../share/RecentEvents.tsx'), dependency => {
       if (dependency === 'react') return hooks;
       if (dependency === 'react/jsx-runtime') return {jsx, jsxs: jsx};
+      if (dependency === '../../../../packages/shared/event-time') return compile(source('../../../../packages/shared/event-time.ts'), () => {throw Error('unexpected event time import');});
       throw Error(`unexpected recent events import: ${dependency}`);
     });
     if (name === '../language') return {useLanguage: () => ({t: (key: string) => key})};
