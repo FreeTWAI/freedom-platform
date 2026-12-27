@@ -1,7 +1,7 @@
 # Tenant list cursor：金鑰設定與發布程序
 
-公會啟動台（`FREEDOM_GUILD_LAUNCHPAD_ENABLED`）預設關閉，正式環境已開啟（2026-12-27 核對）。
-金鑰設定與下列操作的執行結果仍須另行核對。Round 10 的 production-go、helper、receipt 和 backup pins 不能沿用為
+公會啟動台（`FREEDOM_GUILD_LAUNCHPAD_ENABLED`）預設關閉，正式環境已開啟；staging 與正式環境的 Worker 均已設定
+`FREEDOM_TENANT_CURSOR_SIGNING_KEY` secret binding（2026-12-27 只核對名稱，未讀取值）。新環境仍依下列程序設定。Round 10 的 production-go、helper、receipt 和 backup pins 不能沿用為
 這次變更的授權。不得先部署程式再補金鑰：啟用 launchpad 的環境若缺少合法金鑰，
 已授權的 Work、Result revisions、module instances、application installations 列表，
 以及使用 Work 列表的 `launchpad-context`，連第一頁都回 503 `tenant_cursor_unavailable`。
