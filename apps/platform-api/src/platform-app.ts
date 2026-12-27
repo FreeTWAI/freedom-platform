@@ -4,7 +4,7 @@ import {openMemberCardCase,deliverMemberCardCases} from '../../../modules/identi
 import {lineAvailable} from '../../../modules/line-channel/identity.js';
 import {LINE_SDK_SCRIPT_ORIGIN,LINE_SDK_CONNECT_ORIGINS,isLineApiPath,isLineWebhookPath} from '../../../modules/line-channel/constants.js';
 import {registerLinePublicRoutes,registerLineMemberRoutes} from './routes/line.js';
-import {agentMcp} from './agent-mcp.js';
+import {agentMcp,operationEnabled} from './agent-mcp.js';
 import {createPolicyPageRoutes} from './routes/policy-pages.js';
 import {createEventPageRoutes} from './routes/event-pages.js';
 import {createGuildToolRoutes,createPublicGuildToolRoutes,isGuildToolStatusPath} from './routes/guild-tools.js';
@@ -493,7 +493,7 @@ export function createPlatformApp(pool:Pool,origin:string,freedomEnv:FreedomEnv,
   app.route('/',createPublicIndexRoutes(pool,origin,freedomEnv,runtime,authNetwork));
   app.route('/',createPublicShareRoutes(pool,origin,{communityDiscoveryEnabled:runtime.communityDiscoveryEnabled,get publicCommunity(){return runtime.registrationCommunityId();},fetcher:options.githubSocial?.fetcher,previewFetch:runtime.linkPreviewFetch,get token(){return runtime.githubMetricsToken();}},runtime.afterResponse));
   app.route('/',createPublishedSkillRoutes(pool,runtime.publicOrigin,runtime.skillImageAssetStore,runtime.communityDiscoveryEnabled===true,skillEventBacklinks));
-  app.route('/',createDevelopmentRoutes(id=>publicSocial.cachedMetrics(id),id=>readSkillEditorial(pool,id),async id=>(await skillDiscovery(pool)).books.find(book=>book.book_id===id),runtime.publicOrigin,id=>publicAuthorClaimForBook(pool,id),runtime.communityDiscoveryEnabled===true,skillEventBacklinks,id=>{const book=communityCatalog.skill_books.find(item=>item.id===id);return book?readBookOriginalCache(pool,toCacheInput(book)):Promise.resolve(undefined);}));
+  app.route('/',createDevelopmentRoutes(id=>publicSocial.cachedMetrics(id),id=>readSkillEditorial(pool,id),async id=>(await skillDiscovery(pool)).books.find(book=>book.book_id===id),runtime.publicOrigin,id=>publicAuthorClaimForBook(pool,id),runtime.communityDiscoveryEnabled===true,skillEventBacklinks,id=>{const book=communityCatalog.skill_books.find(item=>item.id===id);return book?readBookOriginalCache(pool,toCacheInput(book)):Promise.resolve(undefined);},op=>operationEnabled(op,runtime)));
   app.route('/',createSkillInstallRoutes(options.githubSocial?.fetcher??globalThis.fetch,runtime.githubMetricsToken));
   app.post('/api/v1/public/member-cards/:token/cases',async c=>{
     c.header('Cache-Control','private, no-store');

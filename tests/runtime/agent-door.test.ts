@@ -268,12 +268,18 @@ test('repository sharing uses existing import with hash-only credentials and mem
 });
 
 test('public guide and generated contract describe exactly the granted operations without credentials',async()=>{
- const {agentOperations}=await import('../../apps/platform-api/src/agent-allowlist.js');
+ const {agentGuide}=await import('../../modules/client-connections/agent-guide.js');
  const response=await app.request(origin+'/agent.md'),guide=await response.text();assert.equal(response.status,200);assert.match(response.headers.get('content-type')!,/text\/markdown/);
- const off=createApp(pool,origin,'local');
- assert.equal(await (await off.request(origin+'/agent.md')).text(),guide);
+ const off=createApp(pool,origin,'local',{eventParticipationEnabled:true,socialAchievementsEnabled:true});
+ const offResponse=await off.request(origin+'/agent.md'),offGuide=await offResponse.text();assert.equal(offResponse.status,200);
+ const notice='此站目前未開放：REST 呼叫回 404，MCP 工具清單不列出。',section='此站目前未開放物件群組與討論區操作。';
+ assert.ok(offGuide.includes('## 物件群組與討論區\n\n'+section));
+ assert.equal(offGuide.split(notice).length-1,7);
+ assert.doesNotMatch(offGuide,/需 FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED=true/);
+ assert.doesNotMatch(guide,/此站目前未開放/);
+ assert.equal(offGuide.replaceAll(notice+'\n\n','').replace(section+'\n\n',''),guide);
  for(const copy of ['## 物件群組與討論區','物件已隱藏或權限異動時','"topic_id":"<topic uuid>"','每位會員每個台北日最多 100 則','原路徑、原 key 和相同內容'])assert.ok(guide.includes(copy));
- assert.equal(guide.split('需 FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED=true').length-1,7);
+ assert.equal(agentGuide(origin).split('需 FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED=true').length-1,7);
  assert.ok(guide.includes('Idempotency-Key'));assert.ok(guide.includes(origin+'/api/v1/mcp'));assert.ok(guide.includes('tools/list'));assert.ok(guide.includes('2025-11-25'));assert.ok(!/fw_agent_[A-Za-z0-9_-]{43}/.test(guide));
  assert.ok(!guide.includes('分支'));
  assert.ok(guide.includes('read 讀取')&&guide.includes('share 分享')&&guide.includes('rsvp 報名'));

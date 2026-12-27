@@ -28,7 +28,9 @@ const tools=agentOperations.filter(op=>op.granted!==false).map(op=>{
   inputSchema:definition['x-input-schema'],...(outputSchema?{outputSchema}:{}),annotations:{readOnlyHint:op.method==='GET',destructiveHint:['shares.retract','shares.group.leave','events.rsvp','events.waitlist','posts.delete','services.delete'].includes(op.id),idempotentHint:op.id!=='tools.identity',openWorldHint:true}}};
 });
 function available(op:AgentOperation,runtime:PlatformRuntime,registered:(op:AgentOperation)=>boolean){
- if(!registered(op))return false;
+ return registered(op)&&operationEnabled(op,runtime);
+}
+export function operationEnabled(op:AgentOperation,runtime:PlatformRuntime){
  if(isAgentObjectCommunity(op))return runtime.agentObjectCommunityEnabled===true;
  if(op.featureFlag==='FREEDOM_EVENT_PARTICIPATION_ENABLED'&&runtime.eventParticipationEnabled!==true)return false;
  if(op.featureFlag==='FREEDOM_SOCIAL_ACHIEVEMENTS_ENABLED'&&runtime.socialAchievementsEnabled!==true)return false;
