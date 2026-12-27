@@ -888,6 +888,7 @@ test('public /s/:id and /events/:id have one primary CTA, unique link destinatio
     imported: false,
   };
   const eventHtml = eventPageHtml(event, 'https://platform.example.com', { member: false, participation: true, guest: false });
+  assert.match(eventHtml, /<p>台灣時間 2099\/05\/01 18:00–20:00<\/p>/);
   const eventHrefs = [...eventHtml.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map(m => m[1]);
   assert.equal(new Set(eventHrefs).size, eventHrefs.length, `duplicate href on /events/:id: ${eventHrefs.join(', ')}`);
   assert.equal((eventHtml.match(/\bbtn-primary\b/g) ?? []).length, 1);
