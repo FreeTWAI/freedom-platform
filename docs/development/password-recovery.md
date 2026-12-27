@@ -10,6 +10,12 @@ Password recovery uses the Worker `EMAIL` binding from Cloudflare Email Sending.
 
 Cloudflare's [pricing](https://developers.cloudflare.com/email-service/platform/pricing/) lists 3,000 outbound messages per account each month on Workers Paid, then US$0.35 per 1,000. Sending to arbitrary member addresses requires Workers Paid. Existing password recovery rate limits cap requests per address, source network, and globally.
 
+## Optional email code login
+
+After migration 224, the Worker accepts `FREEDOM_EMAIL_CODE_LOGIN_ENABLED=true` only with `FREEDOM_PASSWORD_RESET_EMAIL_ENABLED=true`, a callable `EMAIL.send` and a valid `TOTP_ENCRYPTION_KEY`. The code sender shares the configured sender and delivery limits. HKDF-SHA256 derives a separate key with the label `freedom.email-code.v1`. Rotating the source key invalidates outstanding proofs and affects existing TOTP credentials.
+
+New code signups have no password. Members can choose password login and request a reset to set one. Keep recovery enabled if code login is rolled back. MFA remains required. For local checks inject test senders and an ephemeral key into the Node host. Capture codes and reset links in memory only, as in `tests/e2e/email-code-join.spec.ts`. Keep traces, recordings and screenshots off for these flows.
+
 ## Behavior
 
 The request endpoint returns the same response whether an address exists. Each link is random, stored only as a SHA-256 digest, expires after 30 minutes, and can be used once. A successful reset changes the password, proves the mailbox address, revokes every existing session, invalidates other reset links, resets that account's login-failure window, and creates a fresh thirty-day member session in the same transaction. The confirmation response includes `reset`, `expires_after_minutes`, `user` and `csrf_token`; its HttpOnly session cookie is set without exposing the raw session token in JSON. The portal enters the authenticated member area directly instead of retrying the locked password-login endpoint. Delivery failures log only a restricted provider error code and remove the associated link.

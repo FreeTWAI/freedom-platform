@@ -873,3 +873,18 @@ test('default site fields match on Node and Worker even with no catalog cache av
     assert.ok(pool.state.queries[0]===PUBLIC_BOOK_SUMMARY_SQL);
   }
 });
+
+test('email code readiness requires exact switch, reset mail binding and canonical TOTP key',()=>{
+  const ready={FREEDOM_EMAIL_CODE_LOGIN_ENABLED:'true',FREEDOM_PASSWORD_RESET_EMAIL_ENABLED:'true',
+    TOTP_ENCRYPTION_KEY:Buffer.alloc(32).toString('base64'),EMAIL:{send:async()=>({messageId:'test'})}};
+  for(const override of [{EMAIL:undefined},{EMAIL:{} as WorkerEnv['EMAIL']},{FREEDOM_PASSWORD_RESET_EMAIL_ENABLED:'false'},
+    {TOTP_ENCRYPTION_KEY:undefined},{TOTP_ENCRYPTION_KEY:'invalid'}])
+    assert.throws(()=>readWorkerConfig(env({...ready,...override})),{name:'ReadinessError',message:'email_code_login_unavailable'});
+  for(const flag of ['TRUE','1',''])assert.throws(()=>readWorkerConfig(env({FREEDOM_EMAIL_CODE_LOGIN_ENABLED:flag})),{name:'ReadinessError'});
+  for(const flag of ['true','false',undefined]){
+    const bindings=env({...ready,FREEDOM_EMAIL_CODE_LOGIN_ENABLED:flag});
+    const config=readWorkerConfig(bindings);
+    assert.equal(Boolean(workerRuntime(bindings,config).emailCodeLogin),flag==='true');
+    assert.ok(!JSON.stringify(config).includes(ready.TOTP_ENCRYPTION_KEY));
+  }
+});

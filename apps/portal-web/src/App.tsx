@@ -12,6 +12,8 @@ import {parseProfileRoute,canOpenGuestProfile} from './modules/profile-publicati
 import {skillAcquisitionFromSearch,skillReadingPath,validateSkillReturn} from '../../../packages/shared/skill-acquisition';
 import {activateHomeLink} from './brand-home-link';
 import {requestHomeJournalOpen} from './modules/member-home-loading';
+import {EmailCodeForm} from './modules/auth/EmailCodeForm';
+import {DisplayNamePrompt} from './modules/auth/DisplayNamePrompt';
 import {PasswordField} from './modules/auth/PasswordField';
 import {GoogleSignIn,GoogleCallback,captureGoogleCallback,type GoogleCallbackEntry} from './modules/GoogleSignIn';
 import {parseSellerConsoleRoute} from '../../../modules/agent-commerce/seller-console/route';
@@ -80,6 +82,7 @@ const MemberMessages = lazy(() => import('./modules/MemberMessages').then(m => (
 const PublicEventPage = lazy(() => import('./modules/PublicEventPage').then(m => ({default: m.PublicEventPage})))
 const CommunityHub = lazy(() => import('./modules/CommunityHub').then(m=>({default:m.CommunityHub})))
 const NewbieVillage = lazy(() => import('./modules/NewbieVillage').then(m => ({default: m.NewbieVillage})))
+const DeferredParticipation = lazy(() => import('./modules/DeferredParticipation').then(m => ({default: m.DeferredParticipation})))
 const WelcomePreview = lazy(() => import('./modules/WelcomePreview').then(m => ({default: m.WelcomePreview})))
 const TesterMap = lazy(() => import('./modules/TesterMap').then(m => ({default: m.TesterMap})))
 const RegisteredTools = lazy(() => import('./frame-tools/RegisteredTools').then(m => ({default: m.RegisteredTools})))
@@ -207,6 +210,8 @@ function MemberApp({initialGoogleCallback}:{initialGoogleCallback:GoogleCallback
   const [googleCallback,setGoogleCallback]=useState(initialGoogleCallback);
   const {t}=useLanguage()
   const [phase, setPhase] = useState<'boot' | 'login' | 'ready'>(initialGoogleCallback?'login':'boot')
+  const [needsName,setNeedsName]=useState(false)
+  const [choosingGuild,setChoosingGuild]=useState(false)
   const [session, setSession] = useState<SessionPayload | null>(null)
   useEffect(() => {
     if (!session || !mayHaveGuestTesterProgress()) return;
@@ -267,7 +272,7 @@ function MemberApp({initialGoogleCallback}:{initialGoogleCallback:GoogleCallback
     setEntryIntent(null)
   }, [session, onboarding, entryIntent])
 
-  const applySession = useCallback((next: SessionPayload) => {
+  const applySession = useCallback((next: SessionPayload & {needs_display_name?:boolean}) => {
     // Public reading can resume before the member workspace's onboarding gate.
     const postReturn=window.location.pathname==='/'&&currentLegacyHash()==='#account'?publicPostReturn(window.location.search):null
     if(postReturn){window.location.replace(postReturn);return}
@@ -292,6 +297,8 @@ function MemberApp({initialGoogleCallback}:{initialGoogleCallback:GoogleCallback
     client.csrfToken = next.csrf_token
     setSharingDraftAccount(next.user.user_id, client.sessionGeneration)
     setOnboarding(null)
+    setNeedsName(next.needs_display_name===true)
+    setChoosingGuild(false)
     setExploring(!onboardingStarted(next.user.user_id))
     setSession(next)
     setEventLoginRequested(false)
@@ -468,13 +475,22 @@ function MemberApp({initialGoogleCallback}:{initialGoogleCallback:GoogleCallback
     )
   }
 
+  const deferred=site?.email_code_login===true&&onboarding?.required&&!onboarding.completed&&
+    !choosingGuild&&(isShareRoute(locationHash)||Boolean(publicEventId))
+  if(needsName)return <DisplayNamePrompt client={client} session={session} onDone={next=>{if(next)setSession(next);setNeedsName(false)}}/>
   return (
     <MemberReportingProvider key={`${session.user.user_id}:${client.sessionGeneration}`} client={client} enabled={site?.member_reporting_enabled===true}>
     <GameConsoleProvider key={session.user.user_id+':'+client.sessionGeneration} client={client} userId={session.user.user_id} session={session} site={site} feedEnabled={false} headless>
     <GitHubSocialProvider client={client} session={session} starGateEnabled={site?.skill_book_star_gate_enabled===true}>
     {publicReturnNotice && <p className="banner banner-info" role="status">{publicReturnNotice}</p>}
-    {publicEventId&&onboarding?.required&&!onboarding.completed&&<p className="banner banner-info" role="status">完成加入公會後會返回這場活動，完整定位可稍後補做。返回後仍需自行確認報名，不會自動參加。</p>}
+    {!deferred&&publicEventId&&onboarding?.required&&!onboarding.completed&&<p className="banner banner-info" role="status">完成加入公會後會返回這場活動，完整定位可稍後補做。返回後仍需自行確認報名，不會自動參加。</p>}
     {!onboarding ? <div className="centered"><div className="card stack"><h1>自由工坊</h1>{gateError ? <><p role="alert">{gateError}</p><button className="btn btn-primary" onClick={() => void loadOnboarding()}>重新載入定位進度</button></> : <p role="status">正在確認你的定位旅程…</p>}</div></div>
+    : deferred ? <PageLoadBoundary label="自由工坊" resetKey={locationHash}>
+      <DeferredParticipation key={locationHash} client={client} session={session} hash={locationHash} eventId={publicEventId}
+        participationEnabled={site?.event_participation_enabled===true} onChooseGuild={()=>setChoosingGuild(true)}
+        onLogout={()=>void client.logout(crypto.randomUUID()).then(()=>finishExplicitSignOut()).catch(error=>setGateError(describeError(error).message))}/>
+      {gateError&&<p role="alert">{gateError}</p>}
+    </PageLoadBoundary>
     : onboarding.required && !onboarding.completed && site?.commerce_checkout_enabled===true && locationHash==='#reservations' ? <div className="app-frame"><main className="main stack"><BrandPoster compact/><div className="card stack"><h1>我的訂單</h1><PageLoadBoundary label="我的訂單"><HostedOrderPage key={`${session.user.user_id}:${client.sessionGeneration}`} client={client} locationHash={locationHash} registerLeave={()=>{}} replaceLocation={()=>{}} checkoutOrders={{userId:session.user.user_id,csrfToken:session.csrf_token,readOnly:true,onSessionExpired:()=>leaveCurrentSession('登入已過期，請重新登入。')}}/></PageLoadBoundary><div className="actions"><a className="btn btn-small btn-ghost" href="/#home">返回工坊</a></div></div></main></div>
     : onboarding.required && !onboarding.completed ? exploring&&!onboardingStarted(session.user.user_id)
       ? <WelcomePreview client={client} name={session.user.display_name} entryLabel={publicEventId?'原本的活動報名':entryIntent?t(`intent.${entryIntent}`):undefined} onCompleted={()=>{rememberOnboarding(session.user.user_id,false);void loadOnboarding()}} onStart={()=>{rememberOnboarding(session.user.user_id,true);setExploring(false)}} onLogout={() => void client.logout(crypto.randomUUID()).then(() => finishExplicitSignOut()).catch(error => setGateError(describeError(error).message))}/>
@@ -558,6 +574,7 @@ export function LoginView({
   onReturnToGuild?:()=>void
   onReturnToEvent?:()=>void
 }) {
+  const [passwordMode,setPasswordMode]=useState(false)
   const [mode, setMode] = useState<'login' | 'register' | 'request-reset'>(initialMode)
   const [returnPath] = useState(() => {
     const raw = new URLSearchParams(window.location.search).get('return_to')
@@ -575,7 +592,7 @@ export function LoginView({
   const authForm = useRef<HTMLFormElement>(null)
   const discoveryEnabled = site?.community_discovery_enabled === true && !resetToken && !onReturnToEvent
   const join = useCallback(() => {
-    setMode('register'); setError(null); setResetNotice('')
+    setPasswordMode(false);setMode('register'); setError(null); setResetNotice('')
     requestAnimationFrame(() => {
       if (memberInFormField(authForm.current)) return
       authForm.current?.scrollIntoView({ block: 'start' }); emailInput.current?.focus({ preventScroll: true })
@@ -675,7 +692,7 @@ export function LoginView({
         if(password!==confirmPassword)throw new Error('兩次輸入的新密碼不一致。')
         const session=await client.post<SessionPayload|{reset:true;totp_required:true;expires_after_minutes:number}>('/auth/reset/confirm',{token:resetToken,password},{skipAuthHandler:true,suppressConsole:true})
         if(session&&'reset' in session&&session.reset&&session.totp_required){
-          setPassword('');setConfirmPassword('');setMode('login')
+          setPassword('');setConfirmPassword('');setPasswordMode(true);setMode('login')
           onPasswordReset()
           return
         }
@@ -699,6 +716,8 @@ export function LoginView({
   }
 
   const accessExpired = Boolean(bootError?.accessExpired || errorDetails?.accessExpired)
+  const codeEnabled=site?.email_code_login===true
+  const codeForm=codeEnabled&&!passwordMode&&(activeMode==='login'||activeMode==='register')
   const plain = !resetToken && !returnPath && !skillReturn
     && !storefrontReturn && !postReturnPath && !memberPostPath && !entryIntent
     && !onReturnToGuild && !onReturnToEvent && !accessExpired && !notice && !memberReturnHash
@@ -707,7 +726,7 @@ export function LoginView({
     && new URLSearchParams(window.location.search).get('join')!=='1' && (!window.location.hash||window.location.hash==='#home')
   const wall = discoveryEnabled && isPlainLanding
   const [moreOpened,setMoreOpened]=useState(false)
-  const joinPrimaryOnLanding = isLanding && activeMode === 'login' && Boolean(site?.registration_enabled)
+  const joinPrimaryOnLanding = !codeEnabled && isLanding && activeMode === 'login' && Boolean(site?.registration_enabled)
   const displayNotice = !notice ? null
     : notice === LANDING_COPY.signInRequired['zh-Hant'] ? LANDING_COPY.signInRequired[language]
     : notice === LANDING_COPY.unknownRoute['zh-Hant'] ? LANDING_COPY.unknownRoute[language]
@@ -717,8 +736,8 @@ export function LoginView({
   const tools=<div className="login-entry-tools"><LanguagePicker className="login-language-row"/><InstallAppButton/></div>
   const form=<div className="login-form-area">
       <section className="card login-card" aria-labelledby="login-heading">
-        <header className="login-card-heading"><h2 id="login-heading">{t(accessExpired?'auth.accessExpired':activeMode==='register'?'auth.join':activeMode==='request-reset'?'auth.forgot':activeMode==='confirm-reset'?'auth.newPasswordTitle':'auth.login')}</h2></header>
-        {onReturnToEvent&&<p className="purpose-next-destination">登入後返回這場活動，再由你確認報名。新帳號先完成加入公會，完整定位可稍後補做。</p>}
+        <header className="login-card-heading"><h2 id="login-heading">{t(accessExpired?'auth.accessExpired':codeForm?site?.registration_enabled?'auth.codeJoin':'auth.codeLogin':activeMode==='register'?'auth.join':activeMode==='request-reset'?'auth.forgot':activeMode==='confirm-reset'?'auth.newPasswordTitle':'auth.login')}</h2></header>
+        {onReturnToEvent&&<p className="purpose-next-destination">{codeEnabled?t('auth.backToEvent'):'登入後返回這場活動，再由你確認報名。新帳號先完成加入公會，完整定位可稍後補做。'}</p>}
         {postReturnPath&&<p className="purpose-next-destination"><a href={postReturnPath}>返回貼文繼續閱讀</a><br/>{activeMode==='register'?'建立帳號後會回到這篇貼文，加入公會可稍後完成。':'登入後會回到這篇貼文。'}</p>}
         {memberPostPath&&<p className="purpose-next-destination">登入後會回到指定貼文，並確認你的閱覽權限。</p>}
         {entryIntent&&!accessExpired&&activeMode!=='confirm-reset'&&activeMode!=='request-reset'&&<p className="purpose-next-destination" role="status">{language==='zh-Hant'?`${activeMode==='register'?'加入':'登入'}後前往：${entryIntentLabel(entryIntent)}。`:t('auth.destination',{destination:t(`intent.${entryIntent}`)})}</p>}
@@ -739,7 +758,11 @@ export function LoginView({
         )}
         {errorDetails && <ErrorPanel error={errorDetails} />}
         {resetNotice&&<p className="banner banner-info" role="status">{t('auth.resetNotice')}</p>}
-        {!accessExpired && <form ref={authForm} className="stack" onSubmit={(event) => void onSubmit(event)}>
+        {!accessExpired&&codeForm&&<EmailCodeForm key={activeMode+postEntryUrl} client={client} email={email} onEmailChange={setEmail}
+          registrationEnabled={Boolean(site?.registration_enabled)} onPending={setPending}
+          onPassword={()=>{setPasswordMode(true);setMode('login');setError(null)}}
+          onComplete={(next,registered)=>completeSession(next,authEpoch.current,registered)}/>}
+        {!accessExpired && !codeForm && <form ref={authForm} className="stack" onSubmit={(event) => void onSubmit(event)}>
           {activeMode==='register'&&<p className="registration-progress">{t('auth.progress')}</p>}
           {activeMode!=='confirm-reset'&&<label className="field">
             <span className="field-label">{t('auth.email')}</span>
@@ -774,22 +797,25 @@ export function LoginView({
         {onReturnToGuild&&<button type="button" className="btn btn-ghost" disabled={pending} onClick={onReturnToGuild}>返回公會啟動台</button>}
         {onReturnToEvent&&<button type="button" className="btn btn-ghost btn-small" disabled={pending} onClick={onReturnToEvent}>返回活動</button>}
         {!accessExpired&&<div className="login-secondary-actions">
-          {!wall&&!isLanding&&activeMode==='login'&&site?.registration_enabled&&<button type="button" className="btn btn-secondary" disabled={pending} onClick={join}>{LANDING_COPY.freeJoin[language]}</button>}
-          {activeMode==='register'&&<button type="button" className="btn btn-secondary" disabled={pending} onClick={()=>{setMode('login');setError(null);setResetNotice('')}}>{t('auth.memberLogin')}</button>}
-          {site?.password_recovery_enabled&&activeMode==='login'&&<button type="button" className="btn btn-ghost" disabled={pending} onClick={()=>{setMode('request-reset');setError(null);setResetNotice('')}}>{t('auth.forgotButton')}</button>}
+          {codeEnabled&&passwordMode&&activeMode==='login'&&<button type="button" className="btn btn-secondary btn-small" disabled={pending} onClick={()=>{
+            setPassword('');setLoginCode('');setTotpRequired(false);setError(null);setResetNotice('');setPasswordMode(false)
+          }}>{t('auth.useEmailCode')}</button>}
+          {!codeEnabled&&!wall&&!isLanding&&activeMode==='login'&&site?.registration_enabled&&<button type="button" className="btn btn-secondary" disabled={pending} onClick={join}>{LANDING_COPY.freeJoin[language]}</button>}
+          {!codeEnabled&&activeMode==='register'&&<button type="button" className="btn btn-secondary" disabled={pending} onClick={()=>{setMode('login');setError(null);setResetNotice('')}}>{t('auth.memberLogin')}</button>}
+          {!codeForm&&site?.password_recovery_enabled&&activeMode==='login'&&<button type="button" className="btn btn-ghost" disabled={pending} onClick={()=>{setMode('request-reset');setError(null);setResetNotice('')}}>{t('auth.forgotButton')}</button>}
           {activeMode==='request-reset'&&<button type="button" className="btn btn-ghost" disabled={pending} onClick={()=>{setMode('login');setError(null);setResetNotice('')}}>{t('auth.backLogin')}</button>}
           {activeMode==='confirm-reset'&&<button type="button" className="btn btn-ghost" disabled={pending} onClick={onCancelReset}>{t('auth.backLogin')}</button>}
         </div>}
       </section></div>
   const purpose=<PlatformPurpose variant="public" disabled={pending||accessExpired} onAction={target=>{
             if(target!=='supplier'&&target!=='showcase'&&target!=='tasks')return
-            onChooseEntry(target);setMode(site?.registration_enabled?'register':'login');setError(null);setResetNotice('')
+            onChooseEntry(target);setPasswordMode(false);setMode(site?.registration_enabled?'register':'login');setError(null);setResetNotice('')
             requestAnimationFrame(()=>{if(!memberInFormField(authForm.current))emailInput.current?.focus()})
           }}/>
   const more = !accessExpired&&activeMode!=='confirm-reset'&&<details className="login-more" onToggle={e=>{if(e.currentTarget.open)setMoreOpened(true)}}>
         <summary>{LANDING_COPY.more[language]}</summary>
         {(!wall||moreOpened)&&<div className="login-more-body">
-          {site?.demo_accounts_enabled&&activeMode==='login'&&<aside className="help-box" aria-label={t('auth.demo')}>
+          {!codeForm&&site?.demo_accounts_enabled&&activeMode==='login'&&<aside className="help-box" aria-label={t('auth.demo')}>
             <p>
               {language==='zh-Hant'?<>示範帳號（虛構身分，不是真實人士）。密碼皆為 </>:t('auth.demoHint')} <code>{DEMO_PASSWORD}</code>。
             </p>

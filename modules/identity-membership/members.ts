@@ -60,11 +60,32 @@ export async function authRateLimitInTransaction(q:PoolClient,scope:string,netwo
   requireCondition(row.expired||row.attempts<limit,429,'auth_rate_limited','操作次數過多，請稍後再試。');
   await q.query(`UPDATE auth_rate_limits SET attempts=$2,window_start=CASE WHEN $3 THEN clock_timestamp() ELSE window_start END WHERE bucket=$1`,[bucket,row.expired?1:row.attempts+1,row.expired]);
 }
-export async function registerMember(pool:Pool,raw:unknown,options:{communityId?:string;allowSingleCommunity:boolean;publicMode?:boolean}) {
-  const body=RegistrationInput.parse(raw),email=body.email.trim().toLowerCase();
+export function normalizeRegistrationEmail(raw:unknown) {
+  return RegistrationInput.shape.email.parse(raw).trim().toLowerCase();
+}
+export function registrationNickname(nickname?:string) {
   // Never derive a public display name from the private login email.
-  const nickname=body.nickname||`新夥伴 ${randomBytes(4).toString('hex')}`;
-  requireCondition(!options.publicMode||!email.endsWith('@local.test'),422,'reserved_email_domain','請使用你自己的電子郵件地址；示範網域不能在公開網站註冊。');
+  return nickname||`新夥伴 ${randomBytes(4).toString('hex')}`;
+}
+export function assertRegistrationEmailAllowed(email:string,publicMode=false) {
+  requireCondition(!publicMode||!email.endsWith('@local.test'),422,'reserved_email_domain','請使用你自己的電子郵件地址；示範網域不能在公開網站註冊。');
+}
+export async function resolveRegistrationCommunity(q:PoolClient,options:{communityId?:string;allowSingleCommunity:boolean}):Promise<string> {
+  let communityId=options.communityId;
+  if(communityId)z.uuid().parse(communityId);
+  else {
+    requireCondition(options.allowSingleCommunity,503,'registration_unavailable','註冊尚未開放。');
+    const communities=await q.query<{community_id:string}>('SELECT community_id FROM communities LIMIT 2');
+    requireCondition(communities.rowCount===1,503,'registration_unavailable','註冊尚未開放。');
+    communityId=communities.rows[0].community_id;
+  }
+  requireCondition((await q.query('SELECT 1 FROM communities WHERE community_id=$1',[communityId])).rowCount===1,503,'registration_unavailable','註冊尚未開放。');
+  return communityId;
+}
+export async function registerMember(pool:Pool,raw:unknown,options:{communityId?:string;allowSingleCommunity:boolean;publicMode?:boolean}) {
+  const body=RegistrationInput.parse(raw),email=normalizeRegistrationEmail(body.email);
+  const nickname=registrationNickname(body.nickname);
+  assertRegistrationEmailAllowed(email,options.publicMode);
   await authRateLimit(pool,'registration-email',email,3);
   const passwordHash=await hashPasswordAsync(body.password);
   return transaction(pool,async q=>{
@@ -77,19 +98,12 @@ export async function registerMember(pool:Pool,raw:unknown,options:{communityId?
 /** Shared registration initializer: no session or provider/email ownership inference. */
 export async function createRegisteredMember(q:PoolClient,input:{email:string;nickname:string;passwordHash:string|null;contacts:ReturnType<typeof emptyContacts>},options:{communityId?:string;allowSingleCommunity:boolean}) {
   const {email,nickname,passwordHash,contacts}=input;
-    let communityId=options.communityId;
-    if(communityId)z.uuid().parse(communityId);
-    else {
-      requireCondition(options.allowSingleCommunity,503,'registration_unavailable','註冊尚未開放。');
-      const communities=await q.query('SELECT community_id FROM communities LIMIT 2');
-      requireCondition(communities.rowCount===1,503,'registration_unavailable','註冊尚未開放。');communityId=communities.rows[0].community_id;
-    }
-    requireCondition((await q.query('SELECT 1 FROM communities WHERE community_id=$1',[communityId])).rowCount===1,503,'registration_unavailable','註冊尚未開放。');
-    const user=(await q.query(`INSERT INTO users(user_id,community_id,email,display_name,password_hash,profession_membership_ref,onboarding_required)
-      VALUES($1,$2,$3,$4,$5,$6,true) ON CONFLICT(email) DO NOTHING RETURNING user_id,community_id,email,display_name,profession_membership_ref,onboarding_required,onboarding_completed_at`,[randomUUID(),communityId,email,nickname,passwordHash,randomUUID()])).rows[0];
-    requireCondition(user,409,'account_unavailable','無法使用這個註冊資料；已有帳號請登入。');
-    await q.query('INSERT INTO member_accounts(user_id,community_id,contacts) VALUES($1,$2,$3)',[user.user_id,communityId,JSON.stringify(contacts)]);
-    await ensureRegisteredPreferenceSet(q,communityId!,user.user_id);
+  const communityId=await resolveRegistrationCommunity(q,options);
+  const user=(await q.query(`INSERT INTO users(user_id,community_id,email,display_name,password_hash,profession_membership_ref,onboarding_required)
+    VALUES($1,$2,$3,$4,$5,$6,true) ON CONFLICT(email) DO NOTHING RETURNING user_id,community_id,email,display_name,profession_membership_ref,onboarding_required,onboarding_completed_at`,[randomUUID(),communityId,email,nickname,passwordHash,randomUUID()])).rows[0];
+  requireCondition(user,409,'account_unavailable','無法使用這個註冊資料；已有帳號請登入。');
+  await q.query('INSERT INTO member_accounts(user_id,community_id,contacts) VALUES($1,$2,$3)',[user.user_id,communityId,JSON.stringify(contacts)]);
+  await ensureRegisteredPreferenceSet(q,communityId,user.user_id);
   return user;
 }
 async function ensureAccount(q:Pool|PoolClient,actor:Actor) {

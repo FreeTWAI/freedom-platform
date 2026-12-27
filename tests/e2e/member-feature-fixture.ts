@@ -8,7 +8,7 @@ import {DEMO_COMMUNITY} from '../../packages/testing/seed.js';
 
 export * from './fixtures.js';
 type Features=Pick<NonNullable<Parameters<typeof createApp>[3]>,
-  'linkPreviewFetch'|'shortVideosEnabled'|'memberReportingEnabled'|'personalContentEnabled'|'firstParticipationEnabled'|'notificationPreferencesEnabled'|'eventParticipationEnabled'|'squadOutcomesEnabled'|'eventOutcomesEnabled'|'eventEmailSender'|'totpEncryptionKey'|'passwordEmailSender'|'communitySearchEnabled'|'participationMetricsEnabled'|'guildLaunchpadEnabled'|'hostedReservationsEnabled'|'supplierConsoleEnabled'|'storePoliciesEnabled'>;
+  'linkPreviewFetch'|'shortVideosEnabled'|'memberReportingEnabled'|'personalContentEnabled'|'firstParticipationEnabled'|'notificationPreferencesEnabled'|'eventParticipationEnabled'|'squadOutcomesEnabled'|'eventOutcomesEnabled'|'eventEmailSender'|'emailCodeLoginEnabled'|'emailCodeSender'|'totpEncryptionKey'|'passwordEmailSender'|'communitySearchEnabled'|'participationMetricsEnabled'|'guildLaunchpadEnabled'|'hostedReservationsEnabled'|'supplierConsoleEnabled'|'storePoliciesEnabled'>;
 
 /** `before` runs before the app sees a request; the optional `after` may replace the app's response (e.g. to stream it slowly). */
 type RequestGate={before:(request:Request)=>Promise<void>;after?:(request:Request,response:Response)=>Promise<Response>};

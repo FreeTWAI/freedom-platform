@@ -90,6 +90,7 @@
         "FREEDOM_PRIVATE_AI_ENABLED": "false",
         "FREEDOM_ENV": "staging",
         "APP_ORIGIN": "https://staging.freetwai.com",
+        "FREEDOM_EMAIL_CODE_LOGIN_ENABLED": "false",
         "FREEDOM_PASSWORD_RESET_EMAIL_ENABLED": "false",
         "FREEDOM_TRUST_CF_CONNECTING_IP": "true"
       }
@@ -109,6 +110,7 @@
         "FREEDOM_PRIVATE_AI_ENABLED": "false",
         "FREEDOM_ENV": "public",
         "APP_ORIGIN": "https://freetwai.com",
+        "FREEDOM_EMAIL_CODE_LOGIN_ENABLED": "false",
         "FREEDOM_PASSWORD_RESET_EMAIL_ENABLED": "false",
         "FREEDOM_TRUST_CF_CONNECTING_IP": "true"
       }

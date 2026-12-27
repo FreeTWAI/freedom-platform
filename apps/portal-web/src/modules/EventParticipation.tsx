@@ -14,7 +14,7 @@ export type EventParticipationDTO={
 };
 export type EventReminderDTO={email_verified?:boolean;version:number;enabled:boolean;minutes_before_start:number|null;channel:'in_app'|'email'|null;status:'pending'|'provider_accepted'|'recorded'|'cancelled'|'failed'|null};
 type RegisterPendingCommand=(isPending:()=>boolean)=>()=>void;
-export type EventParticipationProps={client:PortalClient;session:SessionPayload;eventId:string;eventVersion:number;rsvpState?:'going'|'cancelled'|null;referralCode?:string|null;onChanged?:()=>void;registerPendingCommand?:RegisterPendingCommand};
+export type EventParticipationProps={allowReminders?:boolean;client:PortalClient;session:SessionPayload;eventId:string;eventVersion:number;rsvpState?:'going'|'cancelled'|null;referralCode?:string|null;onChanged?:()=>void;registerPendingCommand?:RegisterPendingCommand};
 export type GuestEventParticipationProps={client:PortalClient;id:string;referralCode?:string|null};
 export type OrganizerParticipationEvent={event_id:string;aggregate_version:number;starts_at:string;ends_at:string;capacity:number|null;state:string};
 export type EventParticipationOrganizerProps={client:PortalClient;session:SessionPayload;event:OrganizerParticipationEvent;onChanged?:()=>void};
@@ -161,11 +161,11 @@ function ReminderForm({value,transport,path,guest,reload,allowed}:{value:EventRe
     <button className="btn btn-ghost btn-small" disabled={transport.blocked||enabled&&(!positive(minutes)||!allowed)}>儲存提醒選擇</button>
   </form>;
 }
-function ParticipationPanel({client,eventId,eventVersion,rsvpState,token,actor,referralCode,onChanged,registerPendingCommand}:{client:PortalClient;eventId:string;eventVersion?:number;rsvpState?:'going'|'cancelled'|null;token:string|null;actor:string;referralCode?:string|null;onChanged?:()=>void;registerPendingCommand?:RegisterPendingCommand}){
+function ParticipationPanel({allowReminders=true,client,eventId,eventVersion,rsvpState,token,actor,referralCode,onChanged,registerPendingCommand}:{allowReminders?:boolean;client:PortalClient;eventId:string;eventVersion?:number;rsvpState?:'going'|'cancelled'|null;token:string|null;actor:string;referralCode?:string|null;onChanged?:()=>void;registerPendingCommand?:RegisterPendingCommand}){
   const base=`${token?'/public':''}/events/${eventId}`,transport=useParticipationTransport(client,`${actor}:${eventId}`,token);
   useLayoutEffect(()=>registerPendingCommand?.(transport.hasPendingCommand),[registerPendingCommand,transport.hasPendingCommand]);
   const [value,setValue]=useState<EventParticipationDTO|null>(null),[reminder,setReminder]=useState<EventReminderDTO|null>(null);
-  const reload=useCallback(async()=>{const [participation,currentReminder]=await Promise.all([transport.get<EventParticipationDTO>(`${base}/participation`),transport.get<EventReminderDTO>(`${base}/reminder`)]);if(participation)setValue(participation);if(currentReminder)setReminder(currentReminder);if(participation&&currentReminder)transport.reloaded();},[base,transport.get]);
+  const reload=useCallback(async()=>{const [participation,currentReminder]=await Promise.all([transport.get<EventParticipationDTO>(`${base}/participation`),allowReminders?transport.get<EventReminderDTO>(`${base}/reminder`):null]);if(participation)setValue(participation);if(currentReminder)setReminder(currentReminder);if(participation&&(currentReminder||!allowReminders))transport.reloaded();},[base,transport.get,allowReminders]);
   // Sibling organizer commands refresh canonical metadata without remounting drafts.
   useEffect(()=>{if(eventVersion===undefined||!value||value.event_version<eventVersion)void reload();},[reload,eventVersion]);
   // RSVP lives on the event card and does not bump the event version; its server side also cancels unsent reminders.
@@ -174,7 +174,7 @@ function ParticipationPanel({client,eventId,eventVersion,rsvpState,token,actor,r
   async function action(action:string){if(!value)return;if(await transport.mutate('POST',`${base}/${token?'participation':'waitlist'}`,{action,...(referralCode?{referral_code:referralCode}:{})},value.event_version)){await reload();onChanged?.();}}
   const retryReload=async()=>{await reload();onChanged?.();};
   return <section className="event-participation stack" aria-label="本人活動參與設定">
-    <h3>{token?'私人活動管理':'候補、行事曆與提醒'}</h3>
+    <h3>{token?'私人活動管理':allowReminders?'候補、行事曆與提醒':'候補與行事曆'}</h3>
     {!value&&!transport.error&&<p role="status">正在讀取本人參與狀態…</p>}
     {value&&<>
       <ParticipationState value={value} transport={transport} action={action}/>
@@ -187,15 +187,15 @@ function ParticipationPanel({client,eventId,eventVersion,rsvpState,token,actor,r
       <p className="field-hint">這是單次行事曆快照，不會自動同步。改期時請先保留自己的備註、移除日曆中的舊活動，再下載並匯入新版；活動取消時，請移除日曆中的舊活動。</p>
       <p className="field-hint">檔案使用 UTC 時刻；匯入後請核對日曆時區與活動頁時間，最新狀態以活動頁為準。下載不會報名或開啟提醒。</p>
     </>}
-    {reminder&&<ReminderForm value={reminder} transport={transport} path={`${base}/reminder`} guest={Boolean(token)} reload={reload} allowed={value?.rsvp_state==='going'&&value.event_state==='published'&&Date.parse(value.starts_at)>Date.now()}/>}
+    {allowReminders&&reminder&&<ReminderForm value={reminder} transport={transport} path={`${base}/reminder`} guest={Boolean(token)} reload={reload} allowed={value?.rsvp_state==='going'&&value.event_state==='published'&&Date.parse(value.starts_at)>Date.now()}/>}
     <Feedback transport={transport} reload={retryReload}/>
     {!value&&transport.error&&!transport.stale&&!transport.retry&&<button type="button" className="btn btn-ghost btn-small" onClick={()=>void reload()}>重新讀取</button>}
   </section>;
 }
-export function EventParticipation({client,session,eventId,eventVersion,rsvpState,referralCode,onChanged,registerPendingCommand}:EventParticipationProps){
+export function EventParticipation({allowReminders,client,session,eventId,eventVersion,rsvpState,referralCode,onChanged,registerPendingCommand}:EventParticipationProps){
   const identity=useRef({client,revision:0});
   if(identity.current.client!==client)identity.current={client,revision:identity.current.revision+1};
-  return <ParticipationPanel key={`${identity.current.revision}:${session.user.user_id}:${client.sessionGeneration}:${client.csrfToken}:${eventId}`} client={client} eventId={eventId} eventVersion={eventVersion} rsvpState={rsvpState} token={null} actor={session.user.user_id} referralCode={referralCode} onChanged={onChanged} registerPendingCommand={registerPendingCommand}/>;
+  return <ParticipationPanel allowReminders={allowReminders} key={`${identity.current.revision}:${session.user.user_id}:${client.sessionGeneration}:${client.csrfToken}:${eventId}`} client={client} eventId={eventId} eventVersion={eventVersion} rsvpState={rsvpState} token={null} actor={session.user.user_id} referralCode={referralCode} onChanged={onChanged} registerPendingCommand={registerPendingCommand}/>;
 }
 function ManagementRequest({client,id,referralCode}:GuestEventParticipationProps){
   const transport=useParticipationTransport(client,`request:${id}`,null),[name,setName]=useState(''),[email,setEmail]=useState('');

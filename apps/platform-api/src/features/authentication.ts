@@ -1,3 +1,5 @@
+import {logEmailCodeOutcome,requestEmailCode,verifyEmailCode} from '../../../../modules/identity-membership/email-code.js';
+import {registrationEnabled} from '../runtime.js';
 import {activateGoogleLogin,invalidateGoogleBrowser,googleAvailable,startGoogleLogin,completeGoogleLogin,cancelGoogleLogin,finishGoogleTotp} from '../../../../modules/identity-membership/google/service.js';
 import type {Context} from 'hono';
 import { sessionCookieName } from '../session-cookie.js';
@@ -5,7 +7,7 @@ import { setCookie,deleteCookie } from 'hono/cookie';
 import { z } from 'zod';
 import { login, sessionView, SESSION_LIFETIME_SECONDS } from '../../../../modules/identity-membership/service.js';
 import { readSessionCookie } from '../session-cookie.js';
-import { requireCondition } from '../../../../packages/shared/problem.js';
+import { Problem,requireCondition } from '../../../../packages/shared/problem.js';
 import { confirmEmailChange } from '../../../../modules/identity-membership/email-change.js';
 import { authRateLimit, registerMember } from '../../../../modules/identity-membership/members.js';
 import { requestPasswordReset, confirmPasswordReset } from '../../../../modules/identity-membership/password-recovery.js';
@@ -28,15 +30,39 @@ export async function cancelOtherGoogleFlow(pool:PlatformFeatureContext['pool'],
 export function setGoogleFlowCookie(c:Context,origin:string,verifier:string){setCookie(c,flowCookieName(origin),verifier,{path:'/',httpOnly:true,secure:origin.startsWith('https:'),sameSite:'Strict',maxAge:600});}
 export function clearGoogleFlowCookie(c:Context,origin:string){deleteCookie(c,flowCookieName(origin),{path:'/',httpOnly:true,secure:origin.startsWith('https:'),sameSite:'Strict'});}
 
-/** Password and verified LINE logins share the same session-cookie response path. */
-export async function completeLoginResponse(c:Context,context:PlatformFeatureContext,result:Awaited<ReturnType<typeof login>>) {
+/** Password, email code and verified LINE logins share session rotation. */
+export async function completeLoginResponse(c:Context,context:PlatformFeatureContext,result:Awaited<ReturnType<typeof login>>,emailCode?:{registered:boolean}) {
   const {pool,origin,freedomEnv}=context;
   const old=readSessionCookie(c.req.header('Cookie'),origin);
   if(old) { const {tokenHash}=await import('../../../../modules/identity-membership/service.js');await pool.query('UPDATE sessions SET revoked_at=now() WHERE token_hash=$1',[tokenHash(old)]); }
   await cancelOtherGoogleFlow(pool,c,origin);
   setCookie(c,sessionCookieName(origin),result.token,{httpOnly:true,sameSite:'Strict',secure:freedomEnv!=='local',path:'/',maxAge:SESSION_LIFETIME_SECONDS});
   clearGoogleFlowCookie(c,origin);
-  return c.json(sessionView(result.actor));
+  if(emailCode)deleteCookie(c,emailFlowName(origin),emailFlowOptions(origin));
+  return c.json({...sessionView(result.actor),...(emailCode&&{registered:emailCode.registered,needs_display_name:emailCode.registered})});
+}
+
+async function emailCodeResponse(action:()=>Promise<[Response,'requested'|'totp_required'|'registered'|'signed_in']>) {
+  try {
+    const [response,outcome]=await action();
+    logEmailCodeOutcome(outcome);
+    return response;
+  }catch(error){
+    if(error instanceof Problem&&error.code==='auth_rate_limited')logEmailCodeOutcome('throttled');
+    else if(error instanceof Problem&&['invalid_totp','totp_rate_limited','totp_unavailable'].includes(error.code))logEmailCodeOutcome('totp_failed');
+    else if(error instanceof z.ZodError||error instanceof Problem&&error.status<500)logEmailCodeOutcome('invalid');
+    else logEmailCodeOutcome('internal_failure');
+    throw error;
+  }
+}
+
+const emailFlowName=(origin:string)=>origin.startsWith('https:')?'__Host-freedom_email_code':'freedom_local_email_code';
+const emailFlowOptions=(origin:string)=>({path:'/',httpOnly:true,secure:origin.startsWith('https:'),sameSite:'Strict'} as const);
+function readEmailFlow(c:Context,name:string) {
+  const parts=(c.req.header('Cookie')??'').split(';').map(part=>part.trim()).filter(part=>part.split('=',1)[0].trim()===name);
+  if(parts.length!==1||!parts[0].startsWith(name+'='))return;
+  const value=parts[0].slice(name.length+1);
+  if(/^[A-Za-z0-9_-]{43}$/.test(value)&&Buffer.from(value,'base64url').toString('base64url')===value)return value;
 }
 
 /** Registered at its original position; common request boundaries stay in the host. */
@@ -81,6 +107,26 @@ export function registerAuthenticationRoutes(app: PlatformFeatureApp, context: P
     const body=z.object({state:z.string().length(43)}).strict().parse(await c.req.json());
     const result=await cancelGoogleLogin(pool,body.state,googleCookieVerifier(c,origin),readSessionCookie(c.req.header('Cookie'),origin));clearGoogleFlowCookie(c,origin);return c.json(result);
   });
+  const emailLogin=runtime.emailCodeLogin;
+  if(emailLogin){
+    const name=emailFlowName(origin);
+    const codeContext=(c:Context)=>({
+      login:emailLogin,origin,network:authNetwork(c),flow:readEmailFlow(c,name),totpKey:runtime.totpEncryptionKey?.(),
+      afterResponse:runtime.afterResponse,registration:registrationEnabled(runtime,freedomEnv),
+      communityId:runtime.registrationCommunityId(),allowSingleCommunity:freedomEnv==='local',publicMode:freedomEnv==='public'
+    });
+    app.post('/api/v1/auth/email-code',c=>emailCodeResponse(async()=>{
+      const flow=await requestEmailCode(pool,await c.req.json(),codeContext(c));
+      setCookie(c,name,flow,{...emailFlowOptions(origin),maxAge:600});
+      return [c.json({requested:true},202),'requested'];
+    }));
+    app.post('/api/v1/auth/email-code/verify',c=>emailCodeResponse(async()=>{
+      const result=await verifyEmailCode(pool,await c.req.json(),codeContext(c));
+      if('totp_required' in result)return [c.json(result),'totp_required'];
+      const response=await completeLoginResponse(c,context,result.session,{registered:result.registered});
+      return [response,result.registered?'registered':'signed_in'];
+    }));
+  }
   app.post('/api/v1/auth/register',async c=>{
     await authRateLimit(pool,'registration-network',authNetwork(c),8);
     await authRateLimit(pool,'registration-global','global',100,60);

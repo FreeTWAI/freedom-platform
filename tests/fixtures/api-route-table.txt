@@ -631,6 +631,8 @@ default POST /agent-api/v1/skill-submissions/:id
 flag POST /api/v1/admin/reports/:id/transition
 flag POST /api/v1/admin/social-achievements/:id
 default POST /api/v1/auth/email-change/confirm
+flag POST /api/v1/auth/email-code
+flag POST /api/v1/auth/email-code/verify
 default POST /api/v1/auth/email-verification/confirm
 default POST /api/v1/auth/google/activate
 default POST /api/v1/auth/google/cancel

@@ -2,6 +2,18 @@
 
 All paths below are under `/api/v1`; authenticated writes use CSRF, `Idempotency-Key`, and `If-Match` of the current assessment `aggregate_version` (omit only the first draft save). Server scoring alone is authoritative. Public member cards never expose answers, occupation, raw scores or founding interest. 公會小問題的答案同樣只留在本人的定位資料，不進名片、分享名片、推薦、其他會員看得到的目錄、管理 API、日記或 outbox。
 
+## Participation before selecting a primary guild
+
+When `FREEDOM_EMAIL_CODE_LOGIN_ENABLED=true`, an authenticated browser member whose required onboarding is incomplete can use these additional v1 operations on a specific object. Each path is exact, each ID is a canonical UUID, and each route retains its own visibility, block, quota, CSRF and eligibility checks.
+
+| Object path | GET suffixes | POST suffixes |
+|---|---|---|
+| `/shares/:id` | object itself, `/community`, `/group/members`, `/forum/topics`, `/forum/topics/:topic_id` | `/group/join`, `/group/leave`, `/forum/topics`, `/forum/topics/:topic_id/replies` |
+| `/events/:id` | event itself | `/rsvp` |
+| `/events/:id` with `FREEDOM_EVENT_PARTICIPATION_ENABLED=true` | `/participation`, `/calendar` | `/waitlist` |
+
+The exception excludes Agents, share listing and creation, reminders and extra `/me` permissions. Participation leaves onboarding incomplete. The guild button opens the existing flow and returns to the object after completion. Turning the flag off restores the existing onboarding gate.
+
 ## Interrupted saves
 
 The portal bounds a request, including its response body, to 20 seconds. A network error, incomplete success response, or HTTP 5xx leaves the write outcome unknown: the database may already have committed. Keep the exact command body, `Idempotency-Key`, and `If-Match` in page memory; freeze its inputs and offer **重試保存**. Replay only that command after an explicit click. In particular, a failed `evaluate` response must not repeat the preceding `answers` command, and a failed `complete` response must not submit different guild choices. Do not automatically retry mutations or invent a successful completion.
