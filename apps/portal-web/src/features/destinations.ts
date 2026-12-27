@@ -43,8 +43,8 @@ const groups = {
   quick: ['tasks','post','messages','skills'],
   projects: ['workbench','guilds','squads','cocreation','engagement','positioning','newbie-village','tester-map','guild-workspace'],
   create: ['work','opensource','collaborate','cocreate'],
-  connect: ['home','friends','members','community-search','showcase','events','highlights','services','community','community-hub'],
-  personal: ['profile','saved','account','publicPage','avatar','socialLinks','cardSharing','recognition','todos','business','credit','promotion'],
+  connect: ['home','credit','friends','members','community-search','showcase','events','highlights','services','community','community-hub'],
+  personal: ['profile','saved','account','publicPage','avatar','socialLinks','cardSharing','recognition','todos','business','promotion'],
   accountTools: ['privacy','security','loginEmail','twoFactor','linkAccounts','notifications'],
   businessTools: ['reservations','stores','commerceSupply','supplier','retail','marketing','virtual-commerce','product-start','product','product-store','product-supply'],
   automationTools: ['agent','private-ai','devices','models','connections','ar','arcade'],
@@ -54,7 +54,7 @@ export type Destination = {id: Id | `tool:${string}`; label: string; terms: stri
 
 const pickerViews: Partial<Record<PortalPlace, ReadonlyArray<[ViewId, string]>>> = {
   explore: [['community-search','搜尋'], ['members','夥伴'], ['skills','資源'], ['showcase','作品'], ['events','活動'], ['highlights','成果'], ['services','服務']],
-  me: [['profile','個人頁'], ['saved','書籤與追蹤'], ['account','設定'], ['todos','入門'], ['messages','訊息'], ['friends','聯絡人'], ['squads','小隊'], ['business','工作區'], ['reservations','訂單'], ['promotion','我的貢獻']],
+  me: [['profile','個人頁'], ['promotion','我的貢獻'], ['saved','書籤與追蹤'], ['account','設定'], ['todos','入門'], ['messages','訊息'], ['friends','聯絡人'], ['squads','小隊'], ['business','工作區'], ['reservations','訂單']],
   automation: [['agent','我的 Agent'], ['private-ai','私人工作'], ['devices','裝置連線'], ['models','模型設定'], ['connections','工具連線']],
 };
 

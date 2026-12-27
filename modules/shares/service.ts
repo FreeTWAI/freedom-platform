@@ -243,11 +243,23 @@ export async function sharePage(q:PoolClient,actor:Actor,id:string) {
   const {editor_notes:archivedNotes,...publicFields}=s;
   return {...publicFields,object_type:s.link_type??s.kind,sharers,repository:s.repo_id?await repositoryPage(q,s.repo_id):null};
 }
-export async function myCredit(q:PoolClient,actor:Actor,raw:unknown={}) {
-  const query=z.object({offset:z.coerce.number().int().min(0).max(10000).default(0)}).strict().parse(raw);
-  const rows=(await q.query(`SELECT s.share_id,s.title,s.kind,s.state,s.ref_id,e.role,e.basis,sum(e.units)::int AS count,
+const perObjectCreditSql=`SELECT s.share_id,s.title,s.kind,s.state,s.ref_id,e.role,e.basis,sum(e.units)::int AS count,
     (${existingReadableSql('s','$2')} OR ${hiddenEventReadableSql('s','$2')}) AS readable
     FROM share_credit_events e JOIN shares s USING(share_id,community_id)
-    WHERE e.community_id=$1 AND e.user_id=$2 GROUP BY s.share_id,e.role,e.basis ORDER BY s.share_id,e.role,e.basis LIMIT 50 OFFSET $3`,[actor.community_id,actor.user_id,query.offset])).rows;
+    WHERE e.community_id=$1 AND e.user_id=$2 GROUP BY s.share_id,e.role,e.basis`;
+
+export async function myCreditSummary(q:PoolClient,actor:Actor,queries:unknown){
+  requireCondition(!actor.agent,403,'forbidden','僅限會員本人查看。');
+  z.object({view:z.tuple([z.literal('summary')])}).strict().parse(queries);
+  const {rows}=await q.query<{basis:string;role:string;count:string}>(`
+    WITH per_object AS (${perObjectCreditSql})
+    SELECT basis,role,sum(CASE WHEN readable THEN count ELSE 0 END)::bigint AS count
+    FROM per_object GROUP BY basis,role ORDER BY basis,role`,[actor.community_id,actor.user_id]);
+  return {credits:rows.map(({basis,role,count})=>({basis,role,count:z.coerce.number().int().parse(count)}))};
+}
+
+export async function myCredit(q:PoolClient,actor:Actor,raw:unknown={}) {
+  const query=z.object({offset:z.coerce.number().int().min(0).max(10000).default(0)}).strict().parse(raw);
+  const rows=(await q.query(`${perObjectCreditSql} ORDER BY s.share_id,e.role,e.basis LIMIT 50 OFFSET $3`,[actor.community_id,actor.user_id,query.offset])).rows;
   return {items:rows.map(({ref_id:_,readable,...row})=>readable?row:{...row,title:'已停止分享',count:0}),next_offset:rows.length===50?query.offset+50:null};
 }

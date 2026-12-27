@@ -22,6 +22,7 @@ for (const width of [320, 1280]) {
     await findFeature(page,'書籤與追蹤','收藏');
     await expect(page).toHaveURL(/#me\/saved$/);
     await expect(page.getByLabel('我的檢視')).toHaveValue('#me/saved');
+    expect((await page.getByLabel('我的檢視').locator('option').allTextContents()).slice(0,2)).toEqual(['個人頁','我的貢獻']);
     await findFeature(page,'我的訊息');
     await expect(page.locator('#floating-message-panel')).toBeVisible();
     await closeChat(page);
@@ -48,6 +49,10 @@ for (const width of [320, 1280]) {
       expect(bounds).toEqual({fits:true,targets:true});
     }
     await expect(dialog.getByRole('button',{name:'模型設定'})).toBeVisible();
+    const buttons=await dialog.getByRole('button').allTextContents();
+    expect(buttons[buttons.indexOf('會員首頁')+1]).toBe('我的貢獻');
+    await field.fill('推廣排行榜');
+    await expect(dialog.getByRole('button',{name:'推廣排行榜',exact:true})).toBeVisible();
     await field.fill('完全沒有這個功能 xyz');
     await expect(dialog.getByRole('status')).toContainText('0');
     await field.fill('ＧｉｔＨｕｂ   連結');

@@ -1,4 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
+import {creditLines,readCreditSummary,type CreditTotal} from './credit-summary';
 import {AgentHandoff} from '../modules/AgentHandoff';
 import type {PortalClient} from '../api';
 import {describeError} from '../portal-session';
@@ -55,7 +56,35 @@ function formatCounts(item: ShareResultItem): string {
   return parts.length ? parts.join(' · ') : '還沒有人點開';
 }
 
+function CreditSummary({client}: {client: PortalClient}) {
+  const [credits, setCredits] = useState<CreditTotal[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    const generation = client.sessionGeneration;
+    const live = () => !controller.signal.aborted && client.sessionGeneration === generation;
+    setFailed(false);
+    setCredits(null);
+    void readCreditSummary(client, controller.signal).then(rows => {
+      if (live()) setCredits(rows);
+    }).catch(() => {
+      if (live()) setFailed(true);
+    });
+    return () => controller.abort();
+  }, [client, attempt]);
+
+  if (failed) return <div role="alert">無法載入貢獻統計。
+    <button type="button" className="btn btn-secondary btn-small" onClick={() => setAttempt(n => n + 1)}>重試貢獻統計</button>
+  </div>;
+  if (!credits) return <span role="status">載入貢獻統計中…</span>;
+  return <ul className="credit-summary" aria-label="貢獻統計">
+    {creditLines(credits).map(({label, count}) => <li key={label}>{label} <strong>{count}</strong></li>)}
+  </ul>;
+}
+
 export function MyCredit({client}: {client: PortalClient}) {
+  const [revision, setRevision] = useState(0);
   const [items, setItems] = useState<ShareResultItem[]>([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -131,6 +160,7 @@ export function MyCredit({client}: {client: PortalClient}) {
   return (
     <section className="share-page stack" aria-label="我的貢獻">
       <h2>我的貢獻</h2>
+      <CreditSummary key={`${generation}:${revision}`} client={client}/>
       {error && (
         <div className="share-results-error" role="alert">
           <p>{error}</p>
@@ -149,13 +179,16 @@ export function MyCredit({client}: {client: PortalClient}) {
         <p>載入中…</p>
       ) : !items.length && !error ? (
         <>
-          <p>還沒有分享。</p>
+          <p>目前沒有可列出的分享成果</p>
           <button
             type="button"
             className="btn btn-primary"
             onClick={() => {
               void openShareComposer().then(result => {
-                if (result.status === 'published' && mounted.current) void load(0);
+                if (result.status === 'published' && mounted.current && generation === client.sessionGeneration) {
+                  setRevision(n => n + 1);
+                  void load(0);
+                }
               });
             }}
           >

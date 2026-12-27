@@ -1,3 +1,5 @@
+import * as creditSummary from '../../apps/portal-web/src/share/credit-summary.js';
+import {portalHash} from '../../apps/portal-web/src/portal-route.js';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readFileSync} from 'node:fs';
@@ -64,6 +66,8 @@ function renderMemberHome() {
   const MemberHome = compile(source('MemberHome.tsx'), name => {
     if (name === 'react') return hooks;
     if (name === 'react/jsx-runtime') return {jsx, jsxs: jsx};
+    if (name === '../share/credit-summary') return creditSummary;
+    if (name === '../portal-route') return {portalHash};
     if (name === './member-home-loading') return reads;
     if (name === '../share/RecentEvents') return {RecentEvents: stubs.RecentEvents};
     if (name === '../share/ShareButton') return {ShareButton: stubs.ShareButton, promotionLink: stubs.promotionLink};
@@ -92,18 +96,18 @@ function renderMemberHome() {
   return expand(tree);
 }
 
-test('UX-M-10: #home exposes 分享自由工坊 as the single visible primary CTA while 建立貼文 stays secondary', () => {
+test('UX-M-10: #home keeps 分享自由工坊 small and secondary while 建立貼文 stays secondary', () => {
   const tree = renderMemberHome();
   const shareButtons = findAll(tree, n => n.type === 'button' && n.props?.children === '分享自由工坊');
   assert.equal(shareButtons.length, 1);
-  assert.match(String(shareButtons[0].props?.className ?? ''), /\bbtn-primary\b/);
+  assert.equal(shareButtons[0].props?.className, 'btn btn-secondary btn-small');
 
   const personal = findAll(tree, n => n.type === 'details' && String(n.props?.className ?? '').includes('home-personal'))[0];
   assert.ok(personal);
   assert.equal(findAll(personal, n => n.type === 'button' && n.props?.children === '分享自由工坊').length, 0);
 
   const primaries = findAll(tree, n => n.type === 'button' && /\bbtn-primary\b/.test(String(n.props?.className ?? '')));
-  assert.equal(primaries.length, 1);
+  assert.equal(primaries.length, 0);
 
   const compose = findAll(tree, n => n.type === 'button' && n.props?.['aria-label'] === '建立貼文');
   assert.equal(compose.length, 1);

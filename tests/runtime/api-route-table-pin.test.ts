@@ -18,7 +18,6 @@ const FLAGS = [
   'skillBookStarGateEnabled', 'socialAchievementsEnabled', 'squadOutcomesEnabled', 'storeAppearanceEnabled',
   'storeCategoriesEnabled', 'storeGalleryEnabled', 'storePhotoUploadsEnabled', 'storePoliciesEnabled',
   'storeVariantsEnabled', 'supplierConsoleEnabled', 'supplyMaterialUploadsEnabled', 'supplyOfferPhotosEnabled',
-  'unifiedSharingEnabled',
 ] as const satisfies readonly (keyof Options)[];
 const everyFlag: Options = {
   line:{channelId:'route-table-channel',liffId:'route-table-liff',channelSecret:'route-table-secret'},

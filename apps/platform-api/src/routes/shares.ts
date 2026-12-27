@@ -7,7 +7,7 @@ import type { Pool } from 'pg';
 import { Problem } from '../../../../packages/shared/problem.js';
 import { readWithMemberSession } from '../../../../packages/db/member-session.js';
 import { moduleCommand, type PlatformEnv } from '../module-context.js';
-import { createShare, previewShare, sharePage, listShares, myCredit, retractShare, reportShare, shareLink } from '../../../../modules/shares/service.js';
+import { createShare, previewShare, sharePage, listShares, myCredit, myCreditSummary, retractShare, reportShare, shareLink } from '../../../../modules/shares/service.js';
 import { refreshRepository } from '../../../../modules/shares/repository-cache.js';
 import { starShare,claimShareAuthor } from '../../../../modules/shares/repository-actions.js';
 import { attachMemberRepositoryShare } from '../../../../modules/shares/repository-sources.js';
@@ -37,7 +37,13 @@ export function createShareRoutes(pool:Pool,context:AdapterContext={},loadSocial
     app.post('/shares/:share_id/star',async c=>c.json(await starShare(pool,await moduleCommand(c),z.uuid().parse(c.req.param('share_id')),await loadSocial())));
     app.post('/shares/:share_id/claim',async c=>c.json(await claimShareAuthor(pool,await moduleCommand(c),z.uuid().parse(c.req.param('share_id')),await loadSocial())));
   }
-  app.get('/me/credit',async c=>c.json(await readWithMemberSession(pool,c.get('actor'),q=>myCredit(q,c.get('actor'),c.req.query()))));
+  app.get('/me/credit',async c=>{
+    const actor=c.get('actor');
+    if(!actor.agent&&c.req.query('view')!==undefined){
+      return c.json(await readWithMemberSession(pool,actor,q=>myCreditSummary(q,actor,c.req.queries())));
+    }
+    return c.json(await readWithMemberSession(pool,actor,q=>myCredit(q,actor,c.req.query())));
+  });
   app.post('/shares/:share_id/category',async c=>c.json(await categorizeObject(pool,await moduleCommand(c),z.uuid().parse(c.req.param('share_id')))));
   app.get('/shares/:share_id/community',async c=>c.json(await readWithMemberSession(pool,c.get('actor'),q=>objectCommunity(q,c.get('actor'),z.uuid().parse(c.req.param('share_id')),c.req.query()))));
   app.post('/shares/:share_id/group/join',async c=>c.json(await joinObjectGroup(pool,await moduleCommand(c),z.uuid().parse(c.req.param('share_id')))));

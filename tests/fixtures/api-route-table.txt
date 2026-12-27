@@ -533,7 +533,9 @@ default GET /pay/ecpay/back/:attempt_id
 default GET /pay/ecpay/handoff.css
 default GET /pay/ecpay/handoff.js
 default GET /posts/:id
+default GET /privacy
 default GET /public-revalidation.js
+default GET /rules
 default GET /s/:share_id
 default GET /services
 default GET /services/:id{[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]-[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]-[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]-[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]-[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]}
@@ -552,6 +554,7 @@ flag GET /shops/:slug/policies/:kind
 flag GET /shops/:slug/policies/:kind/v/:version_id
 flag GET /shops/:slug/products/:sku
 flag GET /squad-outcomes/:id
+default GET /terms
 default GET /works/:id
 flag HEAD /api/v1/tenants/:tenant_id/works/:work_id/results/:result_id/content
 flag PATCH /api/v1/events/:id/reminder

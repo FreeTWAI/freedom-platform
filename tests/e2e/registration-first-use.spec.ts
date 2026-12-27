@@ -18,6 +18,7 @@ function barrier(){let release!:()=>void;const promise=new Promise<void>(resolve
 test('mobile signup keeps two required fields and offers accessible password visibility',async({page})=>{
   await page.setViewportSize({width:320,height:844});const form=await registration(page);
   const password=form.getByLabel('密碼',{exact:true}),email=form.getByLabel('電子郵件',{exact:true});
+  await expect(form.getByText('加入即表示同意《社群規則》與《隱私說明》')).toBeVisible();
   await expect(form.locator('input[required]')).toHaveCount(2);
   await expect(form.getByLabel('社群顯示名稱',{exact:true})).not.toHaveAttribute('required','');
   await expect(email).toHaveAttribute('inputmode','email');await expect(email).toHaveAttribute('autocapitalize','none');

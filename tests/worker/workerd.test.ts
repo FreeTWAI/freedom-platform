@@ -143,9 +143,10 @@ async function assertBuildAssetHeaders(fetch: (path: string, init?: RequestInit)
       for (const name of securityHeaders) assert.equal(response.headers.get(name), security.headers.get(name), `${path}: ${name}`);
       if (method === 'HEAD') assert.equal(await response.text(), '');
     }
-    for (const path of ['/', '/guilds', '/assets/skill-social.js', '/outside-AbCdEf12.js', '/assets/short-AbCd.js', '/assets/page-AbCdEf12.html', '/assets/x-AbCdEf12.js', '/api/unknown', '/api/v1/health']) {
+    for (const path of ['/', '/guilds', '/rules', '/privacy', '/assets/skill-social.js', '/outside-AbCdEf12.js', '/assets/short-AbCd.js', '/assets/page-AbCdEf12.html', '/assets/x-AbCdEf12.js', '/api/unknown', '/api/v1/health']) {
       const response = await fetch(path, { method });
-      const html = ['/', '/guilds', '/assets/page-AbCdEf12.html', '/assets/x-AbCdEf12.js'].includes(path);
+      if ((path === '/rules' || path === '/privacy') && method === 'GET') assert.match(await response.text(), /<time datetime=/);
+      const html = ['/', '/guilds', '/rules', '/privacy', '/assets/page-AbCdEf12.html', '/assets/x-AbCdEf12.js'].includes(path);
       assert.equal(response.headers.get('cache-control'), host === 'worker' && html ? 'no-store, no-transform' : 'no-store', path);
       for (const name of securityHeaders) assert.equal(response.headers.get(name),
         (path === '/' ? homeSecurity : security).headers.get(name), `${path}: ${name}`);
@@ -233,6 +234,22 @@ test('workerd: agent routes reject missing, malformed and unknown bearer credent
     await assertAgentProblem(await call(path), 405, 'agent_method_not_allowed');
   }
   assert.equal((await db.query('SELECT count(*)::int AS n FROM skill_submissions')).rows[0].n, before);
+});
+
+test('signed-in members see the same policy documents as guests on both hosts', async () => {
+  const login = await call('/api/v1/auth/login', { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: DEMO_USERS[0].email, password: DEMO_PASSWORD }) });
+  assert.equal(login.status, 200);
+  const headers = { Cookie: login.headers.get('set-cookie')!.split(';')[0] };
+  const node = createApp(db, origin, 'local');
+  for (const path of ['/rules', '/privacy']) {
+    const guest = await (await call(path)).text();
+    for (const response of [await call(path, {headers}), await node.request(origin + path, {headers})]) {
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.has('set-cookie'), false);
+      assert.ok(await response.text() === guest);
+    }
+  }
 });
 
 test('workerd: a member-issued bearer key creates a private draft without a cookie', async () => {

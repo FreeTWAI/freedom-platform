@@ -105,6 +105,14 @@ This keeps the existing two database queries and the absolute, non-sliding
 30-day session lifetime. Existing domain-level current-session and
 authorization checks remain unchanged; presence is not an authorization grant.
 
+## Contribution credit
+
+`GET /api/v1/me/credit?view=summary` is session-only and accepts exactly one query field, once. It returns `{credits:[{basis,role,count}]}` for the signed-in member and community, net of reversals under the same audience rules as the paged ledger. Missing categories display as zero after a successful response. Qualified click days are counted separately per share. The results cards still show tracked clicks from `GET /api/v1/me/share-results?offset=N`. Default ledger pagination and Agent reads are unchanged.
+
+## Public policy pages
+
+`GET /rules` ([社群規則](https://freetwai.com/rules)) and `GET /privacy` ([隱私說明](https://freetwai.com/privacy)) return public HTML without a session. `/terms` permanently redirects to `/rules`. HEAD returns the same headers. Unlisting does not revoke a public URL. The member command `POST /api/v1/shares/:share_id/retract` withdraws the caller’s share and reverses its credit. Other shares and the source may remain available.
+
 ## Community content search cursor boundary (#716)
 
 `GET /api/v1/community-search` is available only with
@@ -1384,32 +1392,22 @@ State is decided by the first matching rule (the first matching rule wins):
 
 ## Unified sharing entry (#258)
 
-There is a single sharing entry: the existing top-bar “＋分享” launcher. This
-candidate adds no second page, navigation item or home shortcut.
-`FREEDOM_UNIFIED_SHARING_ENABLED=true` (Node and Worker default off; `/site`
-exposes `unified_sharing_enabled`) only extends that dialog: each option states
-who can see the result and what is merely a draft, and two entries are added,
-“找人合作” (the original bilateral work-opportunity button on a community work)
-and “發起共創邀請” (the original registered-source co-creation form). With the
-flag off the dialog is unchanged. When the guild launchpad is on (`/site`
-`guild_launchpad_enabled`), the 「刊登商品」 submenu first offers 「在站內商店刊登」
-(`#stores`) and 「供貨給其他店家」 (`#stores/supply`) above the two product-result
-options; both only navigate and focus, with no new route, API or flag. The
-candidate adds no database migration,
-unified publishing route or permission.
+The toolbar’s 「＋分享」 opens a single composer. 「網址」 previews a link and
+supports a manual title. 「貼文」 publishes a community note and supports an
+image. 「活動」 loads the event editor on demand. These flows can publish from
+the dialog with the original session, CSRF, visibility, permission and retry
+checks. Opening the dialog does not publish anything.
 
-Every option only navigates to the original form and moves focus to its real
-control; nothing is submitted or prefilled. Original session/CSRF, ownership,
-license, publication consent, visibility, CAS and idempotency policies remain
-authoritative. Ordinary works do not require GitHub, Agent authorization or
-JSON. “發文” uses the existing native note: visible to members of the same
-community, published on send, with no draft state, typed question kind or
-reply notification. This change does not alter those #193 contracts; a private
-bilateral opportunity is not a public question.
+「更多」 links to 「作品」 and 「服務」 and opens the existing editors for
+「上傳商品」、「準備商品」、「開源投稿」、「找人合作」 and 「共創邀請」. When
+`/site` reports `guild_launchpad_enabled`, 「刊登商品」 and 「供貨」 also appear.
+These shortcuts navigate without submitting. Ownership, license, consent,
+visibility, version and idempotency checks stay with the original editor.
+A bilateral opportunity remains private.
 
 Unsent work, manual submission and invitation inputs, consent, in-flight
 mutation state and actual receipts survive same-account form unmounts only in
-the current document's login-session memory (not flag-controlled). Reload,
+the current document's login-session memory. Reload,
 logout, expiry, account switch or a replacement session for the same user clears
 it, including when forms are unmounted. Reapplying the same client session
 generation preserves drafts; the memory store never retains a CSRF token.
@@ -1417,9 +1415,8 @@ Server-saved private drafts retain their original persistence rules. Late
 completions cannot update a new account or initiate its publication stage.
 Unknown network outcomes reuse the original command's Idempotency-Key.
 Successful receipts point to actual original work/submission/opportunity/
-project readers, not provisional drafts or inferred acceptance. The entry itself
-collects no content. Local verification is not deployment, flag-on or full #258
-acceptance evidence.
+project readers. Local checks cover only the tested paths and do not establish
+deployment or full #258 acceptance.
 
 ## Participation metrics (#262)
 

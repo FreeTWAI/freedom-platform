@@ -8,7 +8,7 @@ export type ReportCase={case_id:string;case_number:string;state:'received'|'in_p
 export type AdminReportCase=ReportCase&{target_kind:ReportKind;target_id:string;reason:Reason;note?:string|null;evidence?:unknown;image_url?:string|null;handler_user_id:string|null;processing_reason:string|null;action:'none'|'hide'|'restore'};
 const stateLabel={received:'已收到',in_progress:'處理中',closed:'已結案'};
 const reasons:[Reason,string][]=[['harassment','騷擾'],['spam','垃圾訊息'],['fraud','詐騙'],['other','其他']];
-const policy='正式檢舉規則、保留期限與人工申訴管道尚未提供。請勿把私人證據貼到 GitHub。';
+const policy=<>請參閱<a href="/rules" hrefLang="zh-Hant" target="_blank" rel="noopener noreferrer" aria-label="社群規則（在新分頁開啟）">社群規則</a>。檢舉資料的保留期限與人工申訴管道尚未提供。請勿把私人證據貼到 GitHub。</>;
 type Target={kind:ReportKind;id:string;label:string};
 const ReportingContext=createContext<((target:Target,trigger:HTMLButtonElement)=>void)|null>(null);
 

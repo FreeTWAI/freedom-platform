@@ -131,7 +131,6 @@ export interface WorkerEnv extends GuildReviewBindings,WorkerPrivateAiBindings,G
   FREEDOM_MEMBER_REPORTING_ENABLED?: string;
   FREEDOM_SOCIAL_ACHIEVEMENTS_ENABLED?: string;
   FREEDOM_COMMUNITY_SEARCH_ENABLED?: string;
-  FREEDOM_UNIFIED_SHARING_ENABLED?: string;
   FREEDOM_AR_ENABLED?:string;
   FREEDOM_SHORT_VIDEOS_ENABLED?:string;
   FREEDOM_COMMUNITY_RELATIONS_ENABLED?: string;
@@ -390,7 +389,6 @@ export function workerRuntime(env: WorkerEnv, config: WorkerConfig,options:{quer
     memberReportingEnabled: env.FREEDOM_MEMBER_REPORTING_ENABLED === 'true',
     socialAchievementsEnabled: env.FREEDOM_SOCIAL_ACHIEVEMENTS_ENABLED === 'true',
     communitySearchEnabled: env.FREEDOM_COMMUNITY_SEARCH_ENABLED === 'true',
-    unifiedSharingEnabled: env.FREEDOM_UNIFIED_SHARING_ENABLED === 'true',
     communityRelationsEnabled: env.FREEDOM_COMMUNITY_RELATIONS_ENABLED === 'true',
     personalContentEnabled: env.FREEDOM_PERSONAL_CONTENT_ENABLED === 'true',
     squadOutcomesEnabled: env.FREEDOM_SQUAD_OUTCOMES_ENABLED === 'true',

@@ -11,3 +11,17 @@ export function CommunityLinks() {
   const {t}=useLanguage();
   return <footer className="community-footer"><div><strong>自由工坊</strong><p>{t('community.tagline')}</p></div><nav aria-label={t('community.links')} data-guide-anchor="community:links">{communityLinks.map(link => <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{link.label} <span aria-hidden="true">↗</span></a>)}</nav></footer>;
 }
+
+export function PolicyLinks({context}:{context:'join'|'footer'|'share'}){
+  const {t}=useLanguage();
+  const newTab=context!=='footer';
+  const link=(kind:'rules'|'privacy')=>{
+    const label=t(kind==='rules'?'policy.rules':'policy.privacy');
+    return <a href={'/'+kind} hrefLang="zh-Hant" target={newTab?'_blank':undefined}
+      rel={newTab?'noopener noreferrer':undefined}
+      aria-label={newTab?label+t('communityHub.newTab'):undefined}>{label}</a>;
+  };
+  return <p className="field-hint">{context==='join'
+    ? <>{t('policy.join')}{link('rules')}{t('policy.and')}{link('privacy')}{t('policy.end')}</>
+    : <>{link('rules')} · {link('privacy')}</>}</p>;
+}

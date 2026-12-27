@@ -423,3 +423,31 @@ test('leaving and returning to the primary guild discards the old suggestions un
   await expect(openBook).toBeVisible();
   await expect(resume).toBeVisible();
 });
+
+test('credit never blocks home or prefetches cards and the fallback link works after failure',async({page})=>{
+  await page.setViewportSize({width:320,height:844});
+  const waiting=barrier(),release=barrier();
+  const failed=page.waitForResponse(response=>response.url().endsWith('/me/credit?view=summary')&&response.status()===503);
+  let cards=0,attempts=0;
+  page.on('request',req=>{if(new URL(req.url()).pathname==='/api/v1/me/share-results')cards++;});
+  await page.route('**/api/v1/me/credit?view=summary',async route=>{
+    if(++attempts===1){
+      waiting.release();
+      await release.promise;
+      await route.fulfill({status:503,json:{code:'unavailable'}});
+    }else await route.fulfill({json:{credits:[]}});
+  });
+  await prepare(page);
+  try{
+    await login(page);
+    await waiting.promise;
+    await expect(page.locator('.home-timeline')).toBeVisible();
+    await expect(page.getByRole('link',{name:'查看我的貢獻'})).toHaveAttribute('href','#me/credit');
+    expect(cards).toBe(0);
+  }finally{release.release();}
+  await failed;
+  await page.getByRole('link',{name:'查看我的貢獻'}).press('Enter');
+  await expect(page).toHaveURL(/#me\/credit$/);
+  await expect(page.getByRole('list',{name:'貢獻統計'})).toContainText('首次分享 0');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});

@@ -50,6 +50,8 @@ npm run start
 
 測試指令包含 `npm run test:e2e` (使用 Playwright 測試)，也可以參考 package.json 了解更多如 `npm test` 或是 `npm run test:contracts` 的測試腳本。
 
+訪客可直接閱讀[社群規則](https://freetwai.com/rules)與[隱私說明](https://freetwai.com/privacy)。公開分享的網址可能繼續流通，首頁列出與否不改變網址的公開性。本人可用 `POST /api/v1/shares/:share_id/retract` 撤回自己的分享，其他人的分享與原網站內容仍可能存在。
+
 ## API Specifications
 
 後端 API 是以 [Hono](https://hono.dev/) 搭配 Node 伺服器 (`@hono/node-server`) 所實作，多數核心的應用程式邏輯與路由都在 `apps/platform-api/` 底下。API 設計採用標準的 JSON request / response，包含認證 (session/cookie) 以及標準的 `Idempotency-Key`。詳細的會員與社群 API 規格及路由合約，請參考 [docs/development/member-api.md](docs/development/member-api.md)。
@@ -136,7 +138,7 @@ API 的 Node／Worker 共用 request middleware 僅在耗時 ≥ 1000 ms 或最�
 
 各頁右上角提供想法、說明與編修入口；想法按頁面標記整理 GitHub Issue，站內發布使用會員自己的 GitHub 授權，手機世界聊天使用站內抽屜。權限與資料邊界見 [頁面工具與世界聊天](./docs/development/page-tools.md)。
 
-會員入口以「動態」「探索」「公會」「自動化」「我的」五個空間組織（`PORTAL_PLACES`，手機使用可展開選單）：「探索」集中搜尋功能與夥伴、資源（技能書架，獨立提供已解鎖／未解鎖書目）、作品、活動、成果、服務檢視；「公會」整合公會目錄、公會管理、公會工具目錄（`#guilds/<guild_key>/tools/<tool_id>`，支援內建工具與獨立 iframe 工具，範本見 [templates/guild-tool](templates/guild-tool/README.md) 與 [modules/guild-tools](modules/guild-tools/)）及社群連結；「自動化」集中我的 Agent（`#automation/agent`，提供金鑰簽發與 `/agent.md`、`/api/v1/mcp` 指引）、私人工作與裝置／模型／工具連線；「我的」彙整個人頁、設定、入門、訊息、聯絡人、小隊、訂單與「我的貢獻」（`#me/credit`），平台管理者可由此開啟 `/admin`（公會與平台管理身分仍獨立驗證）。早期分類背景見 [全站導覽審查](./docs/development/workspace-ia-review.md)。
+會員入口以「動態」「探索」「公會」「自動化」「我的」五個空間組織（`PORTAL_PLACES`，手機使用可展開選單）：「探索」集中搜尋功能與夥伴、資源（技能書架，獨立提供已解鎖／未解鎖書目）、作品、活動、成果、服務檢視；「公會」整合公會目錄、公會管理、公會工具目錄（`#guilds/<guild_key>/tools/<tool_id>`，支援內建工具與獨立 iframe 工具，範本見 [templates/guild-tool](templates/guild-tool/README.md) 與 [modules/guild-tools](modules/guild-tools/)）及社群連結；「自動化」集中我的 Agent（`#automation/agent`，提供金鑰簽發與 `/agent.md`、`/api/v1/mcp` 指引）、私人工作與裝置／模型／工具連線；「我的」彙整個人頁、「我的貢獻」（`#me/credit`）、書籤與追蹤、設定、入門、訊息、聯絡人、小隊與訂單，平台管理者可由此開啟 `/admin`（公會與平台管理身分仍獨立驗證）。早期分類背景見 [全站導覽審查](./docs/development/workspace-ia-review.md)。
 
 公會頁在該社群尚未由平台管理員切換前，仍依「主要與次要」「其他已加入」「未加入」分區。最上方最多三張：一個主要、兩個可自行設定的次要公會；新入會不會擠掉已選次要。管理員對該社群執行「分類與主力切換」之後，同一頁改為三類主力（社群架構開發、社群業務推廣、社群專業服務），每類至多一個、可以留空；次要公會不會自動升成主力。分類未定的公會顯示「分類整理中」，仍可加入與使用。卡片只列第一本入門技能，其餘收進公會技能書庫。已領取技能書在退出後保留，未解鎖書目仍可免費預覽。詳見 [公會分組與解鎖書架](./docs/development/guild-library-layout.md)。
 
@@ -219,9 +221,11 @@ Freedom Platform 是社群的接點、共同資料庫、核心 codebase 協作�
 
 會員註冊只填一個 Email；登入信箱即聯絡信箱，公開範圍於名片多選設定。目前有 20 個內建公會，包含最初 12 個職業公會、資安／音樂創作與 MV／廣告攝影與影片、活動與空間／光影光雕／人類圖研究所，以及小遊戲與 AR 互動公會，另可加入已核准的自訂公會；公會長未任命時如實顯示待任命。
 
+首頁以「＋分享」為主按鈕，另有小型「分享自由工坊」及個人貢獻摘要連結。在「找功能」可從會員首頁下一項開啟「我的貢獻」，也能搜尋舊名「推廣排行榜」。
+
 頂欄工具列（`workspace-topbar`）的單一「＋分享」入口（`ShareBoxLauncher`／`ShareBox`，位於 [apps/portal-web/src/share/ShareBox.tsx](apps/portal-web/src/share/ShareBox.tsx)）開啟統一分享對話框，整合「網址」預覽分享、「貼文」發布（經 `/api/v1/social-posts/notes` 與 `/api/v1/shares`）、「作品」與「種類」選單（供貨／商店／活動／服務／開源／找人合作／共創邀請），並保留原有下游表單的來源、授權、本人公開同意與雙方合作隱私邊界。
 
-伺服器端以 `shares`、`share_endorsements`、`share_reports` 與只增不減的 `share_credit_events` 貢獻帳本（[migrations/204_shares.sql](migrations/204_shares.sql)、設計邊界見 [modules/shares/README.md](modules/shares/README.md)）保存公開分享物件與真實歸因貢獻，會員可在「我的 → 我的貢獻」（`#me/credit`、`/api/v1/me/credit`）及分享專頁（`/s/:share_id`、`#shares/:share_id`）查看成果、認領原作或檢舉。對話框切換與重試以工作階段記憶體草稿（`share-draft:<userId>`）、`client.sessionGeneration` 世代隔離與 `Idempotency-Key` 保護避免錯置下一位會員或重複寫入。
+伺服器端以 `shares`、`share_endorsements`、`share_reports` 與只增不減的 `share_credit_events` 貢獻帳本（[migrations/204_shares.sql](migrations/204_shares.sql)、設計邊界見 [modules/shares/README.md](modules/shares/README.md)）保存公開分享物件與真實歸因貢獻，會員可在「我的 → 我的貢獻」（`#me/credit`，會員摘要 `GET /api/v1/me/credit?view=summary` 按貢獻類型及角色加總，有效點閱按分享分日計算）及分享專頁（`/s/:share_id`、`#shares/:share_id`）查看成果、認領原作或檢舉。對話框切換與重試以工作階段記憶體草稿（`share-draft:<userId>`）、`client.sessionGeneration` 世代隔離與 `Idempotency-Key` 保護避免錯置下一位會員或重複寫入。
 
 0.14.0 把分享物件當成社群的主體（migrations 217、218）：會員分享的活動、Repo、遊戲或商品就是一個物件，第一位分享者是該物件的公會長。同社群會員可在分享專頁（`#shares/:share_id`）加入或退出物件群組，並在物件討論區發主題與一層回覆；作者或公會長可移除貼文（保留原列），每位會員每個台北日最多 100 則。物件不必存在平台上：站外連結可由第一位分享者標示為活動、遊戲或商品（`link_type`，設定後不可更改），原本在平台上的類型與資料維持不變。物件可由其公會長歸入一個公會（`POST /api/v1/shares/:share_id/category`），該公會的現任公會長只能把它移出；「探索」首頁（`#explore`）與各公會頁以 `GET /api/v1/shares?type=&guild_key=` 列出物件。主體仍是物件：貢獻帳本以物件記帳，不隨公會移動。既有回應只新增欄位（分享專頁的 `object_type`、`link_type`，列表項目的 `object_type`、`guild_key`），Agent 分享輸入新增選填的 `link_type`。既有公會、小隊與公會長任命照舊保留。換入本版 source 前須先套用 migrations 217、218。詳見 [modules/shares/README.md](modules/shares/README.md)。
 

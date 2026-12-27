@@ -18,7 +18,7 @@
 - 參加者看得到的活動日曆，是頁內「活動行事曆」列出的已公開活動。下載行事曆、候補與提醒在 `FREEDOM_EVENT_PARTICIPATION_ENABLED` 後面，這次看不到「下載行事曆 .ics」，也不要答應日曆會自動同步或 Email 一定送到。
 - 通知偏好頁面本身開著。其中「Email 摘要」區塊是停用的，核取方塊文字是「未啟用／預設未訂閱」。站內預覽不會寄出 Email。
 - 商店公開頁有 `<meta name="robots" content="noindex">`。商店 API 另送 `X-Robots-Tag: noindex`（部分路由為 `noindex, nofollow`）。分享網址給人可以，搜尋引擎收錄不在這次範圍。
-- `release_flags.off`：`FREEDOM_COMMUNITY_DISCOVERY_ENABLED`、`FREEDOM_UNIFIED_SHARING_ENABLED`。右上角「＋分享」（無障礙名稱「分享或提交」）仍會打開「發文」「分享作品」「刊登商品」「分享開源資源」「我的內容」。「找人合作」「發起共創邀請」以及各選項的可見範圍說明，要等統一分享引導打開才出現。公開活動頁不會走出社群發現的加入流程。
+- 快照中的 `FREEDOM_COMMUNITY_DISCOVERY_ENABLED` 為關閉。工具列「＋分享」（無障礙名稱「分享或提交」）可在「網址」「貼文」「活動」編輯並發布。「更多」可前往作品、服務、上傳商品、準備商品、開源投稿、找人合作與共創邀請，開啟公會啟動台時也能選「刊登商品」「供貨」。開啟捷徑不會自動送出。
 - `remaining_default_off` 對應的環境變數都維持關閉：`FREEDOM_FIRST_PARTICIPATION_ENABLED`、`FREEDOM_PARTICIPATION_METRICS_ENABLED`、`FREEDOM_MEMBER_REPORTING_ENABLED`、`FREEDOM_SKILL_BOOK_STAR_GATE_ENABLED`、`FREEDOM_EVENT_PARTICIPATION_ENABLED`、`FREEDOM_SQUAD_OUTCOMES_ENABLED`、`FREEDOM_EVENT_OUTCOMES_ENABLED`。任務卡不使用首次參與、參與度量、會員檢舉、技能書星等門檻、小隊成果或活動成果。
 - 私人 AI（`FREEDOM_PRIVATE_AI_ENABLED`）在快照裡 `last_operator_enabled` 為 false。
 - 媒體回收在最近備份證據為關閉，自動保留未啟用。不要答應照片會被自動清掉。

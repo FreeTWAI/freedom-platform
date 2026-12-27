@@ -57,3 +57,14 @@ test('each quest step explicitly maps every inventory feature to an existing mod
  }
  assert.deepEqual(new Set(Object.keys(TESTER_FEATURE_MODULES)),new Set(testerFeatureSteps.map(item=>item.feature_id)));
 });
+
+test('existing progress and post feedback do not confer sharing completion or credit',()=>{
+  const old=QUEST_STEP_IDS.filter(id=>id!=='home.sharing');
+  const imported=mergeTesterProgress({group:null,done:[]},{group:'A',done:old});
+  assert.deepEqual(imported.done,old);
+  const feedback=aggregateTesterFeedback([{user_id:'member',step_id:'home.compose',result:'pass',note:'',updated_at:'2026-12-27T00:00:00Z'}]);
+  assert.equal(feedback.find(f=>f.feature_id==='home.compose')?.passed,1);
+  const sharing=feedback.find(f=>f.feature_id==='home.sharing')!;
+  assert.equal(TESTER_FEATURE_MODULES[sharing.feature_id],'shares');
+  assert.equal(sharing.testers,0);
+});

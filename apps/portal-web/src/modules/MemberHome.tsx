@@ -1,3 +1,6 @@
+import type {PortalClient} from '../api';
+import {portalHash} from '../portal-route';
+import {readCreditSummary,homeCreditText} from '../share/credit-summary';
 import {RecentEvents} from '../share/RecentEvents';
 import {useLanguage} from '../language';
 import {FirstParticipation} from './FirstParticipation';
@@ -68,6 +71,39 @@ type HomeValue<T> = {scope: HomeScope; value: T};
 type HomeMember = HomeValue<MemberCardData> & {reason: HomeRefreshReason};
 type HomeGuildScope = {scope: HomeScope; guildKey: string | null};
 type HomeGuildValue<T> = {guildScope: HomeGuildScope; value: T};
+
+function HomeCreditLine({client}:{client:PortalClient}){
+  const [text,setText]=useState<string|null>(null);
+  useEffect(()=>{
+    const cycle=createHomeReadCycle(()=>client.sessionGeneration);
+    function refresh(reason:HomeRefreshReason){
+      const ticket=cycle.begin(reason);
+      if(!ticket)return;
+      setText(null);
+      void readCreditSummary(client,ticket.signal).then(rows=>{
+        if(!ticket.isCurrent())return;
+        setText(homeCreditText(rows));
+        ticket.complete(true);
+      }).catch(()=>ticket.complete(false));
+    }
+    function published(){
+      cycle.cancel();
+      refresh('manual');
+    }
+    refresh('initial');
+    const stop=observeHomeReturns({page:document,window,
+      visible:()=>document.visibilityState==='visible',
+      online:()=>navigator.onLine!==false,
+    },()=>refresh('automatic'));
+    window.addEventListener('freedom-share-published',published);
+    return ()=>{
+      cycle.cancel();
+      stop();
+      window.removeEventListener('freedom-share-published',published);
+    };
+  },[client]);
+  return <a className="home-credit-line" href={portalHash('promotion')}>{text??'查看我的貢獻'}</a>;
+}
 
 export function MemberHome({ client, session, onNavigate, openHomeJournal, firstParticipationEnabled=false, shortVideos=false, bookmarksEnabled=false, focusPost }: ModulePanelProps&{openHomeJournal:()=>boolean; firstParticipationEnabled?:boolean; shortVideos?:boolean; bookmarksEnabled?:boolean;focusPost?:{id:string;sequence:number}}) {
   const {t} = useLanguage();
@@ -281,7 +317,8 @@ export function MemberHome({ client, session, onNavigate, openHomeJournal, first
     </div>
     </details>
     <div className="home-discovery-links">
-      <ShareButton title="自由工坊" fallbackUrl="/" makeLink={promotionLink(client, 'platform', 'workshop')} text="自由工坊：加入公會、領取 Repo 技能書，和夥伴一起供貨、開店與做開源作品。" label="分享自由工坊" buttonClassName="btn btn-primary"/>
+      <ShareButton title="自由工坊" fallbackUrl="/" makeLink={promotionLink(client, 'platform', 'workshop')} text="自由工坊：加入公會、領取 Repo 技能書，和夥伴一起供貨、開店與做開源作品。" label="分享自由工坊" buttonClassName="btn btn-secondary btn-small"/>
+      <HomeCreditLine key={participationSession} client={client}/>
       <nav aria-label="共創誌">
         <HomeJournal onOpen={openHomeJournal}/>
       </nav>

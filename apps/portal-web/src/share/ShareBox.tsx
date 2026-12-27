@@ -1,3 +1,4 @@
+import {PolicyLinks} from '../modules/CommunityBrand';
 import {SHARE_LINK_TYPES,type ShareLinkType} from '../../../../modules/shares/types';
 import {shareKindLabel} from './share-labels';
 import {Suspense,lazy,useCallback,useEffect,useId,useRef,useState,type MutableRefObject} from 'react';
@@ -15,8 +16,8 @@ type Pending={key:string;body:object;source?:ShareComposeRequest['source'];note?
 function refusedBeforeEffect(e:unknown):e is ApiError{
   return e instanceof ApiError&&e.definitiveResponse&&!e.network&&[400,401,403,413,415,422,429].includes(e.status);
 }
-type Props={client:PortalClient;userId:string;onChoose:(target:ShareTarget)=>void;disabled?:boolean;guided?:boolean;storesEnabled?:boolean};
-export function ShareBoxLauncher({client,userId,onChoose,disabled=false,storesEnabled=false}:Props){
+type Props={client:PortalClient;userId:string;onChoose:(target:ShareTarget)=>void;disabled?:boolean;primary?:boolean;storesEnabled?:boolean};
+export function ShareBoxLauncher({client,userId,onChoose,disabled=false,primary=false,storesEnabled=false}:Props){
   const [interrupted,setInterrupted]=useState(false);
   const [request,setRequest]=useState<ShareComposeRequest|null>(null),finish=useRef<((r:ShareComposeResult)=>void)|null>(null),trigger=useRef<HTMLButtonElement>(null);
   const operation=useRef<Pending|null>(null),publishInFlight=useRef(false),retainedImage=useRef<Blob|undefined>(undefined),retainedMode=useRef<'link'|'post'>('link');
@@ -38,7 +39,7 @@ export function ShareBoxLauncher({client,userId,onChoose,disabled=false,storesEn
     finish.current?.({status:'cancelled'});finish.current=resolve;setRequest(original?{...r,source:original}:r);if(!operation.current){if(r.url||r.text)setDraft(r.url??r.text??'');if(r.image)retainedImage.current=r.image;if(r.text||r.url||r.image)retainedMode.current=(r.text||r.image)&&!r.url?'post':'link';}}),[]);
   useEffect(()=>()=>{finish.current?.({status:'cancelled'});finish.current=null;},[]);
   function done(result:ShareComposeResult){finish.current?.(result);finish.current=null;setRequest(null);trigger.current?.focus();if(result.status==='published'){setInterrupted(false);operation.current=null;retainedImage.current=undefined;setDraft('');setManualTitle('');retainLinkType(undefined);try{sessionStorage.removeItem(`share-draft:${userId}`);sessionStorage.removeItem(`share-title:${userId}`);}catch{}if(!request?.source&&resolvePortalRoute(window.location.hash).place==='home'&&result.share_id){window.dispatchEvent(new CustomEvent('freedom-share-published',{detail:{shareId:result.share_id,url:result.url,title:result.title,kind:result.kind}}));}else if(result.url&&!request?.source){if(result.url.startsWith('/events/'))window.location.assign(result.url);else window.location.hash=result.url.replace(/^\/+#/,'#');}}}
-  return <><button ref={trigger} className="btn btn-secondary" disabled={disabled} aria-label="分享或提交" aria-haspopup="dialog" aria-expanded={request!==null} onClick={()=>void openShareComposer()}>＋分享</button>
+  return <><button ref={trigger} className={primary?'btn btn-primary':'btn btn-secondary'} disabled={disabled} aria-label="分享或提交" aria-haspopup="dialog" aria-expanded={request!==null} onClick={()=>void openShareComposer()}>＋分享</button>
     {interrupted&&<span role="status">還有一筆分享待確認，請先從「分享或提交」接續，再分享新的成果。</span>}
     {request&&<ShareBox pending={operation} publishInFlight={publishInFlight} retainedImage={retainedImage} retainedMode={retainedMode} initialLinkType={retainedLinkType} onLinkTypeChange={retainLinkType} client={client} request={request} value={draft} manualTitle={manualTitle} onTitleChange={v=>{setManualTitle(v);try{sessionStorage.setItem(`share-title:${userId}`,v);}catch{}}} onChange={v=>{setDraft(v);setManualTitle('');try{sessionStorage.setItem(`share-draft:${userId}`,v);sessionStorage.removeItem(`share-title:${userId}`);}catch{/* Memory draft remains. */}}} onDone={done} onChoose={onChoose} storesEnabled={storesEnabled}/>}
   </>;
@@ -143,6 +144,7 @@ export function ShareBox({pending,publishInFlight:hostInFlight,retainedImage,ret
       <textarea ref={inputRef} id={id+'-input'} autoFocus value={value} maxLength={mode==='post'?500:2048} disabled={busy||!!pending.current} onChange={e=>onChange(e.target.value)} placeholder={mode==='link'?'https://github.com/…':'分享近況'} rows={3}/>
       {mode==='link'&&!linkScope(value).repo&&<><label htmlFor={id+'-type'}>連結類型</label><select id={id+'-type'} value={linkType??''} disabled={busy||!!pending.current} onChange={e=>{const next=SHARE_LINK_TYPES.find(type=>type===e.target.value);setLinkType(next);onLinkTypeChange(next);}}><option value="">{shareKindLabel.link}</option>{SHARE_LINK_TYPES.map(type=><option key={type} value={type}>{shareKindLabel[type]}</option>)}</select></>}
       {mode==='post'&&<label className="share-image">圖片<input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy||!!pending.current} onChange={e=>{const file=e.target.files?.[0];setImage(file);retainedImage.current=file;}}/></label>}
+      <PolicyLinks context="share"/>
       {preview&&<article className="card share-preview"><strong>{preview.title}</strong>{mode==='link'&&<small> · 公開</small>}<p>{preview.description}</p>{preview.original_author&&<small>原作帳號：{preview.original_author}</small>}</article>}
       {error&&<div className="share-error"><p role="alert">{error}</p>{retry&&<button type="button" className="btn btn-secondary btn-small" onClick={()=>retry==='preview'?setAttempt(n=>n+1):void publish()}>再試一次</button>}</div>}
       {manual&&<div className="share-manual-title"><label>分享標題<input value={manualTitle} maxLength={120} disabled={busy||!!pending.current} onChange={e=>onTitleChange(e.target.value)}/></label></div>}
