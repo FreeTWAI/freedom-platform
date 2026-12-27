@@ -12,6 +12,7 @@ const placeUrl = new URL('../../apps/portal-web/src/features/PlaceView.tsx', imp
 const placeRequire = createRequire(placeUrl);
 const placeModule = {exports: {} as any};
 runPlace(transformPlace(readPlace(placeUrl, 'utf8'), {loader: 'tsx', format: 'cjs', jsx: 'automatic'}).code, {
+  URLSearchParams,
   module: placeModule,
   exports: placeModule.exports,
   require: (id: string) => id === '../frame-tools/RegisteredTools' ? {RegisteredTools: () => null} : placeRequire(id),
