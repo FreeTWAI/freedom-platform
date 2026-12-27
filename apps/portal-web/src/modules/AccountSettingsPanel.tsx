@@ -29,7 +29,7 @@ type Account={user_id:string;avatar:AvatarMetadata;nickname:string;identity_labe
 const audienceOptions: [Audience,string][]=[['public','平台公開'],['friends','平台好友'],['squad','小隊夥伴'],['guild','公會夥伴']];
 const fail=(e:unknown)=>e instanceof Error?e.message:'暫時無法讀取，請稍後再試。';
 
-type AccountPanelProps=ModulePanelProps&{lineEnabled?:boolean;registerLeave?:(guard:((hash:string|null)=>boolean)|null)=>void;children?:ReactNode|((registerLeave:RegisterSettingsLeave)=>ReactNode);profileExtras?:(registerLeave:RegisterSettingsLeave)=>ReactNode;requestedView?:SettingsView|null;publicPage?:(register:RegisterSettingsLeave)=>ReactNode;focusPublicPage?:boolean};
+type AccountPanelProps=ModulePanelProps&{lineEnabled?:boolean;registerLeave?:(guard:((hash:string|null)=>boolean)|null)=>void;children?:ReactNode|((registerLeave:RegisterSettingsLeave)=>ReactNode);profileExtras?:(registerLeave:RegisterSettingsLeave)=>ReactNode;requestedView?:SettingsView|null;publicPage?:(register:RegisterSettingsLeave)=>ReactNode};
 export function AccountPanel(props:AccountPanelProps){
   return <AccountSettings key={`${props.session.user.user_id}:${props.client.sessionGeneration}`} {...props}/>;
 }

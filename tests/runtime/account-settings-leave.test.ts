@@ -143,7 +143,7 @@ test('AccountPanel opens only the requested deep-link section and inner tools re
  assert.equal(/btn-primary/.test(lineSource),false,'LineAccount inside 帳號與安全 must not add a second btn-primary');
 });
 
-test('focusPublicPage opens only public page with one primary button and intra-settings links keep dirty drafts without prompting',async()=>{
+test('requested page view opens only public page with one primary button and intra-settings links keep dirty drafts without prompting',async()=>{
  const {readFileSync}=await import('node:fs');
  const path=await import('node:path');
  const {fileURLToPath}=await import('node:url');
@@ -215,8 +215,8 @@ test('focusPublicPage opens only public page with one primary button and intra-s
   const container=doc.createElement('div');doc.body.appendChild(container);
   let leaveGuard:((hash:string|null)=>boolean)|null=null;
   const root=createRoot(container);
-  const renderPanel=(focusPublicPage:boolean)=>React.act(()=>flushSync(()=>{
-   root.render(React.createElement(AccountPanel,{client,session:{user:{user_id:account.user_id,display_name:'原本名字'},csrf_token:'t'} as any,onNavigate:()=>{},registerLeave:(g:any)=>{leaveGuard=g;},requestedView:focusPublicPage?'page':null,publicPage:()=>React.createElement('button',{type:'submit',className:'btn btn-primary'},'儲存')}));
+  const renderPanel=(requestPage:boolean)=>React.act(()=>flushSync(()=>{
+   root.render(React.createElement(AccountPanel,{client,session:{user:{user_id:account.user_id,display_name:'原本名字'},csrf_token:'t'} as any,onNavigate:()=>{},registerLeave:(g:any)=>{leaveGuard=g;},requestedView:requestPage?'page':null,publicPage:()=>React.createElement('button',{type:'submit',className:'btn btn-primary'},'儲存')}));
   }));
   await renderPanel(true);
   await React.act(async()=>{await new Promise(r=>setImmediate(r));await new Promise(r=>setImmediate(r));});
