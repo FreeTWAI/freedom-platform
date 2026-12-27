@@ -319,11 +319,11 @@ export function MemberHome({ listingEnabled=false, client, session, onNavigate, 
     </details>
     <div className="home-discovery-links">
       <ShareButton title="自由工坊" fallbackUrl="/" makeLink={promotionLink(client, 'platform', 'workshop')} text="自由工坊：加入公會、領取 Repo 技能書，和夥伴一起供貨、開店與做開源作品。" label="分享自由工坊" buttonClassName="btn btn-secondary btn-small"/>
-      <a className="btn btn-secondary btn-small" href={portalHash('community-search', '', 'view=shares')}>探索大家的分享</a>
-      <HomeCreditLine key={participationSession} client={client}/>
       <nav aria-label="共創誌">
         <HomeJournal onOpen={openHomeJournal}/>
       </nav>
+      <a className="btn btn-secondary btn-small" href={portalHash('community-search', '', 'view=shares')}>探索大家的分享</a>
+      <HomeCreditLine key={participationSession} client={client}/>
     </div>
     {listingEnabled&&<ShareListingPrompt client={client} key={participationSession}/>}
     <RecentEvents client={client}/><section className="home-timeline" aria-label="首頁社群動態">{publishedShare && <article ref={publishedRef} tabIndex={-1} className="card home-published-share"><span className="pill">{publishedShare.kind === 'repository' ? '開源專案' : publishedShare.kind === 'post' ? '貼文' : publishedShare.kind === 'event' ? '活動' : '網址'}</span><h2 className="home-published-share-title">{publishedShare.title}</h2><a className="btn btn-secondary btn-small" href={publishedShare.url}>看分享頁</a></article>}<SocialZone focusPost={focusPost} client={client} bookmarksEnabled={bookmarksEnabled} shortVideos={shortVideos} viewer={{name: nickname, avatarUrl: member?.avatar_url}}/></section>
