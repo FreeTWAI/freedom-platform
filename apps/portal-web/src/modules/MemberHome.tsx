@@ -5,7 +5,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { ModulePanelProps } from './shared';
 import type { TabId } from '../types';
 import type { MemberCardData } from './Membership';
-import {loadLabels} from './member-labels';
+import {loadHomeLabels} from './member-labels';
 import { MemberAvatar } from './MemberAvatar';
 import { promotionLink, ShareButton } from '../share/ShareButton';
 import { logConsoleEvent } from '../game-console-core';
@@ -81,8 +81,7 @@ export function MemberHome({ client, session, onNavigate, openHomeJournal, first
   // A new session never inherits the previous recommendation or its retained state.
   // If a replacement client keeps an already open disclosure, load only the new scope.
   useEffect(()=>{if(personalDetails.current?.open)setOpenedRecommendationScope(scope);},[scope]);
-  const [labelValue, setLabelValue] = useState<HomeValue<Record<string, string>> | null>(null);
-  const [labelReadRevision,setLabelReadRevision]=useState(0);
+  const [labelValue, setLabelValue] = useState<HomeValue<Record<string, string> | null> | null>(null);
   const [onboardingValue, setOnboardingValue] = useState<HomeValue<HomeOnboarding | null> | null>(null);
   const [loadState, setLoadState] = useState<{scope: HomeScope; loading: boolean; error: string | null} | null>(null);
   const [bookValue, setBookValue] = useState<HomeGuildValue<IntroBook | null> | null>(null);
@@ -91,7 +90,8 @@ export function MemberHome({ client, session, onNavigate, openHomeJournal, first
   // Hide the old session's view synchronously, before effect cleanup can run.
   const currentMember = memberValue?.scope === scope ? memberValue : null;
   const member = currentMember?.value ?? null;
-  const labels = labelValue?.scope === scope ? labelValue.value : null;
+  // Undefined while pending, null after failure (show the ID until a card refresh retries).
+  const labels = labelValue?.scope === scope ? labelValue.value : undefined;
   const onboarding = onboardingValue?.scope === scope ? onboardingValue.value : null;
   const loading = loadState?.scope === scope ? loadState.loading : true;
   const loadError = loadState?.scope === scope ? loadState.error : null;
@@ -139,7 +139,7 @@ export function MemberHome({ client, session, onNavigate, openHomeJournal, first
     const ticket = scope.begin(reason);
     if (!ticket) return;
     // A valid card refresh can retry absent labels, without making a label read part of the card's authority.
-    setLabelReadRevision(value=>value+1);
+    setLabelValue(previous => previous?.value === null ? null : previous);
     if (focusFrame.current !== null) cancelAnimationFrame(focusFrame.current);
     focusFrame.current = null;
     setLoadState(previous => ({scope, loading: true, error: previous?.scope === scope ? previous.error : null}));
@@ -201,16 +201,20 @@ export function MemberHome({ client, session, onNavigate, openHomeJournal, first
   const featured = (member?.featured_capabilities ?? member?.capabilities.slice(0, 3) ?? []).slice(0, 3);
   // The definition is only needed for built-in labels in the personal disclosure.
   // Keep this read independent from the card and never apply an earlier login's reply.
-  const needsLabels=featured.some(id=>!id.startsWith('custom:'));
-  useEffect(()=>{
-    if(openedRecommendationScope!==scope||!needsLabels||labels!==null)return;
-    let active=true;
-    void loadLabels(client).then(data=>{
-      if(active&&client.sessionGeneration===sessionGeneration)setLabelValue({scope,value:data});
-    }).catch(()=>{});
-    return()=>{active=false;};
-  },[client,scope,sessionGeneration,openedRecommendationScope,needsLabels,labels,labelReadRevision]);
-  const skillLabel = (id: string) => id.startsWith('custom:') ? id.slice(7) : labels?.[id] ?? id;
+  const needsLabels = featured.some(id => !id.startsWith('custom:'));
+  useEffect(() => {
+    if (openedRecommendationScope !== scope || !needsLabels || labels !== undefined) return;
+    let active = true;
+    const settle = (value: Record<string, string> | null) => {
+      if (active && client.sessionGeneration === sessionGeneration) setLabelValue({scope, value});
+    };
+    void loadHomeLabels(client).then(settle, () => settle(null));
+    return () => { active = false; };
+  }, [client, scope, sessionGeneration, openedRecommendationScope, needsLabels, labels]);
+  function skillLabel(id: string) {
+    if (id.startsWith('custom:')) return id.slice(7);
+    return labels === undefined ? '正在載入能力名稱…' : labels?.[id] ?? id;
+  }
   const primaryGuild = member?.primary_guild ?? null;
   const internPrimary = Boolean(primaryGuild && member?.member_tiers?.some(tier => tier.guild_key === primaryGuild.guild_key && tier.member_tier === 'intern'));
   useEffect(() => {

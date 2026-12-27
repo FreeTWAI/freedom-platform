@@ -33,7 +33,7 @@ async function prepare(page: Page, currentBook = () => book) {
     await route.fulfill({json: {...data, items}});
   });
 }
-async function login(page: Page) {
+async function login(page: Page, expand = true) {
   await page.goto('/');
   await page.getByLabel('電子郵件', {exact: true}).fill('maker@local.test');
   await page.getByLabel('密碼', {exact: true}).fill('freedom-local-demo');
@@ -42,8 +42,10 @@ async function login(page: Page) {
   await page.getByRole('button', {name: '登入', exact: true}).click();
   expect((await authenticated).status()).toBe(200);
   await expect(page.getByRole('heading', {name: '動態', level: 1, exact: true})).toBeVisible();
-  await openHomeGuide(page);
-  await openHomeLearning(page);
+  if (expand) {
+    await openHomeGuide(page);
+    await openHomeLearning(page);
+  }
 }
 const guidance = (page: Page) => page.getByRole('region', {name: '公會與技能書建議', exact: true});
 async function returnAfterStale(page: Page) {
@@ -55,37 +57,67 @@ async function returnAfterStale(page: Page) {
   });
 }
 
-test('closed personal home section does not read assessment labels until opened',async({page})=>{
+test('closed personal home section reads labels once for the card and recommendations on first open',async({page})=>{
   await page.setViewportSize({width:390,height:844});
+  const held=barrier();
   let labelReads=0;
   await prepare(page);
   await stub(page,`/api/v1/members/${memberId}`,{...memberCard,capabilities:['synthetic-skill','custom:自訂能力']});
-  await page.route(url=>url.pathname==='/api/v1/assessment-definition',route=>{
+  await page.route(url=>url.pathname==='/api/v1/assessment-definition',async route=>{
     labelReads++;
-    return route.fulfill({json:{capability_categories:[{id:'synthetic',label:'合成能力',options:[{id:'synthetic-skill',label:'公開能力名稱'}]}],equipment_categories:[]}});
+    await held.promise;
+    await route.fulfill({json:{capability_categories:[{id:'synthetic',label:'合成能力',options:[{id:'synthetic-skill',label:'公開能力名稱'}]}],equipment_categories:[]}});
   });
-  // Unlike the existing login helper, leave both optional home disclosures closed.
-  await page.goto('/');
-  await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');
-  await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');
-  await page.getByRole('button',{name:'登入',exact:true}).click();
-  await expect(page.locator('.home-timeline')).toBeVisible();
+  await login(page,false);
   const personal=page.locator('.home-personal'),summary=personal.locator('.home-member-summary');
-  await expect(personal).toHaveJSProperty('open',false);
-  await expect(summary).toHaveAttribute('aria-busy','false');
-  await page.waitForLoadState('networkidle');
-  expect(labelReads).toBe(0);
-  await personal.locator(':scope > summary').click();
+  try{
+    await expect(page.locator('.home-timeline')).toBeVisible();
+    await expect(personal).toHaveJSProperty('open',false);
+    await expect(summary).toHaveAttribute('aria-busy','false');
+    await page.waitForLoadState('networkidle');
+    expect(labelReads).toBe(0);
+    await openHomeGuide(page);
+    await expect(personal.locator('.member-recommendation')).toBeVisible();
+    await expect.poll(()=>labelReads).toBe(1);
+    await expect(summary).toContainText('正在載入能力名稱…');
+    await expect(summary).toContainText('自訂能力');
+    await expect(summary).not.toContainText('synthetic-skill');
+  }finally{held.release();}
   await expect(summary).toContainText('公開能力名稱');
   await expect(summary).toContainText('自訂能力');
   await expect(summary).not.toContainText('synthetic-skill');
   await page.waitForLoadState('networkidle');
-  const settled=labelReads;expect(settled).toBeGreaterThanOrEqual(1);
+  expect(labelReads).toBe(1);
   await personal.locator(':scope > summary').click();await personal.locator(':scope > summary').click();
   await expect(summary).toContainText('公開能力名稱');
   await page.waitForLoadState('networkidle');
-  expect(labelReads).toBe(settled);
+  expect(labelReads).toBe(1);
 });
+
+test('a custom-only card displays its name before recommendations request labels',async({page})=>{
+  const held=barrier();
+  let labelReads=0,waiting=false;
+  await prepare(page);
+  await stub(page,`/api/v1/members/${memberId}`,{...memberCard,featured_capabilities:['custom:自訂能力']});
+  await page.route(/\/assets\/MemberRecommendations-[^/]+\.js$/,async route=>{
+    waiting=true;await held.promise;await route.continue();
+  });
+  await page.route('**/api/v1/assessment-definition',route=>{
+    labelReads++;
+    return route.fulfill({json:{capability_categories:[],equipment_categories:[]}});
+  });
+  try{
+    await login(page,false);
+    await openHomeGuide(page);
+    await expect.poll(()=>waiting).toBe(true);
+    await expect(page.locator('.home-member-skills')).toHaveText('自訂能力');
+    expect(labelReads).toBe(0);
+  }finally{held.release();}
+  await expect(page.locator('.member-recommendation')).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  expect(labelReads).toBe(1);
+});
+
 test('a pending personal label read cannot populate a fresh login generation',async({page})=>{
   const held=barrier();let old=true,oldReads=0;
   await prepare(page);
@@ -99,7 +131,8 @@ test('a pending personal label read cannot populate a fresh login generation',as
     await login(page);
     const personal=page.locator('.home-personal'),summary=personal.locator('.home-member-summary');
     await expect.poll(()=>oldReads).toBeGreaterThan(0);
-    await expect(summary).toContainText('synthetic-skill');
+    await expect(summary).toContainText('正在載入能力名稱…');
+    await expect(summary).not.toContainText('synthetic-skill');
     await signOut(page);
     await expect(page.getByLabel('電子郵件',{exact:true})).toBeVisible();old=false;
     await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');
