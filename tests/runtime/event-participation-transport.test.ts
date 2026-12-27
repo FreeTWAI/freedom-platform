@@ -1,3 +1,6 @@
+import * as React from "react";
+import {renderToStaticMarkup} from "react-dom/server";
+import {settingsHash} from "../../apps/portal-web/src/modules/account-settings-view.js";
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -160,4 +163,17 @@ test('private capability changes abort old writes and do not settle a new owner 
   const request={...join,path:`/public/events/${id}/participation`},h=harness('synthetic-old-token'),old=h.mutate(request);
   h.changeOwner(id,'synthetic-new-token');const current=h.mutate(request);assert.equal(h.writes[0].options.signal.aborted,true);assert.equal(h.writes[1].options.eventParticipationToken,'synthetic-new-token');
   h.writes[0].resolve(participation());assert.equal(await old,false);assert.equal(h.render().busy,true);h.writes[1].resolve(participation());assert.equal(await current,true);
+});
+
+test('only unverified members choosing email see the fallback and security link',()=>{
+  const Form=runInNewContext(definition('ReminderForm',true)+';ReminderForm',{
+    React,useState:React.useState,settingsHash,positive:()=>true,
+  });
+  function render(email_verified:boolean,channel='email',guest=false){
+    return renderToStaticMarkup(React.createElement(Form,{value:reminder({email_verified,channel}),guest,allowed:true,transport:{}}));
+  }
+  const html=render(false);
+  assert.match(html,/你的 Email 尚未驗證；驗證前會改用站內通知提醒你。/);
+  assert.ok(html.includes(`href="${settingsHash('security')}">驗證 Email</a>`));
+  for(const other of [render(true),render(false,'in_app'),render(false,'email',true)])assert.doesNotMatch(other,/驗證 Email/);
 });

@@ -36,11 +36,14 @@ async function save(q:PoolClient,event:any,identity:Identity,body:z.infer<typeof
     [id,event.event_id,identity.member_ref??null,identity.guest_email??null,body.minutes_before_start,body.channel,prior?.status??'pending',event.aggregate_version,event.starts_at,due]);
   return view(await own(q,event.event_id,identity));
 }
-export async function readEventReminder(pool:Pool,actor:Actor,id:string):Promise<EventReminder>{
+export async function readEventReminder(pool:Pool,actor:Actor,id:string):Promise<EventReminder & {email_verified:boolean}>{
   return transaction(pool,async q=>{
     await lockMemberSession(q,actor);
     await memberSource(q,actor,id);
-    const result=view(await own(q,id,{member_ref:actor.user_id}));
+    const {rows:[row]}=await q.query(`SELECT r.*,u.email_verified_at IS NOT NULL AS email_verified
+      FROM users u LEFT JOIN community_event_reminders r ON r.member_ref=u.user_id AND r.event_id=$1
+      WHERE u.user_id=$2`,[id,actor.user_id]);
+    const result={...view(row.reminder_id?row:null),email_verified:row.email_verified};
     await assertCurrentSessionClock(q,actor);
     return result;
   });
@@ -99,18 +102,19 @@ export async function processEventReminders(pool:Pool,send:EventEmailSender,conf
       if(!row.enabled||row.status!=='pending'||new Date(row.due_at).getTime()>clock().getTime())return null;
       const source=await currentDispatchSource(q,row,clock);
       if(!source){await cancelEventReminders(q,row.event_id,row.member_ref?{member_ref:row.member_ref}:{guest_email:row.guest_email});return null;}
-      if(row.channel==='in_app'){
+      const unverified=row.channel==='email'&&row.member_ref&&!source.email;
+      const inApp=row.channel==='in_app'||unverified;
+      if(inApp){
         const prefs=(await q.query('SELECT * FROM member_notification_preferences WHERE community_id=$1 AND owner_user_id=$2',[source.event.community_id,row.member_ref])).rows[0];
         if(prefs?.events_mode==='off'){await cancelEventReminders(q,row.event_id,{member_ref:row.member_ref});return null;}
         if(prefs&&isNotificationQuietHours({quiet_hours:{enabled:prefs.quiet_enabled,time_zone:prefs.time_zone,start:prefs.quiet_start,end:prefs.quiet_end}},clock()))return null;
       }
-      if(row.channel==='email'&&!source.email){await cancelEventReminders(q,row.event_id,{member_ref:row.member_ref});return null;}
       if(new Date(source.event.starts_at).getTime()<=clock().getTime()){await cancelEventReminders(q,row.event_id);return null;}
       const inserted=await q.query(`INSERT INTO community_event_reminder_attempts(reminder_id,starts_at,minutes_before_start,channel,status) VALUES($1,$2,$3,$4,'failed') ON CONFLICT DO NOTHING RETURNING reminder_id`,[row.reminder_id,row.starts_at,row.minutes_before_start,row.channel]);
       if(!inserted.rowCount){await q.query("UPDATE community_event_reminders SET status=(SELECT status FROM community_event_reminder_attempts WHERE reminder_id=$1 AND starts_at=$2 AND minutes_before_start=$3 AND channel=$4) WHERE reminder_id=$1",[row.reminder_id,row.starts_at,row.minutes_before_start,row.channel]);return null;}
       if(new Date(source.event.starts_at).getTime()<=clock().getTime()){await cancelEventReminders(q,row.event_id);return null;}
-      if(row.channel==='in_app'){
-        await notifyMember(q,{community_id:source.event.community_id,recipient_ref:row.member_ref,kind:'event_start_reminder',source_key:`event-reminder/${row.reminder_id}/${new Date(row.starts_at).getTime()}/${row.minutes_before_start}/in_app`,title:'活動即將開始',body:'你選擇的活動提醒時間已到；請開啟活動查看目前資訊。',action:{tab:'events',resource_id:row.event_id}});
+      if(inApp){
+        await notifyMember(q,{community_id:source.event.community_id,recipient_ref:row.member_ref,kind:'event_start_reminder',source_key:`event-reminder/${row.reminder_id}/${new Date(row.starts_at).getTime()}/${row.minutes_before_start}/${unverified?'email-unverified':'in_app'}`,title:'活動即將開始',body:'你選擇的活動提醒時間已到；請開啟活動查看目前資訊。',action:{tab:'events',resource_id:row.event_id}});
         await record(q,row,'recorded');return {recorded:true as const};
       }
       await q.query("UPDATE community_event_reminders SET status='failed',attempted_at=$2 WHERE reminder_id=$1",[row.reminder_id,clock()]);return row;
