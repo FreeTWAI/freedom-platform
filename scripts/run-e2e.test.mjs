@@ -279,3 +279,18 @@ test('parallel drains all shards before reporting a failure, skips later passes 
   await assert.rejects(runE2e(['--parallel','--workers=4'], {}, spawn));
   assert.equal(finished, 4);
 });
+
+test('parallel rejects ambiguous database endpoints before spawning any shard', async () => {
+  let spawned = 0;
+  for (const endpoint of [
+    'localhost:55432/fp_ci?host=example.org', 'localhost:55432/fp_ci?port=54339',
+    'localhost:55432/fp_ci?hostaddr=192.0.2.1', 'localhost:55432/fp_ci?%68ost=localhost',
+    'localhost:55432/fp_ci?port=55432', 'localhost/fp_ci', 'localhost:0/fp_ci',
+  ]) {
+    await assert.rejects(runE2e(['--parallel'], {TEST_DATABASE_URL: 'postgres://' + endpoint}, async () => {
+      spawned++;
+      return {code: 0, signal: null};
+    }), /disposable loopback/);
+  }
+  assert.equal(spawned, 0);
+});
