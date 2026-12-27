@@ -4,6 +4,7 @@ import {expect,type Page} from './fixtures.js';
 import {DEMO_COMMUNITY,DEMO_USERS,DEMO_PASSWORD} from '../../packages/testing/seed.js';
 
 test.use({discoveryOn:true});
+const disclosure='訪客可在首頁看到標題、連結和你的顯示名稱';
 
 async function login(page:Page,index:number){
   await page.goto('/');
@@ -22,6 +23,7 @@ test('only link drafts show the listing choice and the first sharer can change i
   const box=page.getByRole('dialog',{name:'分享',exact:true});
   const toggle=box.getByLabel('公開列在首頁');
   await expect(toggle).toBeChecked();
+  await expect(box.locator('.listing-toggle')).toContainText(disclosure);
   await box.getByRole('button',{name:'貼文',exact:true}).click();
   await expect(toggle).toHaveCount(0);
   await box.getByRole('button',{name:'網址',exact:true}).click();
@@ -68,6 +70,7 @@ for(const [index,choice] of [[1,'全部公開列出'],[2,'先不要']] as const)
     await login(page,index);
     const card=page.locator('.listing-prompt');
     await expect(card).toContainText('你有 1 個分享還沒公開列出');
+    await expect(card).toContainText(disclosure);
     await card.getByRole('button',{name:choice}).click();
     await expect(card).toHaveCount(0);
     await expect(page.locator('.home-timeline')).toBeFocused();
