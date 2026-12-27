@@ -1,3 +1,4 @@
+import {createEmailCodeLogin} from '../../../modules/identity-membership/email-code.js';
 import {detachAfterResponse} from '../../../modules/agent-commerce/operations/due-work.js';
 import {commerceEmailOutbox} from '../../../modules/agent-commerce/operations/notifications/outbox.js';
 import {createCheckoutPaymentPorts} from '../../../modules/agent-commerce/payments/attempts.js';
@@ -29,6 +30,8 @@ type NodeAppOptions = {agentPingFetch?:PlatformRuntime['agentPingFetch'];agentPi
   lineEnabled?:boolean;
   line?:PlatformRuntime['line'];
   registrationCommunityId?:string;
+  emailCodeLoginEnabled?:boolean;
+  emailCodeSender?:EventEmailSender;
   totpEncryptionKey?:string;
   eventEmailSender?:EventEmailSender;maintainerWebhookSecret?:string;now?:()=>Date;avatarAssetStore?:PlatformRuntime['avatarAssetStore'];serviceCoverAssets?:PlatformRuntime['serviceCoverAssets'];serviceCoverAssetStore?:PlatformRuntime['serviceCoverAssetStore'];messageImageAssets?:PlatformRuntime['messageImageAssets'];messageImageAssetStore?:PlatformRuntime['messageImageAssetStore'];eventBannerAssets?:PlatformRuntime['eventBannerAssets'];eventBannerAssetStore?:PlatformRuntime['eventBannerAssetStore'];eventPrizePhotoAssetStore?:PlatformRuntime['eventPrizePhotoAssetStore'];gameSourceAssetStore?:PlatformRuntime['gameSourceAssetStore'];eventVideoAssets?:PlatformRuntime['eventVideoAssets'];eventVideoAssetStore?:PlatformRuntime['eventVideoAssetStore'];skillImageAssets?:PlatformRuntime['skillImageAssets'];skillImageAssetStore?:PlatformRuntime['skillImageAssetStore'];socialThumbnailAssets?:PlatformRuntime['socialThumbnailAssets'];socialThumbnailAssetStore?:PlatformRuntime['socialThumbnailAssetStore'];eventHighlightAssets?:PlatformRuntime['eventHighlightAssets'];eventHighlightAssetStore?:PlatformRuntime['eventHighlightAssetStore'];
   linkPreviewFetch?:PlatformRuntime['linkPreviewFetch'];privateAiProduct?:PrivateAiProductTransport;moduleProviders?:ModuleProviderMap;guildLaunchpadEnabled?:boolean;hostedReservationsEnabled?:boolean;supplierConsoleEnabled?:boolean;distributionPhotosEnabled?:boolean;supplyOfferPhotosEnabled?:boolean;storeAppearanceEnabled?:boolean;storePoliciesEnabled?:boolean;storeVariantsEnabled?:boolean;storeCategoriesEnabled?:boolean;storeGalleryEnabled?:boolean;tenantCursorSigningKey?:string;communityDiscoveryEnabled?:boolean;memberBlockingEnabled?:boolean;memberReportingEnabled?:boolean;communitySearchEnabled?:boolean;unifiedSharingEnabled?:boolean;communityRelationsEnabled?:boolean;personalContentEnabled?:boolean;notificationPreferencesEnabled?:boolean;firstParticipationEnabled?:boolean;eventParticipationEnabled?:boolean;squadOutcomesEnabled?:boolean;eventOutcomesEnabled?:boolean;participationMetricsEnabled?:boolean;communityCertificationEnabled?:boolean;socialAchievementsEnabled?:boolean;skillBookStarGateEnabled?:boolean;tenantWorkAssetStore?:PlatformRuntime['tenantWorkAssetStore']};
@@ -106,6 +109,7 @@ export function nodeRuntime(freedomEnv:FreedomEnv,origin:string,options:Omit<Nod
     eventOutcomesEnabled:options.eventOutcomesEnabled===true,
     notificationPreferencesEnabled:options.notificationPreferencesEnabled===true,
     eventParticipationEnabled:options.eventParticipationEnabled===true,
+    emailCodeLogin:options.emailCodeLoginEnabled===true?createEmailCodeLogin(options.emailCodeSender,options.totpEncryptionKey):undefined,
     firstParticipationEnabled:options.firstParticipationEnabled===true,
     participationMetricsEnabled:options.participationMetricsEnabled===true,
     communityCertificationEnabled:options.communityCertificationEnabled===true,

@@ -1,3 +1,5 @@
+import {keyBytes} from '../../../modules/identity-membership/totp.js';
+import {createEmailCodeLogin} from '../../../modules/identity-membership/email-code.js';
 import {deliverMemberCardCases} from '../../../modules/identity-membership/member-card-cases.js';
 import { installWorkerGuildToolSigner, type GuildToolSigningBindings } from './worker-guild-tool-signer.js';
 import { workerGuildToolFetch } from './worker-guild-tool-fetch.js';
@@ -169,6 +171,7 @@ export interface WorkerEnv extends GuildReviewBindings,WorkerPrivateAiBindings,G
   GITHUB_METRICS_TOKEN?: string;
   /** Optional. Without it only POST /api/v1/maintainer/github/webhook answers 503. */
   GITHUB_MAINTAINER_WEBHOOK_SECRET?: string;
+  FREEDOM_EMAIL_CODE_LOGIN_ENABLED?: string;
   FREEDOM_PASSWORD_RESET_EMAIL_ENABLED?: string;
 }
 export type WorkerContext = { waitUntil(promise: Promise<unknown>): void; passThroughOnException?(): void };
@@ -210,6 +213,13 @@ export function readWorkerConfig(env: WorkerEnv): WorkerConfig {
   if (trustConnectingIp && freedomEnv === 'local') throw new ReadinessError('Local Workers never trust client address headers.');
   if (typeof env.HYPERDRIVE?.connectionString !== 'string' || !env.HYPERDRIVE.connectionString) throw new ReadinessError('HYPERDRIVE binding is required.');
   if (typeof env.ASSETS?.fetch !== 'function') throw new ReadinessError('ASSETS binding is required.');
+  if(env.FREEDOM_EMAIL_CODE_LOGIN_ENABLED!==undefined&&!['true','false'].includes(env.FREEDOM_EMAIL_CODE_LOGIN_ENABLED))throw new ReadinessError('Email code login flag must be true or false.');
+  if(env.FREEDOM_EMAIL_CODE_LOGIN_ENABLED==='true'){
+    try {
+      if(env.FREEDOM_PASSWORD_RESET_EMAIL_ENABLED!=='true'||typeof env.EMAIL?.send!=='function')throw new Error();
+      keyBytes(env.TOTP_ENCRYPTION_KEY);
+    } catch {throw new ReadinessError('email_code_login_unavailable');}
+  }
   if (env.FREEDOM_PASSWORD_RESET_EMAIL_ENABLED !== undefined && !['true','false'].includes(env.FREEDOM_PASSWORD_RESET_EMAIL_ENABLED)) throw new ReadinessError('FREEDOM_PASSWORD_RESET_EMAIL_ENABLED must be true or false.');
   if (env.FREEDOM_PASSWORD_RESET_EMAIL_ENABLED === 'true' && typeof env.EMAIL?.send !== 'function') throw new ReadinessError('EMAIL binding is required when password recovery is enabled.');
   for(const flag of [env.FREEDOM_SQUAD_OUTCOMES_ENABLED,env.FREEDOM_EVENT_OUTCOMES_ENABLED]){
@@ -314,7 +324,7 @@ export function workerAdminVerifier(env: WorkerEnv): AdminAccessVerifier {
   try { return createAdminAccessVerifier({ issuer, audience, csrfSecret }); } catch { return unavailable; }
 }
 
-const limitedEventEmailSender=(binding:NonNullable<WorkerEnv['EMAIL']>)=>withSendLimit(async(to:string,subject:string,text:string)=>{
+const limitedPlatformEmailSender=(binding:NonNullable<WorkerEnv['EMAIL']>)=>withSendLimit(async(to:string,subject:string,text:string)=>{
   await binding.send({to,from:'no-reply@mail.freetwai.com',subject,text});
 });
 const limitedCommerceEmailSender=(binding:NonNullable<WorkerEnv['EMAIL']>)=>{
@@ -337,6 +347,7 @@ export function workerRuntime(env: WorkerEnv, config: WorkerConfig,options:{quer
   let avatarAssetStore: PlatformRuntime['avatarAssetStore'];
   // Optional storage failure is scoped to asset operations, not login/health.
   // This request captures only its own binding. App ports cannot delete objects.
+  const platformMail=env.EMAIL?limitedPlatformEmailSender(env.EMAIL):undefined;
   try { if (env.MEDIA) avatarAssetStore = createR2ObjectStore(env.MEDIA); } catch { /* unavailable, no binding diagnostics */ }
   return {
     avatarAssetStore,
@@ -358,10 +369,11 @@ export function workerRuntime(env: WorkerEnv, config: WorkerConfig,options:{quer
     // only the existing Node deployments keep the live-site default.
     publicOrigin: config.origin,
     guildReviewer: guildReviewerFromBindings(env),
-    passwordEmailSender:env.FREEDOM_PASSWORD_RESET_EMAIL_ENABLED==='true'&&env.EMAIL
-      ?withSendLimit(async(to,url)=>{await env.EMAIL!.send({to,from:'no-reply@mail.freetwai.com',subject:'自由工坊：重設密碼',text:`有人申請重設自由工坊帳號的密碼。\n\n請在 30 分鐘內開啟以下連結：\n${url}\n\n若不是你提出申請，請忽略此信。`});})
+    passwordEmailSender:env.FREEDOM_PASSWORD_RESET_EMAIL_ENABLED==='true'&&platformMail
+      ?(to,url)=>platformMail(to,'自由工坊：重設密碼',`有人申請重設自由工坊帳號的密碼。\n\n請在 30 分鐘內開啟以下連結：\n${url}\n\n若不是你提出申請，請忽略此信。`)
       :undefined,
-    eventEmailSender:env.EMAIL?limitedEventEmailSender(env.EMAIL):undefined,
+    eventEmailSender:platformMail,
+    emailCodeLogin:env.FREEDOM_EMAIL_CODE_LOGIN_ENABLED==='true'?createEmailCodeLogin(platformMail,env.TOTP_ENCRYPTION_KEY):undefined,
     health: { runtime: 'cloudflare-workers', release_sha: config.release },
     linkPreviewFetch: workerPreviewFetch,
     guildToolFetch: workerGuildToolFetch,
@@ -641,15 +653,15 @@ export function createWorkerHandler(deps: WorkerDependencies = {}) {
           if(env.FREEDOM_EVENT_PARTICIPATION_ENABLED==='true'){
             try{
               const config=readWorkerConfig(env);
-              const send=limitedEventEmailSender(env.EMAIL!);
+              const send=limitedPlatformEmailSender(env.EMAIL!);
               try{await processEventWaitlist(pool,send,config.origin);}catch{console.error('event_waitlist_failed');}
               try{await processEventReminders(pool,send,{enabled:true,limit:3});}catch{console.error('event_reminders_failed');}
             }catch{console.error('event_participation_not_ready');}
           }
           if(env.FREEDOM_EVENT_PARTICIPATION_ENABLED!=='true'&&env.EMAIL){
-            try{const config=readWorkerConfig(env);await processEventNotices(pool,limitedEventEmailSender(env.EMAIL),config.origin);}catch{console.error('event_notices_failed');}
+            try{const config=readWorkerConfig(env);await processEventNotices(pool,limitedPlatformEmailSender(env.EMAIL),config.origin);}catch{console.error('event_notices_failed');}
           }
-          if(env.EMAIL){try{await deliverMemberCardCases(pool,limitedEventEmailSender(env.EMAIL),readWorkerConfig(env).origin,3);}catch{console.error('member_card_case_delivery_failed');}}
+          if(env.EMAIL){try{await deliverMemberCardCases(pool,limitedPlatformEmailSender(env.EMAIL),readWorkerConfig(env).origin,3);}catch{console.error('member_card_case_delivery_failed');}}
           let contactRetention:CommerceContactRetention|undefined;
           try{contactRetention=readCommerceContactRetention(env);}catch{console.error('commerce_contact_retention_invalid');}
           if(contactRetention==='all'){

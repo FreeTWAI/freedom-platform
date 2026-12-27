@@ -170,6 +170,7 @@ export type PlatformRuntime = {
   squadOutcomesEnabled?: boolean;
   /** Event summaries and current-authorized canonical outcome links. */
   eventOutcomesEnabled?: boolean;
+  emailCodeLogin?:import('../../../modules/identity-membership/email-code.js').EmailCodeLogin;
   firstParticipationEnabled?: boolean;
   /** Owner notification preference release setting; does not authorize Email digests. */
   notificationPreferencesEnabled?: boolean;
@@ -182,3 +183,7 @@ export type PlatformRuntime = {
   /** Opt-in linked GitHub Star prerequisite for skill grants and full-tier promotion. */
   skillBookStarGateEnabled?: boolean;
 };
+
+export function registrationEnabled(runtime:PlatformRuntime,freedomEnv:string) {
+  return freedomEnv==='local'||Boolean(runtime.registrationCommunityId());
+}

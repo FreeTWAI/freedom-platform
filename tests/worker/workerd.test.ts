@@ -496,3 +496,31 @@ test('workerd registers a hosted tool, proves its origin and exchanges identity 
     assert.deepEqual(await (await send('/api/v1/public/guild-tool-token/status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:token.access_token,audience:registered.id})})).json(),{active:true});
   }finally{await hosted.dispose();}
 });
+
+test('workerd nodejs_compat derives the email proof key and issues a code with the Worker binding',async()=>{
+  // A local wrapper supplies only the mail binding. No external send or test mailbox endpoint.
+  const wrapper=resolve(bundleDir,'email-test.js');
+  const email='workerd@example.test';
+  const instance=new Miniflare(convertV4MiniflareOptions({workers:[{
+    name:'email-code-workerd',compatibilityDate,compatibilityFlags:['nodejs_compat'],
+    modules:[
+      {type:'ESModule',path:wrapper,contents:`import worker from './worker.js';
+        export default {fetch(request,env,ctx){
+          return worker.fetch(request,{...env,EMAIL:{async send(){return {messageId:'local'}}}},ctx);
+        }};`},
+      {type:'ESModule',path:resolve(bundleDir,'worker.js')}
+    ],
+    bindings:{FREEDOM_ENV:'local',APP_ORIGIN:origin,FREEDOM_EMAIL_CODE_LOGIN_ENABLED:'true',
+      FREEDOM_PASSWORD_RESET_EMAIL_ENABLED:'true',TOTP_ENCRYPTION_KEY:Buffer.alloc(32).toString('base64')},
+    hyperdrives:{HYPERDRIVE:workerDatabase.href},
+    assets:{directory:assetsDir,binding:'ASSETS',routerConfig:{has_user_worker:true,invoke_user_worker_ahead_of_assets:true},assetConfig:{html_handling:'auto-trailing-slash',not_found_handling:'none'}}
+  }]}));
+  try{
+    const r=await instance.dispatchFetch(origin+'/api/v1/auth/email-code',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({email})});
+    assert.equal(r.status,202);
+    const {createHmac,hkdfSync}=await import('node:crypto');
+    const key=Buffer.from(hkdfSync('sha256',Buffer.alloc(32),'','freedom.email-code.v1',32));
+    const expected=createHmac('sha256',key).update(JSON.stringify(['freedom.email-code.v1',origin,'email',email])).digest('hex');
+    assert.equal((await db.query('SELECT 1 FROM email_login_codes WHERE email_hash=$1',[expected])).rowCount,1);
+  }finally{await instance.dispose();}
+});

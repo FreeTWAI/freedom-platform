@@ -83,7 +83,7 @@ before(async () => {
 });
 after(async () => { await runtime.end(); await pool.end(); await admin.query(`DROP SCHEMA ${schema} CASCADE; DROP ROLE ${runtimeRole},${migrator}`); await admin.end(); });
 beforeEach(async () => {
-  await pool.query('TRUNCATE communities, sessions, login_attempts, auth_rate_limits, password_reset_tokens CASCADE');
+  await pool.query('TRUNCATE communities, sessions, login_attempts, auth_rate_limits, password_reset_tokens, email_login_codes CASCADE');
   await seedLocal(pool);
 });
 
@@ -519,4 +519,20 @@ test('sessionReferences preserves the PR override and rejects invalid identifier
     await assert.rejects(pruneExpiredAuthRecords(runtime, {sessionReferences: [reference]}), /invalid_session_reference/);
   }
   assert.equal((await pool.query(`SELECT * FROM auth_rate_limits WHERE bucket='stale'`)).rowCount, 1);
+});
+
+test('expired email codes prune in bounded batches while disabled and skip a locked proof',async()=>{
+  await runtime.query(`INSERT INTO email_login_codes(flow_hash,email_hash,code_hash,created_at,expires_at,consumed_at)
+    SELECT repeat(i::text,64),repeat('a',64),repeat('b',64),now()-i*interval '11 minutes',
+      now()-i*interval '11 minutes'+interval '10 minutes',CASE WHEN i=2 THEN now() END FROM generate_series(0,3) i`);
+  const left=async()=> (await pool.query('SELECT left(flow_hash,1) AS id FROM email_login_codes ORDER BY flow_hash')).rows.map(row=>row.id);
+  await transaction(pool,async q=>{
+    await q.query("SELECT 1 FROM email_login_codes WHERE flow_hash=repeat('3',64) FOR UPDATE");
+    await pruneExpiredAuthRecords(runtime,{batch:1});
+    assert.deepEqual(await left(),['0','1','3']);
+    await pruneExpiredAuthRecords(runtime);
+    assert.deepEqual(await left(),['0','3']);
+  });
+  await pruneExpiredAuthRecords(runtime);
+  assert.deepEqual(await left(),['0']);
 });
