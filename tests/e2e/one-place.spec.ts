@@ -23,7 +23,7 @@ test('another member address never mounts the owner inventory or editor',async({
 
 for(const [width,height] of [[390,844],[320,568]])test(`one place navigation at ${width} × ${height}`,async({page},info)=>{
  await page.setViewportSize({width,height});
- await page.route('**/api/v1/me/content',r=>r.fulfill({json:{items:[
+ await page.route(url=>url.pathname==='/api/v1/me/content',r=>r.fulfill({json:{items:[
   {kind:'showcase',id:draft,title:'合成草稿',status:'draft',version:1,path:'#showcase/'+draft,visibility:'private',actions:['edit','publish']},
   {kind:'showcase',id:published,title:'合成已發布',status:'published',version:2,path:'#showcase/'+published,visibility:'community',actions:['view','withdraw']},
  ]}}));

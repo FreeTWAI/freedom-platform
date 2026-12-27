@@ -27,6 +27,7 @@
     "packages/sdk/member-workspace.mjs",
     "apps/portal-web/src/modules/ClientConnections.tsx",
     "tests/e2e/onboarding-members.spec.ts",
+    "tests/e2e/client-connections-recovery.spec.ts",
     "modules/client-connections/agent-authority.ts",
     "modules/client-connections/agent-tokens.ts",
     "apps/platform-api/src/agent-allowlist.ts",

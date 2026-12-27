@@ -194,3 +194,78 @@ test('reciprocal card visit accepts only by consent and an unknown ACK keeps the
     await expect(page.getByRole('button',{name:'返回會員首頁'})).toBeEnabled();
   }finally{await context.close();}
 });
+
+test('normal mobile home does not fetch closed recommendations or member directory and opening once preserves its state',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const scripts:Promise<string>[]=[],offsets:number[]=[];
+  let definitions=0,writes=0;
+  page.on('response',response=>{if(response.request().resourceType()==='script')scripts.push(response.text());});
+  page.on('request',request=>{const path=new URL(request.url()).pathname;if(request.method()==='GET'&&path==='/api/v1/assessment-definition')definitions++;if(request.method()==='POST'&&path.includes('/friends/'))writes++;});
+  await page.route('**/api/v1/members/recommendations?*',route=>{
+    const offset=Number(new URL(route.request().url()).searchParams.get('offset'));offsets.push(offset);
+    return route.fulfill({json:recommendationFixture(offset===0?'首位測試夥伴':'下一位測試夥伴',offset===0?1:0)});
+  });
+  const marker='上一個好友操作結果尚未確認；請重試原操作，不會另送一份邀請。切換搜尋不會取消這次操作。';
+  const seen=async()=>{await page.waitForLoadState('networkidle');return (await Promise.all(scripts)).some(js=>js.includes(marker));};
+  await page.goto('/');
+  await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');
+  await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');
+  await page.getByRole('button',{name:'登入',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'動態',exact:true})).toBeVisible();
+  const personal=page.locator('.home-personal'),summary=personal.locator(':scope > summary');
+  await expect(summary).toBeVisible();
+  const initialDirectory=await seen(),initialOffsets=[...offsets],initialDefinitions=definitions;
+  expect(await personal.evaluate(node=>(node as HTMLDetailsElement).open)).toBe(false);
+  await summary.click();
+  const panel=page.getByRole('region',{name:'認識一位工坊夥伴'});
+  await expect(panel.getByRole('heading',{name:'首位測試夥伴',exact:true})).toBeVisible();
+  await expect(page.getByRole('link',{name:'編輯個人頁',exact:true})).toBeVisible();
+  const openedDirectory=await seen(),openedDefinitions=definitions;
+  await panel.getByRole('button',{name:'換一位',exact:true}).click();
+  await expect(panel.locator('.connection-person').getByRole('heading',{name:'下一位測試夥伴',exact:true})).toBeVisible();
+  await panel.getByRole('button',{name:'查看名片',exact:true}).click();
+  await expect(panel.locator('.member-card')).toBeVisible();
+  await summary.click();await summary.click();
+  await expect(panel.locator('.connection-person').getByRole('heading',{name:'下一位測試夥伴',exact:true})).toBeVisible();
+  await expect(panel.locator('.member-card')).toBeVisible();
+  expect(offsets).toEqual([0,1]);expect(writes).toBe(0);
+  console.log('home-recommendation',{initialDirectory,initialOffsets,initialDefinitions,openedDirectory,openedDefinitions});
+  expect(initialDirectory).toBe(false);
+  expect(initialOffsets).toEqual([]);
+  expect(openedDirectory).toBe(true);
+  expect(openedDefinitions).toBe(initialDefinitions+1);
+});
+
+test('slow recommendation module does not block home summary or issue friend commands and reopens once',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  let release=()=>{},started=0,writes=0;const held=new Promise<void>(resolve=>{release=resolve;});
+  const offsets:number[]=[];
+  await page.route('**/assets/MemberRecommendations-*.js',async route=>{started++;await held;await route.continue();});
+  await page.route('**/api/v1/members/recommendations?*',route=>{
+    offsets.push(Number(new URL(route.request().url()).searchParams.get('offset')));
+    return route.fulfill({json:recommendationFixture('延遲載入測試夥伴',1)});
+  });
+  page.on('request',request=>{if(request.method()==='POST'&&new URL(request.url()).pathname.includes('/friends/'))writes++;});
+  try{
+    await page.goto('/');
+    await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');
+    await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');
+    await page.getByRole('button',{name:'登入',exact:true}).click();
+    await expect(page.getByRole('heading',{name:'動態',exact:true})).toBeVisible();
+    const personal=page.locator('.home-personal'),summary=personal.locator(':scope > summary');
+    await expect(summary).toBeVisible();
+    expect(started).toBe(0);expect(offsets).toEqual([]);
+    // Guides and retry recovery also open the native disclosure programmatically.
+    await personal.evaluate(node=>{(node as HTMLDetailsElement).open=true;});
+    await expect.poll(()=>started).toBe(1);
+    await expect(page.getByRole('link',{name:'編輯個人頁',exact:true})).toBeVisible();
+    await expect(page.getByRole('heading',{name:'動態',exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:'邀請成為好友',exact:true})).toHaveCount(0);
+    await summary.click();await summary.click();
+    expect(started).toBe(1);expect(offsets).toEqual([]);
+    release();
+    const panel=page.getByRole('region',{name:'認識一位工坊夥伴'});
+    await expect(panel.getByRole('heading',{name:'延遲載入測試夥伴',exact:true})).toBeVisible();
+    expect(offsets).toEqual([0]);expect(writes).toBe(0);
+  }finally{release();}
+});

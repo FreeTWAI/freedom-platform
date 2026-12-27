@@ -24,6 +24,7 @@
     "apps/portal-web/src/PlatformPurpose.tsx",
     "apps/portal-web/src/SocialLayout.css",
     "apps/portal-web/src/modules/MemberHome.tsx",
+    "apps/portal-web/src/modules/HomeRecommendations.tsx",
     "apps/portal-web/src/modules/member-home-loading.ts",
     "tests/runtime/member-home-loading.test.ts",
     "tests/runtime/home-participation-loading.test.ts",

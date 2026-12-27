@@ -61,7 +61,7 @@ test('deduplicates real identity and preserves first confirmation on retries or 
   }finally{q.release();}
 });
 test('rolling windows exclude expired, future and withdrawn support; equal counts get equal ranks',async()=>{
-  const rows=[['1',repository,'2026-09-22',true],['2',repository,'2026-09-10',true],['3',repository,'2026-08-01',true],['4',repository,'2026-09-25',true],['5',repository,'2026-09-22',false],['6','teddashh/ai-security-scanner','2026-09-22',true]];
+  const rows=[['1',repository,'2026-09-22',true],['2',repository,'2026-09-10',true],['3',repository,'2026-08-01',true],['4',repository,'2026-09-25',true],['5',repository,'2026-09-22',false],['6','TED-H-com/ai-security-scanner','2026-09-22',true]];
   for(const [id,repo,date,active] of rows)await pool.query('INSERT INTO skill_star_support(github_user_id,repository_key,first_confirmed_at,active) VALUES($1,lower($2),$3,$4)',[id,repo,date,active]);
   const result=await skillDiscovery(pool,now),social=result.books.find(b=>b.book_id==='social-post')!;
   assert.equal(social.week_stars,1);assert.equal(social.month_stars,2);

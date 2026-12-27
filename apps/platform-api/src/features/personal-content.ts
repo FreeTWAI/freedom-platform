@@ -1,5 +1,5 @@
 import { listOwnShowcases, readOwnShowcase, createShowcaseDraft, updateOwnShowcase, publishOwnShowcase, withdrawOwnShowcase } from '../../../../modules/opportunity-project-work/business.js';
-import { listPersonalContent } from '../../../../modules/community/personal-content.js';
+import { contentPage, listPersonalContent } from '../../../../modules/community/personal-content.js';
 import { readFirstParticipation, changeFirstParticipation, listFirstParticipationReception, claimFirstParticipationReception } from '../../../../modules/community/first-participation.js';
 import { cmd, routeId, respond } from './commands.js';
 import type { PlatformFeatureApp, PlatformFeatureContext } from './context.js';
@@ -8,7 +8,7 @@ import type { PlatformFeatureApp, PlatformFeatureContext } from './context.js';
 export function registerPersonalContentRoutes(app: PlatformFeatureApp, context: PlatformFeatureContext) {
   const { pool, runtime } = context;
   if(runtime.personalContentEnabled===true){
-    app.get('/api/v1/me/content',async c=>c.json(await listPersonalContent(pool,c.get('actor'))));
+    app.get('/api/v1/me/content',async c=>c.json(await listPersonalContent(pool,c.get('actor'),contentPage(c.req.queries()))));
     app.get('/api/v1/me/showcases',async c=>c.json({items:await listOwnShowcases(pool,c.get('actor'))}));
     app.get('/api/v1/me/showcases/:id',async c=>respond(c,await readOwnShowcase(pool,c.get('actor'),routeId(c))));
     app.post('/api/v1/me/showcases',async c=>respond(c,await createShowcaseDraft(pool,await cmd(c)),201));

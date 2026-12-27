@@ -60,6 +60,7 @@
     "docs/development/worker-private-ai-bindings.md",
     "tests/runtime/native-text-invocation.test.ts",
     "tests/runtime/native-text-process.test.ts",
+    "tests/runtime/native-fixture-observer.ts",
     "contracts/execution/v3/native-text-invocation.ts",
     "contracts/execution/v3/native-text-binding.schema.json",
     "contracts/execution/v3/native-text-context.schema.json",

@@ -16,8 +16,7 @@ import { validSkillPageContent, type SkillPageContent } from '../../../../module
 import { blankSkillPageFields, manualSkillPageContent, skillPageFields, SkillSubmissionPageFields, type ManualSkillPageFields } from './SkillSubmissionPageFields';
 import { SkillSubmissionPagePreview } from './SkillSubmissionPagePreview';
 
-type Relationship = 'author' | 'maintainer' | 'contributor' | 'curator';
-export const relationshipLabels: Record<Relationship, string> = { author: '原作者', maintainer: '維護者', contributor: '貢獻者', curator: '推薦／整理者' };
+import { relationshipLabels, type Relationship } from './skill-relationship-labels';
 type Step = 'url' | 'choice' | 'manual' | 'agent';
 type Seed = Partial<ChatSkillSeed> & { title?: string; repository_url?: string };
 type UploadGrant = { token: string; expires_at: string; submit_url: string };

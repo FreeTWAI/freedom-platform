@@ -18,6 +18,7 @@
     "apps/portal-web/src/modules/SkillPublication.tsx",
     "apps/portal-web/src/modules/SkillUpload.css",
     "apps/portal-web/src/modules/SkillSubmission.tsx",
+    "apps/portal-web/src/modules/skill-relationship-labels.ts",
     "apps/portal-web/src/modules/skill-upload-chat.ts",
     "apps/portal-web/src/modules/skill-upload-instruction.ts",
     "tests/runtime/skill-submissions.test.ts",

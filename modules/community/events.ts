@@ -152,6 +152,20 @@ function rankedEvents(visible:string,columns:string){
   ORDER BY list_rank,CASE WHEN list_rank=0 THEN list_time END ASC,CASE WHEN list_rank=1 THEN list_time END DESC,event_id`;
 }
 
+const publishedAudience=(guildMembershipAllowed:boolean)=>`(e.visibility<>'guild' OR e.organizer_ref=$2${guildMembershipAllowed?` OR EXISTS(
+        SELECT 1 FROM positioning_profession_memberships gm WHERE gm.community_id=e.community_id
+          AND gm.user_id=$2 AND gm.guild_key=e.guild_key AND gm.state='active')`:''})`;
+
+export async function listRecentEvents(db:Pool|PoolClient,actor:Actor) {
+  const limited=Boolean(actor.onboarding_required&&!actor.onboarding_completed_at);
+  return (await db.query(`SELECT e.event_id,e.title,e.starts_at
+    FROM community_events e JOIN users u ON u.user_id=e.organizer_ref
+    WHERE e.community_id=$1 AND e.state='published' AND e.starts_at>now()
+      AND ${publishedAudience(!limited)}
+      AND (e.organizer_ref=$2 OR NOT is_verification_test_account(e.organizer_ref))
+    ORDER BY e.starts_at ASC,e.event_id ASC LIMIT 6`,[actor.community_id,actor.user_id])).rows;
+}
+
 export async function listEvents(db:Pool|PoolClient,actor:Actor) {
   const args=[actor.community_id,actor.user_id,pastEventLimit];
   if(actor.onboarding_required&&!actor.onboarding_completed_at) {
@@ -175,9 +189,7 @@ export async function listEvents(db:Pool|PoolClient,actor:Actor) {
       WHERE o.community_id=e.community_id AND o.guild_key=e.review_guild_key AND o.user_id=$2)) AS can_review
     FROM community_events e JOIN users u ON u.user_id=e.organizer_ref
     WHERE e.community_id=$1 AND ((e.state='published' AND
-      (e.visibility<>'guild' OR e.organizer_ref=$2 OR EXISTS(
-        SELECT 1 FROM positioning_profession_memberships gm WHERE gm.community_id=e.community_id
-          AND gm.user_id=$2 AND gm.guild_key=e.guild_key AND gm.state='active')))
+      ${publishedAudience(true)})
       OR e.organizer_ref=$2 OR (NOT $4::boolean AND e.state='pending' AND ${eventNotHeldSql} AND e.review_guild_key IS NOT NULL AND EXISTS(
         SELECT 1 FROM positioning_guild_officers o JOIN positioning_profession_memberships m
           ON m.community_id=o.community_id AND m.guild_key=o.guild_key AND m.user_id=o.user_id AND m.state='active'

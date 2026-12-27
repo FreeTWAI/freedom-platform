@@ -183,13 +183,21 @@ test('an acknowledged read keeps the badge honest while a fresh count waits and 
   const target={...notice,notification_id:'10000000-0000-4000-8000-000000000002',action:{tab:'guilds',resource_id:null}};
   let phase='initial',old:Route|undefined,fresh:Route|undefined,writes=0;
   await page.route(preview,async route=>{
+    if(phase==='initial')return route.fulfill({json:{items:[],unread_count:0}});
     if(phase==='old'){old=route;return;}if(phase==='fresh'){fresh=route;return;}
     await route.fulfill({json:{items:[target],unread_count:1}});
   });
   await page.route(`**/api/v1/me/notifications/${target.notification_id}/read`,async route=>{writes++;phase='fresh';await route.fulfill({json:{notification_id:target.notification_id,read_at:'2026-01-02T00:00:00Z'}});});
-  await login(page);await page.locator('.notification-bell-trigger').click();await expect(page.locator('.notification-bell-item')).toBeVisible();
-  phase='old';await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await expect.poll(()=>Boolean(old)).toBe(true);
+  // Only the open response contains the item. A cached row could otherwise let
+  // focus coalesce with the opening read instead of starting the older request.
+  await login(page);
+  const bell=page.locator('.notification-bell-trigger');
+  await expect(bell).toHaveAccessibleName('通知');
+  phase='opening';
+  await bell.click();
+  await expect(page.locator('.notification-bell-item')).toBeVisible();
   try{
+    phase='old';await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await expect.poll(()=>Boolean(old)).toBe(true);
     await page.locator('.notification-bell-item').click();await expect.poll(()=>Boolean(fresh)).toBe(true);
     await expect(page.locator('.notification-bell-trigger')).toHaveAccessibleName('通知，1 則未讀');
     // Two newer notices arrived while the one clicked notification was acknowledged.

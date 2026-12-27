@@ -4,6 +4,23 @@ import { E2E_PLAN } from './pinned-e2e.mjs';
 const RUNTIME_TEST_PATH = /^tests\/runtime\/[a-z0-9][a-z0-9_-]*\.test\.ts$/;
 const E2E_SPEC_PATH = /^tests\/e2e\/[a-z0-9]+(?:-[a-z0-9]+)*\.spec\.ts$/;
 
+// These harnesses read component source at runtime, outside the static import graph.
+// Only list tests that run without a database. Hosted CI remains authoritative.
+const SOURCE_SUITES = new Map([
+  ['apps/portal-web/src/modules/PersonalSpace.tsx', ['my-screens-single-primary']],
+  ['apps/portal-web/src/modules/MemberTasks.tsx', ['my-screens-single-primary']],
+  ['apps/portal-web/src/modules/MemberMessages.tsx', [
+    'chat-sticker-send', 'direct-list-poll-isolation', 'direct-list-render', 'direct-message-receipts',
+  ]],
+  ['apps/portal-web/src/share/ShareBox.tsx', [
+    'portal-lazy-imports', 'share-launcher-secondary', 'share-box-lazy-event', 'share-box-choices',
+  ]],
+  ['apps/portal-web/src/modules/MemberHome.tsx', [
+    'home-participation-loading', 'portal-feature-registry', 'home-share-published', 'interface-locales', 'home-share-primary',
+  ]],
+].map(([source, names]) => [source, names.map(name => `tests/runtime/${name}.test.ts`)]));
+const NO_DB_SUITES = new Set([...SOURCE_SUITES.values()].flat());
+
 export const LANE_DECLINE_SENTENCES = Object.freeze({
   non_pull_request: '只有 pull_request 事件可以走模組快速通道。',
   non_overridable_decision: '已變更到不能由模組快速通道覆寫的核心或特殊範圍。',
@@ -187,6 +204,19 @@ export function selectChangedRuntimeTests(changes) {
       .filter(change => change?.status !== 'D' && RUNTIME_TEST_PATH.test(change?.path ?? ''))
       .map(change => change.path),
   )].sort();
+}
+
+export function planCheckPrRuntimeTests(changes) {
+  const selected = new Set(selectChangedRuntimeTests(changes));
+  const affectedPaths = new Set((changes ?? []).flatMap(change => [change?.path, change?.previousPath]));
+  for (const path of affectedPaths) {
+    if (NO_DB_SUITES.has(path)) selected.add(path);
+    for (const file of SOURCE_SUITES.get(path) ?? []) selected.add(file);
+  }
+  return [...selected].sort().map(file => ({
+    file,
+    requiresDatabase: !NO_DB_SUITES.has(file),
+  }));
 }
 
 export function selectE2eSpecs({ lane, changes }) {

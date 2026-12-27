@@ -14,7 +14,7 @@ import { authRateLimit } from '../../../../modules/identity-membership/members.j
 import type { EventEmailSender } from '../../../../modules/community/events.js';
 import { moduleCommand, type PlatformEnv } from '../module-context.js';
 import { readWithMemberSession } from '../../../../packages/db/member-session.js';
-import { eventVideoHttp, announceEvent, cancelEvent, createEvent, eventReferralReport,eventAttendees, getEventShareCode, listEventBulletins, listEvents, readEvent, readEventBanner, readEventVideo, reviewEventAsGuildMaster, saveEventBanner, saveEventVideo, setRsvp, updateEvent } from '../../../../modules/community/events.js';
+import { eventVideoHttp, announceEvent, cancelEvent, createEvent, eventReferralReport,eventAttendees, getEventShareCode, listEventBulletins, listEvents, listRecentEvents, readEvent, readEventBanner, readEventVideo, reviewEventAsGuildMaster, saveEventBanner, saveEventVideo, setRsvp, updateEvent } from '../../../../modules/community/events.js';
 import {readMemberEventCalendar} from '../../../../modules/community/event-calendar.js';
 import {readEventReminder,saveEventReminder} from '../../../../modules/community/event-reminders.js';
 import {mutateEventWaitlist,processEventWaitlist,processEventNotices,readEventParticipation,setEventWaitlistPolicy,updateEventSchedule} from '../../../../modules/community/event-waitlist.js';
@@ -94,7 +94,15 @@ export function createCommunityEventRoutes(pool:Pool,emailSender?:EventEmailSend
   app.post('/events/:id/claim',async c=>c.json(await claimEventOrganizer(pool,await moduleCommand(c),id(c.req.param('id')))));
   app.post('/events/:id/interest',async c=>c.json(await eventInterest(pool,id(c.req.param('id')),await moduleCommand(c))));
   app.post('/events/:id/share',async c=>c.json(await shareEvent(pool,await moduleCommand(c),id(c.req.param('id')))));
-  app.get('/events',async c=>c.json({items:await readWithMemberSession(pool,c.get('actor'),q=>listEvents(q,c.get('actor')))}));
+  app.get('/events',async c=>{
+    const actor=c.get('actor');
+    if(c.req.query('view')==='recent'){
+      c.header('Cache-Control','private, no-store');
+      c.header('Vary','Cookie');
+      return c.json({view:'recent',items:await readWithMemberSession(pool,actor,q=>listRecentEvents(q,actor))});
+    }
+    return c.json({items:await readWithMemberSession(pool,actor,q=>listEvents(q,actor))});
+  });
   app.get('/events/bulletins',async c=>c.json({items:await readWithMemberSession(pool,c.get('actor'),q=>listEventBulletins(q,c.get('actor')))}));
   app.get('/events/:id',async c=>c.json(await readWithMemberSession(pool,c.get('actor'),q=>readEvent(q,c.get('actor'),id(c.req.param('id')),runtime?.eventParticipationEnabled===true))));
   app.get('/events/:id/referrals',async c=>c.json(await readWithMemberSession(pool,c.get('actor'),q=>eventReferralReport(q,c.get('actor'),id(c.req.param('id')),c.req.query()))));

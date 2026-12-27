@@ -176,23 +176,24 @@ test('completed member submits an event and sees accepted-work facts without pro
   await expect(page.getByRole('heading',{name:'Issue 活動件數'})).toBeVisible();
   const ideas=page.locator('section.community-leaderboard').filter({has:page.getByRole('heading',{name:'Issue 活動件數'})});
   await expect(ideas).toContainText('member-demo');
-  await expect(ideas).toContainText('2 Issue');
+  // The pilot now uses Hao's original repository. Its fixture adds one Issue and one PR.
+  await expect(ideas).toContainText('3 Issue');
   await expect(ideas).not.toContainText('dependabot');
   await expect(ideas).not.toContainText('github-actions');
   await expect(ideas).not.toContainText('outsider-demo');
   const edits=page.locator('section.community-leaderboard').filter({has:page.getByRole('heading',{name:'PR 活動件數'})});
   await expect(edits).toContainText('contributor-demo');
-  await expect(edits).toContainText('2 PR');
+  await expect(edits).toContainText('3 PR');
   await expect(edits).toContainText('1 PR');
-  await expect(edits.locator('li').filter({hasText:'2 PR'}).locator('.community-rank')).toHaveText('第 1 名');
+  await expect(edits.locator('li').filter({hasText:'3 PR'}).locator('.community-rank')).toHaveText('第 1 名');
   await expect(edits.locator('li').filter({hasText:'1 PR'}).locator('.community-rank')).toHaveText('第 2 名');
   const points=page.locator('.community-legacy-score');
   await points.locator(':scope > summary').click();
   await expect(points).toContainText('每個 Issue 5 分，每個 PR 20 分（Issue × 5 + PR × 20）');
-  await expect(points).toContainText('40 分');
-  await expect(points).toContainText('30 分');
-  await expect(points.locator('li').filter({hasText:'40 分'}).locator('.community-rank')).toHaveText('第 1 名');
-  await expect(points.locator('li').filter({hasText:'30 分'}).locator('.community-rank')).toHaveText('第 2 名');
+  await expect(points).toContainText('60 分');
+  await expect(points).toContainText('35 分');
+  await expect(points.locator('li').filter({hasText:'60 分'}).locator('.community-rank')).toHaveText('第 1 名');
+  await expect(points.locator('li').filter({hasText:'35 分'}).locator('.community-rank')).toHaveText('第 2 名');
   await expect(points).not.toContainText('dependabot');
   await expect(edits).not.toContainText('outsider-demo');
   await expect(points).not.toContainText('outsider-demo');
@@ -265,8 +266,8 @@ test('community history keeps rankings while repositories are still syncing or u
 test('task board explains unavailable and stale GitHub reads without claiming there are no issues',async({page})=>{
   let stale=false;
   await page.route('**/api/v1/co-creation/projects/workshop-video-autopilot/activity',route=>route.fulfill(stale
-    ?{status:200,contentType:'application/json',body:JSON.stringify({repository_url:'https://github.com/FreeTWAI/video-autopilot-kit',checked_at:'2026-09-27T12:00:00Z',issues:[],contributions:[],truncated:false,stale_reason:'github_rate_limited'})}
-    :{status:200,contentType:'application/json',body:JSON.stringify({repository_url:'https://github.com/FreeTWAI/video-autopilot-kit',checked_at:'2026-09-28T00:00:00Z',issues:[],contributions:[],truncated:false,unavailable_reason:'github_sync_pending'})}));
+    ?{status:200,contentType:'application/json',body:JSON.stringify({repository_url:'https://github.com/Hao0321/video-autopilot-kit',checked_at:'2026-09-27T12:00:00Z',issues:[],contributions:[],truncated:false,stale_reason:'github_rate_limited'})}
+    :{status:200,contentType:'application/json',body:JSON.stringify({repository_url:'https://github.com/Hao0321/video-autopilot-kit',checked_at:'2026-09-28T00:00:00Z',issues:[],contributions:[],truncated:false,unavailable_reason:'github_sync_pending'})}));
   await page.goto('/');
   await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');
   await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');
@@ -278,7 +279,7 @@ test('task board explains unavailable and stale GitHub reads without claiming th
   await expect(page.getByText('這個專案目前沒有符合搜尋的開放 Issue。')).toHaveCount(0);
   await expect(page.locator('.game-console')).toHaveCount(0);
   const repo=page.getByRole('link',{name:'查看完整 GitHub 專案 ↗'});
-  await expect(repo).toHaveAttribute('href','https://github.com/FreeTWAI/video-autopilot-kit');
+  await expect(repo).toHaveAttribute('href','https://github.com/Hao0321/video-autopilot-kit');
   await page.screenshot({path:'test-results/task-board-github-rate-limit-desktop.png',fullPage:true});
   await page.setViewportSize({width:390,height:844});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -287,7 +288,7 @@ test('task board explains unavailable and stale GitHub reads without claiming th
   await picker.selectOption('');
   await picker.selectOption('workshop-video-autopilot');
   await expect(page.getByRole('status').filter({hasText:'GitHub 暫時限制查詢'})).toContainText('以下是');
-  await expect(repo).toHaveAttribute('href','https://github.com/FreeTWAI/video-autopilot-kit');
+  await expect(repo).toHaveAttribute('href','https://github.com/Hao0321/video-autopilot-kit');
 });
 
 test('story theme keeps the workshop controls and cute artwork usable on a narrow phone',async({page})=>{

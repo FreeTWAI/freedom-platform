@@ -158,7 +158,7 @@ const {SquadsPanel} = load('../../apps/portal-web/src/modules/Squads.tsx', {
   '../api': {ApiError},
   './shared': {useModuleMutation: () => ({mutate: async () => null, busy: false, error: null, setError: () => {}, lastFailureUnknown: false, pendingRequest: null})},
   './authoring-drafts': {sharingMutationState: () => ({busy: false}), useAuthoringDraft: (_k: string, initial: any) => [initial, () => {}, () => {}]},
-  './Membership': {Status: () => null},
+  './MemberStatus': {Status: () => null},
   './ModuleBanner': {ModuleBanner: ({title, description, children}: any) => React.createElement('div', {className: 'module-banner'}, React.createElement('h2', null, title), description && React.createElement('p', null, description), children)},
   './SquadOutcomes': {SquadOutcomePublisher: () => null},
   './SquadOwnerTools': {SquadOwnerTools: ({children}: any) => React.createElement('div', null, children)},

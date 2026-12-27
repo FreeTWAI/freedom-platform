@@ -12,7 +12,7 @@ const url = process.env.TEST_DATABASE_URL;
 if (!url) throw new Error('TEST_DATABASE_URL must name a disposable database');
 const schema = `fp_works_public_${process.pid}_${Date.now()}`;
 const admin = new Pool({ connectionString: url });
-const pool = new Pool({ connectionString: url, options: `-c search_path=${schema}`, max: 12 });
+const pool = new Pool({ connectionString: url, options: `-c search_path=${schema}`, application_name: schema, max: 12 });
 const origin = 'http://127.0.0.1:4310';
 const adminEmail = 'ops@local.test';
 const verifier = async (req: Request) => {
@@ -183,6 +183,55 @@ test('attacker checks: another member, admin without ownership, another communit
   assert.equal(await (await app.request(`${origin}/works/${draft.showcase_id}`)).text(), baseline404Html);
 });
 
+for (const existing of [false,true]) test(`queued public work consent commands check the publication version after the work lock (${existing?'existing':'first'} publication)`, async () => {
+  const owner = await member(0);
+  const work = await createPublishedWork(owner);
+  const path = `me/showcases/${work.showcase_id}/sharing`;
+  if(existing){
+    const before=(await (await owner.req(path)).json()) as {version:string;work_version:string};
+    assert.equal((await owner.req(path,{method:'PUT',body:{enabled:true,work_version:before.work_version},version:before.version})).status,200);
+  }
+  const initial = await (await owner.req(path)).json() as {version:string;work_version:string};
+  const body={enabled:!existing,work_version:initial.work_version};
+  const holder = await pool.connect();
+  const keys = [randomUUID(),randomUUID()];
+  let pending:Promise<Response>[] = [];
+  try {
+    await holder.query('BEGIN');
+    const holderPid = (await holder.query('SELECT pg_backend_pid() AS pid')).rows[0].pid;
+    await holder.query('SELECT showcase_id FROM showcases WHERE showcase_id=$1 FOR UPDATE',[work.showcase_id]);
+    pending = keys.map(key=>owner.req(path,{method:'PUT',body,version:initial.version,key}));
+    // Observe both real commands waiting at the domain row lock, not a guessed sleep.
+    // The second can wait on the first queued backend rather than the holder directly.
+    let queued = false;
+    const deadline=Date.now()+15_000;
+    while(Date.now()<deadline){
+      const waiters=(await admin.query(`SELECT pid,pg_blocking_pids(pid) AS blockers FROM pg_stat_activity
+        WHERE application_name=$1 AND state='active' AND wait_event_type='Lock'
+        AND (query ILIKE '%SELECT s.showcase_id,%' OR query ILIKE '%SELECT showcase_id FROM showcases%')`,[schema])).rows;
+      if(waiters.length===2&&waiters.some(row=>row.blockers.includes(holderPid))){queued=true;break;}
+      await new Promise(resolve=>setTimeout(resolve,20));
+    }
+    assert(queued,'both consent commands must be blocked before releasing the work row');
+  } finally {
+    await holder.query('ROLLBACK');
+    holder.release();
+    await Promise.allSettled(pending);
+  }
+  const replies=await Promise.all(pending);
+  assert.deepEqual(replies.map(reply=>reply.status).sort(),[200,412]);
+  const winner=replies.findIndex(reply=>reply.status===200);
+  const result=await replies[winner].json() as {version:string;enabled:boolean};
+  assert.equal(result.enabled,!existing);
+  assert.equal(result.version,(BigInt(initial.version)+1n).toString());
+  const replay=await owner.req(path,{method:'PUT',body,version:initial.version,key:keys[winner]});
+  assert.equal(replay.status,200);
+  assert.equal((await replay.json() as {version:string}).version,result.version);
+  assert.equal((await owner.req(path,{method:'PUT',body,version:initial.version,key:keys[1-winner]})).status,412);
+  assert.equal((await pool.query(`SELECT count(*)::int AS count FROM transition_journal
+    WHERE aggregate_type='work_public_publication' AND aggregate_id=$1`,[work.showcase_id])).rows[0].count,existing?2:1);
+});
+
 test('consent idempotency, concurrency, default app without personalContent flag, SSR headers/OG/no-leaks, edit invalidation, and withdrawal', async () => {
   const owner = await member(0);
   const sharer = await member(1);
@@ -202,21 +251,22 @@ test('consent idempotency, concurrency, default app without personalContent flag
   const s0 = await defGet.json() as { version: string; work_version: string };
 
   // Concurrent writes with same If-Match: one succeeds, one gets 412.
-  const idempKey = randomUUID();
+  const firstKey = randomUUID(), secondKey = randomUUID();
   const [c1, c2] = await Promise.all([
     defaultApp.request(`${origin}/api/v1/${path}`, {
       method: 'PUT',
-      headers: { Origin: origin, Cookie: owner.cookie, 'X-CSRF-Token': owner.csrf, 'Content-Type': 'application/json', 'Idempotency-Key': idempKey, 'If-Match': `"${s0.version}"` },
+      headers: { Origin: origin, Cookie: owner.cookie, 'X-CSRF-Token': owner.csrf, 'Content-Type': 'application/json', 'Idempotency-Key': firstKey, 'If-Match': `"${s0.version}"` },
       body: JSON.stringify({ enabled: true, work_version: s0.work_version }),
     }),
     defaultApp.request(`${origin}/api/v1/${path}`, {
       method: 'PUT',
-      headers: { Origin: origin, Cookie: owner.cookie, 'X-CSRF-Token': owner.csrf, 'Content-Type': 'application/json', 'Idempotency-Key': randomUUID(), 'If-Match': `"${s0.version}"` },
+      headers: { Origin: origin, Cookie: owner.cookie, 'X-CSRF-Token': owner.csrf, 'Content-Type': 'application/json', 'Idempotency-Key': secondKey, 'If-Match': `"${s0.version}"` },
       body: JSON.stringify({ enabled: true, work_version: s0.work_version }),
     }),
   ]);
   const statuses = [c1.status, c2.status].sort();
   assert.deepEqual(statuses, [200, 412]);
+  const idempKey = c1.status === 200 ? firstKey : secondKey;
 
   // Idempotent replay with same key & body succeeds with 200, conflict with different body returns 409.
   const replay = await defaultApp.request(`${origin}/api/v1/${path}`, {

@@ -217,3 +217,49 @@ test('leaving a public card still discards a late real PNG after labels settle',
     viewer.off('download',onDownload);
   }
 });
+
+test('signed-out public card loads no private directory code or reads',async({page,browser})=>{
+  await signup(page,'Synthetic Public Card Boundary');
+  const url=await enableShare(page);
+  const context=await browser.newContext({viewport:{width:390,height:844},locale:'zh-TW'});
+  try{
+    const guest=await context.newPage();
+    const paths:string[]=[];
+    guest.on('request',request=>paths.push(new URL(request.url()).pathname));
+    await guest.goto(url);
+    const card=guest.locator('.public-member-page > .ecard-download');
+    await expect(card.locator('.ecard-name')).toHaveText('Synthetic Public Card Boundary');
+    await expect(card.getByRole('button',{name:'下載名片 PNG',exact:true})).toBeEnabled();
+    await expect(guest.getByRole('button',{name:'加入自由工坊／登入'})).toBeVisible();
+    await expect(guest.locator('.member-profile-card')).toHaveCount(0);
+    await paint(guest);
+    const scripts=await guest.evaluate(()=>performance.getEntriesByType('resource').map(entry=>entry as PerformanceResourceTiming).filter(entry=>new URL(entry.name).pathname.endsWith('.js')).map(entry=>({path:new URL(entry.name).pathname,bytes:entry.decodedBodySize})));
+    console.log('PUBLIC_CARD_SCRIPTS',JSON.stringify(scripts));
+    expect(paths.some(path=>/\/assets\/Membership-[^/]+\.js$/.test(path))).toBe(false);
+    expect(paths.filter(path=>path==='/api/v1/assessment-definition'||/^\/api\/v1\/(member-cards|members|friends)(?:\/|$)/.test(path))).toEqual([]);
+  }finally{await context.close();}
+});
+
+
+test('peer card fails closed if its member module cannot load and reload recovers',async({page,browser})=>{
+  await signup(page,'Synthetic Card Module Owner');
+  const url=await enableShare(page);
+  const context=await browser.newContext({baseURL:new URL(url).origin,locale:'zh-TW'});
+  try{
+    const peer=await context.newPage();await signup(peer,'Synthetic Card Module Peer');
+    const membership=/\/assets\/Membership-[^/]+\.js$/;
+    let failures=0;
+    await peer.route(membership,route=>{failures++;return route.abort('failed');});
+    await peer.goto(url);
+    await expect(peer.getByRole('heading',{name:'暫時無法開啟這張名片'})).toBeVisible();
+    await expect(peer.getByRole('alert')).toContainText('會員名片元件暫時無法開啟');
+    expect(failures).toBeGreaterThan(0);
+    await expect(peer.locator('.member-profile-card')).toHaveCount(0);
+    await expect(peer.getByRole('button',{name:'邀請成為好友',exact:true})).toHaveCount(0);
+    await peer.unroute(membership);
+    await peer.getByRole('button',{name:'重新載入名片',exact:true}).click();
+    await expect(peer.locator('.member-profile-card')).toBeVisible();
+    await expect(peer.getByRole('button',{name:'邀請成為好友',exact:true})).toBeEnabled();
+    await expect(peer.locator('.public-member-page > .ecard-download .ecard-name')).toHaveText('Synthetic Card Module Owner');
+  }finally{await context.close();}
+});

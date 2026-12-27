@@ -11,6 +11,7 @@ const standalone=()=>window.matchMedia('(display-mode: standalone)').matches||(n
 export function AppInstallProvider({children}:{children:ReactNode}){
   const {t}=useLanguage();
   const [installed,setInstalled]=useState(standalone),[open,setOpen]=useState(false),[available,setAvailable]=useState(false);
+  const [hasOpened,setHasOpened]=useState(false);
   const [pending,setPending]=useState(false),[notice,setNotice]=useState<'accepted'|'dismissed'|'failed'|null>(null);
   const prompt=useRef<InstallEvent|null>(null),busy=useRef(false),trigger=useRef<HTMLElement|null>(null),dialog=useRef<HTMLDialogElement>(null);
   const alive=useRef(true),title=useId();
@@ -51,11 +52,11 @@ export function AppInstallProvider({children}:{children:ReactNode}){
     catch{if(alive.current)setNotice('failed');}
     finally{busy.current=false;if(alive.current)setPending(false);}
   }
-  return <Context.Provider value={{installed,open(node){if(installed)return;trigger.current=node;setNotice(null);setOpen(true);}}}>
+  return <Context.Provider value={{installed,open(node){if(installed)return;trigger.current=node;setNotice(null);setHasOpened(true);setOpen(true);}}}>
     <ConnectionStatus/>{children}
     <dialog ref={dialog} className="app-install-dialog" aria-labelledby={title} onCancel={()=>setOpen(false)} onClose={closed}>
       <header><h2 id={title}>{t('install.title')}</h2><button type="button" className="btn btn-ghost" aria-label={t('install.close')} onClick={()=>setOpen(false)}>×</button></header>
-      <img className="app-install-brand" src="/brand/freedom-workshop.webp" alt="自由工坊" width="1280" height="720"/>
+      {hasOpened&&<img className="app-install-brand" src="/brand/freedom-workshop.webp" alt="自由工坊" width="1280" height="720"/>}
       <p>{t('install.intro')}</p>
       {available&&<button type="button" className="btn btn-primary" disabled={pending} onClick={()=>void install()}>{t(pending?'install.pending':'install.confirm')}</button>}
       {pending&&<p role="status">{t('install.pending')}</p>}

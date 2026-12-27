@@ -188,7 +188,7 @@ test('Worker known sticker URLs reject non-WebP MIME, unsuccessful statuses and 
         } });
         const response = await app.request(origin + path, { method });
         assert.equal(response.status, status);
-        assert.equal(response.headers.get('cache-control'), 'no-store', `${method} ${status} ${contentType}`);
+        assert.equal(response.headers.get('cache-control'), contentType === 'text/html' ? 'no-store, no-transform' : 'no-store', `${method} ${status} ${contentType}`);
         await response.arrayBuffer();
       }
     }
@@ -212,7 +212,7 @@ test('Worker known sticker URLs reject non-WebP MIME, unsuccessful statuses and 
       } });
       const response = await app.request(origin + path, { method });
       assert.equal(response.status, 200);
-      assert.equal(response.headers.get('cache-control'), 'no-store');
+      assert.equal(response.headers.get('cache-control'), shellType === 'text/html' ? 'no-store, no-transform' : 'no-store');
       assert.deepEqual(seen, [path, '/']);
     }
   }

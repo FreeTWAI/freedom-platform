@@ -671,7 +671,7 @@ test('installation sync classifies a catalog skill-book repository and leaves an
   await pool.query('INSERT INTO platform_admins (admin_id, community_id, email, display_name) VALUES ($1,$2,$3,$4)', [adminId, community, 'sync-scope@example.invalid', 'Sync scope']);
   const preserved = await insertRepo(randomUUID(), '9203', '77', 'FreeTWAI/freedom-supplier-client');
   await pool.query(`UPDATE maintainer_repositories SET scope_kind='module' WHERE repository_id=$1`, [preserved]);
-  const fill = await insertRepo(randomUUID(), '9204', '77', 'FreeTWAI/claude-skill-social-post');
+  await insertRepo(randomUUID(), '9204', '77', 'FreeTWAI/claude-skill-social-post');
   const history = await insertRepo(randomUUID(), '9205', '77', 'FreeTWAI/freedom-skill-event-space');
   await pool.query(`INSERT INTO maintainer_ownership_changes
     (change_id, repository_id, guild_key, scope_kind, open_to_guilds, source, changed_by_admin, reason)
@@ -724,10 +724,11 @@ test('installation sync classifies a catalog skill-book repository and leaves an
   assert.equal(kept.scope_kind, 'module');
   assert.equal(kept.skill_book_id, null);
   assert.equal(kept.aggregate_version, preservedVersion);
-  const filled = await row('9204');
-  assert.equal(filled.scope_kind, 'skill_book');
-  assert.equal(filled.skill_book_id, 'social-post');
-  assert.equal(filled.aggregate_version, '2');
+  // Installing an old organization fork grants no authority over Hao's book.
+  const legacyFork = await row('9204');
+  assert.equal(legacyFork.scope_kind, null);
+  assert.equal(legacyFork.skill_book_id, null);
+  assert.equal(legacyFork.aggregate_version, '1');
   const untouched = await row('9205');
   assert.equal(untouched.scope_kind, null);
   assert.equal(untouched.skill_book_id, null);

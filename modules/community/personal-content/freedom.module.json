@@ -24,6 +24,7 @@
     "apps/portal-web/src/modules/PersonalSpace.css",
     "apps/portal-web/src/modules/personal-space-model.ts",
     "tests/runtime/personal-space.test.ts",
+    "tests/runtime/my-screens-single-primary.test.ts",
     "tests/e2e/personal-space.spec.ts",
     "docs/development/personal-space.md"
   ],

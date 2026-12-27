@@ -1,6 +1,5 @@
 import {useEffect,useId,useRef,useState} from 'react';
 import type {SkillBookGuide} from '../../../../modules/community/skill-book-guides';
-import {distinctCopyUrl} from '../../../../modules/community/book-urls';
 import { SkillBookCover, SkillBookStar, SkillBookSourceAccount } from './SkillBookCover';
 import {SkillBookBadges} from './SkillBookBadges';
 import {useSkillDiscovery} from './skill-discovery-client';
@@ -29,7 +28,7 @@ export type IntroBook={id?:string;book_id?:string;title:string;description:strin
 export function httpsLink(value?:string|null){
   try {const url=new URL(value??'');return url.protocol==='https:'&&!url.username&&!url.password?url.href:null;}catch{return null;}
 }
-export function SkillBookIntro({book,guildName,label='閱讀技能書',community=false,describedBy,disabled=false}:{book:IntroBook;guildName?:string;label?:string;community?:boolean;describedBy?:string;disabled?:boolean}){
+export function SkillBookIntro({book,guildName,label='閱讀技能書',community=false,describedBy,disabled=false,eventLinksEnabled}:{book:IntroBook;guildName?:string;label?:string;community?:boolean;describedBy?:string;disabled?:boolean;eventLinksEnabled?:boolean}){
   const [open,setOpen]=useState(false),[visited,setVisited]=useState(false),dialog=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLButtonElement>(null),id=useId();
   const startSection=useRef<HTMLElement>(null),practice=useRef<HTMLDetailsElement>(null),quickstartCode=useRef<HTMLPreElement>(null);
   const [cooperation,setCooperation]=useState<{purpose:string;summary:string;original_cache?:OriginalCacheData|null}|null>(null),[cooperationError,setCooperationError]=useState('');
@@ -42,7 +41,6 @@ export function SkillBookIntro({book,guildName,label='閱讀技能書',community
   const originalAuthor=cache?.original_author??null;
   const guideCredit=guide?.author_name?`${guide.credit_role?'來源標示的'+guide.credit_role:'作者'}：${guide.author_name}`:null;
   const originalStars=typeof cache?.stars==='number'?cache.stars:null;
-  const distinctCopy=originalUrl?distinctCopyUrl(httpsLink(book.fork_url),originalUrl):null;
   useEffect(()=>{if(open&&!dialog.current?.open)dialog.current?.showModal();else if(!open&&dialog.current?.open)dialog.current.close();},[open]);
   useEffect(()=>{
     if(!open||!bookId)return;
@@ -68,6 +66,7 @@ export function SkillBookIntro({book,guildName,label='閱讀技能書',community
         <div className="actions skill-intro-primary-actions"><button type="button" className="btn btn-primary" aria-controls={`${id}-start`} onClick={()=>{startSection.current?.scrollIntoView({block:'start'});startSection.current?.focus();}}>開始用</button>{open&&<SkillBookStar book={{...book,original_cache:cache}} compact/>}<SkillShare bookId={bookId} title={book.title} active={open}/>{originalUrl&&<a className="btn btn-ghost" href={originalUrl} target="_blank" rel="noopener noreferrer">查看原作 Repo ↗</a>}</div>
         <section ref={startSection} id={`${id}-start`} tabIndex={-1} className="stack skill-intro-original-start">
           <h3>開始用</h3>
+          {website&&<a href={website} target="_blank" rel="noopener noreferrer">前往作者網站 ↗</a>}
           <p className="skill-intro-purpose multiline-text" id={`${id}-purpose`}>{cache?.description??book.description}</p>
           {cache?.latest_release&&<div className="skill-intro-release"><strong>最新 Release：</strong><a href={cache.latest_release.html_url} target="_blank" rel="noopener noreferrer">{cache.latest_release.name||cache.latest_release.tag_name}（{cache.latest_release.tag_name}）↗</a></div>}
           {cache?.quick_start&&<section className="stack"><h4>原作起步指令（快取）</h4><pre ref={quickstartCode} tabIndex={-1} className="skill-intro-command"><code>{cache.quick_start}</code></pre>{open&&<QuickstartCopy key={cache.quick_start} commands={cache.quick_start} onSelect={()=>{
@@ -91,9 +90,9 @@ export function SkillBookIntro({book,guildName,label='閱讀技能書',community
             <section><h3>功能與使用範圍</h3><p className="skill-intro-status">{guide.status}</p><p className="muted">{guide.audience.join('、')}</p><ul className="skill-intro-features">{guide.features.map(feature=><li key={feature}>{feature}</li>)}</ul></section>
             <div className="actions">{reading&&<a className="btn btn-ghost" href={reading} target="_blank" rel="noopener noreferrer">閱讀核對版本說明 ↗</a>}{(book.id??book.book_id)&&<a className="btn btn-ghost" href={`/development/skills/${encodeURIComponent((book.id??book.book_id)!)}`} target="_blank" rel="noopener noreferrer">完整頁面 ↗</a>}</div>
           </>}
-          {open&&bookId&&<EventOutcomeBacklinks client={client} kind="skill_book" sourceId={bookId} publicRead={!client.csrfToken}/>}
+          {open&&bookId&&<EventOutcomeBacklinks client={client} kind="skill_book" sourceId={bookId} publicRead={!client.csrfToken} enabled={eventLinksEnabled}/>}
           {open&&<SkillBookStar book={{...book,original_cache:cache}}/>}
-          <div className="stack skill-intro-source">{website&&<a href={website} target="_blank" rel="noopener noreferrer">前往作者網站 ↗</a>}{guide&&/^[0-9a-f]{40}$/.test(guide.source_commit)&&<p className="field-hint">指南閱讀版本：<code>{guide.source_commit.slice(0,12)}</code> · 核對日期：{guide.reviewed_at}</p>}<SkillBookSourceAccount book={{...book,original_cache:cache}}/>{book.license_status&&<p>{book.license_status==='NOASSERTION'?'來源未明確宣告授權條款；Fork 不代表額外取得作品、素材或程式的使用權。':`來源記錄的程式授權：${book.license_status}。素材與引用內容請另外查看專案說明。`}</p>}{guide&&<><p className="field-hint">介紹核對：{guide.reviewed_at}</p><ul>{guide.source_evidence.map(evidence=>{const url=httpsLink(evidence.url);return url?<li key={evidence.path}><a href={url} target="_blank" rel="noopener noreferrer">{evidence.path} ↗</a></li>:null;})}</ul></>}{book.source_commit&&/^[0-9a-f]{40}$/.test(book.source_commit)&&<p className="field-hint">收錄版本：<code>{book.source_commit.slice(0,12)}</code></p>}{distinctCopy&&<p className="field-hint">歷史紀錄（工坊整合副本）：<a href={distinctCopy} target="_blank" rel="noopener noreferrer">{distinctCopy}</a></p>}</div>
+          <div className="stack skill-intro-source">{guide&&/^[0-9a-f]{40}$/.test(guide.source_commit)&&<p className="field-hint">指南閱讀版本：<code>{guide.source_commit.slice(0,12)}</code> · 核對日期：{guide.reviewed_at}</p>}<SkillBookSourceAccount book={{...book,original_cache:cache}}/>{book.license_status&&<p>{book.license_status==='NOASSERTION'?'來源未明確宣告授權條款；Fork 不代表額外取得作品、素材或程式的使用權。':`來源記錄的程式授權：${book.license_status}。素材與引用內容請另外查看專案說明。`}</p>}{guide&&<><p className="field-hint">介紹核對：{guide.reviewed_at}</p><ul>{guide.source_evidence.map(evidence=>{const url=httpsLink(evidence.url);return url?<li key={evidence.path}><a href={url} target="_blank" rel="noopener noreferrer">{evidence.path} ↗</a></li>:null;})}</ul></>}{book.source_commit&&/^[0-9a-f]{40}$/.test(book.source_commit)&&<p className="field-hint">收錄版本：<code>{book.source_commit.slice(0,12)}</code></p>}</div>
           {bookId&&<AuthorClaimPanel key={bookId} bookId={bookId}/>}
           {bookId&&<section className="skill-intro-collaboration"><h3>一起開發</h3><DevelopmentEntry kind="skill" target={bookId} label="加入共同開發"/><p className="multiline-text">{cooperation?.summary??guide?.contribution??'在專案任務中認領一項修改，完成後提交 PR。'}</p>{cooperationError&&<p className="field-hint">{cooperationError}</p>}<div className="actions"><a className="btn btn-ghost" href={skillSharePath(bookId)} target="_blank" rel="noopener noreferrer">查看里程碑與任務 ↗</a><a className="btn btn-ghost" href={`${skillSharePath(bookId)}/SKILL.md`} target="_blank" rel="noopener noreferrer">Agent 說明 ↗</a>{originalUrl&&<a className="btn btn-ghost" href={`${originalUrl}/pulls`} target="_blank" rel="noopener noreferrer">查看原作 PR ↗</a>}{fork&&<a className="btn btn-ghost" href={fork} target="_blank" rel="noopener noreferrer">Fork 原作 ↗</a>}{contribute&&<a className="btn btn-ghost" href={contribute} target="_blank" rel="noopener noreferrer">查看協調任務 ↗</a>}</div><p className="field-hint">修改預設以 PR 回饋原作，由原作維護者審查；保留來源授權與實際作者，Fork 不會自動回饋原作。</p></section>}
         </div></details>
@@ -129,7 +128,7 @@ function QuickstartCopy({commands,onSelect}:{commands:string;onSelect:()=>void})
 }
 
 // Guild books and 社群技能書 share this card; `community` only changes the type label and badge.
-export function SkillBookCard({book,className='',access,headingLevel=4,community=false}:{book:IntroBook;className?:string;access?:'unlocked'|'locked';headingLevel?:2|3|4;community?:boolean}) {
+export function SkillBookCard({book,className='',access,headingLevel=4,community=false,eventLinksEnabled}:{book:IntroBook;className?:string;access?:'unlocked'|'locked';headingLevel?:2|3|4;community?:boolean;eventLinksEnabled?:boolean}) {
   // The title follows the surrounding outline; .skill-library-title keeps one visual size at every level.
   const Title=`h${headingLevel}` as const;
   const beginner=book.guide?.beginner,discovery=useSkillDiscovery(),summaryOverride=discovery.data?.books.find(item=>item.book_id===(book.id??book.book_id))?.summary_override??book.summary_override;
@@ -141,7 +140,7 @@ export function SkillBookCard({book,className='',access,headingLevel=4,community
     <div className="skill-library-heading"><SkillBookCover book={book}/><div className="skill-library-copy"><p className="eyebrow skill-library-meta"><span>{beginner?.category??(community?'社群技能書':'公會技能書')}</span>{access&&<span className={`skill-unlock-state ${access}`}>{access==='unlocked'?'✓ 已解鎖':'未解鎖'}</span>}{cache?.ahead_of_pin&&<span className="badge">原作者有新版本</span>}</p><Title className="skill-library-title">{book.title}</Title></div></div>
     <div className="skill-library-description"><p className="skill-library-purpose multiline-text">{cardSummary}</p>{book.guide?.first_result&&<div className="skill-library-result"><span>{book.guide.reviewed_at?`使用筆記（${book.guide.reviewed_at}）`:'使用筆記'}</span><p>{book.guide.first_result}</p></div>}{guideCredit&&<p className="field-hint">{guideCredit}</p>}{originalAuthor&&<p className="field-hint">原作帳號：{originalAuthor}{typeof cache?.stars==='number'?` · ★ ${cache.stars}`:''}{cache?.latest_release?` · ${cache.latest_release.tag_name}`:''}</p>}<SkillBookBadges bookId={book.id??book.book_id} community={community}/>{book.license_status==='NOASSERTION'&&<p className="field-hint">授權待確認</p>}</div>
     <div className="skill-library-actions">
-      <SkillBookIntro book={book} label={access==='locked'?'預覽技能書':'閱讀技能書'} community={community}/>
+      <SkillBookIntro book={book} label={access==='locked'?'預覽技能書':'閱讀技能書'} community={community} eventLinksEnabled={eventLinksEnabled}/>
       <details className="skill-card-more">
         <summary>更多</summary>
         <div className="skill-card-more-body">

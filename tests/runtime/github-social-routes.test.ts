@@ -139,17 +139,17 @@ test('ambiguous design claim response remains pending and cannot be reposted',as
 });
 
 test('public metrics read the stored catalog snapshot and appear in no-JavaScript skill pages',async()=>{
- await pool.query(`INSERT INTO github_repository_metrics(repository_key,snapshot,checked_at,retry_after,last_error) VALUES('teddashh/ai-security-scanner',$1::jsonb,now(),now()+interval '1 hour',NULL)`,[JSON.stringify({stargazers_count:7,forks_count:3,open_issues_count:2,subscribers_count:1,pushed_at:'2026-09-20T12:00:00Z',language:'TypeScript',archived:false})]);
+ await pool.query(`INSERT INTO github_repository_metrics(repository_key,snapshot,checked_at,retry_after,last_error) VALUES('ted-h-com/ai-security-scanner',$1::jsonb,now(),now()+interval '1 hour',NULL)`,[JSON.stringify({stargazers_count:7,forks_count:3,open_issues_count:2,subscribers_count:1,pushed_at:'2026-09-20T12:00:00Z',language:'TypeScript',archived:false})]);
  const r=await app.request(origin+'/api/v1/github/books/security-scanner/metrics');assert.equal(r.status,200);
- const data=await r.json() as any;assert.equal(data.stargazers_count,7);assert.equal(data.forks_count,3);assert.equal(data.repository_url,'https://github.com/teddashh/ai-security-scanner');assert.equal(data.stale,false);
+ const data=await r.json() as any;assert.equal(data.stargazers_count,7);assert.equal(data.forks_count,3);assert.equal(data.repository_url,'https://github.com/TED-H-com/ai-security-scanner');assert.equal(data.stale,false);
  assert.deepEqual(calls,[]);
  await app.request(origin+'/api/v1/github/books/security-scanner/metrics');assert.equal(calls.length,0);
  const html=await (await app.request(origin+'/development/skills/security-scanner')).text();
  const support=html.match(/<section class="public-github-social"[^>]*>[\s\S]*?<\/section>/)?.[0];
  assert.ok(support,'GitHub actions and cached counts are present before JavaScript loads');
  assert.equal(support.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim(),'☆ 加星 7');
- assert.ok(support.includes('href="https://github.com/teddashh/ai-security-scanner"'));
- assert.ok(html.includes('href="https://github.com/teddashh/ai-security-scanner/fork"'));
+ assert.ok(support.includes('href="https://github.com/TED-H-com/ai-security-scanner"'));
+ assert.ok(html.includes('href="https://github.com/TED-H-com/ai-security-scanner/fork"'));
  assert.ok(html.includes('登入工坊 Star'));assert.equal(calls.length,0);
  assert.equal((await app.request(origin+'/api/v1/github/books/not-a-real-book/metrics')).status,404);
  assert.equal((await app.request(origin+'/api/v1/me/github')).status,401);
@@ -182,7 +182,7 @@ test('OAuth binds the exact member session; direct Star uses that member token a
  assert.equal((await request('/me/github/complete',body)).status,409);
  const before=await request('/me/github/books/security-scanner/star');assert.equal((await before.json() as any).starred,false);
  const update=await request('/me/github/books/security-scanner/star',{starred:true,confirmed:true});assert.equal(update.status,200);assert.equal((await update.json() as any).starred,true);
- assert.ok(calls.some(x=>x.path==='/user/starred/teddashh/ai-security-scanner'&&x.method==='PUT'&&x.authorization==='Bearer ghu_synthetic_route_test'));
+ assert.ok(calls.some(x=>x.path==='/user/starred/TED-H-com/ai-security-scanner'&&x.method==='PUT'&&x.authorization==='Bearer ghu_synthetic_route_test'));
  assert.equal((await (await request('/me/github',undefined,other)).json() as any).connected,false);
  await request('/me/github/books/security-scanner/star',{starred:false,confirmed:true});assert.equal(starred,false);
  const stored=(await pool.query('SELECT encrypted_tokens FROM github_social_connections')).rows[0].encrypted_tokens;assert.ok(!stored.includes('ghu_'));assert.ok(!stored.includes('ghr_'));

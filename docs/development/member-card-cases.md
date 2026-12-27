@@ -37,7 +37,7 @@ permit inbox access. Responses use no-store.
 
 ## Migration and delivery
 
-Append-only migration `220_member_card_cases.sql` adds one table and two indexes.
+Append-only migration `222_member_card_cases.sql` adds one table and two indexes.
 Apply it through the existing approved migration/release process before deploying
 this source. No existing table or data is rewritten. Existing production grants
 must include the new application table through the standard grants process.

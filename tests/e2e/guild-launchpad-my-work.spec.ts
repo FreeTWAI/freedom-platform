@@ -173,6 +173,8 @@ test('T-005 T-051 a full member saves a note and a file in each approved categor
   const primary = await otherGuild(e2eAuthPool, categories.map(row => row.guild_key));
   const member = await person(e2eAuthPool, 't005', [...categories.map(row => ({ guild_key: row.guild_key, tier: 'full' as const })), { guild_key: primary.guild_key, tier: 'full' }], primary.guild_key);
   const session = await login(browser, baseURL!, member.email);
+  const workScripts: Promise<boolean>[] = [];
+  session.page.on('response', response => {if (response.request().resourceType() === 'script') workScripts.push(response.text().then(text => text.includes('尚未確認是否儲存，請按重試（不會重複保存）')));});
   const run = randomUUID().slice(0, 8);
   // One tenant per guild. A second workspace in the same tenant is asked to reuse the
   // instance the first workspace already bound (T-008), so it is not a first enable.
@@ -193,6 +195,7 @@ test('T-005 T-051 a full member saves a note and a file in each approved categor
       await openGuild(session.page, guild.guild_key, guild.name);
       const tenantButton = session.page.getByRole('button', { name: `${tenantName}・擁有者`, exact: true });
       await expect(tenantButton).toBeVisible();
+      expect((await Promise.all(workScripts)).some(Boolean), 'full members still load the private editor').toBe(true);
       if ((await tenantButton.getAttribute('aria-current')) !== 'true') await tenantButton.click();
       await expect(session.page.getByRole('heading', { level: 3, name: `${tenantName}／${workspaceName}`, exact: true })).toBeVisible();
       await session.page.getByRole('button', { name: '啟用手動工作', exact: true }).click();
@@ -503,6 +506,8 @@ test('an intern sees the upgrade explanation and does not call tenant work', asy
   const primary = await otherGuild(e2eAuthPool, [guild.guild_key]);
   const member = await person(e2eAuthPool, 'intern', [{ guild_key: guild.guild_key, tier: 'intern' }, { guild_key: primary.guild_key, tier: 'full' }], primary.guild_key);
   const session = await login(browser, baseURL!, member.email);
+  const workScripts: Promise<boolean>[] = [];
+  session.page.on('response', response => {if (response.request().resourceType() === 'script') workScripts.push(response.text().then(text => text.includes('尚未確認是否儲存，請按重試（不會重複保存）')));});
   let tenantCall = false;
   await session.page.route(url => url.pathname.startsWith('/api/v1/tenants') || url.pathname.includes('manual-work'), route => { tenantCall = true; return route.abort(); });
   try {
@@ -510,6 +515,7 @@ test('an intern sees the upgrade explanation and does not call tenant work', asy
     await expect(session.page.getByText(UPGRADE, { exact: true })).toBeVisible();
     await expect(session.page.getByRole('button', { name: '啟用手動工作', exact: true })).toHaveCount(0);
     expect(tenantCall).toBe(false);
+    expect((await Promise.all(workScripts)).some(Boolean), 'intern reading must not download the private work editor').toBe(false);
     expect(session.urls.some(url => url.includes('/api/v1/tenants') || url.includes('manual-work'))).toBe(false);
   } finally {
     await session.context.close();

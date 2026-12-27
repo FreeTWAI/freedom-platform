@@ -1089,8 +1089,14 @@ cron deployment, attendance rate, XP, ticketing or payment completion.
 skill submissions, events and social posts, including private and closed records;
 it does not grant publication or bypass the original commands' authorization.
 
-The inventory uses one transaction client and awaits its four source queries
-sequentially, without relying on the driver's deprecated non-pipeline query queue.
+With no paging parameters the response remains `{items}`. Supply any of `limit`
+(1–99, default 20), `offset` (0–999999999, default 0), `kind` (all, showcase,
+skill_submission, event, social_post) or `status` (all, published, draft) to get
+`{items,total}` in one database snapshot. Filters default to all. Published includes
+active posts. Draft includes draft, awaiting_upload, ready_for_review, pending and
+rejected. Total counts only the owner's matching items before pagination. The
+order is creation time (milliseconds, newest first), then kind and ID ascending.
+Changes between requests can shift page boundaries.
 Session/user locking and a final PostgreSQL physical-clock check still surround
 the entire projection: a source lookup that waits beyond session expiry returns
 `401 session_expired` without inventory data. The existing source SQL, ordering,

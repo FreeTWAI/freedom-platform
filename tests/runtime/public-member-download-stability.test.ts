@@ -232,3 +232,20 @@ test('shared exporter still cancels when its share URL changes',async t=>{
 test('shared exporter unmount during font wait never emits an old download',async t=>{
  const h=exporter(t);let ready!:()=>void;document.fonts.ready=new Promise<void>(r=>{ready=r;});await h.click();assert.equal(effects.toBlob.length,0);h.unmount();await settle(ready);assert.equal(effects.toBlob.length,1);await h.finish();assert.equal(effects.downloads.length,0);assert.equal(effects.urls.length,0);
 });
+
+
+test('public card static dependency graph keeps the member directory lazy',()=>{
+ const entry='apps/portal-web/src/modules/PublicMemberPage.tsx';
+ const {inputs}=buildSync({absWorkingDir:base,entryPoints:[entry],bundle:true,write:false,metafile:true,packages:'external',platform:'browser',format:'esm',loader:{'.css':'empty'},logLevel:'silent'}).metafile!;
+ const visited=new Set<string>();
+ function visit(path:string){
+  if(visited.has(path))return;
+  assert.ok(inputs[path],`Missing resolved graph input: ${path}`);
+  visited.add(path);
+  for(const edge of inputs[path].imports)if(!edge.external&&edge.kind!=='dynamic-import')visit(edge.path);
+ }
+ visit(entry);
+ assert(visited.has('apps/portal-web/src/modules/MemberECard.tsx'),'public card rendering must stay eager');
+ assert(visited.has('apps/portal-web/src/modules/MemberCardDownload.tsx'),'public export must stay eager');
+ assert(!visited.has('apps/portal-web/src/modules/Membership.tsx'),'public card must not load the member directory statically');
+});

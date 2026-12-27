@@ -4,7 +4,7 @@ import {DEMO_COMMUNITY, DEMO_USERS} from '../../packages/testing/seed.js';
 import {e2eSchema} from '../../packages/testing/e2e-auth-isolation.js';
 import {navigate, signOut} from './navigation.js';
 
-type BookmarkAccount = {id:string;email:string};
+type BookmarkAccount = {id:string;email:string;waitForApi:()=>Promise<void>};
 const test=base.extend<{bookmarkAccount:BookmarkAccount}>({
   bookmarkAccount:async({e2eAuthPool,page},use)=>{
     // The shared maker is used by other journeys. Never spend its daily post quota.
@@ -27,7 +27,10 @@ const test=base.extend<{bookmarkAccount:BookmarkAccount}>({
     page.on('request',request=>{if(new URL(request.url()).pathname.startsWith('/api/'))pending.add(request);});
     page.on('response',response=>pending.delete(response.request()));
     page.on('requestfailed',request=>pending.delete(request));
-    try{await use(account);}finally{
+    // A reload can discard in-flight requests with the previous document.
+    // Drain them before navigation as well as before deleting account data.
+    const waitForApi=()=>expect.poll(()=>pending.size,{message:'Pending API requests before bookmark navigation'}).toBe(0);
+    try{await use({...account,waitForApi});}finally{
       // API writes commit before responding. The client-error reporter leaves its response body unread.
       if(!page.isClosed()){
         await expect.poll(()=>pending.size,{message:'Pending API requests before bookmark cleanup'}).toBe(0);
@@ -86,7 +89,7 @@ test('private post bookmark saves only explicitly, persists and is isolated from
   expect(reads).toEqual([`${endpoint}/post/${id}`]);
   await control.getByRole('button',{name:'儲存私人書籤',exact:true}).click();
   await expect(control.getByRole('button',{name:'移除書籤',exact:true})).toHaveAttribute('aria-pressed','true');
-  await page.reload();await openBookmark(control);
+  await bookmarkAccount.waitForApi();await page.reload();await openBookmark(control);
   await expect(control.getByRole('button',{name:'移除書籤',exact:true})).toBeVisible();
   await signOut(page);await login(page,'reviewer@local.test');await openBookmark(control);
   const readerMenu=control.locator('..').locator('..');
@@ -95,7 +98,7 @@ test('private post bookmark saves only explicitly, persists and is isolated from
   await signOut(page);await login(page,bookmarkAccount.email);await openBookmark(control);
   await control.getByRole('button',{name:'移除書籤',exact:true}).click();
   await expect(control.getByRole('button',{name:'儲存私人書籤',exact:true})).toBeVisible();
-  await page.reload();await openBookmark(control);
+  await bookmarkAccount.waitForApi();await page.reload();await openBookmark(control);
   await expect(control.getByRole('button',{name:'儲存私人書籤',exact:true})).toBeVisible();expect(posts).toBe(2);
 });
 
@@ -104,6 +107,7 @@ test('each existing site gate independently hides private bookmark controls with
   page.on('request',r=>{if(r.url().includes('/community-relations/'))requests++;});
   for(const flag of ['community_search_enabled','community_relations_enabled']){
     await page.route('**/api/v1/site',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),[flag]:false}});});
+    await bookmarkAccount.waitForApi();
     await page.reload();await expect(page.locator('.social-card').first()).toBeVisible();await expect(control).toHaveCount(0);
     await page.unroute('**/api/v1/site');
   }

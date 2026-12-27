@@ -7,7 +7,7 @@ import {SkillBookCover,distinctOriginalRepoCount} from './SkillBookCover';
 import {CommunityBadge} from './SkillBookBadges';
 import {SkillShare,isSkillIllustrationUrl,submissionSharePath} from './SkillShare';
 import {GitHubSourceLinks} from './GitHubSocial';
-import {relationshipLabels} from './SkillSubmission';
+import {relationshipLabels} from './skill-relationship-labels';
 import {useSkillDiscovery} from './skill-discovery-client';
 import {client as sessionClient} from '../portal-session';
 import {EventOutcomeBacklinks} from './EventOutcomeBacklinks';
@@ -19,7 +19,7 @@ type Detail={submissionId:string;useNotes:string;demoUrl:string|null};
 type Entry={kind:'submission';item:Submission}|{kind:'book';book:CatalogBook};
 
 /** 社群技能書: member-shared works (newest first), then catalog books no guild designates; every entry is the same skill-book card. */
-export function CommunitySkillBooks({client,revision=0,guildIds=[]}:{client:PortalClient;revision?:number;guildIds?:readonly string[]}){
+export function CommunitySkillBooks({client,revision=0,guildIds=[],eventLinksEnabled}:{client:PortalClient;revision?:number;guildIds?:readonly string[];eventLinksEnabled?:boolean}){
   const [books,setBooks]=useState<CatalogBook[]|null>(null),[bookError,setBookError]=useState(false);
   const [items,setItems]=useState<Submission[]|null>(null),[itemError,setItemError]=useState(false);
   const searchInput=useRef<HTMLInputElement>(null);
@@ -49,26 +49,26 @@ export function CommunitySkillBooks({client,revision=0,guildIds=[]}:{client:Port
       <div className="skill-library-filters"><label className="field">搜尋社群技能書<input ref={searchInput} type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="例如：漫畫、角色、交易…"/></label><SkillBookPurposeFilters category={category} onCategory={setCategory} use={use} onUse={setUse} categories={categories}/>{(search||category||use)&&<button type="button" className="btn btn-ghost" onClick={()=>{setSearch('');setCategory('');setUse('');searchInput.current?.focus();}}>清除篩選</button>}</div>
       <p className="skill-library-count" role="status">顯示 {distinctOriginalRepoCount(shown.map(entry=>entry.kind==='submission'?{id:entry.item.submission_id,repository_url:entry.item.source.repository_url}:entry.book))} / {distinctOriginalRepoCount(entries.map(entry=>entry.kind==='submission'?{id:entry.item.submission_id,repository_url:entry.item.source.repository_url}:entry.book))} 個社群原作資源</p>
       <div className="card-grid community-book-grid">{shown.slice(0,limit).map(entry=>entry.kind==='submission'
-        ?<SubmissionBookCard key={`submission:${entry.item.submission_id}`} item={entry.item}/>
-        :<SkillBookCard key={entry.book.id} book={entry.book} className="community-book" headingLevel={3} community/>)}</div>
+        ?<SubmissionBookCard key={`submission:${entry.item.submission_id}`} item={entry.item} eventLinksEnabled={eventLinksEnabled}/>
+        :<SkillBookCard key={entry.book.id} book={entry.book} className="community-book" headingLevel={3} community eventLinksEnabled={eventLinksEnabled}/>)}</div>
       {shown.length>limit&&<div className="actions"><button type="button" className="btn btn-secondary" onClick={()=>setLimit(count=>count+20)}>更多</button></div>}
       {!shown.length&&<p className="muted">沒有符合的社群技能書。試試另一個關鍵字或用途。</p>}
     </>:!bookError&&!itemError&&<p className="muted">目前還沒有社群技能書。</p>}
   </div>;
 }
 
-function SubmissionBookCard({item}:{item:Submission}){
+function SubmissionBookCard({item,eventLinksEnabled}:{item:Submission;eventLinksEnabled?:boolean}){
   const repository=httpsLink(item.source.repository_url);
   return <article className="card skill-book skill-book-volume skill-library-book community-book" data-submission-id={item.submission_id}>
     <div className="skill-library-heading"><SkillBookCover book={{cover_url:item.cover_url}}/><div className="skill-library-copy"><p className="eyebrow skill-library-meta"><span>社群技能書</span></p><h3 className="skill-library-title">{item.title}</h3></div></div>
     <div className="skill-library-description"><p className="skill-library-purpose multiline-text">{item.description}</p><p className="field-hint">原作：{item.source.repository_full_name}</p><div className="skill-book-badges" aria-label="技能書徽章"><CommunityBadge/></div></div>
-    <div className="skill-library-actions"><SubmissionIntro item={item}/><SkillShare submissionId={item.submission_id} title={item.title}/><a className="btn btn-ghost" href="#opensource">管理作品介紹</a></div>
+    <div className="skill-library-actions"><SubmissionIntro item={item} eventLinksEnabled={eventLinksEnabled}/><SkillShare submissionId={item.submission_id} title={item.title}/><a className="btn btn-ghost" href="#opensource">管理作品介紹</a></div>
     {repository&&<GitHubSourceLinks repositoryUrl={repository}/>}
   </article>;
 }
 
 // Mirrors SkillBookIntro: the published page, SKILL.md and share content are the same public projection.
-function SubmissionIntro({item}:{item:Submission}){
+function SubmissionIntro({item,eventLinksEnabled}:{item:Submission;eventLinksEnabled?:boolean}){
   const [open,setOpen]=useState(false),dialog=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLButtonElement>(null),id=useId();
   const practice=useRef<HTMLDetailsElement>(null);
   const [detail,setDetail]=useState<Detail|null>(null),[detailError,setDetailError]=useState(''),[reload,setReload]=useState(0),[illustration,setIllustration]=useState(true);
@@ -97,7 +97,7 @@ function SubmissionIntro({item}:{item:Submission}){
         <details ref={practice} id={`${id}-practice`} className="skill-intro-details skill-intro-start" open><summary>開始使用</summary><div className="stack">{current?<pre className="skill-intro-command"><code>{current.useNotes}</code></pre>:detailError?<div role="alert"><p>{detailError}</p><button type="button" className="btn btn-ghost" onClick={()=>setReload(value=>value+1)}>重新載入使用說明</button></div>:<p role="status">正在載入使用說明…</p>}<div className="actions">{demo&&<a className="btn btn-ghost" href={demo} target="_blank" rel="noopener noreferrer">開啟展示 ↗</a>}<a className="btn btn-ghost" href={page} target="_blank" rel="noopener noreferrer">開啟介紹頁 ↗</a></div></div></details>
         {open&&illustration&&isSkillIllustrationUrl(item.illustration_url)&&<figure className="skill-intro-illustration"><img src={item.illustration_url} alt={`${item.title}功能示意圖`} width="1200" height="630" decoding="async" onError={()=>setIllustration(false)}/></figure>}
         {repository&&<GitHubSourceLinks repositoryUrl={repository}/>}
-        {open&&<EventOutcomeBacklinks client={sessionClient} kind="skill_book" sourceId={item.submission_id} publicRead={!sessionClient.csrfToken}/>}
+        {open&&<EventOutcomeBacklinks client={sessionClient} kind="skill_book" sourceId={item.submission_id} publicRead={!sessionClient.csrfToken} enabled={eventLinksEnabled}/>}
 
         <details className="skill-intro-details skill-intro-source"><summary>作者、授權與收錄來源</summary><div className="stack"><p>分享者與來源的關係為自行聲明，尚未核實作者身分；收錄不代表公會指定。</p><p>{license==='NOASSERTION'?'來源未明確宣告授權條款；Fork 不代表額外取得作品、素材或程式的使用權。':`來源記錄的程式授權：${license}。素材與引用內容請另外查看專案說明。`}</p>{evidence&&<a href={evidence} target="_blank" rel="noopener noreferrer">閱讀授權 ↗</a>}{item.source.archived&&<p className="field-hint">來源 Repo 已封存。</p>}{/^[0-9a-f]{40}$/.test(item.source.commit_sha)&&<p className="field-hint">收錄版本：<code>{item.source.commit_sha.slice(0,12)}</code></p>}</div></details>
         {repository&&<details className="skill-intro-details skill-intro-advanced"><summary>作者與共同開發（進階）</summary><div className="stack">

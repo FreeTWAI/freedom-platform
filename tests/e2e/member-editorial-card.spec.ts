@@ -135,3 +135,32 @@ test('export failure has a usable fallback and a retry stays available',async({p
     await expect(guest.getByRole('button',{name:'下載名片 PNG',exact:true})).toBeEnabled();await expect(guest.locator('.ecard-qr')).toHaveAttribute('href',await shareUrl(settings));
   }finally{await context.close();}
 });
+
+test('saved notice means the next settings section can be opened even after a slow profile refresh',async({page})=>{
+  await signup(page);
+  const account=page.locator('.account-settings');
+  const saved=account.getByText('修改已儲存。',{exact:true});
+  const name=account.getByLabel('社群顯示名稱',{exact:true});
+  await name.fill('名片更新測試');
+  let posted=false,refreshing=false;
+  let release!:()=>void;
+  const held=new Promise<void>(resolve=>{release=resolve;});
+  await page.route('**/api/v1/me/account',async route=>{
+    if(route.request().method()==='POST')posted=true;
+    else if(posted&&route.request().method()==='GET'){
+      refreshing=true;
+      await held;
+    }
+    await route.continue();
+  });
+  try{
+    await account.getByRole('button',{name:'儲存修改',exact:true}).click();
+    await expect.poll(()=>refreshing).toBe(true);
+    await expect(saved).toHaveCount(0);
+    await expect(account.getByRole('button',{name:'儲存中…',exact:true})).toBeDisabled();
+  }finally{release();}
+  await expect(saved).toBeVisible();
+  await openAccountSettings(page,'分享名片設定（免登入）');
+  const preview=account.getByRole('complementary',{name:'名片預覽'});
+  await expect(preview.locator('.ecard-name')).toHaveText('名片更新測試');
+});

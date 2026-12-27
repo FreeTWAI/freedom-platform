@@ -44,8 +44,16 @@ export async function mountSharingFixture(page:Page, kind='probe') {
     client.post=(path,body,options)=>new Promise((resolve,reject)=>{calls.push({path,body:structuredClone(body),options:structuredClone(options)});pending.push({resolve,reject});});
     client.patch=client.post;
     client.get=async path=>{reads.push(path);
-      if(deferReads&&(path==='/me/content'||path.startsWith('/me/skill-submissions/'))){const deferred=Promise.withResolvers();pendingReads.push({path,...deferred});return deferred.promise;}
-      if(path==='/me/content')return {items:content};
+      const request=new URL(path,location.origin);
+      const inventory=request.pathname==='/me/content';
+      if(deferReads&&(inventory||path.startsWith('/me/skill-submissions/'))){const deferred=Promise.withResolvers();pendingReads.push({path,...deferred});return deferred.promise;}
+      if(inventory){
+        const params=request.searchParams;
+        if(!params.has('limit'))return {items:content};
+        const kind=params.get('kind'),status=params.get('status'),offset=Number(params.get('offset'));
+        const results=content.filter(item=>(kind==='all'||item.kind===kind)&&(status==='all'||item.status===status));
+        return {items:results.slice(offset,offset+Number(params.get('limit'))),total:results.length};
+      }
       if(path.startsWith('/members/'))return {user_id:user,is_self:true,nickname:'Synthetic member',primary_guild:null,secondary_guilds:[]};
       if(path.startsWith('/me/showcases/')){const row=showcases.find(row=>path.endsWith('/'+row.showcase_id));if(row)return row;throw Error('Missing synthetic showcase');}
       if(path.startsWith('/community-search?'))return {items:[],next_cursor:null};
@@ -381,6 +389,7 @@ export const sharingCases:Record<string,(page:Page)=>Promise<void>>={
     for(const boundary of ['replace','switch','logout','expiry']){
       await mountSharingFixture(page,'content');await fixture(page,f=>f.deferReads(true));await remount(page);
       await expect.poll(()=>fixture(page,f=>f.pendingReads.length)).toBe(1);
+      expect(await fixture(page,f=>f.pendingReads[0].path)).toBe('/me/content?limit=6&offset=0&kind=all&status=all');
       if(boundary==='switch')await fixture(page,f=>f.session(f.other));
       else if(boundary==='replace')await fixture(page,f=>f.session(f.owner));
       else {await fixture(page,f=>f.session(null));await fixture(page,f=>f.session(f.owner));}

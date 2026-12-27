@@ -5,7 +5,7 @@ import {Pool} from 'pg';
 import {migrate} from '../../scripts/database.js';
 import {seedLocal,DEMO_USERS,DEMO_COMMUNITY} from '../../packages/testing/seed.js';
 import {tokenHash,type Actor} from '../../modules/identity-membership/service.js';
-import {createEvent,updateEvent,cancelEvent,setRsvp} from '../../modules/community/events.js';
+import {createEvent,updateEvent,cancelEvent,setRsvp,listEvents,listRecentEvents} from '../../modules/community/events.js';
 import {reportShare} from '../../modules/shares/service.js';
 const url=process.env.TEST_DATABASE_URL;assert.ok(url);
 const schema=`fp_manage_${randomUUID().replaceAll('-','')}`,admin=new Pool({connectionString:url}),pool=new Pool({connectionString:url,options:`-c search_path=${schema}`});
@@ -351,4 +351,39 @@ test('notice processing sends at most one bounded batch per run',async()=>{
  assert.equal(sends,EVENT_DELIVERY_BATCH_SIZE);assert.ok(EVENT_DELIVERY_BATCH_SIZE<50);
  await processEventNotices(pool,send,'https://example.org',id);
  await processEventNotices(pool,send,'https://example.org',id);assert.equal(sends,13);
+});
+
+test('recent event projection stays bounded, ordered, and matches member visibility',async()=>{
+ const owner=actors[0],member=actors[1],outsider=actors[2];
+ const verifier=actors[3],guild='guild_ai_vibe',scope=[owner,member,outsider,verifier,{...member,onboarding_required:true,onboarding_completed_at:null},{...owner,onboarding_required:true,onboarding_completed_at:null}];
+ const eventIds:string[]=[],originalEmail=(await pool.query('SELECT email FROM users WHERE user_id=$1',[verifier.user_id])).rows[0].email;
+ try{
+  await pool.query('UPDATE users SET email=$2 WHERE user_id=$1',[verifier.user_id,'event-projection@example.invalid']);
+  await pool.query(`INSERT INTO positioning_profession_memberships(membership_id,community_id,user_id,guild_key,state,member_tier)
+    VALUES(gen_random_uuid(),$1,$2,$3,'active','full')`,[DEMO_COMMUNITY,member.user_id,guild]);
+  for(const [caseName,visibility,state,offset] of [
+    ['guild','guild','published',5],['pending','open','pending',1],['running','open','published',-20],['verification','open','published',3],
+    ...Array.from({length:10},(_,i)=>['open-'+i,'open','published',10+Math.floor(i/2)]),
+  ] as [string,string,string,number][]){
+    const id=randomUUID();eventIds.push(id);
+    await pool.query(`INSERT INTO community_events(event_id,community_id,organizer_ref,title,description,starts_at,ends_at,mode,location,state,visibility,guild_key,event_kind)
+      VALUES($1,$2,$3,$4,'Synthetic description',now()+$5*interval '1 minute',now()+interval '1 hour','online','Fixture',$6,$7,$8,$9)`,
+    [id,DEMO_COMMUNITY,caseName==='verification'?verifier.user_id:owner.user_id,'Recent '+caseName,offset,state,visibility,visibility==='guild'?guild:null,visibility==='guild'?'guild_skill_exchange':'other']);
+  }
+  for(const actor of scope){
+    const full=await listEvents(pool,actor), preview=await listRecentEvents(pool,actor);
+    const expected=full.filter(e=>e.state==='published'&&+new Date(e.starts_at)>Date.now()).slice(0,6)
+      .map(({event_id,title,starts_at})=>({event_id,title,starts_at}));
+    assert.equal(preview.length,6);assert.deepEqual(preview,expected);
+    assert.equal(preview.some(e=>e.event_id===eventIds[0]),actor.user_id===owner.user_id||actor===member);
+    assert.ok(full.some(e=>e.event_id===eventIds[2]),'full list retains ongoing events');
+    assert.ok(!preview.some(e=>eventIds.slice(1,3).includes(e.event_id)));
+    assert.equal(preview.some(e=>e.event_id===eventIds[3]),actor===verifier);
+  }
+  assert.deepEqual(await listRecentEvents(pool,{...owner,community_id:randomUUID()}),[],'a different community cannot see this community’s events');
+ }finally{
+  await pool.query('DELETE FROM community_events WHERE event_id=ANY($1)',[eventIds]);
+  await pool.query('UPDATE users SET email=$2 WHERE user_id=$1',[verifier.user_id,originalEmail]);
+  await pool.query('DELETE FROM positioning_profession_memberships WHERE community_id=$1 AND user_id=$2 AND guild_key=$3',[DEMO_COMMUNITY,member.user_id,guild]);
+ }
 });

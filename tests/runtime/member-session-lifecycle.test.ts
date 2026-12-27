@@ -7,7 +7,7 @@ import { createPool, LOCAL_DATABASE_URL } from '../../packages/db/index.js';
 import { migrate } from '../../scripts/database.js';
 import { seedLocal, DEMO_USERS, DEMO_PASSWORD } from '../../packages/testing/seed.js';
 import { createApp } from '../../apps/platform-api/src/app.js';
-import { tokenHash } from '../../modules/identity-membership/service.js';
+import { authenticate, tokenHash } from '../../modules/identity-membership/service.js';
 
 // #107: a 30-day absolute session from login or registration, still without sliding renewal.
 // Requests are in-process; only the disposable PostgreSQL fixture is contacted.
@@ -80,6 +80,23 @@ test('returning member keeps one persistent thirty-day session across fresh apps
   assert.equal(current.expires_at.getTime(), expiry);
   assert.ok(current.last_seen_at.getTime() > priorPresence);
   assert.equal((await pool.query('SELECT count(*)::int AS n FROM sessions')).rows[0].n, 1);
+});
+
+test('recent session reads once and stale presence rechecks authority after the write', async t => {
+  const { session } = await signIn();
+  const raw = session.cookie.split('=')[1];
+  await pool.query("UPDATE sessions SET last_seen_at=now()-interval '2 minutes' WHERE token_hash=$1", [session.hash]);
+  const sql = t.mock.method(pool, 'query');
+  const first = await authenticate(pool, raw);
+  assert.equal('presence_due' in first, false);
+  assert.deepEqual(sql.mock.calls.map(c => String(c.arguments[0]).split(' ')[0]), ['SELECT', 'UPDATE', 'SELECT']);
+  sql.mock.resetCalls();
+  const next = await authenticate(pool, raw);
+  assert.deepEqual(next, first);
+  assert.equal(sql.mock.callCount(), 1);
+  assert.match(String(sql.mock.calls[0].arguments[0]), /^SELECT /);
+  await pool.query('UPDATE sessions SET revoked_at=now() WHERE token_hash=$1', [session.hash]);
+  await assert.rejects(authenticate(pool, raw), { code: 'session_expired' });
 });
 
 test('registration sets the same thirty-day cookie and server expiry as login', async () => {

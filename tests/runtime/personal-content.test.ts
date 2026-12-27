@@ -224,3 +224,31 @@ test('native social notes inventory existing lifecycle without inventing draft o
   assert.equal(closed.status,'deleted');
   assert.deepEqual(closed.actions,[]);
 });
+
+test('paged inventory matches legacy order on ties and scopes totals before paging', async()=>{
+  const owner=await member(0);
+  await pool.query(`INSERT INTO showcases(showcase_id,community_id,owner_ref,title,description,artifact_ref,status,visibility,created_at)
+    SELECT gen_random_uuid(),$1,$2,'分頁測試','合成資料','artifact:page-'||i,'draft','private',now() FROM generate_series(1,7) i`,
+    [DEMO_COMMUNITY,DEMO_USERS[0].user_id]);
+  const read=async(query:string)=>{
+    const r=await owner.request('me/content'+query);
+    assert.equal(r.status,200,await r.clone().text());
+    return await r.json() as {items:{kind:string;status:string}[];total?:number};
+  };
+  const legacy=await read('');
+  assert.deepEqual(Object.keys(legacy),['items']);
+  const items=[];
+  for(let i=0;i<legacy.items.length;i+=3){
+    const page=await read('?limit=3&offset='+i);
+    assert.equal(page.total,legacy.items.length);
+    assert.ok(page.items.length<=3);
+    items.push(...page.items);
+  }
+  assert.deepEqual(items,legacy.items);
+  const drafts=items.filter(x=>x.kind==='showcase'&&x.status==='draft');
+  assert.deepEqual(await read('?kind=showcase&status=draft&limit=2'),{total:drafts.length,items:drafts.slice(0,2)});
+  assert.deepEqual(await read('?offset=999999'),{total:items.length,items:[]});
+  for(const query of ['limit=0','offset=-1','limit=100','limit=1&limit=2','kind=other','status=invalid']){
+    assert.equal((await owner.request('me/content?'+query)).status,422);
+  }
+});
