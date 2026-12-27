@@ -275,6 +275,8 @@ export async function openEventManagement(page: Page, eventId?: string) {
   const link=page.getByRole('link',{name:'活動管理',exact:true}).or(page.getByRole('link',{name:'參與設定',exact:true}));
   await expect(manager.or(detail).or(link)).toBeVisible();
   if(!await manager.isVisible()&&!await detail.isVisible())await link.click();
+  // The detail region appears before its event card loads; decide only once the card is there.
+  await expect(manager.or(detail.getByRole('article').first())).toBeVisible();
   const nativeManage=detail.getByRole('link',{name:'管理活動',exact:true});
   if(await nativeManage.isVisible())await nativeManage.click();
   await expect(manager.or(detail)).toBeVisible();
