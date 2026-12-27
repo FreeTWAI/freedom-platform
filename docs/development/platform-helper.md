@@ -1,10 +1,9 @@
-# Platform guide helper candidate
+# Platform guide helper
 
 Independent, deterministic site-direction component, not a language model or a
 replacement for the opted-in character guides. It makes no network requests,
 uses no model credentials, logs nothing and stores no questions persistently.
-The source candidate now mounts in the logged-in member Workspace only. This is
-not a deployment, anonymous-site availability or generative-AI claim.
+The production portal mounts the helper only in the logged-in member Workspace.
 
 The host must inject reviewed public page titles/help and the currently available
 page IDs. Reuse canonical page-help/feature metadata through a reviewed host
@@ -57,7 +56,7 @@ rendered as React text, not HTML; only explicit destination clicks navigate.
 A refused navigation leaves the helper open. Same-page navigation is not treated
 as arrival; actual `pageId` changes close the old session.
 
-## Candidate verification boundary
+## Verification boundary
 
 The runtime test file covers model validation, Unicode normalization, ambiguity,
 unknown input, allowlisted/current availability, canonical data isolation and
@@ -150,7 +149,7 @@ canonical exports. Browser acceptance remains **not_run**. This adapter is theme
 does not fulfill the separately requested theme-dependent character integration.
 
 
-## Member Workspace host candidate
+## Member Workspace host
 
 `PlatformHelperHost.tsx` is owned by portal-shell and imports the canonical
 `pageHelp` and `PORTAL_FEATURE_METADATA` within that shell. It passes the current
@@ -190,9 +189,8 @@ isolated component tests remain separate; no browser, mobile keyboard, assistive
 technology or real member acceptance is inferred from runtime/build results.
 
 This adds a per-member-page normal-flow entry, not an always-floating bubble or
-an anonymous-site bot. Existing theme colors are inherited. Theme-dependent
-characters still require a separate approved design/integration with the existing
-GuideHost release and asset gates; this candidate does not claim that work done.
+an anonymous-site bot. Existing theme colors are inherited. The member character shortcut described below also requires the existing
+GuideHost release and asset gates.
 
 ## Optional controller preparation (not character wiring)
 
@@ -233,16 +231,15 @@ or navigation exists. Teardown cancels restoration. The helper schedules no time
 retry, global event or synthetic click. Native browser focus behavior is still
 unverified by the synthetic tests.
 
-This increment does not connect App, PlatformHelperHost, GuideHost or GuideEngine,
+The original controller change did not connect App, PlatformHelperHost, GuideHost or GuideEngine,
 hide the existing launcher, add another character, change themes, load character
-assets, bypass release gates or introduce generative AI. The future opted-in
-character may call this same dialog only through its existing verified ready
-scope; fallback entry selection and deferred guide-focus handshake remain shared
-integration work. New actual-source synthetic lifecycle tests cover controller
+assets, bypass release gates or introduce generative AI. The integrated shortcut uses the verified
+ready scope, fallback entry and deferred guide-focus handshake described below.
+New actual-source synthetic lifecycle tests cover controller
 leases, refusal, IME/repeated open, notifications, failed native opening and
 teardown; they are not React scheduling or browser acceptance.
 
-## Member character shortcut integration candidate
+## Member character shortcut integration
 
 The existing toolbar remains available. A second small “問路助手” shortcut is
 passed to an already verified-ready `GuideHost` engine; both target the same

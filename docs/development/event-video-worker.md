@@ -3,8 +3,9 @@
 `FREEDOM_EVENT_VIDEO_ENABLED=true` installs the genuine request-scoped event video
 lifecycle and reader on the main Worker using the existing private MEDIA bucket.
 Only absent, `false` and `true` are accepted. Explicit activation requires native
-MEDIA before SQL or route effects; IMAGES is not required for video. Defaults and
-actual deployment profiles remain inactive.
+MEDIA before SQL or route effects; IMAGES is not required for video. The flag
+defaults to off and is enabled in staging and production (verified
+2026-12-27).
 
 `resolveEventVideoUploadPolicy` requires the independent community event video
 DB policy, explicit persistence consent, revision and retained quota. The runtime

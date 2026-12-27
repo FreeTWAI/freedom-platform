@@ -21,7 +21,7 @@ npm run demo
 | `reviewer@local.test` | 第一張工作卡的需求者與驗收者 |
 | `client@local.test` | 提出商機、確認合作與交付、核對收款回報 |
 
-三個帳號密碼均為 `freedom-local-demo`。它們不是實際人的身分；示範帳號不能成為獨立自然人、正式 QC、A4 或已收款證據。這一版明確拒絕 `NODE_ENV=production` 啟動，沒有對外部署設定。
+三個帳號密碼均為 `freedom-local-demo`。它們不是實際人的身分；示範帳號不能成為獨立自然人、正式 QC、A4 或已收款證據。本機環境拒絕以 `NODE_ENV=production` 啟動。
 
 ## 兩條可操作流程
 
@@ -34,7 +34,7 @@ npm run demo
 
 ## 程式與資料邊界
 
-- `apps/platform-api`：Hono HTTP transport；Node loopback adapter 供本機重跑，尚未部署 Worker。
+- `apps/platform-api`：Hono HTTP transport；Node loopback adapter 供本機重跑。
 - `apps/portal-web`：React/Vite 繁中會員工作台。
 - `modules/identity-membership`：salted scrypt password、伺服器 session、撤銷與登入次數限制。沒有 LINE／Discord／GitHub OAuth。
 - `modules/opportunity-project-work`：工作生命週期、immutable submission revision、驗收與 Contribution；以及當前本機合作觀測流程。

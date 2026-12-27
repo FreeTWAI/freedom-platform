@@ -5,8 +5,9 @@ highlight service on the main Worker using the existing private MEDIA bucket and
 IMAGES. Only absent, `false` and `true` flags are accepted. Every enabled finite
 media lifecycle requires all native R2 factory methods (`get`, `put`, `head`,
 `delete`); enabled image lifecycles also require IMAGES `info` and `input`.
-Incomplete bindings refuse requests before SQL or legacy route effects. Defaults
-and actual deployment profiles remain inactive.
+Incomplete bindings refuse requests before SQL or legacy route effects. The flag
+defaults to off and is enabled in staging and production (verified
+2026-12-27).
 
 The service uses canonical independent community highlight persistence policy,
 revision and retained quota. Original any-current-member photo/poster upload and

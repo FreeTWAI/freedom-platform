@@ -33,7 +33,7 @@ Fork 連到原作 `/fork`，由本人在 GitHub 選擇擁有者與確認建立�
 ## 初次啟用
 
 1. 操作端在 public／staging 的私有環境各設定 `GITHUB_SOCIAL_TOKEN_KEY`：32 bytes 隨機值的標準 base64。保留金鑰以供資料庫還原；不寫進 repo、瀏覽器或日誌。
-2. 套用 migration018、019，部署這個版本。既有 Access 後台權限不變。
+2. 需要 migrations 018、019，均已套用於 staging 與正式環境。既有 Access 後台權限不變。
 3. 管理員開 `/admin` →「GitHub 連結」→「建立 GitHub App」。以 FreeTWAI 組織擁有者身分，在 GitHub 按 Create GitHub App；回到工坊完成設定。這是一次性的外部帳號操作。
 4. App 明確申請 `starring:write` 與 `metadata:read`，並在建立完成時驗證兩項都存在。公開專案可讀不代表 Star 寫入具備所需權限；不能以隱含讀取取代 manifest 的 Metadata 權限。不申請 repository content write、Issue、PR、Email、組織或管理權限。Webhook 關閉、沒有事件訂閱；每個環境使用自己的 App 與回呼。
 5. Repo 擁有者從後台的「安裝到技能書 Repo」入口安裝 App，只選擇技能書對應的原作 Repo。原作在其他人的帳號時，要由該擁有者授予 Repo 存取；會員連結 GitHub 不等於 App 已安裝到原作。
@@ -85,7 +85,7 @@ unknown／拒絕狀態仍依原語義提交，不因讀投影規則回滾。
 
 ## 領書與晉升的 Star 前置條件
 
-Node 與 Worker 可設定 `FREEDOM_SKILL_BOOK_STAR_GATE_ENABLED=true`，預設未設定／false 維持既有領書與晉升流程，不要求 GitHub 連結。`/api/v1/site` 的 `skill_book_star_gate_enabled` 供入口顯示提示；快速加入、定位測驗選擇與公會技能書提供既有 GitHub 連結及本人一鍵 Star 控制，不自動加星。
+Node 與 Worker 可設定 `FREEDOM_SKILL_BOOK_STAR_GATE_ENABLED=true`，預設未設定／false 維持既有領書與晉升流程，不要求 GitHub 連結。正式環境仍關閉（2026-12-27 核對）。`/api/v1/site` 的 `skill_book_star_gate_enabled` 供入口顯示提示；快速加入、定位測驗選擇與公會技能書提供既有 GitHub 連結及本人一鍵 Star 控制，不自動加星。
 
 開啟時，領取公會指定技能書與正式晉升（大師、專家任命、公會長本人確認）在同一交易內，以已驗證連結的 GitHub user ID 及會員自己的 token 即時核對每個原作 Repo 的 Star；自填 slug、快取星數和過去領書紀錄都不能取代此次核對。未連結回 `github_connect_required`；未 Star 回 `skill_book_star_required`，提示先加星再重試。GitHub 未設定、失效授權、身分不符、限流或 API 失敗均拒絕領書／晉升，不把失敗當成功；該交易的公會加入、技能書授予、晉升與 journal／receipt 不部分保存。這不撤銷既有技能書，也不把 Star 當成 XP、貢獻或職務資格。#109 的外部 Star 權限修復不在此開關範圍。
 

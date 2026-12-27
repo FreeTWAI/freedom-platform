@@ -1,18 +1,18 @@
 # Password recovery rollout
 
-Password recovery uses the Worker `EMAIL` binding from Cloudflare Email Sending. The registered sender is `no-reply@mail.freetwai.com`; both deployed Worker environments restrict the binding to that address. The login page offers recovery only when the binding is present and `FREEDOM_PASSWORD_RESET_EMAIL_ENABLED=true`.
+Password recovery uses the Worker `EMAIL` binding from Cloudflare Email Sending. The Worker sends from `no-reply@mail.freetwai.com`. The binding must allow that address. The login page offers recovery only when the binding is present and `FREEDOM_PASSWORD_RESET_EMAIL_ENABLED=true`. The flag defaults to off and is enabled in staging and production (verified 2026-12-27).
 
 ## Enable sending
 
 1. On the Cloudflare account that owns `freetwai.com`, onboard `mail.freetwai.com` under **Compute → Email Service → Email Sending**. Confirm its DNS and sender status before switching on recovery. Cloudflare [documents the domain onboarding and DNS records](https://developers.cloudflare.com/email-service/configuration/domains/).
 2. Include the repository's `send_email` binding in the private staging and production release overlays. Keep `allowed_sender_addresses` restricted to `no-reply@mail.freetwai.com`. The Worker [binding API](https://developers.cloudflare.com/email-service/api/send-emails/workers-api/) sends a plain text message to the member's registered address.
-3. Apply migration `046_password_reset_tokens.sql` to the target database. Set `FREEDOM_PASSWORD_RESET_EMAIL_ENABLED=true` in the target's private vars after the domain is ready, then deploy and verify a real end-to-end reset against a controlled mailbox. Start in Staging and only then enable Live.
+3. Migration `046_password_reset_tokens.sql` has been applied in staging and production. For a new environment, set `FREEDOM_PASSWORD_RESET_EMAIL_ENABLED=true` in the target's private vars after the domain is ready. Verify a real end-to-end reset against a controlled mailbox in staging before production.
 
 Cloudflare's [pricing](https://developers.cloudflare.com/email-service/platform/pricing/) lists 3,000 outbound messages per account each month on Workers Paid, then US$0.35 per 1,000. Sending to arbitrary member addresses requires Workers Paid. Existing password recovery rate limits cap requests per address, source network, and globally.
 
 ## Optional email code login
 
-After migration 224, the Worker accepts `FREEDOM_EMAIL_CODE_LOGIN_ENABLED=true` only with `FREEDOM_PASSWORD_RESET_EMAIL_ENABLED=true`, a callable `EMAIL.send` and a valid `TOTP_ENCRYPTION_KEY`. The code sender shares the configured sender and delivery limits. HKDF-SHA256 derives a separate key with the label `freedom.email-code.v1`. Rotating the source key invalidates outstanding proofs and affects existing TOTP credentials.
+Email code login defaults to off. The flag is off in staging and production as of 2026-12-27. The 0.16.0 release configuration enables it in both environments. After migration 224, the Worker accepts `FREEDOM_EMAIL_CODE_LOGIN_ENABLED=true` only with `FREEDOM_PASSWORD_RESET_EMAIL_ENABLED=true`, a callable `EMAIL.send` and a valid `TOTP_ENCRYPTION_KEY`. The code sender shares the configured sender and delivery limits. HKDF-SHA256 derives a separate key with the label `freedom.email-code.v1`. Rotating the source key invalidates outstanding proofs and affects existing TOTP credentials.
 
 New code signups have no password. Members can choose password login and request a reset to set one. Keep recovery enabled if code login is rolled back. MFA remains required. For local checks inject test senders and an ephemeral key into the Node host. Capture codes and reset links in memory only, as in `tests/e2e/email-code-join.spec.ts`. Keep traces, recordings and screenshots off for these flows.
 

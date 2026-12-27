@@ -4,7 +4,7 @@
 
 This redesign adapts [mars-tw's PR #106](https://github.com/FreeTWAI/freedom-platform/pull/106), exact source `46a40342509a9278c3a7b8a940bce27b7f464227`, onto main `d269a8d7605630cab1da605d7cac4d0c254e3258`. The author's character names, 26 page question packs, 364 WebP assets, dialogue and animation behavior, and original art/prompt/copy provenance are preserved. Generic behavior and the tests explicitly credit that source. AI-assisted work here restructures activation, assets, anchors and validation; it does not claim authorship of the original illustrations or independently generated art. Original author: `mars-tw <97515456+mars-tw@users.noreply.github.com>`.
 
-The original PR/fork is unchanged. This branch is an independent integration proposal. No merge, remote resource creation, credential creation, R2 upload, deployment or production acceptance is implied.
+The original PR/fork is unchanged. The integrated guide is deployed in production. Live browser acceptance requires separate evidence.
 
 The inline interface also adapts Mars's follow-up `99b90451b1b047a34d443318a21e4aad973ae226` onto main `89f64ace3b9c24e493fc367b1b489dc8749ee20e`. That increment changes layout and interaction, not art or question-bank bytes. Its authored layout, entry actions, disclosure structure and browser coverage are preserved within this module; the original asset manifest/source pin remains unchanged.
 
@@ -36,11 +36,11 @@ For another pack, add a profile and a versioned pack implementing the same engin
 
 ## Assets and rollout
 
-The 364 authored source images live under `assets/guide-packs/dragon-v1-20261004/`, outside Vite public/dist. They are never served as unrestricted files. The reviewed source manifest is `contracts/guide-packs/dragon-v1-20261004.json`; all source bytes/dimensions were independently hashed/read for this proposal. Its exact-byte SHA-256 is `506d5fe7eb653874286baeb58b3bc47f44e243279104fae2d9a8ada2a65723ee`.
+The 364 authored source images live under `assets/guide-packs/dragon-v1-20261004/`, outside Vite public/dist. They are never served as unrestricted files. The reviewed source manifest is `contracts/guide-packs/dragon-v1-20261004.json`; all source bytes/dimensions were independently hashed/read for the original proposal. Its exact-byte SHA-256 is `506d5fe7eb653874286baeb58b3bc47f44e243279104fae2d9a8ada2a65723ee`.
 
 See [public asset delivery](public-guide-assets.md) for the dedicated private-origin `GUIDE_STATIC` binding, bounded WebP digest verification, GET/HEAD allowlist and purpose-aware deployment checks. This public platform asset purpose does not use MEDIA, member-avatar authority, private share tokens, backfill or GC. All operator-approved MEDIA domains and lifecycle policies remain untouched; do not copy historical all-OFF or partial-rollout deployment overlays over the current installation.
 
-The separate activation change pins [actual publisher receipts](guide-publisher-2026-10-05.md) for both private origins. The host remains **OFF** without its explicit flag and native binding. Deploy only after the activation change passes CI, review and merge; accept the enabled staging browser flows before production. Selecting the profile can show its skin while that deployment gate is off; ordinary page help remains available. No live asset/caching claim is made by local tests. Approved public immutable bytes cannot be clawed back from browsers that already downloaded them.
+The separate activation change pins [actual publisher receipts](guide-publisher-2026-10-05.md) for both private origins. The host defaults to **OFF** and requires `FREEDOM_PUBLIC_GUIDE_ENABLED=true` and the native binding. The flag is enabled in staging and production (verified 2026-12-27). Selecting the profile can show its skin while that deployment gate is off; ordinary page help remains available. No live asset/caching claim is made by local tests. Approved public immutable bytes cannot be clawed back from browsers that already downloaded them.
 
 Only the selected character's current page outfit/hero loads before interaction. Opening questions or the guide directory loads that page's content and needed reactions (or Dragon's six animation frames). A hero may share the frame-0 digest; that static request is not animation preloading. The gallery is part of the gated module; only its selected character/outfit/view image loads. Art failures never grant business authority or reveal private media.
 

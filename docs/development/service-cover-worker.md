@@ -2,9 +2,10 @@
 
 The main Worker installs the genuine cover lifecycle only when
 `FREEDOM_SERVICE_COVER_ENABLED` is literal `true` and the existing native `MEDIA`
-binding can construct the ordinary nondeleting R2 store. No default Worker or
-deployment profile enables this port. `IMAGES` is still required for verified
-normalization; original upload formats, byte limits and WebP profile remain.
+binding can construct the ordinary nondeleting R2 store. The flag defaults
+to off and is enabled in staging and production (verified 2026-12-27).
+`IMAGES` is still required for verified normalization; original upload formats,
+byte limits and WebP profile remain.
 
 The lifecycle uses `resolveServiceCoverUploadPolicy` on the current SQL
 transaction. A nonlegacy storage mode alone does not grant persistence. The

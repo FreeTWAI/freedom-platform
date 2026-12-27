@@ -59,4 +59,4 @@ GET 支援 `limit`（1–50）與 `offset`（0–1,000,000），回傳 `{items, 
 
 對應測試入口是 `tests/runtime/social-links.test.ts` 與 `tests/e2e/social-links.spec.ts`；改公會名冊另跑 `tests/e2e/guild-members.spec.ts`。瀏覽器檢查前先 build，且使用專用測試資料庫及 `tests/e2e/fixtures.ts`，不修改真人名片來驗證功能。
 
-本文件描述功能與維護方式；實跑結果及部署版本另記於交接，不以文件存在代表已發布。
+正式環境已部署會員社群連結，實跑結果另記於交接。
