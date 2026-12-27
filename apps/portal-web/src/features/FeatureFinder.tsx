@@ -57,13 +57,13 @@ export function FeatureFinder(props: Props) {
   </>;
 }
 
-function FinderDialog({site, canManageGuild, selectTab, chooseShare, dismiss}: Props & {dismiss: () => void}) {
+function FinderDialog({site, canManageGuild, registeredTools, selectTab, chooseShare, dismiss}: Props & {dismiss: () => void}) {
   const {t} = useLanguage();
   const [query, setQuery] = useState('');
   const dialog = useRef<HTMLDialogElement>(null);
   const results = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const items = useMemo(() => destinations({site, canManageGuild}, t), [site, canManageGuild, t]);
+  const items = useMemo(() => destinations({site, canManageGuild, registeredTools}, t), [site, canManageGuild, registeredTools, t]);
   const matches = filterDestinations(items, query);
   const searching = !!query.trim();
   useLayoutEffect(() => {

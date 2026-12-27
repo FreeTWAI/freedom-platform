@@ -2,6 +2,7 @@ import {FeatureFinder} from './features/FeatureFinder';
 import {mayHaveGuestTesterProgress} from '../../../modules/tester-map/progress-storage';
 import {RecentEvents} from './share/RecentEvents';
 import {ToolShareResume} from './frame-tools/ToolShareResume';
+import type {FinderTool} from './features/types';
 import {guildTool} from './guild-tools/catalog';
 import {canonicalHash,currentLegacyHash,legacyHash,replaceLegacyAddress,resolvePortalRoute,safePortalReturn,PORTAL_PLACES} from './portal-route';
 import {SeasonalWelcome} from './seasonal/SeasonalTheme';
@@ -895,6 +896,11 @@ function Workspace({
   const sellerRoute = tab === 'stores' && site?.commerce_console_enabled === true ? parseSellerConsoleRoute(legacyHash(locationHash)) : null;
   const pageLeaveGuard = useRef<((nextHash: string | null) => boolean) | null>(null)
   const acceptedHash = useRef(window.location.hash)
+  // Workspace is keyed by member and session generation. Retain only directory metadata.
+  const [registeredTools, setRegisteredTools] = useState<FinderTool[]>([])
+  const onTools = useCallback((guild: string, tools: FinderTool[]) => {
+    setRegisteredTools(current => [...current.filter(t => t.guild_key !== guild), ...tools])
+  }, [])
   const registerPageLeave = useCallback((guard: ((nextHash: string | null) => boolean) | null) => { pageLeaveGuard.current = guard ? next => guard(next === null ? null : legacyHash(next)) : null }, [])
   const replaceBuyerLocation = useCallback((hash: string) => {
     if (!buyerRoute(legacyHash(hash))) return
@@ -1188,7 +1194,7 @@ function Workspace({
           </aside>
           <div className="topbar-actions community-account-tools">
             <FeatureFinder key={session.user.user_id + ':' + client.sessionGeneration + ':' + locationHash}
-              site={site} canManageGuild={canManageGuild} chooseShare={chooseShare}
+              site={site} canManageGuild={canManageGuild} registeredTools={registeredTools} chooseShare={chooseShare}
               disabled={Boolean(pending || error?.accessExpired || messagesOpen)}
               selectTab={(id, hash) => {
                 selectTab(id, hash)
@@ -1223,7 +1229,7 @@ function Workspace({
             {tab==='home'&&!consoleRoute&&!sellerRoute&&seasonal.season&&<SeasonalWelcome season={seasonal.season} onShare={()=>chooseShare('post')} disabled={Boolean(pending)||Boolean(error?.accessExpired)}/>}
             <PageLoadBoundary label={t(`nav.${tab}`)} resetKey={tab}>
             {isShareRoute(locationHash)?<ShareRoute key={session.user.user_id+client.sessionGeneration} client={client} hash={locationHash}/>:renderPortalFeature(tab, {
-              client, session, site, locationHash, selection, selectTab, friendScope, notificationTarget, headerMember, canManageGuild, canManagePlatform,
+              client, session, site, locationHash, selection, onTools, selectTab, friendScope, notificationTarget, headerMember, canManageGuild, canManagePlatform,
               registerPageLeave, replaceBuyerLocation, onSessionExpired,
               openHomeJournal: () => requestHomeJournalOpen(() => {
                 if (pageLeaveGuard.current && !pageLeaveGuard.current(null)) return false;

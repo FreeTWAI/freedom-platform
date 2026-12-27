@@ -55,7 +55,7 @@ function GuildToolView({context, route, guildKey, children}: PlaceProps & {guild
   const tool = route.toolId ? guildTool(guildKey, route.toolId) : undefined;
   const {selectTab, client, session, site} = context;
   return <Suspense fallback={<p role="status">載入工具…</p>}>
-    <RegisteredTools guildKey={guildKey} toolId={route.toolId} client={client} memberKey={session.user.user_id}
+    <RegisteredTools onTools={context.onTools} guildKey={guildKey} toolId={route.toolId} client={client} memberKey={session.user.user_id}
       tool={tool} site={site} onNavigate={hash => selectTab('guilds', hash)}>
       {!tool && <p role="status">找不到這個工具。</p>}
       {tool?.tool_id === 'arcade' && <Arcade/>}

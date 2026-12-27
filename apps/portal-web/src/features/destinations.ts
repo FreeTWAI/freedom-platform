@@ -5,9 +5,10 @@ import {portalHash, type PortalPlace, type PortalRoute} from '../portal-route';
 import type {ShareTarget} from '../share/share-targets';
 import type {TabId} from '../types';
 import {TAB_TITLES} from './metadata';
-import type {PortalFeatureContext} from './types';
+import {guildTool, toolHash} from '../guild-tools/catalog';
+import type {FinderTool, PortalFeatureContext} from './types';
 
-export type Access = Pick<PortalFeatureContext, 'site' | 'canManageGuild'>;
+export type Access = Pick<PortalFeatureContext, 'site' | 'canManageGuild'> & {registeredTools?: FinderTool[]};
 export type Translate = ReturnType<typeof useLanguage>['t'];
 type Page = {tab: TabId; hash: string};
 const page = (tab: TabId, hash = portalHash(tab)): Page => ({tab, hash});
@@ -48,7 +49,7 @@ const groups = {
   automationTools: ['agent','private-ai','devices','models','connections','ar','arcade'],
 } as const satisfies Record<string, readonly Id[]>;
 export type Group = keyof typeof groups;
-export type Destination = {id: Id; label: string; terms: string; group: Group} & (Page | {share: ShareTarget});
+export type Destination = {id: Id | `tool:${string}`; label: string; terms: string; group: Group} & (Page | {share: ShareTarget});
 
 const pickerViews: Partial<Record<PortalPlace, ReadonlyArray<[ViewId, string]>>> = {
   explore: [['community-search','搜尋'], ['members','夥伴'], ['skills','資源'], ['showcase','作品'], ['events','活動'], ['highlights','成果'], ['services','服務']],
@@ -125,7 +126,7 @@ function target(id: Id): Page | {share: ShareTarget} {
 }
 
 export function destinations(access: Access, t: Translate): Destination[] {
-  return (Object.keys(groups) as Group[]).flatMap(group => groups[group]
+  const items: Destination[] = (Object.keys(groups) as Group[]).flatMap(group => groups[group]
     .filter(id => available(id, access))
     .map(id => {
       const item = describe(id, t);
@@ -134,6 +135,14 @@ export function destinations(access: Access, t: Translate): Destination[] {
       if (id === 'profile' && available('my-content', access)) item.terms += ' ' + describe('my-content', t).terms;
       return {...item, group, ...target(id)};
     }));
+  for (const tool of access.registeredTools ?? []) {
+    if (guildTool(tool.guild_key, tool.tool_id)) continue;
+    if (tool.tool_id === 'ar' && !access.site?.ar_enabled) continue;
+    if (['catalog','store'].includes(tool.tool_id) && !access.site?.guild_launchpad_enabled) continue;
+    const hash = toolHash(tool);
+    items.push({id:`tool:${hash}`, group:'projects', label:tool.title, terms:normalize(tool.title), ...page('guilds', hash)});
+  }
+  return items;
 }
 
 export function filterDestinations(items: Destination[], raw: string) {

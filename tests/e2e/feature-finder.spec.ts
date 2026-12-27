@@ -283,3 +283,30 @@ test('social link draft protects both finder navigation and Back', async ({page}
   await expect(page.getByLabel('GitHub 專案網址')).toBeFocused();
   expect(prompts).toBe(2);
 });
+
+test('finder indexes visible session tools without loading a frame until selection', async ({page}) => {
+  const guild = 'guild_ai_project';
+  const tool = {id:'extra',guild_key:guild,tool_id:'extra',title:'專案加值工具',revision:1,state:'enabled',
+    entry_url:'https://freetwai.github.io/finder-fixture/',profile:'sandboxed',scopes:['context:read'],permissions:[]};
+  let reads = 0, frames = 0;
+  await page.route('**/api/v1/guilds/guild_ai_project/tools', route => {
+    reads++;
+    return route.fulfill({json:{items:[tool,{...tool,tool_id:'off',title:'停用工具',state:'disabled'},
+      {...tool,tool_id:'draft',title:'草稿工具',draft_expires_at:'2099-01-01'}]}});
+  });
+  await page.route(tool.entry_url, route => { frames++; return route.fulfill({contentType:'text/html',body:'ready'}); });
+  await loginToHome(page);
+  await findFeature(page,'社群任務');
+  await expect(page.getByRole('button',{name:'工具列表'})).toBeVisible();
+  await expect.poll(() => reads).toBe(1);
+  await findFeature(page,'會員首頁');
+  await trigger(page).click();
+  await finder(page).getByRole('searchbox').fill('工具');
+  await expect(finder(page).getByRole('button',{name:/停用工具|草稿工具/})).toHaveCount(0);
+  const extra = finder(page).getByRole('button',{name:tool.title,exact:true});
+  await expect(extra).toBeVisible();
+  expect([reads,frames]).toEqual([1,0]);
+  await extra.click();
+  await expect(page).toHaveURL(/#guilds\/guild_ai_project\/tools\/extra$/);
+  await expect(page.frameLocator('iframe[title="專案加值工具"]').locator('body')).toHaveText('ready');
+});

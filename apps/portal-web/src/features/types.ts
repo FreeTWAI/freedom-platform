@@ -1,9 +1,12 @@
+import type { GuildTool } from '../guild-tools/catalog';
 import type { ReactNode } from 'react';
 import type { PortalClient } from '../api';
 import type { SessionPayload, TabId } from '../types';
 import type { SiteConfig } from '../modules/Community';
 import type { MemberCardData } from '../modules/Membership';
 import type { BellAction } from '../modules/NotificationBell';
+
+export type FinderTool = Pick<GuildTool, 'guild_key' | 'tool_id' | 'title'>;
 
 /** The shell supplies current state and existing actions; entries own no session or permission checks. */
 export type PortalFeatureContext = {
@@ -13,6 +16,7 @@ export type PortalFeatureContext = {
   locationHash: string;
   /** Advances on accepted navigation, including a repeated selection of the same URL. */
   selection?: number;
+  onTools?: (guild: string, tools: FinderTool[]) => void;
   canManageGuild?: boolean;
   canManagePlatform?: boolean;
   selectTab: (tab: TabId, hash?: string) => void;
