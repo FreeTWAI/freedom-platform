@@ -42,6 +42,7 @@ async function loadPlaceView() {
   const code = transformSync(readFileSync(placeUrl, 'utf8'), { loader: 'tsx', format: 'cjs', jsx: 'automatic' })
     .code.replace(/\bimport\(/g, '__import(');
   runInNewContext(code, {
+    URLSearchParams,
     module: placeModule,
     exports: placeModule.exports,
     __import: (specifier: string) => Promise.resolve(stubs[specifier]),
