@@ -3,7 +3,7 @@ import { shareRepositoryJson } from '../github.js';
 import { githubCoordinate, concealedRepository } from '../../opensource-marketing/github.js';
 import { requireCondition } from '../../../packages/shared/problem.js';
 import { communityCatalog } from '../../community/catalog.js';
-import { distinctCopyUrl } from '../../community/book-urls.js';
+import { legacyBookPath } from '../../community/legacy-book-links.js';
 import { githubRepositoryPath } from '../../repo-maintainer/skill-books.js';
 import type { AdapterContext, PreparedShare, RepositoryFacts, ShareAdapter } from '../types.js';
 const counter=z.number().int().nonnegative().safe();
@@ -31,8 +31,7 @@ export async function repositoryFacts(url:string,context:AdapterContext={}):Prom
 }
 const catalogCopyOriginals = new Map<string, string>();
 for (const book of communityCatalog.skill_books) {
-  const copyUrl = distinctCopyUrl(book.fork_url, book.repository_url);
-  const copyPath = copyUrl ? githubRepositoryPath(copyUrl) : null;
+  const copyPath = legacyBookPath(book.id)?.toLowerCase();
   if (copyPath) catalogCopyOriginals.set(copyPath, book.repository_url);
 }
 

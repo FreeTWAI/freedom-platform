@@ -15,7 +15,7 @@ export function projectBrief(repo:Repo){
     '# 一起開發：專案交接指令',
     '請協助我參與以下專案。先讀來源與目前進度，再依我指定的任務完成最小可驗收修改。',
     `${repo.upstream_url?'原作':'專案'} Repo：${source}`,`${repo.upstream_url?'原作':'專案'} Issues：${source}/issues`,`${repo.upstream_url?'原作':'專案'} PR：${source}/pulls`,
-    `本頁任務來源：${tasks}/issues`,`本頁審查紀錄：${tasks}/pulls`,
+    ...(tasks===source?[]:[`本頁任務來源：${tasks}/issues`,`本頁審查紀錄：${tasks}/pulls`]),
     '', '## 開始工作',
     '1. 核對 repo 身分、目前預設分支與 commit SHA，讀 README、LICENSE，以及實際存在的 AGENTS.md、CONTRIBUTING.md、TASKS.md。不要假定原作與工坊分支的檔案或命令相同。',
     '2. 讀最新 open Issues、相關 PR 與討論，區分 Bug、功能改善、測試、文件或其他協作。若我尚未指定任務，列出最多三項有來源、範圍與完成條件的候選，讓我選擇；不要把建議當成已存在的 Issue。',

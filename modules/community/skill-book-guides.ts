@@ -584,7 +584,7 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
     ],
     "first_result": "一份自己的聲線簡卡與一篇經本人修訂的貼文草稿。",
     "contribution": "提供匿名可重現案例、平台改版問題或內容品質回歸測試。",
-    "contribution_url": "https://github.com/FreeTWAI/claude-skill-social-post/issues",
+    "contribution_url": "https://github.com/Hao0321/claude-skill-social-post/issues",
     "reading_url": "https://github.com/Hao0321/claude-skill-social-post/blob/c2641ba5ac7d7f722f1cef54b03fbfe553502c7b/social-post/SKILL.md",
     "source_commit": "c2641ba5ac7d7f722f1cef54b03fbfe553502c7b",
     "reviewed_at": "2026-09-23",
@@ -632,7 +632,7 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
     ],
     "first_result": "一組五頁輪播圖與可繼續編輯的專案檔。",
     "contribution": "回報可重現的中文排版案例，或改善 vendor/app.jsx 的編輯體驗。",
-    "contribution_url": "https://github.com/FreeTWAI/typo-studio/issues",
+    "contribution_url": "https://github.com/Hao0321/typo-studio/issues",
     "reading_url": "https://github.com/Hao0321/typo-studio/blob/9d60be439d150af74a79dbcc5a7547c6108c726f/README.md",
     "source_commit": "9d60be439d150af74a79dbcc5a7547c6108c726f",
     "reviewed_at": "2026-09-23",
@@ -665,59 +665,55 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
     }
   },
   "video-autopilot": {
-    "format": "剪輯工具與方法框架",
-    "summary": "用可重現的素材檢查與剪輯流程，把頻道方法整理成自己的工具包。",
+    "format": "原作者退休公告與專案移轉說明",
+    "summary": "Video Autopilot 已退休。先確認舊影片有沒有可編輯的專案檔，再照 Hao 的說明改用 Editkin。",
     "audience": [
-      "短影音剪輯者",
-      "頻道營運者",
-      "想改善剪輯工具的開發者"
+      "用 Video Autopilot 剪過影片的人",
+      "要接手舊剪輯專案的團隊"
     ],
-    "status": "收錄 v0.23.0；完整剪輯走 Editkin v4，另有無真素材範例。實際頻道設定、素材與執行環境需自行準備。",
+    "status": "Hao 已於 2026-11-19 停止維護 Video Autopilot。v0.29.0 只保留退休說明，舊版不再修正問題。作者推薦改用 Editkin。",
     "features": [
-      "長片、Shorts 與 Reels 的規劃和品質檢查",
-      "ffmpeg 素材處理及濾鏡工具",
-      "可重跑範例與逐步剪輯流程"
+      "辨別 Editkin 專案和舊版直接輸出的影片",
+      "依原作清單備份素材與設定",
+      "從原作者發布頁取得 Editkin，再開啟既有專案"
     ],
     "prerequisites": [
-      "入門範例使用 Python 3.9+，示範 04 不需要額外套件或 ffmpeg",
-      "真正渲染影片時另需 ffmpeg／ffprobe 及對應媒體相依"
+      "確認有哪些原始素材、專案檔和成片",
+      "備份自己的素材、設定與剪輯專案"
     ],
     "first_steps": [
-      "先跑不需要影片素材的 Shorts 規則範例，看看不合格與修正後的差別。",
-      "只改一個門檻，記錄判定為何改變。",
-      "再依 SETUP.md 填自己的頻道資料，挑一段素材進入後續剪輯練習。"
+      "先讀原作者退休公告，確認原來的剪輯方式。",
+      "已在 Editkin 剪輯的作品可用「開啟專案」繼續修改。",
+      "舊版 Python 直接輸出的影片沒有可編輯的專案檔，請保留成片並用原始素材重剪。"
     ],
-    "first_result": "一份可重跑的 Shorts 判定結果與你修改門檻的說明。",
-    "contribution": "參與自由工坊的影片共創任務，補可重現素材、測試或剪輯說明。",
-    "contribution_url": "https://github.com/FreeTWAI/video-autopilot-kit/issues",
-    "reading_url": "https://github.com/Hao0321/video-autopilot-kit/blob/b449e7a57076cbc66db77ccbf2d3978f492af7dc/README.md",
-    "source_commit": "b449e7a57076cbc66db77ccbf2d3978f492af7dc",
-    "reviewed_at": "2026-09-30",
+    "first_result": "一張舊片清單，標出可以接著修改的專案與需要重剪的成片。",
+    "contribution": "依 Hao 的移轉說明核對舊文件，若有缺漏請向原作回報。",
+    "contribution_url": "https://github.com/Hao0321/video-autopilot-kit/issues",
+    "reading_url": "https://github.com/Hao0321/video-autopilot-kit/blob/d4779985c22b86368cdacb9b22407b71e9428b34/README.md",
+    "source_commit": "d4779985c22b86368cdacb9b22407b71e9428b34",
+    "reviewed_at": "2026-12-25",
     "source_evidence": [
       {
         "path": "README.md",
-        "url": "https://github.com/Hao0321/video-autopilot-kit/blob/b449e7a57076cbc66db77ccbf2d3978f492af7dc/README.md"
+        "url": "https://github.com/Hao0321/video-autopilot-kit/blob/d4779985c22b86368cdacb9b22407b71e9428b34/README.md"
       },
       {
-        "path": "examples/README.md",
-        "url": "https://github.com/Hao0321/video-autopilot-kit/blob/b449e7a57076cbc66db77ccbf2d3978f492af7dc/examples/README.md"
+        "path": "LICENSE",
+        "url": "https://github.com/Hao0321/video-autopilot-kit/blob/d4779985c22b86368cdacb9b22407b71e9428b34/LICENSE"
       },
       {
-        "path": "examples/04_shorts_gate.py",
-        "url": "https://github.com/Hao0321/video-autopilot-kit/blob/b449e7a57076cbc66db77ccbf2d3978f492af7dc/examples/04_shorts_gate.py"
+        "path": "CHANGELOG.md",
+        "url": "https://github.com/Hao0321/video-autopilot-kit/blob/d4779985c22b86368cdacb9b22407b71e9428b34/CHANGELOG.md"
       }
     ],
-    "quickstart": {
-      "commands": "python examples/04_shorts_gate.py",
-      "context": "在自己的專案副本根目錄執行。"
-    },
+    "website_url": "https://github.com/Hao0321/Editkin/releases/latest",
     "beginner": {
       "category": "內容與行銷",
-      "purpose": "把影片素材的檢查與剪輯步驟，整理成可重跑的流程。",
-      "for_whom": "會剪短影音、經營頻道或想改造剪輯工具的人。",
-      "make": "一份短影音判定結果與調整紀錄。",
-      "workshop_use": "影音公會或小隊可用來比較剪輯規則，再逐步套用到自己的素材。",
-      "next_step": "先跑不需真素材的範例，理解規則後再準備自己的影片。"
+      "purpose": "確認舊影片能否繼續編輯，改用作者推薦的 Editkin。",
+      "for_whom": "接手過去影片或需要調整字幕的剪輯者。",
+      "make": "一份舊影片與可編輯專案的對照表。",
+      "workshop_use": "交接剪輯時說明哪些作品可以續編，哪些需要原始素材。",
+      "next_step": "先選一支舊片，在 Editkin 尋找原專案。"
     }
   },
   "short-drama": {
@@ -745,7 +741,7 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
     ],
     "first_result": "三集試播概要、角色設定與鏡頭計畫草稿；自己的製作包通過檢查後再交接。",
     "contribution": "補敘事一致性的失敗例、示範計畫或製作包驗證案例。",
-    "contribution_url": "https://github.com/FreeTWAI/ai-short-drama/issues",
+    "contribution_url": "https://github.com/Hao0321/ai-short-drama/issues",
     "reading_url": "https://github.com/Hao0321/ai-short-drama/blob/a1a00d3949fedd74edb6830a79d189a2c76920db/SKILL.md",
     "source_commit": "a1a00d3949fedd74edb6830a79d189a2c76920db",
     "reviewed_at": "2026-09-23",
@@ -797,7 +793,7 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
     ],
     "first_result": "一張網站內容地圖與使用自己素材製作的單頁練習。",
     "contribution": "針對可重現的版面、導覽或無障礙問題提出 Issue；先討論再改原站。",
-    "contribution_url": "https://github.com/FreeTWAI/Hao0321-Studio-WEB/issues",
+    "contribution_url": "https://github.com/Hao0321/Hao0321-Studio-WEB/issues",
     "reading_url": "https://github.com/Hao0321/Hao0321-Studio-WEB/blob/40766413d3263e80d573e7c7928e1816c9f441e0/index.html",
     "source_commit": "40766413d3263e80d573e7c7928e1816c9f441e0",
     "reviewed_at": "2026-09-23",
@@ -846,7 +842,7 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
     ],
     "first_result": "一份含三個鏡頭的生成 brief；可附一次實際生成與修訂比較。",
     "contribution": "補平台變動證據、實測提示案例或尚未完善的操作頁。",
-    "contribution_url": "https://github.com/FreeTWAI/ai-media-generator/issues",
+    "contribution_url": "https://github.com/Hao0321/ai-media-generator/issues",
     "reading_url": "https://github.com/Hao0321/ai-media-generator/blob/edc8aa5227f4a58f9a3a88c7bf3e99bdda2a4361/SKILL.md",
     "source_commit": "edc8aa5227f4a58f9a3a88c7bf3e99bdda2a4361",
     "reviewed_at": "2026-09-23",
@@ -894,7 +890,7 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
     ],
     "first_result": "一份測試銷售與退款的操作紀錄，能說明庫存與帳務的對應。",
     "contribution": "提供去識別的門市流程案例，改善測試、收銀體驗或資料權限。",
-    "contribution_url": "https://github.com/FreeTWAI/pos-pro/issues",
+    "contribution_url": "https://github.com/Hao0321/pos-pro/issues",
     "reading_url": "https://github.com/Hao0321/pos-pro/blob/2656945463e95d155fffca19de18014f5f0d75db/README.md",
     "source_commit": "2656945463e95d155fffca19de18014f5f0d75db",
     "reviewed_at": "2026-09-23",
@@ -946,18 +942,18 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
     ],
     "first_result": "一份可重開的 HTML 安全報告；有待修問題時，再附一項修正前後比較。",
     "contribution": "提交去識別的重現步驟、輸出解析或報告體驗問題；敏感發現依來源安全政策處理。",
-    "contribution_url": "https://github.com/FreeTWAI/ai-security-scanner/issues",
-    "reading_url": "https://github.com/teddashh/ai-security-scanner/blob/e0e69ba01ec16367982bb28fac08c53749618250/README.zh-TW.md",
+    "contribution_url": "https://github.com/TED-H-com/ai-security-scanner/issues",
+    "reading_url": "https://github.com/TED-H-com/ai-security-scanner/blob/e0e69ba01ec16367982bb28fac08c53749618250/README.zh-TW.md",
     "source_commit": "e0e69ba01ec16367982bb28fac08c53749618250",
     "reviewed_at": "2026-09-30",
     "source_evidence": [
       {
         "path": "README.zh-TW.md",
-        "url": "https://github.com/teddashh/ai-security-scanner/blob/e0e69ba01ec16367982bb28fac08c53749618250/README.zh-TW.md"
+        "url": "https://github.com/TED-H-com/ai-security-scanner/blob/e0e69ba01ec16367982bb28fac08c53749618250/README.zh-TW.md"
       },
       {
         "path": "package.json",
-        "url": "https://github.com/teddashh/ai-security-scanner/blob/e0e69ba01ec16367982bb28fac08c53749618250/package.json"
+        "url": "https://github.com/TED-H-com/ai-security-scanner/blob/e0e69ba01ec16367982bb28fac08c53749618250/package.json"
       }
     ],
     "beginner": {
@@ -994,25 +990,25 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
     ],
     "first_result": "一份範例查詢結果與來源核對筆記；不需要上傳私人螢幕資料。",
     "contribution": "補匿名可重播的查詢案例、來源呈現或暫停狀態測試。",
-    "contribution_url": "https://github.com/FreeTWAI/AI-Sister/issues",
-    "reading_url": "https://github.com/teddashh/AI-Sister/blob/5e03e2bb10b2ff3f843cb029334a0e338c88cfed/README.md",
+    "contribution_url": "https://github.com/TED-H-com/AI-Sister/issues",
+    "reading_url": "https://github.com/TED-H-com/AI-Sister/blob/5e03e2bb10b2ff3f843cb029334a0e338c88cfed/README.md",
     "source_commit": "5e03e2bb10b2ff3f843cb029334a0e338c88cfed",
     "reviewed_at": "2026-09-27",
     "source_evidence": [
       {
         "path": "README.md",
-        "url": "https://github.com/teddashh/AI-Sister/blob/5e03e2bb10b2ff3f843cb029334a0e338c88cfed/README.md"
+        "url": "https://github.com/TED-H-com/AI-Sister/blob/5e03e2bb10b2ff3f843cb029334a0e338c88cfed/README.md"
       },
       {
         "path": "Cargo.toml",
-        "url": "https://github.com/teddashh/AI-Sister/blob/5e03e2bb10b2ff3f843cb029334a0e338c88cfed/Cargo.toml"
+        "url": "https://github.com/TED-H-com/AI-Sister/blob/5e03e2bb10b2ff3f843cb029334a0e338c88cfed/Cargo.toml"
       }
     ],
     "quickstart": {
       "commands": "cargo build --release -p sister-cli --locked\n./target/release/sister --data-dir ./data replay scenarios/bill-lookup.json\n./target/release/sister --data-dir ./data query 電話",
       "context": "在自己的專案副本根目錄執行。"
     },
-    "website_url": "https://teddashh.github.io/AI-Sister/",
+    "website_url": "https://ted-h-com.github.io/AI-Sister/",
     "beginner": {
       "category": "作品與開源",
       "purpose": "研究怎麼把看過的資訊存成記憶，回答時找回來源。",
@@ -1047,18 +1043,18 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
     ],
     "first_result": "一份多 AI 協作結果，附你採納與未採納的判斷。",
     "contribution": "在既有維護範圍內提供可重現的 provider 改版、登入或回覆擷取問題。",
-    "contribution_url": "https://github.com/FreeTWAI/multi-ai-chat-desktop/issues",
-    "reading_url": "https://github.com/teddashh/multi-ai-chat-desktop/blob/0f0d044daf6785d0485e8fec8d1c8c579ecd57ab/README.zh-TW.md",
+    "contribution_url": "https://github.com/TED-H-com/multi-ai-chat-desktop/issues",
+    "reading_url": "https://github.com/TED-H-com/multi-ai-chat-desktop/blob/0f0d044daf6785d0485e8fec8d1c8c579ecd57ab/README.zh-TW.md",
     "source_commit": "0f0d044daf6785d0485e8fec8d1c8c579ecd57ab",
     "reviewed_at": "2026-09-27",
     "source_evidence": [
       {
         "path": "README.zh-TW.md",
-        "url": "https://github.com/teddashh/multi-ai-chat-desktop/blob/0f0d044daf6785d0485e8fec8d1c8c579ecd57ab/README.zh-TW.md"
+        "url": "https://github.com/TED-H-com/multi-ai-chat-desktop/blob/0f0d044daf6785d0485e8fec8d1c8c579ecd57ab/README.zh-TW.md"
       },
       {
         "path": "package.json",
-        "url": "https://github.com/teddashh/multi-ai-chat-desktop/blob/0f0d044daf6785d0485e8fec8d1c8c579ecd57ab/package.json"
+        "url": "https://github.com/TED-H-com/multi-ai-chat-desktop/blob/0f0d044daf6785d0485e8fec8d1c8c579ecd57ab/package.json"
       }
     ],
     "beginner": {
@@ -1095,18 +1091,18 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
     ],
     "first_result": "一份跨 AI 的回答比較與人工選擇理由。",
     "contribution": "提供瀏覽器與 provider 版本、去識別重現步驟，改善連線與回覆可靠性。",
-    "contribution_url": "https://github.com/FreeTWAI/multi-ai-chat/issues",
-    "reading_url": "https://github.com/teddashh/multi-ai-chat/blob/3ebca72b35986a0f5c8772b12a74f826d4ddafe9/README.zh-TW.md",
+    "contribution_url": "https://github.com/TED-H-com/multi-ai-chat/issues",
+    "reading_url": "https://github.com/TED-H-com/multi-ai-chat/blob/3ebca72b35986a0f5c8772b12a74f826d4ddafe9/README.zh-TW.md",
     "source_commit": "3ebca72b35986a0f5c8772b12a74f826d4ddafe9",
     "reviewed_at": "2026-09-30",
     "source_evidence": [
       {
         "path": "README.zh-TW.md",
-        "url": "https://github.com/teddashh/multi-ai-chat/blob/3ebca72b35986a0f5c8772b12a74f826d4ddafe9/README.zh-TW.md"
+        "url": "https://github.com/TED-H-com/multi-ai-chat/blob/3ebca72b35986a0f5c8772b12a74f826d4ddafe9/README.zh-TW.md"
       },
       {
         "path": "package.json",
-        "url": "https://github.com/teddashh/multi-ai-chat/blob/3ebca72b35986a0f5c8772b12a74f826d4ddafe9/package.json"
+        "url": "https://github.com/TED-H-com/multi-ai-chat/blob/3ebca72b35986a0f5c8772b12a74f826d4ddafe9/package.json"
       }
     ],
     "quickstart": {

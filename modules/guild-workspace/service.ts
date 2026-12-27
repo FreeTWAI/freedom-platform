@@ -7,7 +7,7 @@ import {requireCondition} from '../../packages/shared/problem.js';
 import type {Actor} from '../identity-membership/service.js';
 import {adminCommand,audit,type AdminActor,type AdminCommand} from '../platform-admin/service.js';
 import {communityCatalog} from '../community/catalog.js';
-import {bookRepositoryUrls} from '../community/book-urls.js';
+import {legacyBookPath} from '../community/legacy-book-links.js';
 import {getSkillCollaboration,type SkillEditorial} from '../community/skill-collaboration.js';
 import {developmentGuilds,activeDevelopmentGuilds,internDevelopmentGuilds,requireSkillEditorGuild} from '../development-access/guild-eligibility.js';
 import {requireFullGuildMember} from '../positioning/member-tier.js';
@@ -87,11 +87,20 @@ export async function saveSkillEditorial(pool:Pool,input:Command,bookId:string){
  const source=book(bookId),body=editorialInput.parse(input.body);
  requireCondition(Buffer.byteLength(JSON.stringify(body),'utf8')<=12000,422,'editorial_too_large','技能書摘要與待辦合計請控制在 12 KB 內。');
  const milestones=new Set(body.milestones.map(m=>m.id)),tasks=new Set(body.tasks.map(t=>t.id));requireCondition(milestones.size===body.milestones.length&&tasks.size===body.tasks.length,422,'editorial_duplicate_id','里程碑與任務代號不可重複。');
- for(const task of body.tasks){requireCondition(task.milestone_id===null||milestones.has(task.milestone_id),422,'editorial_milestone_missing','任務必須連到已列出的里程碑。');if(task.issue_url!==null){let valid=false;try{const u=new URL(task.issue_url);valid=bookRepositoryUrls(source).some(url=>u.origin==='https://github.com'&&!u.username&&!u.password&&!u.port&&!u.search&&!u.hash&&new RegExp('^'+new URL(url).pathname.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'/issues/[1-9][0-9]*$').test(u.pathname));}catch{}requireCondition(valid,422,'editorial_issue_invalid','Issue 請連到這本技能書的工坊或原作者 GitHub 專案。');}}
+ for(const task of body.tasks)requireCondition(task.milestone_id===null||milestones.has(task.milestone_id),422,'editorial_milestone_missing','任務必須連到已列出的里程碑。');
  return command(pool,input,q=>requireSkillBookMaintainer(q,input.actor,bookId),async q=>{
   await q.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`skill-editorial/${bookId}`]);
-  const prior=(await q.query('SELECT aggregate_version FROM skill_book_editorial WHERE book_id=$1 AND community_id=$2 FOR UPDATE',[bookId,input.actor.community_id])).rows[0];
+  const prior=(await q.query('SELECT aggregate_version,tasks FROM skill_book_editorial WHERE book_id=$1 AND community_id=$2 FOR UPDATE',[bookId,input.actor.community_id])).rows[0];
   if(prior)checkVersion(prior.aggregate_version,input.expected);else requireCondition(!input.expected,412,'version_conflict','技能書內容已變更，請重新整理。');
+  // Preserve a saved Issue's real provenance. Never transplant its number onto a different repository.
+  const previous:SkillEditorial['tasks']=prior?.tasks??[];
+  const legacy=legacyBookPath(bookId);
+  for(const {id,issue_url} of body.tasks){
+   if(issue_url===null)continue;
+   const match=issue_url.match(/^(https:\/\/github\.com\/[^/]+\/[^/]+)\/issues\/[1-9][0-9]*$/);
+   const existing=legacy&&match?.[1]==='https://github.com/'+legacy&&previous.some(task=>task.id===id&&task.issue_url===issue_url);
+   requireCondition(match?.[1]===source.upstream_url||existing,422,'editorial_issue_invalid','新任務請連到原作者 GitHub 專案的 Issue。');
+  }
   const row=(await q.query(`INSERT INTO skill_book_editorial(book_id,community_id,summary,collaboration_intro,milestones,tasks,updated_by) VALUES($1,$2,$3,$4,$5,$6,$7)
  ON CONFLICT(book_id) DO UPDATE SET summary=$3,collaboration_intro=$4,milestones=$5,tasks=$6,updated_by=$7,updated_at=now(),aggregate_version=skill_book_editorial.aggregate_version+1
  WHERE skill_book_editorial.community_id=$2 RETURNING ${publicEditorialColumns}`,[bookId,input.actor.community_id,body.summary,body.collaboration_intro,JSON.stringify(body.milestones),JSON.stringify(body.tasks),input.actor.user_id])).rows[0];requireCondition(row,403,'editorial_scope_denied','這本技能書由另一個社群維護。');return {book_id:bookId,...editorial(row)};

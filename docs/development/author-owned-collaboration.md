@@ -1,6 +1,6 @@
 # 原作、版本與貢獻歸屬
 
-日期：2026-09-23。網站與 Agent 導覽改為原作優先；以下另外標明尚未實作的版本登錄與權限規則。部署狀態以交接為準。
+更新於 2026-12-25。網站與 Agent 導覽改為原作優先；以下另外標明尚未實作的版本登錄與權限規則。部署狀態以交接為準。
 
 使用者決定：工坊協助作者發展作品，保留作者對自己 repo 的管理、原作身分與貢獻 credit。不能藉上架、入公會、Fork、App 安裝或離會，把個人原作轉成平台所有。
 
@@ -10,7 +10,7 @@
 
 - 原作者 repo 是技能書的主要站點與主要按鈕；作者網站或展示頁只作補充說明。網站連結不等於已驗證可下載或可立即使用，須依原作發布狀態描述。
 - 閱讀固定來源 commit 的指南可保留教學可重現性；Star、產品下載、安裝說明、問題回報和可回用的 PR 應回到原作者維護的入口。工坊協調任務可另外列出，清楚標明管理方。
-- Fork 是開發時按需建立的工作副本；既有 11 個工坊 fork 可保留整合程式與 Issue／PR 歷史，作為次要入口，不作產品首頁、官方下載或原作的替身。
+- 工坊不另建技能倉庫或 GitHub Pages 展示副本。收錄時核對原作 GitHub ID、預設分支、作者指定網站與版本。原作者沒有展示站時，直接連到原作倉庫。既有 11 個工坊 Fork 保留提交與討論紀錄，分享與投稿可辨識舊網址。舊 Issue 編號只屬於原來的倉庫。
 - 下一步為每本書分別登錄並核對「作品型態」（網站、桌面 app、Agent Skill、文件等）、「作者指定的使用／下載 URL」、「發布狀態」與核對日期。沒有已確認的入口時只連原作；不能從 repo 網址推測正式安裝包。現有 `introduction_url` 僅表示作者網站，不保證是可操作的 app。
 
 ## 預設共創流程
@@ -25,7 +25,7 @@
       └── 可回用的改進 ←──────── PR
 ```
 
-- 主入口為「開啟原作」「Fork 原作」「從原作開始共創」「查看原作 PR」。工坊版本清楚標為「工坊整合版本」，不以含糊的「共創版本」取代原作。
+- 書架、使用筆記、開發導覽與 Agent 指引均以原作為準。專案改名或移轉時，核對 GitHub 回傳的專案身分再更新相關連結。
 - 原作變更預設以原作 repo 作 PR 的 base，由原作維護者決定是否接受；建立 fork、向 fork 提 PR、合併到工坊，都不代表已回饋原作。
 - 原作者修改自己的專案時可直接開工作分支，不需要 Fork 自己的 repo。
 - 工坊自己的整合／教學／平台 adapter 可在工坊 fork 開發。保留原作 commit 歷史、來源與授權，記錄 upstream PR、待回送／已回送／已合併／原作未採納或不適用。不能把工坊審查通過寫成原作者已接受。
@@ -116,8 +116,6 @@ Ted 指定原作 Repo 為主站點，並希望每個 Repo 顯示原創作者「�
 
 `ai-media-generator`、`ai-security-scanner`、`ai-short-drama`、`AI-Sister`、`claude-skill-social-post`、`Hao0321-Studio-WEB`、`multi-ai-chat`、`multi-ai-chat-desktop`、`pos-pro`、`typo-studio`、`video-autopilot-kit`。
 
-核對結果、repo ID、parent、source 與日期保存於 [repository-guidance-index.json](./repository-guidance-index.json) 的 `fork_lineage`；分支為觀察快照，開始開發前仍需核對當下 HEAD。平台自己建立的原創 repo 保留原始來源，不捏造個人擁有者。
+2026-12-25 再次以 GitHub 回傳的來源 ID 核對這 11 個倉庫。其中 7 個由 Hao0321 維護，4 個已移到 TED-H-com。舊的 `fork_lineage` 紀錄可在 [變更前的索引](https://github.com/FreeTWAI/freedom-platform/blob/c2a0292e080a2db568cea61258520d98d32351ac/docs/development/repository-guidance-index.json) 查閱。
 
-本輪修改會員技能介紹、公開 HTML／Markdown、Agent SKILL.md 與協作 JSON 的預設來源和 PR 路徑。原有任務及整合參考分開標示；未搬移、刪除、轉移任何 GitHub repo，未建立 PR 或重寫作者歷史。完整版本 ledger、credit 同步與自動回送 PR 仍屬後續實作。
-
-協作 JSON 與開發地圖逐書新增 `contribution`，明確指定原作優先的 Fork／PR 目標。為相容舊資料，既有 `repository`／catalog `repository_url`、`fork_url` 仍保留工坊整合來源；新開發入口不得以它們覆蓋 `contribution`。原作自己的正式貢獻規則仍需即時閱讀。
+[目前索引](./repository-guidance-index.json) 的 `repository`、`contribution_target` 和技能書的 `repository_url`、`fork_url` 均以原作為準。舊連結用於辨識重複投稿與既有 Issue，不用來指定維護權。主機上的原作分支與貢獻規範仍須在開工前核對。

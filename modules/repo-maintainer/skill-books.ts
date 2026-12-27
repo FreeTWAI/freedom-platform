@@ -1,5 +1,4 @@
 import { communityCatalog } from '../community/catalog.js';
-import { bookRepositoryUrls } from '../community/book-urls.js';
 
 /** owner/name from a GitHub repository URL, lowercased. Trailing slash and .git are ignored. */
 export function githubRepositoryPath(url: string): string | null {
@@ -16,21 +15,10 @@ export function githubRepositoryPath(url: string): string | null {
   }
 }
 
-/** Catalog book whose original or copy repository path equals this full name. Originals match first. */
+/** A historical fork is not the author's repository and conveys no maintainer authority. */
 export function skillBookIdForFullName(fullName: string): string | null {
   const target = fullName.toLowerCase();
-  const entries = communityCatalog.skill_books.map(book => ({ id: book.id, urls: bookRepositoryUrls(book) }));
-  for (const entry of entries) {
-    const originalPath = entry.urls[0] ? githubRepositoryPath(entry.urls[0]) : null;
-    if (originalPath && originalPath === target) return entry.id;
-  }
-  for (const entry of entries) {
-    for (const url of entry.urls.slice(1)) {
-      const path = githubRepositoryPath(url);
-      if (path && path === target) return entry.id;
-    }
-  }
-  return null;
+  return communityCatalog.skill_books.find(book => githubRepositoryPath(book.upstream_url) === target)?.id ?? null;
 }
 
 export function skillBookTitle(id: string | null | undefined): string | null {

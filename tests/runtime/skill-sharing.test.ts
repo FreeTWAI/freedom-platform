@@ -208,7 +208,7 @@ test('every public skill offers author, Star and share in the hero while retaini
   const share=html.indexOf('data-share-root');
   const social=html.indexOf('<section class="public-github-social"');
   assert.ok(start>0&&notes>start&&reading>notes&&share>reading,item.id);
-  if(item.introduction_url){const destinations=html.indexOf('<section class="public-skill-next"');assert.ok(destinations>reading&&share>destinations,item.id);}
+  if(item.introduction_url){const destinations=html.indexOf('<section class="public-skill-next"');assert.ok(destinations>start&&notes>destinations,item.id);}
   assert.ok(social>0&&social<start,item.id);
   assert.ok(html.indexOf('data-skill-author')<social,item.id);
   assert.ok(html.indexOf('data-share-launch')<start,item.id);

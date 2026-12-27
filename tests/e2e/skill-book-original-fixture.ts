@@ -1,12 +1,13 @@
 import {randomUUID} from 'node:crypto';
 import type {Pool} from 'pg';
+import {videoOriginal} from '../../packages/testing/github-collaboration.js';
 import {communityCatalog} from '../../modules/community/catalog.js';
 
 /** Synthetic identity evidence for journeys that explicitly exercise original metadata. */
 export async function seedBookOriginals(pool:Pool){
  for(const [index,book] of communityCatalog.skill_books.entries()){
   const fullName=new URL(book.upstream_url||book.repository_url).pathname.slice(1);
-  const providerId=String(810000+index);
+  const providerId=String(fullName===videoOriginal.full_name?videoOriginal.id:810000+index);
   await pool.query(`INSERT INTO canonical_repositories(repo_id,provider,provider_repo_id,full_name,current_url,description,facts,fetch_state,fetched_at)
     VALUES($1,'github',$2,$3,$4,$5,$6,'ready',now()) ON CONFLICT(provider,provider_repo_id) DO NOTHING`,
    [randomUUID(),providerId,fullName,'https://github.com/'+fullName,book.guide?.beginner.purpose??book.description,JSON.stringify({id:providerId,owner_login:fullName.split('/')[0]})]);
