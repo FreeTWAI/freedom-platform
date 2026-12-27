@@ -31,15 +31,22 @@ export function useShareNavigation(
       return;
     }
     const definition = SHARE_TARGETS[intent.target];
+    let activated = false;
     const settle = () => {
       if (!root || intent.hash !== accepted.current) return;
       const opened = definition.editor && root.querySelector<HTMLElement>(definition.editor);
-      const control = opened || root.querySelector<HTMLElement>(definition.selector);
+      const control = opened || (!activated && root.querySelector<HTMLElement>(definition.selector));
       const ready = control && !control.matches(':disabled') && !control.closest('[hidden]');
       if (!ready) {
         if (!intent.failed && root.querySelector('[role="alert"]')) {
           setIntent(current => current === intent ? {...intent, failed:true} : current);
         }
+        return;
+      }
+      // The launcher and the editor may mount in separate renders. Click only once.
+      if (!intent.failed && definition.activate && definition.editor && !opened) {
+        activated = true;
+        control.click();
         return;
       }
       observer.disconnect();

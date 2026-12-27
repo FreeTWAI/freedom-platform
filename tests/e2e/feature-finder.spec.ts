@@ -103,21 +103,31 @@ test('direct creation actions open the actual controls without submitting', asyn
   await loginToHome(page);
   const writes: string[] = [];
   page.on('request', request => {
-    const path = new URL(request.url()).pathname;
-    if (request.method() === 'POST' && !/^\/api\/v1\/social-posts\/[^/]+\/read$/.test(path)) writes.push(path);
+    if (['POST','PUT','PATCH','DELETE'].includes(request.method())) {
+      writes.push(request.method() + ' ' + new URL(request.url()).pathname);
+    }
   });
-  await findFeature(page,'發文');
-  await expect(page.getByRole('dialog').getByRole('textbox').first()).toBeVisible();
-  await page.keyboard.press('Escape');
-  await findFeature(page,'分享作品');
-  await expect(page.getByLabel('作品標題',{exact:true})).toBeFocused();
-  await findFeature(page,'開源投稿');
-  await expect(page.getByLabel('GitHub 專案網址',{exact:true})).toBeFocused();
-  await findFeature(page,'上傳商品成果');
-  await expect(page.getByLabel('上傳成果檔',{exact:true})).toBeFocused();
-  await findFeature(page,'準備商品');
-  await expect(page.getByRole('button',{name:'下載開店包',exact:true})).toBeFocused();
-  expect(writes).toEqual([]);
+  const supplier = '#guilds/guild_product_quality_supply/tools/supplier-kit';
+  for (const [label, hash, target] of [
+    ['發文', '#home', page.getByRole('dialog').getByRole('textbox').first()],
+    ['分享作品', '#explore/works', page.getByLabel('作品標題',{exact:true})],
+    ['開源投稿', '#home/share/resource', page.getByLabel('GitHub 專案網址',{exact:true})],
+    ['上傳商品成果', supplier, page.getByLabel('上傳成果檔',{exact:true})],
+    ['準備商品', supplier, page.getByRole('button',{name:'下載開店包',exact:true})],
+    ['在站內商店刊登', '#guilds/guild_commerce_sales/tools/store', page.locator('[data-share-entry="stores"]')],
+    ['供貨給其他店家', '#guilds/guild_product_quality_supply/tools/catalog', page.locator('[data-share-entry="supply"]')],
+    ['找人合作', '#explore/works', page.locator('[data-share-entry="collaboration"]')],
+    ['發起共創邀請', '#guilds/guild_ai_vibe/tools/cocreation', page.getByRole('heading',{name:'發起共創邀請',exact:true})],
+  ] as const) {
+    await test.step(label, async () => {
+      await findFeature(page,label);
+      await expect.poll(() => new URL(page.url()).hash).toBe(hash);
+      await expect(target).toBeVisible();
+      await expect(target).toBeFocused();
+      expect(writes).toEqual([]);
+      if (label === '發文') await page.keyboard.press('Escape');
+    });
+  }
 });
 
 test('account shortcuts open the right editor directly and retain drafts through Back', async ({page}) => {
@@ -136,6 +146,7 @@ test('account shortcuts open the right editor directly and retain drafts through
       const summary = page.locator(`[data-settings-view="${view}"] > summary`);
       await expect(summary).toBeVisible();
       await expect(summary).toBeFocused();
+      await expect(summary.locator('..')).toHaveJSProperty('open',true);
       await expect(page.locator('.account-settings-section[open]')).toHaveCount(1);
     });
   }
@@ -149,29 +160,55 @@ test('account shortcuts open the right editor directly and retain drafts through
 // Deliberately independent of the finder registry. A wrong button binding must fail this journey.
 const paths = {
   '公會與工作': [
-    ['職業公會','guilds'], ['任務協作','workbench'], ['小隊集合','squads'], ['一起開發','cocreation'],
-    ['合作紀錄','engagement'], ['我的定位','positioning'], ['新手村任務','newbie-village'], ['測試員地圖','tester-map'],
+    ['職業公會','guilds','申請創建公會'],
+    ['任務協作','workbench','認領與交付'],
+    ['小隊集合','squads','成立一支小隊'],
+    ['一起開發','cocreation','可以一起參與的專案'],
+    ['合作紀錄','engagement','還沒有合作紀錄'],
+    ['我的定位','positioning','開始探索我的定位'],
+    ['新手村任務','newbie-village','開始探索 · 15 題'],
+    ['測試員地圖','tester-map','試第一步'],
   ],
   '社群與個人': [
-    ['我的好友','friends'], ['工坊夥伴','members'], ['搜尋社群內容','community-search'], ['技能書架','skills'],
-    ['作品與合作','showcase'], ['社群活動','events'], ['活動集錦','highlights'], ['社員服務','services'],
-    ['自由工坊社群','community'], ['社群入口總覽','community-hub'], ['我的個人空間','profile'],
-    ['入門指南','todos'], ['業務空間','business'], ['我的貢獻','promotion'], ['推廣排行榜','promotion?view=rankings'], ['會員首頁','home'],
+    ['我的好友','friends','認識工坊夥伴'],
+    ['工坊夥伴','members','查看好友與邀請'],
+    ['搜尋社群內容','community-search','搜尋'],
+    ['技能書架','skills','投稿開源工具'],
+    ['作品與合作','showcase','發布作品'],
+    ['社群活動','events','辦活動'],
+    ['活動集錦','highlights','實體'],
+    ['社員服務','services','新增服務'],
+    ['自由工坊社群','community','查看社群入口總覽'],
+    ['社群入口總覽','community-hub','社群列表'],
+    ['我的個人空間','profile','我的內容'],
+    ['入門指南','todos','必做待辦'],
+    ['業務空間','business','我的業務空間'],
+    ['我的貢獻','promotion',/^(還沒有分享。|點閱與分享數只供參考)/],
+    ['推廣排行榜','promotion?view=rankings','開源專案'],
+    ['會員首頁','home','想分享什麼？'],
   ],
   '商店與工具': [
-    ['購買與預留紀錄','reservations'], ['我的商店','stores'], ['供貨商品管理','stores/supply'],
-    ['AI 整理供貨商品','supplier'], ['AI 製作銷售網站','retail'], ['行銷工作室','marketing'],
-    ['虛擬導購工作台','virtual-commerce'], ['我的 Agent','automation/agent'], ['工具連線','automation/connections'],
-    ['AR 圖案互動','ar'], ['遊戲大廳','guilds/guild_games/tools/arcade'],
+    ['購買與預留紀錄','reservations','查詢我的預留'],
+    ['我的商店','stores','建立我的商店'],
+    ['供貨商品管理','stores/supply','我的供貨商品庫'],
+    ['AI 整理供貨商品','supplier','下載開店包'],
+    ['AI 製作銷售網站','retail','挑選這次想賣的商品'],
+    ['行銷工作室','marketing','儲存私人草稿'],
+    ['虛擬導購工作台','virtual-commerce','開始／繼續文字彩排'],
+    ['我的 Agent','automation/agent','建立金鑰'],
+    ['工具連線','automation/connections','查看連線請求'],
+    ['AR 圖案互動','ar','掃描圖案'],
+    ['遊戲大廳','guilds/guild_games/tools/arcade','上傳自己的遊戲（會員私有保存）'],
   ],
-};
+} as const;
 for (const [group, routes] of Object.entries(paths)) test(`two-step mobile destinations • ${group}`,async ({page}) => {
   await page.setViewportSize({width:390,height:740});
   await loginToHome(page);
-  for (const [label, path] of routes) {
+  for (const [label, path, ready] of routes) {
     await test.step(label, async () => {
       await findFeature(page,label);
       await expectDestination(page,path);
+      await expect(page.locator('.workspace-content').getByText(ready,{exact:true}).filter({visible:true}).first()).toBeVisible();
       await expect(page.locator('#main-content')).toBeVisible();
       await expect(page.getByRole('button',{name:'重新載入頁面',exact:true})).toHaveCount(0);
     });

@@ -342,8 +342,33 @@ test('UX-G-15: mobile admin navigation dialog traps Tab/Shift+Tab focus cleanly 
  await expect(trigger).toBeFocused();
 });
 
+const readyText = {
+  'guild-applications':'申請物件', 'community-certifications':'目前沒有這個狀態的申請。',
+  'author-claims':'目前沒有待審核的認領。', 'organizer-claims':'主辦物件的合成來源說明。',
+  'held-shares':'檢舉物件', 'store-admissions':'下載範圍收據', 'tool-reports':'停用工具',
+  events:'活動物件', 'review-center':'這個佇列目前沒有拉取請求。',
+  'member-reports':'目前沒有檢舉案件。', 'social-achievements':'讀取待處理名單',
+  members:'搜尋', admins:'更新登入狀態', guilds:'重讀公會', 'guild-workspace':'重讀維護職務',
+  github:'建立 GitHub App', audit:'目前沒有管理操作紀錄。', errors:'目前沒有系統錯誤紀錄。', credentials:'尚無狀態',
+};
+
 for (const width of [320, 1280]) test(`management shortcuts reach every enabled workspace in three steps at ${width}px`, async ({page}) => {
   await fixture(page);
+  await moderationSession(page);
+  await page.route('**/api/v1/admin/reports?*', route => route.fulfill({json:{items:[],next_cursor:null}}));
+  // Management endpoints use richer schemas than the inbox's compact rows.
+  await page.route('**/admin/api/community-certifications?*limit=25', route => route.fulfill({json:{items:[],next_offset:null}}));
+  await page.route('**/admin/api/author-claims?queue=review', route => route.fulfill({json:{queue:'review',items:[],identity_changes:[]}}));
+  await page.route('**/admin/api/commerce/store-readiness?limit=25&*', route => route.fulfill({json:{
+    environment:'sandbox',checked_at:'2026-02-01T00:00:00.000Z',release_sha:'abc1234',
+    platform:{checkout_enabled:true,quarantine:false,provider_profiles:['ecpay.aio.credit.v1']},
+    summary:{stores:0,active_admissions:0,accepting_orders:0},items:[],next_offset:null,
+  }}));
+  await page.route('**/admin/api/review-center/pulls?*limit=25&*', route => route.fulfill({json:{items:[],next_offset:null}}));
+  await page.route('**/admin/api/review-center/summary', route => route.fulfill({json:{counts:{},repositories:[],viewer:{status:'no_member'}}}));
+  await page.route('**/admin/api/review-center/reviewers', route => route.fulfill({json:{
+    admins:[],guilds:[],open_repositories:[],admin_only_repositories:[],guild_choices:[],
+  }}));
   await page.setViewportSize({width, height: 740});
   await page.goto('/admin');
   await expect(page.locator('.admin-place-list button').first()).toBeVisible();
@@ -351,13 +376,17 @@ for (const width of [320, 1280]) test(`management shortcuts reach every enabled 
   const jump = menu.getByRole('combobox', {name: '直接開啟管理功能'});
   await expect(jump.locator('option[value="github"]')).toHaveCount(1);
   expect(await jump.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
-  for (const key of [...Object.keys(labels), 'members', 'admins', 'guilds', 'guild-workspace', 'github', 'audit', 'errors', 'credentials']) {
+  await expect(jump.locator('option:not([disabled])')).toHaveCount(Object.keys(readyText).length);
+  for (const [key, ready] of Object.entries(readyText)) {
     await test.step(key, async () => {
       await adminNavigate(page, key);
       await expect.poll(() => new URL(page.url()).searchParams.get('view')).toBe(key);
       const systemPage = ['github', 'audit', 'errors', 'credentials'].includes(key);
       expect(new URL(page.url()).searchParams.get('manage')).toBe(systemPage ? '0' : '1');
-      await expect(page.locator('.admin-content')).toBeFocused();
+      const content = page.locator('.admin-content');
+      await expect(content).toBeFocused();
+      await expect(content).toHaveAttribute('aria-busy','false');
+      await expect(content.getByText(ready,{exact:true}).filter({visible:true}).first()).toBeVisible();
       await expect(page.getByRole('dialog', {name:'切換管理功能'})).toBeHidden();
     });
   }
@@ -369,24 +398,29 @@ for (const width of [320, 1280]) test(`management shortcuts reach every enabled 
   await expect(page.getByLabel('系統項目')).toHaveValue('errors');
 });
 
-test('changing only manage replaces a held event load and restores refresh', async ({page}) => {
+for (const [view, request, refresh] of [
+  ['events','events?limit=100&*','更新'],
+  ['guild-applications','guild-applications?state=pending&limit=25&*','更新申請'],
+  ['held-shares','shares/held?limit=100&*',null],
+] as const) test(`changing only manage replaces a held ${view} load and restores controls`, async ({page}) => {
   await fixture(page);
   let loads = 0;
   let release!: () => void;
   const held = new Promise<void>(resolve => { release = resolve; });
-  await page.route('**/admin/api/events?limit=100&*', async route => {
+  await page.route(`**/admin/api/${request}`, async route => {
     loads++;
     await held;
     await route.fallback();
   });
-  await page.goto('/admin?view=events&manage=0');
-  await expect(page.locator('.admin-place-list')).toContainText('活動物件');
+  await page.goto(`/admin?view=${view}&manage=0`);
+  await expect(page.locator('.admin-place-list')).toContainText(readyText[view]);
   await expect.poll(() => loads).toBe(1);
-  await adminNavigate(page, 'events');
+  await adminNavigate(page, view);
   release();
-  await expect(page.locator('.admin-content')).toContainText('活動物件');
+  await expect(page.locator('.admin-content')).toContainText(readyText[view]);
   await expect(page.locator('.admin-content')).toHaveAttribute('aria-busy', 'false');
-  await expect(page.getByRole('button', {name:'更新', exact:true})).toBeEnabled();
+  if (refresh) await expect(page.getByRole('button', {name:refresh, exact:true})).toBeEnabled();
+  else await expect(page.getByRole('combobox', {name:'決定', exact:true})).toBeEnabled();
   expect(loads).toBe(2);
 });
 
