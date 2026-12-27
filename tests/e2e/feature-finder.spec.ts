@@ -260,3 +260,26 @@ test('passwordless account shortcuts focus setup without requesting email', asyn
   }
   expect(sends).toBe(0);
 });
+
+test('social link draft protects both finder navigation and Back', async ({page}) => {
+  await loginToHome(page);
+  await findFeature(page,'個人網站與社群連結');
+  await page.getByRole('button',{name:'＋ 新增連結'}).click();
+  const form = page.getByRole('form',{name:'新增社群連結'});
+  const url = form.getByLabel('連結網址',{exact:true});
+  await form.getByLabel('連結名稱',{exact:true}).fill('未儲存網站');
+  await url.fill('https://example.org/');
+  let prompts = 0;
+  page.on('dialog',async dialog => { prompts++; await dialog.dismiss(); });
+  await findFeature(page,'開源投稿');
+  expect(prompts).toBe(1);
+  await expect(url).toHaveValue('https://example.org/');
+  await page.goBack();
+  await expect.poll(() => prompts).toBe(2);
+  await expect(page).toHaveURL(/#me\/settings\?view=socialLinks$/);
+  await expect(url).toHaveValue('https://example.org/');
+  await form.getByRole('button',{name:'取消'}).click();
+  await findFeature(page,'開源投稿');
+  await expect(page.getByLabel('GitHub 專案網址')).toBeFocused();
+  expect(prompts).toBe(2);
+});

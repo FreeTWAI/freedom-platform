@@ -178,7 +178,7 @@ function AccountSettings({client,session,lineEnabled,registerLeave,children,prof
           <details data-settings-view="avatar" className="account-settings-more"><summary>更換頭像</summary><AvatarEditor client={client} nickname={account.nickname} initial={account.avatar} onSaved={avatar=>{setAccount(current=>current?{...current,avatar}:current);setMember(current=>current?{...current,avatar_url:avatar.avatar_url}:current);}}/></details>
         </>}
         {profileExtras&&<details data-settings-view="recognition" className="account-settings-more" data-profile-recognition><summary>我的稱號與社群認證</summary><p>是否累積、是否展示，都由你自己選擇；不會自動公開個人頁。</p>{profileExtras(childGuards.register)}</details>}
-        <details data-settings-view="socialLinks" className="account-settings-more"><summary>個人網站與社群連結</summary><MemberSocialLinks client={client} memberId={session.user.user_id}/></details>
+        <details data-settings-view="socialLinks" className="account-settings-more"><summary>個人網站與社群連結</summary><MemberSocialLinks registerLeave={childGuards.register} client={client} memberId={session.user.user_id}/></details>
         {member&&<details className="account-settings-more"><summary>查看目前的會員名片</summary><MemberCard member={member} labels={labels} client={client}/></details>}
       </div>
     </details>
