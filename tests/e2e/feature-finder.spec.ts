@@ -193,3 +193,17 @@ test('reselecting open source submission focuses the current step without cleari
   await page.getByRole('button',{name:'修改網址'}).click();
   await expect(field).toHaveValue(url);
 });
+
+test('share creation failure stays with its attempt after Back', async ({page}) => {
+  await loginToHome(page);
+  await page.route('**/api/v1/showcases?*',route => route.fulfill({status:503,json:{code:'unavailable'}}));
+  await findFeature(page,'分享作品');
+  const warning = page.getByText('分享入口暫時無法載入，請使用頁面的重新載入。');
+  await expect(warning).toBeVisible();
+  await findFeature(page,'帳號與安全');
+  await expect(page.locator('[data-settings-view="security"] > summary')).toBeFocused();
+  await page.unroute('**/api/v1/showcases?*');
+  await page.goBack();
+  await expect(page.locator('[data-guide-anchor="showcase:create"]')).toBeEnabled();
+  await expect(warning).toHaveCount(0);
+});
