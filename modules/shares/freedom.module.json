@@ -42,6 +42,7 @@
   ],
   "dependencies": [
     "command-core",
+    "member-card",
     "shared",
     "community",
     "guild-open-source",

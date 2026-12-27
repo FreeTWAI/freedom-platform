@@ -150,7 +150,10 @@ test('verification accounts are excluded from member and forum lists and counts'
     SELECT $1,community_id,'object-verification@example.invalid','合成驗證帳號',password_hash,$2,true,false FROM users WHERE user_id=$3`, [testUser, randomUUID(), DEMO_USERS[0].user_id]);
   const demo = await signIn('object-verification@example.invalid');
   await expectStatus(demo, `/shares/${id}/group/join`, {});
-  await expectStatus(demo, `/shares/${id}/forum/topics`, { title: '測試帳號', body: '內容' }, 201);
+  const hidden = await expectStatus(demo, `/shares/${id}/forum/topics`, { title: '測試帳號', body: '內容' }, 201);
+  const path = `/shares/${id}/forum/topics/${hidden.post_id}`;
+  await expectStatus(members[1], path, undefined, 404, 'forum_post_not_found');
+  await expectStatus(members[1], path + '/replies', { body: '回覆' }, 404, 'forum_post_not_found');
   const topic = await expectStatus(members[1], `/shares/${id}/forum/topics`, { title: '會員', body: '內容' }, 201);
   await expectStatus(demo, `/shares/${id}/forum/topics/${topic.post_id}/replies`, { body: '測試回覆' }, 201);
   const overview = await expectStatus(members[1], `/shares/${id}/community`, undefined);
@@ -158,6 +161,41 @@ test('verification accounts are excluded from member and forum lists and counts'
   assert.equal((await expectStatus(members[1], `/shares/${id}/group/members`, undefined)).items.length, 1);
   assert.equal((await expectStatus(members[1], `/shares/${id}/forum/topics`, undefined)).items.length, 1);
   assert.equal((await expectStatus(members[1], `/shares/${id}/forum/topics/${topic.post_id}`, undefined)).replies.items.length, 0);
+});
+
+test('stored blocks filter forum pages and counts both ways without limiting group participation', async () => {
+  const [leader, viewer, third] = members, base = `/shares/${await object()}`, topics = base + '/forum/topics';
+  const root = await expectStatus(third, topics, { title: '主題', body: '內容' }, 201);
+  const replies = topics + '/' + root.post_id + '/replies';
+  const hidden = await expectStatus(leader, topics, { title: '隱藏', body: '內容' }, 201);
+  await expectStatus(leader, replies, { body: '隱藏' }, 201);
+  await expectStatus(viewer, replies, { body: '保留' }, 201);
+  for (const [owner, target] of [[leader, viewer], [viewer, leader]]) {
+    await pool.query(`INSERT INTO member_interaction_blocks(community_id,owner_ref,target_ref,state)
+      VALUES($1,$2,$3,'active')`, [community, owner.user_id, target.user_id]);
+    assert.deepEqual(await expectStatus(viewer, base + '/group/join', {}), { joined: true, member_count: 2 });
+    const overview = await expectStatus(viewer, base + '/community', undefined);
+    assert.equal(overview.forum.topic_count, 1);
+    assert.equal(overview.group.member_count, 2);
+    assert.equal(overview.leader.user_id, leader.user_id);
+    const page = await expectStatus(viewer, topics + '?limit=1', undefined);
+    assert.equal(page.items[0].post_id, root.post_id);
+    assert.equal(page.items[0].reply_count, 1);
+    assert.equal(page.next_offset, 1);
+    assert.deepEqual((await expectStatus(viewer, topics + '?offset=1', undefined)).items, []);
+    const detail = await expectStatus(viewer, topics + '/' + root.post_id + '?limit=1', undefined);
+    assert.equal(detail.replies.items[0].body, '保留');
+    assert.equal((await expectStatus(third, topics + '/' + root.post_id, undefined)).replies.items.length, 2);
+    await expectStatus(viewer, topics + '/' + hidden.post_id, undefined, 404, 'forum_post_not_found');
+    await expectStatus(viewer, topics + '/' + hidden.post_id + '/replies', { body: '回覆' }, 404, 'forum_post_not_found');
+    const own = await expectStatus(viewer, topics, { title: '我的', body: '內容' }, 201);
+    await expectStatus(viewer, topics + '/' + own.post_id + '/replies', { body: '回覆' }, 201);
+    await expectStatus(leader, topics + '/' + own.post_id, undefined, 404, 'forum_post_not_found');
+    await expectStatus(viewer, base + '/forum/posts/' + own.post_id + '/remove', {});
+    assert.deepEqual(await expectStatus(viewer, base + '/group/leave', {}), { joined: false, member_count: 1 });
+    await pool.query("UPDATE member_interaction_blocks SET state='removed' WHERE owner_ref=$1 AND target_ref=$2", [owner.user_id, target.user_id]);
+    assert.equal((await expectStatus(viewer, base + '/community', undefined)).forum.topic_count, 2);
+  }
 });
 
 test('daily cap counts retained removed posts across objects, with Taipei day boundary', async () => {
