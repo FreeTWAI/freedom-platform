@@ -1,5 +1,5 @@
 import {resolvePublicCommunity} from '../community/member-services.js';
-import {listedSql} from './public-listing.js';
+import {listedSql,publicGroupCountsSql} from './public-listing.js';
 import type {AdapterContext} from './types.js';
 import type {Pool} from 'pg';
 import {transaction} from '../../packages/db/index.js';
@@ -16,11 +16,14 @@ export async function publicSharePage(pool:Pool,id:string,origin:string,via?:str
  id=id.toLowerCase();
  const data=await transaction(pool,async q=>{
   const scope=context.communityDiscoveryEnabled?await resolvePublicCommunity(q,context.publicCommunity??undefined):null;
-  const share=(await q.query(`SELECT share_id,title,kind,canonical_url,repo_id,
-    EXISTS(SELECT 1 FROM shares x JOIN users leader ON leader.user_id=x.first_sharer_user_id
-      WHERE x.share_id=$3 AND ${listedSql}) AS indexable
-    FROM shares WHERE share_id=$3 AND kind IN ('repository','link') AND state='published'
-    AND (first_sharer_user_id IS NULL OR NOT is_verification_test_account(first_sharer_user_id))`,[scope,new URL(origin).hostname,id])).rows[0];
+  const share=(await q.query(`SELECT x.share_id,x.title,x.kind,x.canonical_url,x.repo_id,
+    listing.leader_name IS NOT NULL AS indexable,listing.*
+    FROM shares x LEFT JOIN LATERAL (
+      SELECT leader.display_name AS leader_name,${publicGroupCountsSql('x')}
+      FROM users leader WHERE leader.user_id=x.first_sharer_user_id AND ${listedSql}
+    ) listing ON true
+    WHERE x.share_id=$3 AND x.kind IN ('repository','link') AND x.state='published'
+    AND (x.first_sharer_user_id IS NULL OR NOT is_verification_test_account(x.first_sharer_user_id))`,[scope,new URL(origin).hostname,id])).rows[0];
   requireCondition(share,404,'not_found','找不到分享。');
   const count=(await q.query(`SELECT count(*)::int n FROM share_endorsements WHERE share_id=$1 AND withdrawn_at IS NULL AND NOT is_verification_test_account(user_id)`,[id])).rows[0].n;
   return {share,count,repository:share.repo_id?await repositoryPage(q,share.repo_id):null};
@@ -32,7 +35,8 @@ export async function publicSharePage(pool:Pool,id:string,origin:string,via?:str
   r.homepage?`<a href="${escape(r.homepage)}" rel="nofollow ugc noopener noreferrer">網站</a>`:null].filter(Boolean):[];
  const repoSection=r?`<section aria-label="專案資訊">${r.description?.trim()?`<p>${escape(r.description)}</p>`:''}${facts.length?`<p class="share-facts">${facts.join(' · ')}</p>`:''}${r.topics.length?`<div class="share-topics">${r.topics.slice(0,5).map((topic:string)=>`<span class="share-topic">${escape(topic)}</span>`).join('')}</div>`:''}<p class="share-meta">${r.stars===null?'':`GitHub 星數：${r.stars} · `}原作帳號：<a href="https://github.com/${encodeURIComponent(r.original_author)}">${escape(r.original_author)}</a></p>${r.quick_start?.trim()?`<h2>開始用</h2><pre class="share-code">${escape(r.quick_start)}</pre>`:''}${r.readme_html?.trim()?`<h2>README</h2><section class="share-readme">${r.readme_html}</section>`:''}${r.latest_release?`<h2>最新版本</h2><p class="share-release"><a href="${escape(r.latest_release.html_url)}">${escape(r.latest_release.name||r.latest_release.tag_name)}</a></p>`:''}</section>`:'';
  const host=!r&&s.kind==='link'?new URL(s.canonical_url).hostname:'';
- const body=`<h1>${escape(s.title)}</h1>${host?`<p class="share-meta">${escape(host)}</p>`:''}<section aria-label="分享"><div class="share-actions"><a class="btn btn-primary" href="${escape(member)}">登入參與</a>${r?'':`<a class="btn btn-secondary" href="${escape(s.canonical_url)}" rel="nofollow noopener noreferrer">開啟原文</a>`}</div><p>${data.count} 位會員分享</p></section>${repoSection}`;
+ const group=s.indexable?`<small>公會長（首位分享者）：${escape(s.leader_name)} · ${s.member_count} 位成員 · ${s.topic_count} 個主題</small>`:'';
+ const body=`<h1>${escape(s.title)}</h1>${host?`<p class="share-meta">${escape(host)}</p>`:''}<section aria-label="分享"><div class="share-actions"><a class="btn btn-primary" href="${escape(member)}">登入參與</a>${r?'':`<a class="btn btn-secondary" href="${escape(s.canonical_url)}" rel="nofollow noopener noreferrer">開啟原文</a>`}</div><p>${data.count} 位會員分享</p>${group}</section>${repoSection}`;
  const description=[s.kind==='link'?'外部連結':'GitHub 專案',host,`${data.count} 位會員分享`,'登入參與'].filter(Boolean).join(' · ');
  return {indexable:s.indexable,repo_id:s.repo_id,stale:r?.stale??false,html:`<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${publicPageMeta({origin,path:'/s/'+id,title:s.title,description,indexable:s.indexable})}<link rel="stylesheet" href="/event-page.css"><link rel="stylesheet" href="/share-page.css"></head><body><header><a href="/"><img class="logo" src="/brand/freedom-workshop-compact-transparent.png" alt="自由工坊" width="132" height="44"></a></header><main>${body}</main></body></html>`};
 }

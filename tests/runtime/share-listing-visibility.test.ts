@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { publicObjectWallSchema } from '../../packages/shared/community-discovery.js';
 import { fixture, community, origin, live, wall, owner, other, link } from './public-wall-fixture.js';
 const {pool,publicApp,member,off}=fixture();
 
@@ -17,9 +18,46 @@ async function visible(id:string,expected:boolean,readable=true){
     assert.equal(page.status,readable?200:404);
     const robots=expected?'index,follow':'noindex,nofollow';
     assert.equal(page.headers.get('x-robots-tag'),robots);
-    if(method==='GET')assert.ok((await page.text()).includes(`name="robots" content="${robots}"`));
+    if(method==='GET'){
+      const html=await page.text();
+      assert.ok(html.includes(`name="robots" content="${robots}"`));
+      assert.equal(html.includes('公會長（首位分享者）'),expected);
+    }
   }
 }
+
+test('only listed invitations show the escaped leader and wall counts, never forum text',async()=>{
+  const first=await member(),second=await member(1);
+  const name='Leader <b>&"';
+  await pool.query('UPDATE users SET display_name=$1 WHERE user_id=$2',[name,owner]);
+  const id=await first.share({...link('Invitation'),public_listed:false});
+  const base='/shares/'+id,path='/s/'+id;
+  assert.equal((await second.request(base+'/group/join',{})).status,200);
+  const topic=await second.request(base+'/forum/topics',{title:'Private title',body:'Private body'});
+  assert.equal(topic.status,201);
+  const {post_id}=await topic.json() as {post_id:string};
+  assert.equal((await second.request(base+'/forum/topics/'+post_id+'/replies',{body:'Private reply'})).status,201);
+
+  async function invitation(){
+    const page=await publicApp.request(live+path);
+    assert.equal(page.status,200);
+    const html=await page.text();
+    assert.doesNotMatch(html,/Private title|Private body|Private reply|<b>&"/);
+    return html;
+  }
+  const group=/Leader|公會長|位成員|個主題/;
+  assert.doesNotMatch(await invitation(),group);
+  assert.equal((await first.request(base+'/listing',{public_listed:true})).status,200);
+  const {shares}=publicObjectWallSchema.parse(await (await publicApp.request(live+wall)).json());
+  const card=shares.items.find(item=>item.path===path);
+  assert.ok(card);
+  assert.deepEqual([card.leader_name,card.member_count,card.topic_count],[name,2,1]);
+  const line=`公會長（首位分享者）：Leader &lt;b&gt;&amp;&quot; · ${card.member_count} 位成員 · ${card.topic_count} 個主題`;
+  assert.ok((await invitation()).includes(line));
+  assert.equal((await first.request(base+'/listing',{public_listed:false})).status,200);
+  assert.doesNotMatch(await invitation(),group);
+});
+
 test('links keep direct previews but lose discovery on consent, source, membership and endorsement changes',async()=>{
   const a=await member();
   const id=await a.share({...link('Title <&"'),public_listed:true});

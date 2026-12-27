@@ -42,3 +42,13 @@ export const eligibleSql=`x.community_id=$1 AND x.state='published' AND x.report
     AND g.user_id=leader.user_id AND g.state='left')
   AND (${sourceVisibleSql})`;
 export const listedSql=`x.public_listed_at IS NOT NULL AND (${eligibleSql})`;
+
+export function publicGroupCountsSql(share:'c'|'x') {
+  const member=publicMemberSql('u',`${share}.community_id`);
+  return `1+(SELECT count(*)::int FROM share_group_members g JOIN users u ON u.user_id=g.user_id
+       WHERE g.share_id=${share}.share_id AND g.community_id=${share}.community_id AND g.state='active'
+         AND g.user_id<>${share}.first_sharer_user_id AND ${member}) AS member_count,
+    (SELECT count(*)::int FROM share_forum_posts f JOIN users u ON u.user_id=f.author_user_id
+       WHERE f.share_id=${share}.share_id AND f.community_id=${share}.community_id AND f.parent_post_id IS NULL
+         AND f.removed_at IS NULL AND ${member}) AS topic_count`;
+}

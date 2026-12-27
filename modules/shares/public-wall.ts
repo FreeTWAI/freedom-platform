@@ -10,7 +10,7 @@ import { discoveryEventSql, publicMemberSql } from '../community/discovery-visib
 import { resolvePublicCommunity } from '../community/member-services.js';
 import { githubCoordinate } from '../opensource-marketing/github.js';
 import { guildTitles } from '../positioning/assessment.js';
-import { eligibleSql, listedSql } from './public-listing.js';
+import { eligibleSql, listedSql, publicGroupCountsSql } from './public-listing.js';
 
 function parseQuery(query:URLSearchParams) {
   for(const key of query.keys())requireCondition((key==='limit'||key==='cursor')&&query.getAll(key).length===1,
@@ -39,12 +39,7 @@ async function listShares(db:Pool,community:string,host:string,{limit,cursor}:Re
   )
   SELECT c.share_id,c.title,c.object_type,c.canonical_url,c.leader_name,
     to_char(c.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at,
-    1+(SELECT count(*)::int FROM share_group_members g JOIN users u ON u.user_id=g.user_id
-       WHERE g.share_id=c.share_id AND g.community_id=c.community_id AND g.state='active'
-         AND g.user_id<>c.first_sharer_user_id AND ${member}) AS member_count,
-    (SELECT count(*)::int FROM share_forum_posts f JOIN users u ON u.user_id=f.author_user_id
-       WHERE f.share_id=c.share_id AND f.community_id=c.community_id AND f.parent_post_id IS NULL
-         AND f.removed_at IS NULL AND ${member}) AS topic_count,
+    ${publicGroupCountsSql('c')},
     (SELECT count(*)::int FROM share_endorsements a JOIN users u ON u.user_id=a.user_id
        WHERE a.share_id=c.share_id AND a.withdrawn_at IS NULL
          AND a.user_id<>c.first_sharer_user_id AND ${member}) AS reshare_count
