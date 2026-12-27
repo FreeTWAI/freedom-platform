@@ -154,6 +154,23 @@ test('exact keysets preserve microseconds and tied UUIDs across insertion and wi
   }finally{await pool.query('ALTER TABLE unavailable_events RENAME TO community_events');}
 });
 
+test('one invalid share card does not hide valid cards or break pagination',async()=>{
+  const valid=await listedLinks(pool,2);
+  // PostgreSQL accepts UUIDs with an invalid variant, but the public path schema rejects them.
+  await pool.query(`WITH bad AS (
+    INSERT INTO shares(share_id,community_id,kind,canonical_key,canonical_url,title,first_sharer_user_id,public_listed_at)
+    VALUES('00000000-0000-4000-1000-000000000001',$1,'link','url:'||repeat('b',64),'https://example.org/bad','Bad',$2,now())
+    RETURNING share_id
+  ) INSERT INTO share_endorsements(share_id,user_id) SELECT share_id,$2 FROM bad`,[community,owner]);
+  const first=(await get('?limit=1')).shares;
+  assert.equal(first.state,'ready');
+  assert.equal(first.items.length,1);
+  assert.ok(first.next_cursor);
+  const next=(await get('?cursor='+first.next_cursor)).shares;
+  assert.equal(next.next_cursor,null);
+  assert.deepEqual([...first.items,...next.items].map(item=>item.path).sort(),valid.map(id=>'/s/'+id).sort());
+});
+
 test('strict queries, HEAD and per-network rate window',async()=>{
   const bad=Buffer.from(`2026-02-30T00:00:00.000000Z\n${owner}`).toString('base64url');
   const invalid=['limit=0','limit=25','limit=01','limit=1.5','limit=1&limit=1','filter=me','cursor=','cursor=a=','cursor='+bad];

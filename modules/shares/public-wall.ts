@@ -49,15 +49,21 @@ async function listShares(db:Pool,community:string,host:string,{limit,cursor}:Re
        WHERE a.share_id=c.share_id AND a.withdrawn_at IS NULL
          AND a.user_id<>c.first_sharer_user_id AND ${member}) AS reshare_count
   FROM candidates c ORDER BY c.created_at DESC,c.share_id DESC`,
-  [community,host,limit+1,...(cursor?[cursor.time,cursor.id]:[])]);
-  const items=rows.slice(0,limit).map(row=>{
+  // Allow one invalid row in addition to the next-page lookahead.
+  [community,host,limit+2,...(cursor?[cursor.time,cursor.id]:[])]);
+  const items:z.infer<typeof wallShare>[]=[];
+  let last='';
+  for(const row of rows){
     const url=normalizeShareUrl(row.canonical_url);
-    return wallShare.parse({path:`/s/${row.share_id}`,title:row.title,domain:url.ok?url.host:null,
+    const card=wallShare.safeParse({path:`/s/${row.share_id}`,title:row.title,domain:url.ok?url.host:null,
       object_type:row.object_type,leader_name:row.leader_name,member_count:row.member_count,
       topic_count:row.topic_count,reshare_count:row.reshare_count,created_at:row.created_at,preview_image_url:null});
-  });
-  const last=rows[limit-1];
-  return {items,next_cursor:rows.length>limit?Buffer.from(`${last.created_at}\n${last.share_id}`).toString('base64url'):null};
+    if(!card.success)continue;
+    if(items.length===limit)return {items,next_cursor:Buffer.from(last).toString('base64url')};
+    items.push(card.data);
+    last=`${card.data.created_at}\n${row.share_id}`;
+  }
+  return {items,next_cursor:null};
 }
 
 async function listEvents(db:Pool,community:string) {
