@@ -889,6 +889,9 @@ test('public /s/:id and /events/:id have one primary CTA, unique link destinatio
   };
   const eventHtml = eventPageHtml(event, 'https://platform.example.com', { member: false, participation: true, guest: false });
   assert.match(eventHtml, /<p>台灣時間 2099\/05\/01 18:00–20:00<\/p>/);
+  const login = `/events/${event.event_id}?app=1`;
+  assert.ok(eventHtml.includes(`href="${login}">登入報名</a>`));
+  assert.doesNotMatch(eventHtml, /會員登入|參與設定/);
   const eventHrefs = [...eventHtml.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map(m => m[1]);
   assert.equal(new Set(eventHrefs).size, eventHrefs.length, `duplicate href on /events/:id: ${eventHrefs.join(', ')}`);
   assert.equal((eventHtml.match(/\bbtn-primary\b/g) ?? []).length, 1);
@@ -897,6 +900,21 @@ test('public /s/:id and /events/:id have one primary CTA, unique link destinatio
   const mainSlice = eventHtml.split('<main>')[1] ?? '';
   const beforeFirstAction = textOutsideTags(mainSlice.slice(0, mainSlice.search(/<(?:a|button)\b/))).replace(event.title, '').trim();
   assert.ok(beforeFirstAction.length <= 20, `expected <=20 static chars before first action, got ${beforeFirstAction.length}: ${beforeFirstAction}`);
+
+  const open = { ...event, registration_mode: 'platform', registration_policy: 'guest_allowed' };
+  const render = (member: boolean, referralCode?: string, is_organizer = false) =>
+    eventPageHtml({ ...open, is_organizer }, 'https://platform.example.com', { member, participation: true, guest: true, referralCode });
+  const referral = 'referral_12345678';
+  for (const code of [undefined, referral]) {
+    const html = render(false, code);
+    assert.match(html, /<form id="event-guest">/);
+    assert.ok(html.includes(`href="${login}${code ? '&amp;ref=' + code : ''}">會員登入</a>`));
+    assert.equal(html.match(/>會員登入<\/a>/g)?.length, 1);
+    assert.doesNotMatch(html, /參與設定/);
+  }
+  const management = `/#explore/events/${event.event_id}`;
+  assert.ok(render(true, referral).includes(`href="${management}?ref=${referral}">參與設定</a>`));
+  assert.ok(render(true, referral, true).includes(`href="${management}/manage?ref=${referral}">活動管理</a>`));
 });
 
 test('POST /api/v1/shares/:id/links creates and reuses original promotion links for event, post and service shares (member and agent)', async () => {
