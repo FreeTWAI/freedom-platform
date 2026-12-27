@@ -82,6 +82,7 @@ export function MemberHome({ client, session, onNavigate, openHomeJournal, first
   // If a replacement client keeps an already open disclosure, load only the new scope.
   useEffect(()=>{if(personalDetails.current?.open)setOpenedRecommendationScope(scope);},[scope]);
   const [labelValue, setLabelValue] = useState<HomeValue<Record<string, string>> | null>(null);
+  const [labelReadRevision,setLabelReadRevision]=useState(0);
   const [onboardingValue, setOnboardingValue] = useState<HomeValue<HomeOnboarding | null> | null>(null);
   const [loadState, setLoadState] = useState<{scope: HomeScope; loading: boolean; error: string | null} | null>(null);
   const [bookValue, setBookValue] = useState<HomeGuildValue<IntroBook | null> | null>(null);
@@ -134,9 +135,11 @@ export function MemberHome({ client, session, onNavigate, openHomeJournal, first
     publishedRef.current?.focus();
   }, [publishedShare]);
 
-  const load = useCallback((withLabels: boolean, reason: HomeRefreshReason = 'manual') => {
+  const load = useCallback((reason: HomeRefreshReason = 'manual') => {
     const ticket = scope.begin(reason);
     if (!ticket) return;
+    // A valid card refresh can retry absent labels, without making a label read part of the card's authority.
+    setLabelReadRevision(value=>value+1);
     if (focusFrame.current !== null) cancelAnimationFrame(focusFrame.current);
     focusFrame.current = null;
     setLoadState(previous => ({scope, loading: true, error: previous?.scope === scope ? previous.error : null}));
@@ -167,10 +170,6 @@ export function MemberHome({ client, session, onNavigate, openHomeJournal, first
         error: reason === 'automatic' ? (previous?.scope === scope ? previous.error : null)
           : `名片暫時無法載入。${error instanceof Error ? error.message : ''}`}));
     });
-    // Shared label metadata has no cancellation API; fence its late replies instead.
-    if (withLabels) void loadLabels(client).then(data => {
-      if (ticket.isCurrent()) setLabelValue({scope, value: data});
-    }).catch(() => {});
     void client.get<HomeOnboarding>('/me/onboarding', options).then(data => {
       if (ticket.isCurrent()) setOnboardingValue({scope, value: data});
     }).catch(() => {
@@ -181,7 +180,7 @@ export function MemberHome({ client, session, onNavigate, openHomeJournal, first
   useEffect(() => {
     setMemberValue(null); setLabelValue(null); setOnboardingValue(null);
     setBookValue(null); setTaskValue(null);
-    load(true, 'initial');
+    load('initial');
     return () => {
       scope.cancel();
       if (focusFrame.current !== null) cancelAnimationFrame(focusFrame.current);
@@ -193,13 +192,24 @@ export function MemberHome({ client, session, onNavigate, openHomeJournal, first
   useEffect(() => observeHomeReturns({page: document, window,
     visible: () => document.visibilityState === 'visible',
     online: () => navigator.onLine !== false,
-  }, () => load(labels === null, 'automatic')), [load, labels]);
+  }, () => load('automatic')), [load]);
 
-  const retry = () => { if (!loading) load(labels === null, 'manual'); };
+  const retry = () => { if (!loading) load('manual'); };
 
   const showAssessment = onboarding?.entry_mode === 'quick' && onboarding.assessment_completed !== true;
   const nickname = member?.nickname ?? session.user.display_name;
   const featured = (member?.featured_capabilities ?? member?.capabilities.slice(0, 3) ?? []).slice(0, 3);
+  // The definition is only needed for built-in labels in the personal disclosure.
+  // Keep this read independent from the card and never apply an earlier login's reply.
+  const needsLabels=featured.some(id=>!id.startsWith('custom:'));
+  useEffect(()=>{
+    if(openedRecommendationScope!==scope||!needsLabels||labels!==null)return;
+    let active=true;
+    void loadLabels(client).then(data=>{
+      if(active&&client.sessionGeneration===sessionGeneration)setLabelValue({scope,value:data});
+    }).catch(()=>{});
+    return()=>{active=false;};
+  },[client,scope,sessionGeneration,openedRecommendationScope,needsLabels,labels,labelReadRevision]);
   const skillLabel = (id: string) => id.startsWith('custom:') ? id.slice(7) : labels?.[id] ?? id;
   const primaryGuild = member?.primary_guild ?? null;
   const internPrimary = Boolean(primaryGuild && member?.member_tiers?.some(tier => tier.guild_key === primaryGuild.guild_key && tier.member_tier === 'intern'));
