@@ -111,6 +111,30 @@ async function enableTotp(page:Page,origin:string,csrf:string,password:string,se
   return counter;
 }
 
+for(const recovery of [true,false])test.describe(`unverified email with recovery ${recovery?'enabled':'disabled'}`,()=>{
+  if(!recovery)test.use({memberFeatures:async({memberFeatures},use)=>use({...memberFeatures,passwordEmailSender:undefined})});
+  test('a consumed proof offers the available password options',async({page,baseURL})=>{
+    const email=randomUUID()+'@example.test';
+    const created=await page.request.post('/api/v1/auth/register',{headers:{Origin:baseURL!},data:{email,password:randomBytes(16).toString('hex')}});
+    expect(created.status()).toBe(201);
+    await page.context().clearCookies();await page.goto('/');
+    await verify(page,await requestCode(page,email));
+    await expect(page.getByRole('alert')).toHaveText('這個 Email 的帳號還沒完成 Email 驗證。請改用密碼登入，或用「忘記密碼」重設密碼。');
+    await expect(button(page,'驗證並繼續')).toHaveCount(0);
+    await expect(button(page,'用密碼登入')).toBeVisible();
+    await fits(page);
+    if(recovery){
+      await button(page,'忘記密碼？').click();
+      await expect(button(page,'寄送重設連結')).toBeVisible();
+    }else{
+      await expect(button(page,'忘記密碼？')).toHaveCount(0);
+      await button(page,'用密碼登入').click();
+      await expect(page.getByLabel('密碼',{exact:true})).toBeVisible();
+    }
+    await expect(page.getByLabel('電子郵件',{exact:true})).toHaveValue(email);
+  });
+});
+
 test('email proof waits for the authenticator and password remains available',async({page,e2eAuthPool,baseURL})=>{
   const user=DEMO_USERS[1],secret='B'.repeat(32);
   const headers={Origin:baseURL!};
@@ -118,6 +142,7 @@ test('email proof waits for the authenticator and password remains available',as
   expect(signed.status()).toBe(200);
   const counter=await enableTotp(page,baseURL!,(await signed.json()).csrf_token,DEMO_PASSWORD,secret);
   try{
+    await e2eAuthPool.query('UPDATE users SET email_verified_at=now() WHERE user_id=$1',[user.user_id]);
     await page.context().clearCookies();await page.goto('/');
     await button(page,'用密碼登入').click();
     await expect(page.getByLabel('密碼',{exact:true})).toBeVisible();
@@ -130,6 +155,7 @@ test('email proof waits for the authenticator and password remains available',as
     await expect(page.locator('.home-timeline')).toBeVisible();
     await expect(page.getByText(banner)).toHaveCount(0);
   }finally{
+    await e2eAuthPool.query('UPDATE users SET email_verified_at=NULL WHERE user_id=$1',[user.user_id]);
     await e2eAuthPool.query('DELETE FROM member_totp_backup_codes WHERE user_id=$1',[user.user_id]);
     await e2eAuthPool.query('UPDATE member_totp SET enabled=false,secret_ciphertext=NULL,last_counter=-1,failures=0 WHERE user_id=$1',[user.user_id]);
   }
@@ -147,6 +173,7 @@ test('password and email login both return an existing incomplete member to a ty
   const id=await seedShare(e2eAuthPool),email=id+'@example.test',password=randomBytes(16).toString('hex');
   const created=await page.request.post('/api/v1/auth/register',{headers:{Origin:baseURL!},data:{email,password}});
   expect(created.status()).toBe(201);
+  await e2eAuthPool.query('UPDATE users SET email_verified_at=now() WHERE email=$1',[email]);
   await page.context().clearCookies();
   await page.goto('/#shares/'+id);
   await button(page,'用密碼登入').click();

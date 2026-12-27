@@ -25,7 +25,10 @@ const options={emailCodeLoginEnabled:true,totpEncryptionKey:key.toString('base64
 const app=createApp(pool,origin,'local',options);
 const closed=createApp(pool,secure,'staging',{...options,registrationCommunityId:''});
 const path='/auth/email-code',email=DEMO_USERS[0].email;
-before(async()=>{await admin.query(`CREATE SCHEMA ${schema}`);await migrate(pool);await seedLocal(pool);});
+before(async()=>{
+  await admin.query(`CREATE SCHEMA ${schema}`);await migrate(pool);await seedLocal(pool);
+  await pool.query('UPDATE users SET email_verified_at=now() WHERE email IN ($1,$2)',[email,DEMO_USERS[2].email]);
+});
 after(async()=>{inbox.clear();await pool.end();await admin.query(`DROP SCHEMA ${schema} CASCADE`);await admin.end();});
 beforeEach(async()=>{
   inbox.clear();
@@ -181,12 +184,50 @@ test('password session rotation, verification timestamp and provider failure pri
   assert.ok(isDeepStrictEqual(info.mock.calls.map(c=>c.arguments),['delivered','requested','signed_in','requested'].map(logged)));
 });
 
-test('TOTP continuation, replay, backup code and independent shared failure budget',async()=>{
+test('only a correct proof discloses an unverified account and leaves its sessions untouched',async t=>{
+  const address=DEMO_USERS[1].email;
+  const prior=await post('/auth/login',{email:address,password:DEMO_PASSWORD});
+  assert.equal(prior.status,200);
+  const account=async()=> (await pool.query('SELECT * FROM users WHERE email=$1',[address])).rows[0];
+  const sessions=async()=> (await pool.query('SELECT * FROM sessions ORDER BY token_hash')).rows;
+  const before=await account(),active=await sessions();
+  assert.equal(before.email_verified_at,null);
+  const p=await issue(address);
+  invalid(await verify(p,{code:wrong(p)}));
+  assert.equal((await stored()).attempts,1);assert.equal((await stored()).consumed_at,null);
+  const info=t.mock.method(console,'info',()=>{});
+  const result=await verify({...p,cookie:p.cookie+'; '+prior.cookies[0].split(';')[0]});
+  assert.equal(result.status,409);assert.equal(result.data.code,'email_unverified_account');
+  assert.equal(result.data.detail,'這個 Email 的帳號還沒完成 Email 驗證。請改用密碼登入，或用「忘記密碼」重設密碼。');
+  assert.equal(result.cookies.length,0);assert.ok((await stored()).consumed_at);
+  assert.ok(isDeepStrictEqual(info.mock.calls.map(c=>c.arguments),[[{event:'email_code_login',outcome:'unverified_account'}]]));
+  assert.ok(isDeepStrictEqual(await account(),before));
+  assert.ok(isDeepStrictEqual(await sessions(),active));
+  invalid(await verify(p));
+});
+
+async function enrollTotp(address:string){
   const secret='A'.repeat(32),counter=Math.floor(Date.now()/30000);
-  const session=await post('/auth/login',{email,password:DEMO_PASSWORD});
+  const session=await post('/auth/login',{email:address,password:DEMO_PASSWORD});
   const enrolled=await post('/me/totp/enable',{password:DEMO_PASSWORD,secret,code:totpCode(secret,counter)},session.cookies[0].split(';')[0],app,
     {'X-CSRF-Token':session.data.csrf_token,'Idempotency-Key':randomUUID()});
   assert.equal(enrolled.status,200);
+  return {secret,counter,enrolled};
+}
+
+test('a correct proof for an unverified account stops before TOTP',async()=>{
+  const address=DEMO_USERS[1].email;
+  await enrollTotp(address);
+  const counters=async()=> (await pool.query('SELECT failures,last_counter FROM member_totp')).rows[0];
+  const before=await counters();
+  const result=await verify(await issue(address),{totp_code:'wrong'});
+  assert.equal(result.status,409);assert.equal(result.data.code,'email_unverified_account');
+  assert.ok((await stored()).consumed_at);assert.equal((await stored()).attempts,0);
+  assert.deepEqual(await counters(),before);
+});
+
+test('TOTP continuation, replay, backup code and independent shared failure budget',async()=>{
+  const {secret,counter,enrolled}=await enrollTotp(email);
   const encrypted=(await pool.query('SELECT secret_ciphertext FROM member_totp')).rows[0].secret_ciphertext;
   const p=await issue(),pending=await verify(p);
   assert.equal(pending.status,200);assert.deepEqual(pending.data,{totp_required:true});assert.equal(pending.cookies.length,0);

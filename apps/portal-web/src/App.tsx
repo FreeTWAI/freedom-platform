@@ -718,6 +718,7 @@ export function LoginView({
   const accessExpired = Boolean(bootError?.accessExpired || errorDetails?.accessExpired)
   const codeEnabled=site?.email_code_login_enabled===true
   const codeForm=codeEnabled&&!passwordMode&&(activeMode==='login'||activeMode==='register')
+  const requestReset=site?.password_recovery_enabled?()=>{setMode('request-reset');setError(null);setResetNotice('')}:undefined
   const plain = !resetToken && !returnPath && !skillReturn
     && !storefrontReturn && !postReturnPath && !memberPostPath && !entryIntent
     && !onReturnToGuild && !onReturnToEvent && !accessExpired && !notice && !memberReturnHash
@@ -760,6 +761,7 @@ export function LoginView({
         {resetNotice&&<p className="banner banner-info" role="status">{t('auth.resetNotice')}</p>}
         {!accessExpired&&codeForm&&<EmailCodeForm key={activeMode+postEntryUrl} client={client} email={email} onEmailChange={setEmail}
           registrationEnabled={Boolean(site?.registration_enabled)} onPending={setPending}
+          onForgot={requestReset}
           onPassword={()=>{setPasswordMode(true);setMode('login');setError(null)}}
           notice={site?.registration_enabled?<PolicyLinks context="join"/>:undefined}
           onComplete={(next,registered)=>completeSession(next,authEpoch.current,registered)}/>}
@@ -803,7 +805,7 @@ export function LoginView({
           }}>{t('auth.useEmailCode')}</button>}
           {!codeEnabled&&!wall&&!isLanding&&activeMode==='login'&&site?.registration_enabled&&<button type="button" className="btn btn-secondary" disabled={pending} onClick={join}>{LANDING_COPY.freeJoin[language]}</button>}
           {!codeEnabled&&activeMode==='register'&&<button type="button" className="btn btn-secondary" disabled={pending} onClick={()=>{setMode('login');setError(null);setResetNotice('')}}>{t('auth.memberLogin')}</button>}
-          {!codeForm&&site?.password_recovery_enabled&&activeMode==='login'&&<button type="button" className="btn btn-ghost" disabled={pending} onClick={()=>{setMode('request-reset');setError(null);setResetNotice('')}}>{t('auth.forgotButton')}</button>}
+          {!codeForm&&requestReset&&activeMode==='login'&&<button type="button" className="btn btn-ghost" disabled={pending} onClick={requestReset}>{t('auth.forgotButton')}</button>}
           {activeMode==='request-reset'&&<button type="button" className="btn btn-ghost" disabled={pending} onClick={()=>{setMode('login');setError(null);setResetNotice('')}}>{t('auth.backLogin')}</button>}
           {activeMode==='confirm-reset'&&<button type="button" className="btn btn-ghost" disabled={pending} onClick={onCancelReset}>{t('auth.backLogin')}</button>}
         </div>}

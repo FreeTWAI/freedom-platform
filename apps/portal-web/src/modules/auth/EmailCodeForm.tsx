@@ -5,13 +5,13 @@ import type {SessionPayload} from '../../types';
 
 type Props={
   client:PortalClient;email:string;onEmailChange:(email:string)=>void;registrationEnabled:boolean;
-  onPassword:()=>void;onComplete:(session:SessionPayload,registered:boolean)=>Promise<void>;
+  onPassword:()=>void;onForgot?:()=>void;onComplete:(session:SessionPayload,registered:boolean)=>Promise<void>;
   onPending:(pending:boolean)=>void;notice?:ReactNode;
 };
 
-export function EmailCodeForm({client,email,onEmailChange,registrationEnabled,onPassword,onComplete,onPending,notice}:Props){
+export function EmailCodeForm({client,email,onEmailChange,registrationEnabled,onPassword,onForgot,onComplete,onPending,notice}:Props){
   const {t}=useLanguage();
-  const [step,setStep]=useState<'email'|'code'|'totp'>('email');
+  const [step,setStep]=useState<'email'|'code'|'totp'|'unverified'>('email');
   const [code,setCode]=useState(''),[totp,setTotp]=useState(''),[error,setError]=useState('');
   const [busy,setBusy]=useState<'send'|'verify'|null>(null);
   const [retryAt,setRetryAt]=useState(0),[expires,setExpires]=useState(0),[now,setNow]=useState(Date.now);
@@ -64,7 +64,9 @@ export function EmailCodeForm({client,email,onEmailChange,registrationEnabled,on
         if(!active())return;
         if(current?.user?.email===address&&current.csrf_token){await onComplete(current,false);return;}
       }
-      if(failure?.code==='invalid_code'){
+      if(failure?.code==='email_unverified_account'){
+        setCode('');setTotp('');setExpires(0);setStep('unverified');setError(failure.detail||failure.message);
+      }else if(failure?.code==='invalid_code'){
         setCode('');setTotp('');setStep('code');setError(t('auth.codeInvalid'));
       }else if(failure?.code==='invalid_totp'){
         setTotp('');setError(t('auth.factorInvalid'));
@@ -79,12 +81,13 @@ export function EmailCodeForm({client,email,onEmailChange,registrationEnabled,on
       if(!controller.signal.aborted){setBusy(null);onPending(false);}
     }
   }
-  return <form className="stack" onSubmit={event=>{event.preventDefault();void submit(step==='email');}}>
+  const unverified=step==='unverified';
+  return <form className="stack" onSubmit={event=>{event.preventDefault();if(!unverified)void submit(step==='email');}}>
     {step==='email'?<>
       <label className="field">{t('auth.email')}<input ref={field} type="email" name="email" autoComplete="username" autoCapitalize="none" spellCheck={false} required maxLength={200} disabled={!!busy}
         value={email} onChange={e=>onEmailChange(e.target.value)} onInvalid={()=>setError(t('auth.emailInvalid'))}/></label>
       {registrationEnabled&&<p className="field-hint">{t('auth.codeAccount')}</p>}
-    </>:<>
+    </>:!unverified&&<>
       <p className="field-hint">{t(step==='totp'?'auth.codeFactor':'auth.codeHint')}</p>
       {step==='code'?<label className="field">{t('auth.emailCode')}<input key="code" ref={field} type="text" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}"
         maxLength={6} required disabled={!!busy||expired} value={code} onChange={e=>setCode(e.target.value)}/></label>
@@ -92,16 +95,17 @@ export function EmailCodeForm({client,email,onEmailChange,registrationEnabled,on
         maxLength={64} required disabled={!!busy||expired} value={totp} onChange={e=>setTotp(e.target.value)}/></label>}
     </>}
     {(error||expired)&&<p role="alert">{expired?t('auth.codeInvalid'):error}</p>}
-    <button className="btn btn-primary" type="submit" disabled={!!busy||expired} aria-busy={!!busy} aria-live="polite">
+    {!unverified&&<button className="btn btn-primary" type="submit" disabled={!!busy||expired} aria-busy={!!busy} aria-live="polite">
       {t(busy==='send'?'auth.sendingCode':busy?'auth.pending':step==='email'?'auth.sendCode':'auth.codeContinue')}
-    </button>
+    </button>}
     {notice}
     <div className="actions">
       {step!=='email'&&<>
-        <button className="btn btn-secondary btn-small" type="button" disabled={!!busy||remaining>0} onClick={()=>void submit(true)}>{remaining?t('auth.codeWait',{count:remaining}):t('auth.codeResend')}</button>
+        {!unverified&&<button className="btn btn-secondary btn-small" type="button" disabled={!!busy||remaining>0} onClick={()=>void submit(true)}>{remaining?t('auth.codeWait',{count:remaining}):t('auth.codeResend')}</button>}
         <button className="btn btn-secondary btn-small" type="button" disabled={!!busy} onClick={reset}>{t('auth.switchEmail')}</button>
       </>}
       <button className="btn btn-secondary btn-small" type="button" disabled={!!busy} onClick={onPassword}>{t('auth.usePassword')}</button>
+      {unverified&&onForgot&&<button className="btn btn-ghost btn-small" type="button" disabled={!!busy} onClick={onForgot}>{t('auth.forgotButton')}</button>}
     </div>
   </form>;
 }

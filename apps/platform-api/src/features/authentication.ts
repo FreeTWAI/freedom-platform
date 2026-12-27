@@ -49,6 +49,7 @@ async function emailCodeResponse(action:()=>Promise<[Response,'requested'|'totp_
     return response;
   }catch(error){
     if(error instanceof Problem&&error.code==='auth_rate_limited')logEmailCodeOutcome('throttled');
+    else if(error instanceof Problem&&error.code==='email_unverified_account')logEmailCodeOutcome('unverified_account');
     else if(error instanceof Problem&&['invalid_totp','totp_rate_limited','totp_unavailable'].includes(error.code))logEmailCodeOutcome('totp_failed');
     else if(error instanceof z.ZodError||error instanceof Problem&&error.status<500)logEmailCodeOutcome('invalid');
     else logEmailCodeOutcome('internal_failure');

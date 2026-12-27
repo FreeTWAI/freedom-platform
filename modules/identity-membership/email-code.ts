@@ -15,7 +15,7 @@ const verifyInput=issueInput.extend({code:z.string().regex(/^[0-9]{6}$/),totp_co
 const dummy=Buffer.alloc(32);
 type Sender=(to:string,subject:string,text:string)=>Promise<void>;
 
-type Outcome='requested'|'throttled'|'delivered'|'send_failed'|'invalid'|'totp_required'|'totp_failed'|'registered'|'signed_in'|'internal_failure';
+type Outcome='requested'|'throttled'|'delivered'|'send_failed'|'invalid'|'unverified_account'|'totp_required'|'totp_failed'|'registered'|'signed_in'|'internal_failure';
 export function logEmailCodeOutcome(outcome:Outcome) {
   const event={event:'email_code_login',outcome};
   if(outcome==='send_failed'||outcome==='internal_failure')console.error(event);
@@ -95,12 +95,23 @@ async function proofUnexpired(q:PoolClient,flowHash:string) {
   return (await q.query('SELECT 1 FROM email_login_codes WHERE flow_hash=$1 AND expires_at>clock_timestamp()',[flowHash])).rowCount===1;
 }
 
+async function consumeProof(q:PoolClient,flowHash:string) {
+  // Recheck after all lock waits. Expiry rolls back registration, MFA and session together.
+  const consumed=await q.query(`UPDATE email_login_codes SET consumed_at=clock_timestamp()
+    WHERE flow_hash=$1 AND consumed_at IS NULL AND expires_at>clock_timestamp()`,[flowHash]);
+  if(!consumed.rowCount)throw invalid();
+}
+
 async function finishVerifiedCode(q:PoolClient,flowHash:string,email:string,totp:string|undefined,ctx:CodeContext) {
   const attemptKey=tokenHash(email);
   if((await lockLoginAttempt(q,attemptKey)).blocked)throw invalid();
   const existing=await lockLoginUser(q,email);
   if(existing){
     if(!existing.active)throw invalid();
+    if(existing.email_verified_at===null){
+      await consumeProof(q,flowHash);
+      return new Problem(409,'email_unverified_account','這個 Email 的帳號還沒完成 Email 驗證。請改用密碼登入，或用「忘記密碼」重設密碼。');
+    }
     const factor=await finishLoginFactor(q,existing.user_id,totp,ctx.totpKey);
     if(factor instanceof Problem){
       if(factor.code==='invalid_totp')await failedAttempt(q,flowHash,true);
@@ -109,13 +120,10 @@ async function finishVerifiedCode(q:PoolClient,flowHash:string,email:string,totp
     if(factor?.totpRequired)return {totp_required:true} as const;
   }
   const user=existing??await registerWithCode(q,email,ctx);
-  await q.query('UPDATE users SET email_verified_at=COALESCE(email_verified_at,clock_timestamp()) WHERE user_id=$1',[user.user_id]);
+  if(!existing)await q.query('UPDATE users SET email_verified_at=clock_timestamp() WHERE user_id=$1',[user.user_id]);
   const session=await issueLoginSession(q,user,attemptKey);
   await journal(q,session.actor,'email_code_login',randomUUID(),1,existing?'login_email_code':'register_email_code',{});
-  // Recheck after all lock waits. Expiry rolls back registration, MFA and session together.
-  const consumed=await q.query(`UPDATE email_login_codes SET consumed_at=clock_timestamp()
-    WHERE flow_hash=$1 AND consumed_at IS NULL AND expires_at>clock_timestamp()`,[flowHash]);
-  if(!consumed.rowCount)throw invalid();
+  await consumeProof(q,flowHash);
   return {session,registered:!existing};
 }
 

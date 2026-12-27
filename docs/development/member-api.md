@@ -225,7 +225,9 @@ body/version/key and prevent list replacement until the same operation resolves.
 
 The ten-minute flow cookie is HttpOnly, SameSite=Strict, Path=/, host-only and cleared on success. HTTPS uses Secure `__Host-freedom_email_code`. Local HTTP uses `freedom_local_email_code`. Use the same browser. Wait 60 seconds between sends. Hourly issue limits are five per email, twenty per network and five hundred overall. Correct email codes also count toward ordinary login budgets. Rate denials return 429 `auth_rate_limited`.
 
-A rejected proof returns 400 `invalid_code`. Five wrong guesses consume a bound proof. A wrong second factor counts toward both attempt limits and returns 401 `invalid_totp`. The shared factor can also return 429 `totp_rate_limited` or 503 `totp_unavailable`. Verification checks registration availability before creating an absent account. Existing credentials and unrelated sessions survive login. See [mailbox ownership considerations](../../modules/identity-membership/README.md).
+A rejected proof returns 400 `invalid_code`. Five wrong guesses consume a bound proof. A wrong second factor counts toward the proof and factor attempt limits and returns 401 `invalid_totp`. The shared factor can also return 429 `totp_rate_limited` or 503 `totp_unavailable`.
+
+Verification checks registration availability before creating an absent account. For an active account with an unverified email, a correct code consumes the proof and returns 409 `email_unverified_account` before the second factor. The account and sessions stay unchanged. Use password login or [password recovery](../../modules/identity-membership/README.md). For verified accounts, existing credentials and unrelated sessions survive login.
 
 Successful transactions record `register_email_code` or `login_email_code` in the journal with an empty payload. Operational events contain a fixed event name and an outcome only. [Pre-guild permissions](onboarding-api.md) apply equally after password or code login.
 
