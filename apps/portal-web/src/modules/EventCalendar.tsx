@@ -1,3 +1,4 @@
+import {formatEventTime} from '../../../../packages/shared/event-time';
 import {useState} from 'react';
 import type {CommunityEvent} from './EventsPanel';
 import './EventCalendar.css';
@@ -24,7 +25,7 @@ export function EventCalendar({events,onOpen}:{events:CommunityEvent[];onOpen:(i
       {Array.from({length:first.getDay()},(_,index)=><span role="gridcell" className="event-calendar-blank" key={`blank-${index}`}/>)}
       {Array.from({length:count},(_,index)=>{const date=new Date(first.getFullYear(),first.getMonth(),index+1),key=dayKey(date),dayEvents=grouped.get(key)??[];
         return <div role="gridcell" className="event-calendar-day" data-today={key===dayKey(today)} key={key}><time dateTime={key}>{index+1}</time><div>{dayEvents.map(event=>{const ended=Date.parse(event.ends_at)<=Date.now(),label=ended?`${event.title}，已結束`:event.title;
-          return <button type="button" key={event.event_id} data-ended={ended?'true':'false'} aria-label={label} onClick={()=>onOpen(event.event_id)} title={`${label} · ${new Date(event.starts_at).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'})}`}>{ended?`${event.title}（已結束）`:event.title}</button>;})}</div></div>;
+          return <button type="button" key={event.event_id} data-ended={ended?'true':'false'} aria-label={label} onClick={()=>onOpen(event.event_id)} title={`${label} · ${formatEventTime(event.starts_at)}`}>{ended?`${event.title}（已結束）`:event.title}</button>;})}</div></div>;
       })}
     </div>
   </section>;
