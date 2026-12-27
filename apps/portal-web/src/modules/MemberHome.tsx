@@ -319,6 +319,7 @@ export function MemberHome({ listingEnabled=false, client, session, onNavigate, 
     </details>
     <div className="home-discovery-links">
       <ShareButton title="自由工坊" fallbackUrl="/" makeLink={promotionLink(client, 'platform', 'workshop')} text="自由工坊：加入公會、領取 Repo 技能書，和夥伴一起供貨、開店與做開源作品。" label="分享自由工坊" buttonClassName="btn btn-secondary btn-small"/>
+      <a className="btn btn-secondary btn-small" href={portalHash('community-search', '', 'view=shares')}>探索大家的分享</a>
       <HomeCreditLine key={participationSession} client={client}/>
       <nav aria-label="共創誌">
         <HomeJournal onOpen={openHomeJournal}/>

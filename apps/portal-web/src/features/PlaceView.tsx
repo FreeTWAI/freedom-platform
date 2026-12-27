@@ -100,11 +100,15 @@ function ViewPicker({route, views, selectTab}: {
 function Explore({context, children}: {context: PortalFeatureContext; children: ReactNode}) {
   const {t} = useLanguage();
   const search = useCallback((query: string) => matchExploreFeatures(query, context, t), [context,t]);
+  const shares = useRef<HTMLElement>(null);
+  // Home links straight to the shared objects (#explore?view=shares) instead of the top of Explore.
+  const sharesView = new URLSearchParams(context.locationHash.split('?')[1]).get('view') === 'shares';
+  useEffect(() => { if (sharesView) shares.current?.scrollIntoView({block: 'start'}); }, [sharesView]);
   return <>
     {context.site?.community_search_enabled
       ? <ExploreFeatureSearchContext.Provider value={search}>{children}</ExploreFeatureSearchContext.Provider>
       : <><PlaceFeatureSearch context={context}/>{children}</>}
-    <section className="card stack" aria-label="大家的分享">
+    <section ref={shares} className="card stack" aria-label="大家的分享">
       <h2>大家的分享</h2>
       <Suspense fallback={<p role="status">正在載入分享…</p>}>
         <ObjectList client={context.client} filters/>
