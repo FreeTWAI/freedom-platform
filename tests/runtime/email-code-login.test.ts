@@ -184,10 +184,24 @@ test('a correct code just below the daily limit signs in without spending the la
   assert.equal(await wrongGuessCount(),19);
 });
 
+test('network verify limit rejects request 121 before locking the proof',async()=>{
+  const p=await issue();
+  for(let i=0;i<120;i++)invalid(await verify({...p,cookie:''}));
+  const lock=await pool.connect();
+  try{
+    await lock.query('BEGIN');
+    await lock.query('SELECT 1 FROM email_login_codes FOR UPDATE');
+    throttled(await verify(p));
+  }finally{await lock.query('ROLLBACK');lock.release();}
+  assert.equal((await stored()).attempts,0);assert.equal((await stored()).consumed_at,null);
+  await pool.query("UPDATE auth_rate_limits SET window_start=clock_timestamp()-interval '1 hour'");
+  assert.equal((await verify(p)).status,200);
+});
+
 test('network, global, normalized minute and hour quotas and login budget only after proof',async()=>{
   const p=await issue();throttled(await post(path,{email:email.toUpperCase()},p.cookie));
   invalid(await verify(p,{code:wrong(p)}));
-  assert.equal((await pool.query('SELECT * FROM auth_rate_limits')).rowCount,5);
+  assert.equal((await pool.query('SELECT * FROM auth_rate_limits')).rowCount,6);
   assert.equal(await wrongGuessCount(),1);
   for(let i=0;i<4;i++){await cooldown();await issue();}
   await cooldown();throttled(await post(path,{email}));

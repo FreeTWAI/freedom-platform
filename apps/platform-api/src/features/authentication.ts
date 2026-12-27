@@ -122,7 +122,9 @@ export function registerAuthenticationRoutes(app: PlatformFeatureApp, context: P
       return [c.json({requested:true},202),'requested'];
     }));
     app.post('/api/v1/auth/email-code/verify',c=>emailCodeResponse(async()=>{
-      const result=await verifyEmailCode(pool,await c.req.json(),codeContext(c));
+      const ctx=codeContext(c);
+      await authRateLimit(pool,'email-code-verify-network',ctx.network,120,3600);
+      const result=await verifyEmailCode(pool,await c.req.json(),ctx);
       if('totp_required' in result)return [c.json(result),'totp_required'];
       const response=await completeLoginResponse(c,context,result.session,{registered:result.registered});
       return [response,result.registered?'registered':'signed_in'];
