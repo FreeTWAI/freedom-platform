@@ -37,6 +37,7 @@ test.describe('discovery wall',()=>{
       await expect(home.locator('a[href^="/development/skills/"]').first()).toBeVisible();
       const cards=home.locator('a[href^="/s/"]');
       await expect(cards).toHaveCount(12);
+      await expect(home.getByText(/^公會長（首位分享者）· 分享者 \d+$/)).toHaveCount(12);
       const target=await cards.first().getAttribute('href');
       await expect(home.getByRole('link',{name:'登入參與'}).first()).toHaveAttribute('href','/#shares/'+target!.slice(3));
       await expect(home.locator('a[href="/rules"]')).toBeVisible();
@@ -62,6 +63,10 @@ test.describe('discovery wall',()=>{
       await home.getByRole('link',{name:'登入參與'}).first().click();
       await expect(page.locator('.login-card form')).toBeVisible();
       await expect(page).toHaveURL(/#shares\/[a-f0-9-]+$/);
+      await page.goto(target!);
+      await expect(page.getByText(/^公會長（首位分享者）：分享者 \d+ · 1 位成員 · 0 個主題$/)).toBeVisible();
+      await expect(page.locator('main .btn-primary')).toHaveCount(1);
+      await fits(page);
     }finally{
       await db.query('UPDATE share_endorsements SET withdrawn_at=now() WHERE share_id=ANY($1::uuid[])',[ids]);
       await db.query("UPDATE shares SET state='retracted',public_listed_at=NULL,listing_prompt_eligible=false WHERE share_id=ANY($1::uuid[])",[ids]);

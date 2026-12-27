@@ -4,7 +4,7 @@ import {expect,type Locator,type Page} from './fixtures.js';
 import {DEMO_COMMUNITY,DEMO_USERS,DEMO_PASSWORD} from '../../packages/testing/seed.js';
 
 test.use({discoveryOn:true});
-const disclosure='訪客可在首頁看到標題、連結和你的顯示名稱';
+const disclosure='訪客可在首頁與分享頁看到標題、連結和你的顯示名稱';
 
 async function fits(page:Page,element:Locator){
   for(const width of [1280,320,390]){
