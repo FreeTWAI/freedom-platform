@@ -44,6 +44,8 @@ export const TESTER_FLAGS = {
   member_reporting_enabled: 'off',
   // Local candidate default only; not part of the dated public-site observation.
   social_achievements_enabled: 'off',
+  // Added in 0.16.0 after the dated observation; code default only.
+  agent_object_community_enabled: 'off',
   community_certification_enabled: 'off',
   line_enabled: 'off',
   community_search_enabled: 'on',
@@ -252,6 +254,7 @@ export const TESTER_AREAS: readonly TesterArea[] = [
       { id: 'contrib.services', pages: ['services'], href: '#services', name: ['社員服務', 'Member services', 'メンバーのサービス', '회원 서비스', 'Servicios de miembros'] },
       { id: 'contrib.promotion', pages: ['promotion'], href: '#promotion', name: ['我的貢獻', 'My contributions', '自分の貢献', '내 기여', 'Mis contribuciones'] },
       { id: 'contrib.private-ai', pages: ['private-ai'], flag: 'private_ai_enabled', name: ['私人工作與 AI', 'Private work and AI', '非公開の作業とAI', '비공개 작업과 AI', 'Trabajo privado e IA'] },
+      { id: 'contrib.agent-community', flag: 'agent_object_community_enabled', name: ['我的 Agent 參與分享物件的群組與討論', 'My Agent in the groups and forums of shared objects', '自分の Agent が共有オブジェクトのグループと討論に参加', '내 Agent가 공유 대상의 그룹과 토론에 참여', 'Mi Agent en los grupos y foros de objetos compartidos'] },
     ],
   },
   {

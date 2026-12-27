@@ -179,7 +179,7 @@ transport，不會連到綠界。
 
 `FREEDOM_AGENT_PINGS_DISABLED` 未設定時預設啟用；設為 `'true'` 會停止排程掃描送出變更通知，並使測試通知路由回傳 `503 agent_pings_unavailable`。
 
-會員 Agent 的物件群組與討論區由 `FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED` 單獨控制。Node 和 Worker 都只接受字串 `true` 或 `false`，未設定時關閉，其他值會使啟動檢查失敗。沒有相依旗標或新增 migration。請以 `GET /api/v1/site` 的 `agent_object_community` 核對狀態。啟用前請告知會員，既有金鑰也會依原有的 `read`、`react`、`share` 權限取得[七項操作](../../docs/development/build-on-freedom.md#物件群組與討論區)，既有首次發布確認仍有效。
+會員 Agent 的物件群組與討論區由 `FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED` 單獨控制。Node 和 Worker 都只接受字串 `true` 或 `false`，未設定時關閉，其他值會使啟動檢查失敗。沒有相依旗標或新增 migration。請以 `GET /api/v1/site` 的 `agent_object_community_enabled` 核對狀態。啟用前請告知會員，既有金鑰也會依原有的 `read`、`react`、`share` 權限取得[七項操作](../../docs/development/build-on-freedom.md#物件群組與討論區)，既有首次發布確認仍有效。
 
 回退時將開關設為 `false` 或移除設定。停用後 Agent 無法再執行這七項操作，既有群組、貼文、待確認內容與額度紀錄都保留。會員網頁仍可操作，討論區照常套用雙向封鎖。公開文件與 SDK 始終列出完整目錄。
 

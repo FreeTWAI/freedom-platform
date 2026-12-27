@@ -85,7 +85,7 @@ test('agent object community is independent, defaults off and stays local to eac
     const pending:Promise<unknown>[]=[];
     const response=await handler.fetch(new Request('http://127.0.0.1:8787/api/v1/site'),configuration,{waitUntil:work=>pending.push(work)});
     assert.equal(response.status,200);
-    assert.equal((await response.json() as {agent_object_community:boolean}).agent_object_community,flag==='true');
+    assert.equal((await response.json() as {agent_object_community_enabled:boolean}).agent_object_community_enabled,flag==='true');
     await Promise.all(pending);
   }
 });

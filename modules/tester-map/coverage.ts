@@ -96,6 +96,7 @@ export const TESTER_COVERAGE: Record<string, CoverageEntry> = {
   'contrib.services': { status: '未測' },
   'contrib.promotion': { status: '未測' },
   'contrib.private-ai': { status: '未測' },
+  'contrib.agent-community': { status: '未測' },
   // 供貨、商店與訂單
   'shop.supplier': { status: '未測' },
   'shop.virtual-commerce': { status: '未測' },
