@@ -284,6 +284,7 @@ const FOUNDATION_NAMES = [
   '220_training_system_skill_book.sql',
   // Register the Web ComfyUI catalog publication without changing existing entries.
   '221_comfyui_skill_book.sql',
+  '222_slides_helper_skill_book.sql',
 ];
 // Not in SHAPES or CAPABILITIES: candidate enablement and host arrays cannot name it.
 export const INTERNAL_V2_SHAPE = Object.freeze({

@@ -1651,6 +1651,34 @@
       "default_branch": "main",
       "kind": "author_source",
       "contribution_default_branch": "main"
+    },
+    {
+      "purpose": "用書站季報練習改一個數字、重錄一頁並匯出兩種 PPTX。",
+      "current_scope": "簡報小幫手 v1.5.1 的網頁編輯、旁白與同步畫記。",
+      "future_scope": "匯入既有簡報內容與 NotebookLM 連接需另裝本機版。",
+      "upstream": null,
+      "key_paths": [
+        "README.md",
+        "docs/EDITING.md",
+        "docs/SETUP.md"
+      ],
+      "validation_commands": [
+        "git diff --check"
+      ],
+      "validation_note": "試播中文範例，核對圖表、講稿與畫記。測試範圍見 docs/VERIFICATION.md。",
+      "guide_files": [
+        "README.md",
+        "docs/EDITING.md",
+        "docs/SETUP.md",
+        "docs/VERIFICATION.md",
+        "LICENSE",
+        "UPSTREAMS.md"
+      ],
+      "contribution_target": "https://github.com/teddashh/slides-helper",
+      "repository": "teddashh/slides-helper",
+      "default_branch": "main",
+      "kind": "author_source",
+      "contribution_default_branch": "main"
     }
   ]
 }

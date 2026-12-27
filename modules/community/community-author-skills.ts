@@ -7,8 +7,20 @@ import type {SkillBookGuide} from './skill-book-guides.js';
 // Books reviewed 2026-11-03 follow the same rule. A custom guild (guild_custom_*) designates a book through guild_skill_book_bindings, not `guilds`; see migration 198.
 // Empty `guilds` keeps a work as a 社群技能書 instead of a guild designation.
 // Pinned upstream documentation reviewed on each source's `reviewed` date; site demos do not certify self-hosted deployments.
-type AuthorSource={author:string;showByline?:boolean;previousSubmissionCommit?:string;relationship?:'author'|'maintainer'|'curator';repo:string;sha:string;title:string;reading:string;evidence:string[];guilds:string[];license:string;reviewed:string};
+type AuthorSource={author:string;screenshots?:{file:string;width:number;height:number;caption:string}[];showByline?:boolean;previousSubmissionCommit?:string;relationship?:'author'|'maintainer'|'curator';repo:string;sha:string;title:string;reading:string;evidence:string[];guilds:string[];license:string;reviewed:string};
 const communityAuthorSourceList = {
+  'slides-helper':{
+    author:'Ted Huang',showByline:true,relationship:'author',repo:'teddashh/slides-helper',
+    sha:'aef4de19a5a5fd11f7c3190a0a8f7c3ef74b6583',title:'簡報小幫手：可編輯的 PPTX 與有聲簡報',
+    reading:'README.md',evidence:['README.md','docs/EDITING.md','docs/SETUP.md','docs/VERIFICATION.md','LICENSE','UPSTREAMS.md'],
+    guilds:[],license:'MIT（程式碼），圖示、素材與選用模型依各自授權',reviewed:'2026-12-27',
+    screenshots:[
+      {file:'chart',width:1440,height:960,caption:'在圖示素材庫搜尋「圖表」，挑一個適合簡報的圖示。'},
+      {file:'narration',width:1440,height:960,caption:'在「我的聲音與畫記」重聽第 2 頁，把螢光筆對準旁白的時間點。'},
+      {file:'folio',width:1200,height:1500,caption:'書站季報第 2 頁，旁白念到河畔時，畫面標出成長率 25%。'},
+      {file:'ai',width:1200,height:1500,caption:'AI 客服模擬案例第 3 頁，對照當下自動結案 60% 與七天內免轉人工 48%。'},
+    ],
+  },
   'web-comfyui':{author:'Ted Huang',showByline:true,relationship:'author',repo:'TED-H-com/Web_Comfyui',previousSubmissionCommit:'95e2079ed3ae47f76ff67948f80673f410abd407',sha:'0836b10f783886df7c5193e8d7ba129d5fea6ddb',title:'Web ComfyUI：用表單改圖、換背景、做影片',reading:'README.zh-TW.md',evidence:['README.zh-TW.md','docs/site.md','docs/compute-platforms.md','docs/community-workflows.md','docs/voice-examples.md','webui/static/app.js','LICENSE','NOTICE.md'],guilds:[],license:'GPL-3.0（WebUI 程式碼），工作流、模型與節點依各自授權',reviewed:'2026-12-25'},
   'training-system':{author:'Ted Huang',showByline:true,relationship:'author',repo:'teddashh/Training-System',sha:'68e365c9a2603fdb9ef786dea14f5f1ae645d8e4',title:'Training System：開源內訓系統',reading:'docs/README.zh-TW.md',evidence:['docs/README.zh-TW.md','README.md','LICENSE','THIRD_PARTY_NOTICES.md'],guilds:[],license:'BSD 3-Clause（新增程式碼），上游元件依各自授權',reviewed:'2026-12-25'},
   'bidding-radar-concept':{author:'綠豆',repo:'greenQQQ/bidding-radar-concept',sha:'a02db6cb6ef754bff3622e88eb10167cf772ca72',title:'領標雷達：標案與補助設計',reading:'README.md',evidence:['README.md','實作指南.md','LICENSE'],guilds:['guild_opportunity_partnership'],license:'MIT',reviewed:'2026-09-24'},
@@ -192,6 +204,28 @@ const details:Record<Id,Details>={
     first_result:'一份「暫定答案 → 讀論證後的選擇 → 揭曉回看」練習紀錄，附選用提示層與單次樣本的限制。',
     contribution:'沿啪哩啪啦策展的原作 Issues 回饋可查證題目、誤導線索或螢幕閱讀器問題，附遊戲 seed 與重現步驟；保留原作作者與 MIT 資訊，不把遊玩比例寫成人格評分。',
     beginner:{category:'定位與社群',purpose:'先選自己的答案，再看主持人的論證；用遊玩紀錄挑適合自己的五階提示。',for_whom:'想練習辨識流暢卻錯誤論證的人、希望 AI 先提示、仍能隨時要完整答案的學習者。',make:'一份「暫定答案 → 讀論證後的選擇 → 揭曉回看」練習紀錄，附選用提示層與單次樣本的限制。',workshop_use:'和夥伴比較同一題中哪段論證影響選擇，討論提示層是否有幫助；回饋題目與可及性，不替彼此貼能力標籤。',next_step:'先讀 skill/README.md 的五階說明，挑一題寫下自己的暫定答案；不想裝遊戲可先閱讀繁中 dist 指引。'},
+  },
+  'slides-helper':{
+    format:'Slides Helper 中英文簡報編輯器與有聲範例',
+    summary:'明天就要報告，主管又改了一個數字？用簡報小幫手改圖表，只重錄那一頁。匯出可編輯的 PPTX，或讓旁白和螢光筆一起播放。',
+    audience:['需要反覆更新數字、沿用公司範本的上班族','想讓同事自行播放教學或提案的講者'],
+    status:'v1.5.1。網頁版可編輯、錄音與匯出，核心流程免 GPU、免 API 金鑰。讀取舊 PPTX 內容、擷取 PDF 或連接 NotebookLM 需本機版。保留舊版面時只能改可辨識的文字區，原有動畫和影音不會轉入。個人本機版選用的 ZipVoice 模型限非商業用途。原作驗證紀錄列出 266 項單元／API 測試與 170 項 Chromium 瀏覽器測試。',
+    features:[
+      '匯入公司範本（PPTX、POTX、THMX 或品牌 JSON），核對第一份母片的標誌、色票、字型與字級，再套用並鎖定全篇。支援一組字型、三種字級，無法逐一重現多母片的特殊版面。',
+      '把報價、試算表和討論筆記整理成大綱，標記必用素材。從 12 種主題、72 張範例投影片挑版面，用中英文搜尋 6,870 個圖示。定稿前檢查缺少的標題、未用的必用素材與文字溢位。',
+      '左右比較 AI 改稿，只採用勾選的頁面。從「此頁修改紀錄」還原單頁，或建立分眾版，讓主管看三頁決策摘要，團隊讀完整報告。',
+      '定稿後逐頁錄音，重聽時補畫重點。講者視窗按「播放我的聲音」即可同步放映。一般 PPTX 分享前請核對講稿及內嵌試算表。有聲 PPTX 不含文字講稿，收件者仍能取出音訊。',
+    ],
+    prerequisites:['用瀏覽器開啟範例，允許麥克風或匯入自己的音檔。','草稿存在目前瀏覽器。請下載 JSON 備份，錄音另存 WAV。'],
+    first_steps:[
+      '在「週末，誰回來讀書？」按「播放」，看第 2 頁的「河畔」和 25% 如何跟著聲音亮起。',
+      '按「編輯副本」，在第 2 頁把河畔的 25% 改成練習用的 28%，一併更新講稿。完成「檢查與定稿」。',
+      '到「我的聲音與畫記」重錄第 2 頁，按「播放錄音，補畫重點」，念到 28% 時畫記。用 PowerPoint 放映有聲版，另存一般版供修改圖表資料。',
+    ],
+    first_result:'同一份書站季報的兩個檔案，分別用來更新圖表資料和播放同步旁白。',
+    contribution:'向原作回報圖表匯出或旁白同步問題，附上瀏覽器、放映軟體版本與能重現問題的模擬數據。',
+    beginner:{category:'內容與行銷',purpose:'修改簡報數字，讓旁白和螢光筆跟上新資料。',for_whom:'要交付可編輯簡報，還要讓同事能自己聽報告的人。',make:'一份可改圖表的 PPTX 和一份有聲版。',workshop_use:'請夥伴播放有聲版，確認聽到的數字和畫面上的重點一致。',next_step:'播放書站季報第 2 頁，按「編輯副本」試改河畔的成長率。'},
+    website_url:'https://teddashh.github.io/slides-helper/guide.html?lang=zh#folio',
   },
   'web-comfyui':{
     format:'繁中與英文的 ComfyUI 操作介面與互動示範',

@@ -46,6 +46,7 @@ import socialPost from './skill-pages/social-post.json' with {type:'json'};
 import storefront from './skill-pages/storefront.json' with {type:'json'};
 import storyBible from './skill-pages/story-bible.json' with {type:'json'};
 import supplierClient from './skill-pages/supplier-client.json' with {type:'json'};
+import slidesHelper from './skill-pages/slides-helper.json' with {type:'json'};
 import webComfyui from './skill-pages/web-comfyui.json' with {type:'json'};
 import trainingSystem from './skill-pages/training-system.json' with {type:'json'};
 import taiwaneseEnglishChecker from './skill-pages/taiwanese-english-checker.json' with {type:'json'};
@@ -108,6 +109,7 @@ const sources:Record<string,unknown>={
  'story-bible':storyBible,
  'supplier-client':supplierClient,
  'taiwanese-english-checker':taiwaneseEnglishChecker,
+ 'slides-helper':slidesHelper,
  'web-comfyui':webComfyui,
  'training-system':trainingSystem,
  'typo-studio':typoStudio,

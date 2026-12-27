@@ -2,7 +2,7 @@
   "generated_at": "2026-09-23",
   "mode": "builtin-imagegen",
   "style_anchor": "apps/portal-web/public/brand/freedom-workshop.webp",
-  "description": "57 distinct functional workflow illustrations for skill introduction pages and social thumbnails; mechanical WebP resizing and encoding, original logo unchanged.",
+  "description": "58 distinct functional workflow illustrations for skill introduction pages and social thumbnails; mechanical WebP resizing and encoding, original logo unchanged.",
   "assets": [
     {
       "id": "local-workspace-mcp",
@@ -46,6 +46,17 @@
       "sha256": "16a922000f0d0b8f23fdabeb742fa33eab9791ba7445575d7ceb381a67f5086c",
       "source_sha256": "294d82f93d9d4dd00983d1e598ad00c508e883f1ae258164aea5df8c54178ea4",
       "generated_at": "2026-11-07",
+      "mode": "rendered-share-card"
+    },
+    {
+      "id": "slides-helper",
+      "path": "apps/portal-web/public/brand/skill-illustrations/slides-helper.webp",
+      "width": 1200,
+      "height": 630,
+      "bytes": 43178,
+      "sha256": "d73b284c53c499fea83d289531545ec1fba5b70875c41aaac4cb8e95fd4d6c6e",
+      "source_sha256": "32b1f9ddcc3c51f2807bf48d59b6fe6c472661885b811c9a9706e5c0b0b18923",
+      "generated_at": "2026-12-27",
       "mode": "rendered-share-card"
     },
     {
@@ -632,5 +643,5 @@
       "mode": "rendered-share-card"
     }
   ],
-  "updated_at": "2026-12-26"
+  "updated_at": "2026-12-27"
 }

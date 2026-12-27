@@ -2,7 +2,7 @@
   "generated_at": "2026-09-23",
   "mode": "builtin-imagegen",
   "style_anchor": "apps/portal-web/public/brand/freedom-workshop.webp",
-  "description": "57 separately generated original skill-book covers. No original logo edits; only mechanical WebP encoding for delivery.",
+  "description": "58 separately generated original skill-book covers. No original logo edits; only mechanical WebP encoding for delivery.",
   "assets": [
     {
       "id": "career-guide",
@@ -665,7 +665,21 @@
       "source_path": "generated_images/01a2a67b-f455-7ae0-aa28-aa4efcb165a1/exec-e91903b2-14ed-474b-844b-5e0bab4144a7.png",
       "attempts": 1,
       "source_note": "以左右對照的同一座山表現指令改圖。書架專用插畫，使用 sharp 縮放及編碼。"
+    },
+    {
+      "id": "slides-helper",
+      "prompt": "Use case: stylized-concept. Original collectible skill book cover for the Freedom Workshop library, landscape 3:2 image. A single closed, tactile cobalt blue #3044ff hardcover book, standing slightly tilted in midair against a deep navy blue studio backdrop with subtle electric blue rim light. A three-quarter view looking slightly down, spine at left and silver pages. On the book's cover a large raised ivory miniature slide projection screen with two bold horizontal vermilion bars of different lengths and a bright yellow highlighter stroke just under the shorter bar. Beside the screen at the lower right a small beautifully detailed chrome vintage microphone on a stand with a glowing neon lime #c4ff20 sound wave. It should feel like an elegant handcrafted toy. Simple strong silhouette, generous contrast, the entire book visible and large in frame with breathing room. No text, no numeric labels, no pseudo-lettering, no logos, no people, no watermark. High-end 3D product illustration, crisp shadows and soft reflections.",
+      "path": "apps/portal-web/public/art/skills/slides-helper.webp",
+      "width": 768,
+      "height": 512,
+      "bytes": 48282,
+      "sha256": "bfdb737f43901fa1c6ea8c113449fded122d6104041c350da7bdcc16d2e324b5",
+      "generated_at": "2026-12-27",
+      "mode": "builtin-imagegen",
+      "source_path": "generated_images/01a2b62d-09e5-75f0-a581-171d603948ed/exec-fc0efe91-2176-4b95-9a7c-35bc4384a989.png",
+      "attempts": 1,
+      "source_note": "工坊書架插畫以橫條圖、螢光筆及麥克風呈現簡報錄製。另附的四張操作截圖由 Ted Huang 提供，限本書導讀使用，依原比例轉為 WebP，品牌與圖示權利歸原權利人。"
     }
   ],
-  "updated_at": "2026-12-26"
+  "updated_at": "2026-12-27"
 }
