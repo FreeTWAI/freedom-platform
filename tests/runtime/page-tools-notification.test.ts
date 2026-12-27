@@ -1,3 +1,4 @@
+import {staticImports} from './static-imports.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -50,25 +51,13 @@ test('page toolbar identifiers and titles come from the same canonical leaf as t
   for(const id of ['not-a-page','__proto__','constructor','toString'])assert.equal(developmentPageTitle(id),undefined);
 });
 
-test('only the explicitly opened dialog may include the full development guide in its resolved static dependency graph',async()=>{
-  const {buildSync}=await import('esbuild');
-  const inputs=(entry:string)=>{
-    const {inputs}=buildSync({entryPoints:[entry],bundle:true,write:false,metafile:true,packages:'external',platform:'browser',format:'esm',loader:{'.css':'empty'},logLevel:'silent'}).metafile!;
-    const seen=new Set<string>();
-    function visit(path:string){
-      if(seen.has(path))return;
-      assert.ok(inputs[path],`missing resolved graph input ${path}`);
-      seen.add(path);
-      for(const dependency of inputs[path].imports)if(!dependency.external&&dependency.kind!=='dynamic-import')visit(dependency.path);
-    }
-    visit(entry);return seen;
-  };
+test('only the explicitly opened dialog may include the full development guide in its resolved static dependency graph',()=>{
   for(const entry of ['apps/portal-web/src/App.tsx','apps/portal-web/src/PageTools.tsx']){
-    const paths=inputs(entry);
+    const {staticPaths:paths}=staticImports(entry);
     assert(paths.has('modules/development/page-titles.ts'),'toolbar titles are available synchronously');
     assert(!paths.has('modules/development/pages.ts'),`${entry} must not eagerly import the complete guide`);
   }
-  assert(inputs('modules/portal-shell/page-tools/Dialog.tsx').has('modules/development/pages.ts'),'actual selected dialog retains the complete guide');
+  assert(staticImports('modules/portal-shell/page-tools/Dialog.tsx').staticPaths.has('modules/development/pages.ts'),'actual selected dialog retains the complete guide');
 });
 
 test('development guide keeps the original Hao0321 repositories on their respective pages',async()=>{

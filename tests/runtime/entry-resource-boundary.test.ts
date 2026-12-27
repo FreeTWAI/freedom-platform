@@ -1,21 +1,10 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {buildSync} from 'esbuild';
-import {fileURLToPath} from 'node:url';
+import {staticImports} from './static-imports.js';
 
 function graph(relative:string){
-  const entry=fileURLToPath(new URL(`../../apps/portal-web/src/${relative}`,import.meta.url));
-  const {inputs}=buildSync({entryPoints:[entry],bundle:true,write:false,metafile:true,packages:'external',platform:'browser',format:'esm',loader:{'.css':'empty'},logLevel:'silent'}).metafile!;
-  const root=Object.keys(inputs).find(path=>path.endsWith('/'+relative));
-  assert.ok(root,`Missing graph root ${relative}`);
-  const staticPaths=new Set<string>();
-  function visit(path:string){
-    if(staticPaths.has(path))return;
-    staticPaths.add(path);
-    for(const dep of inputs[path]?.imports??[])if(!dep.external&&dep.kind!=='dynamic-import')visit(dep.path);
-  }
-  visit(root);
-  return {inputs,staticPaths:[...staticPaths],root};
+  const {root,inputs,staticPaths}=staticImports('apps/portal-web/src/'+relative);
+  return {root,inputs,staticPaths:[...staticPaths]};
 }
 
 test('guest entry keeps the resource disclosure eager but skill dialogue and installation code optional',()=>{

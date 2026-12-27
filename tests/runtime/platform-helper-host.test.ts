@@ -1,3 +1,4 @@
+import {staticImports} from './static-imports.js';
 import {canonicalHash} from '../../apps/portal-web/src/portal-route.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,20 +16,14 @@ async function loadHost(hooks?:object){
   new Function('module','exports','require',result.outputFiles[0].text)(module,module.exports,(id:string)=>id==='react'&&hooks?hooks:require(id));
   return module.exports;
 }
-test('member host and portal entry exclude unrelated contextual help records',async()=>{
-  async function staticGraph(entry:string){
-    const {metafile}=await build({entryPoints:[entry],bundle:true,write:false,metafile:true,platform:'browser',format:'esm',packages:'external',loader:{'.css':'empty'},logLevel:'silent'});
-    const inputs=metafile!.inputs,visited=new Set<string>();
-    function visit(path:string){if(visited.has(path))return;visited.add(path);for(const dep of inputs[path]?.imports??[])if(!dep.external&&dep.kind!=='dynamic-import')visit(dep.path);}
-    assert.ok(inputs[entry],entry);visit(entry);return visited;
-  }
+test('member host and portal entry exclude unrelated contextual help records',()=>{
   const root='apps/portal-web/src/';
   for(const entry of [root+'App.tsx',root+'PlatformHelperHost.tsx']){
-    const graph=await staticGraph(entry);
+    const {staticPaths:graph}=staticImports(entry);
     assert.equal(graph.has(root+'page-help.ts'),false,'full contextual help must not load with '+entry);
     assert.ok(graph.has(root+'member-page-help.ts'),'canonical member help must stay available');
   }
-  const dialog=await staticGraph('modules/portal-shell/page-tools/Dialog.tsx');
+  const {staticPaths:dialog}=staticImports('modules/portal-shell/page-tools/Dialog.tsx');
   assert.ok(dialog.has(root+'page-help.ts'));assert.ok(dialog.has(root+'member-page-help.ts'));
 });
 test('member host projects actual current canonical title/help and strictly filters stores',async()=>{
