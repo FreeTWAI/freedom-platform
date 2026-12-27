@@ -15,11 +15,11 @@
 試用前須說明的功能與限制如下。
 
 - 沒有真實付款、結帳、退款或出貨。預留是未付款的 30 分鐘保留。
-- 參加者看得到的活動日曆，是頁內「活動行事曆」列出的已公開活動。下載行事曆、候補與提醒需要 `FREEDOM_EVENT_PARTICIPATION_ENABLED=true`，目前 staging 與正式環境均關閉，0.16.0 的發布設定開啟。關閉時看不到「下載行事曆 .ics」。不要答應日曆會自動同步或 Email 一定送到。
+- 參加者看得到的活動日曆，是頁內「活動行事曆」列出的已公開活動。下載行事曆、候補與提醒需要 `FREEDOM_EVENT_PARTICIPATION_ENABLED=true`，0.16.0 起 staging 與正式環境均已開啟（2026-12-27 核對）。關閉時看不到「下載行事曆 .ics」。不要答應日曆會自動同步或 Email 一定送到。
 - 通知偏好頁面本身開著。其中「Email 摘要」區塊是停用的，核取方塊文字是「未啟用／預設未訂閱」。站內預覽不會寄出 Email。
 - 商店公開頁有 `<meta name="robots" content="noindex">`。商店 API 另送 `X-Robots-Tag: noindex`（部分路由為 `noindex, nofollow`）。分享網址給人可以，搜尋引擎收錄不在這次範圍。
-- `FREEDOM_COMMUNITY_DISCOVERY_ENABLED` 預設關閉，目前 staging 與正式環境均關閉，0.16.0 的發布設定開啟。工具列「＋分享」（無障礙名稱「分享或提交」）可在「網址」「貼文」「活動」編輯並發布。「更多」可前往作品、服務、上傳商品、準備商品、開源投稿、找人合作與共創邀請，開啟公會啟動台時也能選「刊登商品」「供貨」。開啟捷徑不會自動送出。
-- `remaining_default_off` 的開關預設關閉。`FREEDOM_FIRST_PARTICIPATION_ENABLED`、`FREEDOM_EVENT_PARTICIPATION_ENABLED`、`FREEDOM_SQUAD_OUTCOMES_ENABLED`、`FREEDOM_EVENT_OUTCOMES_ENABLED` 目前 staging 與正式環境均關閉，0.16.0 的發布設定開啟。`FREEDOM_PARTICIPATION_METRICS_ENABLED`、`FREEDOM_MEMBER_REPORTING_ENABLED`、`FREEDOM_SKILL_BOOK_STAR_GATE_ENABLED` 在正式環境仍關閉。任務卡不使用首次參與、參與度量、會員檢舉、技能書星等門檻、小隊成果或活動成果。
+- `FREEDOM_COMMUNITY_DISCOVERY_ENABLED` 預設關閉，0.16.0 起 staging 與正式環境均已開啟（2026-12-27 核對）。工具列「＋分享」（無障礙名稱「分享或提交」）可在「網址」「貼文」「活動」編輯並發布。「更多」可前往作品、服務、上傳商品、準備商品、開源投稿、找人合作與共創邀請，開啟公會啟動台時也能選「刊登商品」「供貨」。開啟捷徑不會自動送出。
+- `remaining_default_off` 的開關預設關閉。`FREEDOM_FIRST_PARTICIPATION_ENABLED`、`FREEDOM_EVENT_PARTICIPATION_ENABLED`、`FREEDOM_SQUAD_OUTCOMES_ENABLED`、`FREEDOM_EVENT_OUTCOMES_ENABLED` 0.16.0 起 staging 與正式環境均已開啟（2026-12-27 核對）。`FREEDOM_PARTICIPATION_METRICS_ENABLED`、`FREEDOM_MEMBER_REPORTING_ENABLED`、`FREEDOM_SKILL_BOOK_STAR_GATE_ENABLED` 在正式環境仍關閉。任務卡不使用首次參與、參與度量、會員檢舉、技能書星等門檻、小隊成果或活動成果。
 - 私人 AI（`FREEDOM_PRIVATE_AI_ENABLED`）在正式環境仍關閉。
 - 早期備份紀錄顯示媒體回收關閉，當時未啟用自動保留。不要答應照片會被自動清掉。
 - `payment_and_fulfilment` 為 false。`retail_conversion_ui` 為 false：沒有「把供貨商品庫轉成零售店」的畫面。

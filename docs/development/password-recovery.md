@@ -12,7 +12,7 @@ Cloudflare's [pricing](https://developers.cloudflare.com/email-service/platform/
 
 ## Optional email code login
 
-Email code login defaults to off. The flag is off in staging and production as of 2026-12-27. The 0.16.0 release configuration enables it in both environments. After migration 224, the Worker accepts `FREEDOM_EMAIL_CODE_LOGIN_ENABLED=true` only with `FREEDOM_PASSWORD_RESET_EMAIL_ENABLED=true`, a callable `EMAIL.send` and a valid `TOTP_ENCRYPTION_KEY`. The code sender shares the configured sender and delivery limits. HKDF-SHA256 derives a separate key with the label `freedom.email-code.v1`. Rotating the source key invalidates outstanding proofs and affects existing TOTP credentials.
+Email code login defaults to off. Since 0.16.0 the flag is on in staging and production (checked 2026-12-27). After migration 224, the Worker accepts `FREEDOM_EMAIL_CODE_LOGIN_ENABLED=true` only with `FREEDOM_PASSWORD_RESET_EMAIL_ENABLED=true`, a callable `EMAIL.send` and a valid `TOTP_ENCRYPTION_KEY`. The code sender shares the configured sender and delivery limits. HKDF-SHA256 derives a separate key with the label `freedom.email-code.v1`. Rotating the source key invalidates outstanding proofs and affects existing TOTP credentials.
 
 New code signups have no password. Members can choose password login and request a reset to set one. Keep recovery enabled if code login is rolled back. MFA remains required. For local checks inject test senders and an ephemeral key into the Node host. Capture codes and reset links in memory only, as in `tests/e2e/email-code-join.spec.ts`. Keep traces, recordings and screenshots off for these flows.
 
