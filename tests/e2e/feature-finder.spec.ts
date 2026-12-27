@@ -207,3 +207,56 @@ test('share creation failure stays with its attempt after Back', async ({page}) 
   await expect(page.locator('[data-guide-anchor="showcase:create"]')).toBeEnabled();
   await expect(warning).toHaveCount(0);
 });
+
+test('reselecting settings reveals the requested editor again without another history entry', async ({page}) => {
+  await loginToHome(page);
+  await findFeature(page,'兩步驟驗證');
+  const summary = page.locator('[data-settings-view="twoFactor"] > summary');
+  await expect(summary).toBeFocused();
+  await summary.click();
+  await findFeature(page,'兩步驟驗證');
+  await expect(summary).toBeFocused();
+  await expect(summary.locator('..')).toHaveJSProperty('open',true);
+  await page.locator('[data-settings-section="profile"] > summary').click();
+  await findFeature(page,'兩步驟驗證');
+  await expect(summary).toBeFocused();
+  await page.goBack();
+  await expect(trigger(page)).toBeVisible();
+  await expect(page.locator('.account-settings')).toHaveCount(0);
+});
+
+test('late notification settings reveal once when site flags arrive', async ({page}) => {
+  await loginToHome(page);
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/v1/site', async route => {
+    const response = await route.fetch();
+    await held;
+    await route.fulfill({response,json:{...await response.json(),notification_preferences_enabled:true}});
+  });
+  await page.goto('/?late#me/settings?view=notifications');
+  await expect(page.locator('[data-settings-view="security"][open]')).toBeVisible();
+  const disclosure = page.locator('[data-settings-view="notifications"]');
+  await expect(disclosure).toHaveCount(0);
+  release();
+  await expect(disclosure.locator('summary').first()).toBeFocused();
+  await expect(disclosure).toHaveJSProperty('open',true);
+  await disclosure.locator('summary').first().click();
+  await expect(disclosure).toHaveJSProperty('open',false);
+});
+
+test('passwordless account shortcuts focus setup without requesting email', async ({page}) => {
+  await loginToHome(page);
+  await page.route('**/api/v1/me/account',async route => {
+    const response = await route.fetch();
+    await route.fulfill({response,json:{...await response.json(),has_password:false}});
+  });
+  let sends = 0;
+  await page.route('**/api/v1/auth/reset/request',route => { sends++; return route.fulfill({json:{}}); });
+  for (const label of ['兩步驟驗證','更換登入信箱']) {
+    await findFeature(page,label);
+    await expect(page.getByRole('heading',{name:'設定工坊密碼'})).toBeFocused();
+    await expect(page.getByRole('button',{name:'寄送設定密碼連結'})).toBeEnabled();
+  }
+  expect(sends).toBe(0);
+});

@@ -11,6 +11,8 @@ export type PortalFeatureContext = {
   session: SessionPayload;
   site: SiteConfig | null;
   locationHash: string;
+  /** Advances on accepted navigation, including a repeated selection of the same URL. */
+  selection?: number;
   canManageGuild?: boolean;
   canManagePlatform?: boolean;
   selectTab: (tab: TabId, hash?: string) => void;

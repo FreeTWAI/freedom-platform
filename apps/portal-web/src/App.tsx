@@ -879,7 +879,12 @@ function Workspace({
     return()=>{active=false;sequence++;window.clearInterval(timer);document.removeEventListener('visibilitychange',onVisibility);window.removeEventListener('focus',onFocus);window.removeEventListener('freedom-profile-updated',runHeartbeat)};
   },[session.user.user_id,session.csrf_token]);
   const [tab, setTab] = useState<TabId>(() => tabFromHash(site?.guild_launchpad_enabled === true))
-  const [locationHash, setLocationHash] = useState(() => window.location.hash)
+  const [{locationHash, selection}, setLocation] = useState(() => ({locationHash: window.location.hash, selection: 0}))
+  const setLocationHash = useCallback((locationHash: string, selected = false) => {
+    // The hashchange following a selection must not reveal the same editor twice.
+    setLocation(current => !selected && current.locationHash === locationHash
+      ? current : {locationHash, selection: current.selection + 1})
+  }, [])
   const helperScope=JSON.stringify([client.sessionGeneration,locationHash]);
   const [helperReady,setHelperReady]=useState<{scope:string;action:GuideHelperAction}|null>(null);
   const receiveHelper=useCallback((action:GuideHelperAction|null)=>{
@@ -974,7 +979,7 @@ function Workspace({
     if(next==='friends')setFriendScope('accepted')
     // Navigation intents (for example the share launcher) observe the new page
     // immediately, even while the overlay's history traversal is finishing.
-    setTab(next);setLocationHash(nextHash)
+    setTab(next);setLocationHash(nextHash, true)
     const navigate=()=>{
       acceptedHash.current = nextHash
       setMobileOpen(false)
@@ -1218,7 +1223,7 @@ function Workspace({
             {tab==='home'&&!consoleRoute&&!sellerRoute&&seasonal.season&&<SeasonalWelcome season={seasonal.season} onShare={()=>chooseShare('post')} disabled={Boolean(pending)||Boolean(error?.accessExpired)}/>}
             <PageLoadBoundary label={t(`nav.${tab}`)} resetKey={tab}>
             {isShareRoute(locationHash)?<ShareRoute key={session.user.user_id+client.sessionGeneration} client={client} hash={locationHash}/>:renderPortalFeature(tab, {
-              client, session, site, locationHash, selectTab, friendScope, notificationTarget, headerMember, canManageGuild, canManagePlatform,
+              client, session, site, locationHash, selection, selectTab, friendScope, notificationTarget, headerMember, canManageGuild, canManagePlatform,
               registerPageLeave, replaceBuyerLocation, onSessionExpired,
               openHomeJournal: () => requestHomeJournalOpen(() => {
                 if (pageLeaveGuard.current && !pageLeaveGuard.current(null)) return false;
