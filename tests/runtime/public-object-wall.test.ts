@@ -158,7 +158,7 @@ test('strict queries, HEAD and per-network rate window',async()=>{
   const bad=Buffer.from(`2026-02-30T00:00:00.000000Z\n${owner}`).toString('base64url');
   const invalid=['limit=0','limit=25','limit=01','limit=1.5','limit=1&limit=1','filter=me','cursor=','cursor=a=','cursor='+bad];
   for(const q of invalid)assert.equal((await app.request(origin+wall+'?'+q)).status,422);
-  for(let n=invalid.length;n<60;n++){
+  for(let n=invalid.length;n<300;n++){
     const r=await app.request(origin+wall,{method:'HEAD'});
     assert.equal(r.status,200);
     assert.equal(await r.text(),'');
