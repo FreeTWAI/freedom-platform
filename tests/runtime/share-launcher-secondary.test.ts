@@ -105,6 +105,7 @@ function loadLauncher() {
   const shareBoxMod = compile(shareBoxPath, {
     react: reactStub,
     'react/jsx-runtime': { Fragment, jsx, jsxs: jsx },
+    '../modules/CommunityBrand': { PolicyLinks: () => null },
     './share.css': {},
     './share-port': sharePortMod,
     './EventComposer': { EventComposer: () => null },

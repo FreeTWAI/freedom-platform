@@ -105,6 +105,10 @@ This keeps the existing two database queries and the absolute, non-sliding
 30-day session lifetime. Existing domain-level current-session and
 authorization checks remain unchanged; presence is not an authorization grant.
 
+## Public policy pages
+
+`GET /rules` ([社群規則](https://freetwai.com/rules)) and `GET /privacy` ([隱私說明](https://freetwai.com/privacy)) return public HTML without a session. `/terms` permanently redirects to `/rules`. HEAD returns the same headers. Unlisting does not revoke a public URL. The member command `POST /api/v1/shares/:share_id/retract` withdraws the caller’s share and reverses its credit. Other shares and the source may remain available.
+
 ## Community content search cursor boundary (#716)
 
 `GET /api/v1/community-search` is available only with

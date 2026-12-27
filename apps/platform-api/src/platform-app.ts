@@ -3,6 +3,7 @@ import {lineAvailable} from '../../../modules/line-channel/identity.js';
 import {LINE_SDK_SCRIPT_ORIGIN,LINE_SDK_CONNECT_ORIGINS,isLineApiPath,isLineWebhookPath} from '../../../modules/line-channel/constants.js';
 import {registerLinePublicRoutes,registerLineMemberRoutes} from './routes/line.js';
 import {agentMcp} from './agent-mcp.js';
+import {createPolicyPageRoutes} from './routes/policy-pages.js';
 import {createEventPageRoutes} from './routes/event-pages.js';
 import {createGuildToolRoutes,createPublicGuildToolRoutes,isGuildToolStatusPath} from './routes/guild-tools.js';
 import {frameOrigins} from '../../../modules/guild-tools/service.js';
@@ -564,6 +565,8 @@ export function createPlatformApp(pool:Pool,origin:string,freedomEnv:FreedomEnv,
   registerPublicMemberProfiles(app, featureContext);
   app.route('/api/v1',createPublicProfileCoverRoutes(pool,runtime.avatarAssetStore));
   app.route('/api/v1',createPublicEventPrizePhotoRoutes(pool,runtime.eventPrizePhotoAssetStore));
+  const policyFeatures={wall:runtime.communityDiscoveryEnabled===true,emailCode:false,agentForum:false};
+  app.route('/',createPolicyPageRoutes(origin,policyFeatures));
   app.route('/',createEventPageRoutes(pool,origin,runtime.eventParticipationEnabled===true,Boolean(runtime.eventEmailSender)));
   registerPublicEventMediaRoutes(app, featureContext);
   registerPublicPromotion(app,pool,runtime,origin);

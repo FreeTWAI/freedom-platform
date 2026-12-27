@@ -1,3 +1,4 @@
+import {PolicyLinks} from '../modules/CommunityBrand';
 import {SHARE_LINK_TYPES,type ShareLinkType} from '../../../../modules/shares/types';
 import {shareKindLabel} from './share-labels';
 import {Suspense,lazy,useCallback,useEffect,useId,useRef,useState,type MutableRefObject} from 'react';
@@ -143,6 +144,7 @@ export function ShareBox({pending,publishInFlight:hostInFlight,retainedImage,ret
       <textarea ref={inputRef} id={id+'-input'} autoFocus value={value} maxLength={mode==='post'?500:2048} disabled={busy||!!pending.current} onChange={e=>onChange(e.target.value)} placeholder={mode==='link'?'https://github.com/…':'分享近況'} rows={3}/>
       {mode==='link'&&!linkScope(value).repo&&<><label htmlFor={id+'-type'}>連結類型</label><select id={id+'-type'} value={linkType??''} disabled={busy||!!pending.current} onChange={e=>{const next=SHARE_LINK_TYPES.find(type=>type===e.target.value);setLinkType(next);onLinkTypeChange(next);}}><option value="">{shareKindLabel.link}</option>{SHARE_LINK_TYPES.map(type=><option key={type} value={type}>{shareKindLabel[type]}</option>)}</select></>}
       {mode==='post'&&<label className="share-image">圖片<input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy||!!pending.current} onChange={e=>{const file=e.target.files?.[0];setImage(file);retainedImage.current=file;}}/></label>}
+      <PolicyLinks context="share"/>
       {preview&&<article className="card share-preview"><strong>{preview.title}</strong>{mode==='link'&&<small> · 公開</small>}<p>{preview.description}</p>{preview.original_author&&<small>原作帳號：{preview.original_author}</small>}</article>}
       {error&&<div className="share-error"><p role="alert">{error}</p>{retry&&<button type="button" className="btn btn-secondary btn-small" onClick={()=>retry==='preview'?setAttempt(n=>n+1):void publish()}>再試一次</button>}</div>}
       {manual&&<div className="share-manual-title"><label>分享標題<input value={manualTitle} maxLength={120} disabled={busy||!!pending.current} onChange={e=>onTitleChange(e.target.value)}/></label></div>}

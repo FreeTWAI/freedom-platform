@@ -50,6 +50,8 @@ npm run start
 
 測試指令包含 `npm run test:e2e` (使用 Playwright 測試)，也可以參考 package.json 了解更多如 `npm test` 或是 `npm run test:contracts` 的測試腳本。
 
+訪客可直接閱讀[社群規則](https://freetwai.com/rules)與[隱私說明](https://freetwai.com/privacy)。公開分享的網址可能繼續流通，首頁列出與否不改變網址的公開性。本人可用 `POST /api/v1/shares/:share_id/retract` 撤回自己的分享，其他人的分享與原網站內容仍可能存在。
+
 ## API Specifications
 
 後端 API 是以 [Hono](https://hono.dev/) 搭配 Node 伺服器 (`@hono/node-server`) 所實作，多數核心的應用程式邏輯與路由都在 `apps/platform-api/` 底下。API 設計採用標準的 JSON request / response，包含認證 (session/cookie) 以及標準的 `Idempotency-Key`。詳細的會員與社群 API 規格及路由合約，請參考 [docs/development/member-api.md](docs/development/member-api.md)。

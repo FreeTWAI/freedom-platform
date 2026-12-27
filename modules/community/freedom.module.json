@@ -141,6 +141,10 @@
     "scripts/publish-pending-events.ts",
     "migrations/208_event_publication.sql",
     "tests/runtime/event-publication.test.ts",
+    "modules/community/policy-pages.ts",
+    "apps/platform-api/src/routes/policy-pages.ts",
+    "tests/runtime/policy-pages.test.ts",
+    "tests/e2e/policy-pages.spec.ts",
     "modules/community/event-page.ts",
     "apps/platform-api/src/routes/event-pages.ts",
     "apps/portal-web/public/service-page.js",
@@ -439,6 +443,17 @@
         "community.author-claim-page.view"
       ],
       "auth_profile": "member-session"
+    },
+    {
+      "surface_id": "community.policy-pages.public-api",
+      "kind": "http",
+      "entry": "apps/platform-api/src/routes/policy-pages.ts",
+      "operations": [
+        "community.rules.read",
+        "community.privacy.read",
+        "community.terms.redirect"
+      ],
+      "auth_profile": "public-anonymous-read"
     },
     {
       "surface_id": "community.event-pages.public-api",

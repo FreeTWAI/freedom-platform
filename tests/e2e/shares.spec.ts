@@ -19,6 +19,12 @@ test('one share box publishes recorded original README, star action and member c
  const box=page.getByRole('dialog',{name:'分享',exact:true});await expect(box).toBeVisible();
  await box.getByLabel('貼上連結',{exact:true}).fill('https://github.com/freetwai-test/shared-repo');
  await expect(box.getByText('freetwai-test/shared-repo',{exact:true})).toBeVisible();
+ const policy=box.getByRole('link',{name:'社群規則（在新分頁開啟）'});
+ await policy.focus();
+ const [tab]=await Promise.all([page.waitForEvent('popup'),policy.press('Enter')]);
+ await expect(tab).toHaveURL(/\/rules$/);await tab.close();
+ await expect(box.getByLabel('貼上連結',{exact:true})).toHaveValue('https://github.com/freetwai-test/shared-repo');
+ await expect(box.getByRole('link',{name:/隱私說明/})).toHaveAttribute('href','/privacy');
  await box.getByRole('button',{name:'發布',exact:true}).click();
  await expect(page).toHaveURL(/#home$/);
  const item=page.locator('.home-timeline > article').first();
