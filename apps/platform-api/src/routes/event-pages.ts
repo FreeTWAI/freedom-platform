@@ -11,11 +11,17 @@ import {evaluateGuestEventRegistration} from '../../../../modules/community/even
 import {generateEventCalendar} from '../../../../modules/community/event-calendar.js';
 import {publicNotFoundHtml} from '../../../../modules/shares/public-page.js';
 import {acceptsHtml} from './shares.js';
+/** The signed-in, onboarded member an event page is rendered for; null for a guest or an account still choosing a guild. */
+export async function eventPageViewer(pool:Pool,origin:string,cookie?:string):Promise<Actor|null>{
+ let actor:Actor|null=null;const token=readSessionCookie(cookie,origin);
+ if(token)try{actor=await authenticate(pool,token);}catch(e){if(!(e instanceof Problem&&e.status===401))throw e;}
+ return actor?.onboarding_required&&!actor.onboarding_completed_at?null:actor;
+}
 export function createEventPageRoutes(pool:Pool,origin:string,participation:boolean,email:boolean,discovery=false){
  const app=new Hono();
  app.get('/api/v1/public/events',async c=>{c.header('Cache-Control','no-store');return c.json({items:await publicUpcomingEvents(pool)});});
  if(participation)app.get('/events.ics',async c=>{c.header('Cache-Control','no-store');c.header('Content-Type','text/calendar; charset=utf-8');return c.body(await publicEventCalendar(pool));});
- async function viewer(cookie?:string){let actor:Actor|null=null;const token=readSessionCookie(cookie,origin);if(token)try{actor=await authenticate(pool,token);}catch(e){if(!(e instanceof Problem&&e.status===401))throw e;}return actor?.onboarding_required&&!actor.onboarding_completed_at?null:actor;}
+ const viewer=(cookie?:string)=>eventPageViewer(pool,origin,cookie);
  async function read(id:string,actor:Actor|null,referralCode?:string){return actor?readWithMemberSession(pool,actor,q=>eventPageData(q,id,actor,referralCode)):eventPageData(pool,id,null,referralCode,discovery);}
  app.get('/events/:id',async(c,next)=>{
   if(c.req.query('app')==='1')return next();

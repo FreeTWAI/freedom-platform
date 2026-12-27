@@ -6,7 +6,7 @@ import {LINE_SDK_SCRIPT_ORIGIN,LINE_SDK_CONNECT_ORIGINS,isLineApiPath,isLineWebh
 import {registerLinePublicRoutes,registerLineMemberRoutes} from './routes/line.js';
 import {agentMcp,operationEnabled} from './agent-mcp.js';
 import {createPolicyPageRoutes} from './routes/policy-pages.js';
-import {createEventPageRoutes} from './routes/event-pages.js';
+import {createEventPageRoutes,eventPageViewer} from './routes/event-pages.js';
 import {createGuildToolRoutes,createPublicGuildToolRoutes,isGuildToolStatusPath} from './routes/guild-tools.js';
 import {frameOrigins} from '../../../modules/guild-tools/service.js';
 import {safeFrameOrigins} from '../../../modules/guild-tools/validation.js';
@@ -447,8 +447,14 @@ export function createPlatformApp(pool:Pool,origin:string,freedomEnv:FreedomEnv,
       if(brokerFormOrigin)headers['Referrer-Policy']='strict-origin';
       return c.html(publicNotFoundHtml(),404,headers);
     };
+    // Discovery limits anonymous reads to public content. On an event page, the ?app=1 entry serves only the app
+    // shell, and a signed-in member's page applies that member's own event access in the event page route.
+    let memberEventPage:Promise<boolean>|undefined;
+    const discoveryAllowed=async()=>await discoveryReadAllowed(pool,c.req.path,runtime.registrationCommunityId())
+      ||(/^\/events\/[0-9a-f-]{36}\/?$/i.test(c.req.path)&&(c.req.query('app')==='1'
+        ||await (memberEventPage??=eventPageViewer(pool,origin,c.req.header('Cookie')).then(Boolean))));
     if(runtime.communityDiscoveryEnabled===true&&['GET','HEAD'].includes(c.req.method)){
-      if(!(await discoveryReadAllowed(pool,c.req.path,runtime.registrationCommunityId()))){
+      if(!(await discoveryAllowed())){
         if(htmlEventPageRequest())return eventNotFoundHtmlResponse();
         throw new Problem(404,'not_found','找不到公開內容。');
       }
@@ -459,7 +465,7 @@ export function createPlatformApp(pool:Pool,origin:string,freedomEnv:FreedomEnv,
       if(runtime.communityDiscoveryEnabled===true&&['GET','HEAD'].includes(c.req.method)){
         if(/^\/(?:services|highlights|api\/v1\/public\/(?:events|event-highlights|member-services))(?:\/|$)/.test(c.req.path))c.header('Cache-Control','no-store');
         if(/^\/events\/[0-9a-f-]{36}\/?$/.test(c.req.path)&&c.req.query('ref'))c.header('X-Robots-Tag','noindex, nofollow');
-        if(!(await discoveryReadAllowed(pool,c.req.path,runtime.registrationCommunityId()))){
+        if(!(await discoveryAllowed())){
           if(htmlEventPageRequest()){c.res=eventNotFoundHtmlResponse();return;}
           throw new Problem(404,'not_found','找不到公開內容。');
         }
