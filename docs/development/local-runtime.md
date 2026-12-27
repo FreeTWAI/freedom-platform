@@ -11,6 +11,8 @@ npm ci
 npm run demo
 ```
 
+僅在 `FREEDOM_ENV=local` 時，可指定 `FREEDOM_LOCAL_MAIL_DIR` 為專用目錄的絕對路徑。Node 會建立目錄（0700），把密碼重設信與活動信各存為一份 JSON（0600），不對外寄送。檔案含私人連結，請放在網站與版本庫外，用完刪除。啟動時若有已開旗標但缺少寄信服務、物件儲存等條件的功能，會以一行 `effective_features_off` 列出名稱與原因。
+
 開啟 <http://127.0.0.1:4310>。指令依序啟動只綁 loopback 的 PostgreSQL、套用 migration、以冪等方式建立虛構示範帳號、build Portal，再啟動 API。資料放在此專案的 Docker named volume；重啟與 seed 不會重設已做的工作。API 與 DB 都只供本機使用。
 
 | 帳號 | 示範用途 |
