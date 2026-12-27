@@ -10,7 +10,7 @@ import { createApp } from '../../apps/platform-api/src/app.js';
 
 type Options = NonNullable<Parameters<typeof createApp>[3]>;
 const FLAGS = [
-  'arEnabled', 'commerceDropShipEnabled', 'commerceOrderNotificationsEnabled', 'commerceSelfShipEnabled',
+  'agentObjectCommunityEnabled', 'arEnabled', 'commerceDropShipEnabled', 'commerceOrderNotificationsEnabled', 'commerceSelfShipEnabled',
   'communityCertificationEnabled', 'communityDiscoveryEnabled', 'communityRelationsEnabled', 'communitySearchEnabled',
   'distributionPhotosEnabled', 'eventOutcomesEnabled', 'eventParticipationEnabled', 'firstParticipationEnabled',
   'guildLaunchpadEnabled', 'hostedReservationsEnabled', 'lineEnabled', 'memberBlockingEnabled', 'memberReportingEnabled',

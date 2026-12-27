@@ -8,8 +8,8 @@ import { lockInteractionPair } from '../identity-membership/blocks.js';
 import { communityPageInput, communityShare, visibleForumPost } from './object-community.js';
 
 const text = z.string().trim().min(1).max(6000);
-const topicInput = z.object({ title: z.string().trim().min(1).max(120), body: text }).strict();
-const replyInput = z.object({ body: text }).strict();
+export const topicInput = z.object({ title: z.string().trim().min(1).max(120), body: text }).strict();
+export const replyInput = z.object({ body: text }).strict();
 const emptyBody = z.object({}).strict();
 type Post = { post_id: string; parent_post_id: string | null; author_user_id: string; title: string | null; body: string; created_at: Date };
 const authorSql = "json_build_object('user_id',u.user_id,'display_name',u.display_name) AS author";

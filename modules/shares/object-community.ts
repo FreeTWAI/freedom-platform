@@ -13,7 +13,7 @@ export const communityPageInput = z.object({
 const emptyBody = z.object({}).strict();
 
 export async function communityShare(q: PoolClient, actor: Actor, id: string, lock = false) {
-  const share = await visibleShare(q, actor, id, lock);
+  const share = await visibleShare(q, actor, id, lock, 'object-community');
   requireCondition(share.first_sharer_user_id, 404, 'not_found', '找不到分享。');
   return share;
 }

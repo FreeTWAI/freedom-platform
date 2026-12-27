@@ -139,6 +139,7 @@ export interface WorkerEnv extends GuildReviewBindings,WorkerPrivateAiBindings,G
   FREEDOM_EVENT_OUTCOMES_ENABLED?: string;
   FREEDOM_FIRST_PARTICIPATION_ENABLED?: string;
   FREEDOM_NOTIFICATION_PREFERENCES_ENABLED?: string;
+  FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED?: string;
   FREEDOM_EVENT_PARTICIPATION_ENABLED?: string;
   FREEDOM_PARTICIPATION_METRICS_ENABLED?: string;
   FREEDOM_COMMUNITY_CERTIFICATION_ENABLED?: string;
@@ -215,6 +216,7 @@ export function readWorkerConfig(env: WorkerEnv): WorkerConfig {
     if(flag!==undefined&&!['true','false'].includes(flag))throw new ReadinessError('Outcome publication flag must be true or false.');
   }
   if(env.FREEDOM_EVENT_OUTCOMES_ENABLED==='true'&&env.FREEDOM_SQUAD_OUTCOMES_ENABLED!=='true')throw new ReadinessError('Event outcomes require squad outcomes to expose all canonical sources.');
+  if(env.FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED!==undefined&&!['true','false'].includes(env.FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED))throw new ReadinessError('FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED must be true or false');
   if(env.FREEDOM_EVENT_PARTICIPATION_ENABLED!==undefined&&!['true','false'].includes(env.FREEDOM_EVENT_PARTICIPATION_ENABLED))throw new ReadinessError('FREEDOM_EVENT_PARTICIPATION_ENABLED must be true or false.');
   if(env.FREEDOM_EVENT_PARTICIPATION_ENABLED==='true'&&typeof env.EMAIL?.send!=='function')throw new ReadinessError('EMAIL binding is required when event participation is enabled.');
   if(env.FREEDOM_NOTIFICATION_PREFERENCES_ENABLED!==undefined&&!['true','false'].includes(env.FREEDOM_NOTIFICATION_PREFERENCES_ENABLED))throw new ReadinessError('FREEDOM_NOTIFICATION_PREFERENCES_ENABLED must be true or false.');
@@ -365,6 +367,7 @@ export function workerRuntime(env: WorkerEnv, config: WorkerConfig,options:{quer
     linkPreviewFetch: workerPreviewFetch,
     guildToolFetch: workerGuildToolFetch,
     agentPingFetch: createAgentPingFetch(globalThis.fetch, config.origin),
+    agentObjectCommunityEnabled: env.FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED === 'true',
     agentPingsDisabled: env.FREEDOM_AGENT_PINGS_DISABLED === 'true',
     moduleProviders: undefined,
     guildLaunchpadEnabled: env.FREEDOM_GUILD_LAUNCHPAD_ENABLED === 'true',

@@ -229,6 +229,7 @@ const app=createApp(productPool??pool,origin,'local',{guildToolSigner:{privateKe
   supplyOfferPhotosEnabled:process.env.FREEDOM_E2E_STORE_PHOTO_FIXTURE==='1',
   storeAppearanceEnabled:process.env.FREEDOM_E2E_STORE_PHOTO_FIXTURE==='1',
   storePoliciesEnabled:false,
+  agentObjectCommunityEnabled:process.env.FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED==='true',
   eventParticipationEnabled:process.env.FREEDOM_E2E_EVENT_PARTICIPATION==='1',
   ...(privateAiFixture?{privateAiProduct:privateAiFixture.transport}:{}),
   ...(avatarAssetFixture?{avatarAssetStore:avatarAssetFixture.store}:{}),

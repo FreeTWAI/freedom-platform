@@ -26,14 +26,15 @@ type ShareCommandBody=z.infer<typeof shareCreateInput>;
 async function lockEventSource(q:PoolClient,actor:Actor,id:string){
  await q.query(`SELECT e.event_id FROM community_events e JOIN shares s ON s.ref_id=e.event_id AND s.kind='event' WHERE s.share_id=$1 AND s.community_id=$2 FOR UPDATE OF e`,[id,actor.community_id]);
 }
-export async function readShare(q:PoolClient,actor:Actor,id:string,lock=false):Promise<ShareRow> {
-  const s=(await q.query<ShareRow>(`SELECT * FROM shares WHERE share_id=$1 AND community_id=$2 AND ($3::uuid IS NULL OR EXISTS(SELECT 1 FROM share_endorsements e WHERE e.share_id=shares.share_id AND e.user_id=$3)) ${lock?'FOR UPDATE':''}`,[id,actor.community_id,actor.agent?actor.user_id:null])).rows[0];
+type ShareAudience = 'default' | 'object-community';
+export async function readShare(q:PoolClient,actor:Actor,id:string,lock=false,audience:ShareAudience='default'):Promise<ShareRow> {
+  const s=(await q.query<ShareRow>(`SELECT * FROM shares WHERE share_id=$1 AND community_id=$2 AND ($3::uuid IS NULL OR EXISTS(SELECT 1 FROM share_endorsements e WHERE e.share_id=shares.share_id AND e.user_id=$3)) ${lock?'FOR UPDATE':''}`,[id,actor.community_id,actor.agent&&audience==='default'?actor.user_id:null])).rows[0];
   requireCondition(s,404,'not_found','找不到分享。');
   if(s.ref_id)requireCondition(await existingTitle(q,actor,s.kind,s.ref_id),404,'not_found','找不到分享。');
   return s;
 }
-export async function visibleShare(q:PoolClient,actor:Actor,id:string,lock=false) {
-  const s=await readShare(q,actor,id,lock);requireCondition(s.state==='published',404,'not_found','分享已停止公開。');return s;
+export async function visibleShare(q:PoolClient,actor:Actor,id:string,lock=false,audience:ShareAudience='default') {
+  const s=await readShare(q,actor,id,lock,audience);requireCondition(s.state==='published',404,'not_found','分享已停止公開。');return s;
 }
 const cachedRepositoryMetrics=z.object({
   stargazers_count:z.number().int().nonnegative().safe(),

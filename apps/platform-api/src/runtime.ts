@@ -45,6 +45,7 @@ export type PlatformRuntime = {
   /** Outbound signed wake-up ping transport for member agent connections; absent uses default fetch. */
   agentPingFetch?: AgentPingFetch;
   /** Kill switch for agent wake-up test pings and scheduled sweeps. */
+  agentObjectCommunityEnabled?: boolean;
   agentPingsDisabled?: boolean;
   /** Optional Google login; false/absent is OFF. Secrets never enter public config. */
   googleLogin?: GoogleLoginOptions;
