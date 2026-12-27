@@ -134,6 +134,7 @@ const table:Readonly<Record<InterfaceMessage,string>>={
   "supplierConsole.reports":"운영 보고서",
   "supplierConsole.settings":"설정 및 정보",
   "supplierConsole.not-found":"페이지를 찾을 수 없습니다",
+  "share.contribution":"누군가 이 링크를 열거나 이 링크로 가입하면 내 기여로 기록됩니다.",
   "action.copying":"복사 중…",
   "action.sharing":"공유 중…",
   "request.working":"처리 중…",

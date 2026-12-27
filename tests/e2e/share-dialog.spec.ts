@@ -55,7 +55,7 @@ async function assertShareDialogWithQr(page: Page, expectedTitle?: string, targe
     : page.locator('.skill-share-dialog'));
   await expect(dialog).toBeVisible();
   await expect(dialog.locator('.skill-share-url')).toHaveText(/\/go\/[A-Za-z0-9_-]{10}$/);
-  await expect(dialog.locator('.share-credit-note')).toHaveText('有人點開，會記在你名下。');
+  await expect(dialog.locator('.share-credit-note')).toHaveText('有人經由這個連結開啟或註冊時，會記入你的貢獻。');
   const url = (await dialog.locator('.skill-share-url').innerText()).trim();
   const qrBtn = dialog.getByRole('button', { name: 'QR 碼', exact: true });
   await qrBtn.click();
