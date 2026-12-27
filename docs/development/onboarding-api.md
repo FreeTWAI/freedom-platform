@@ -8,7 +8,7 @@ When `FREEDOM_EMAIL_CODE_LOGIN_ENABLED=true`, an authenticated browser member wh
 
 | Object path | GET suffixes | POST suffixes |
 |---|---|---|
-| `/shares/:id` | object itself, `/community`, `/group/members`, `/forum/topics`, `/forum/topics/:topic_id` | `/group/join`, `/group/leave`, `/forum/topics`, `/forum/topics/:topic_id/replies` |
+| `/shares/:id` | object itself, `/community`, `/group/members`, `/forum/topics`, `/forum/topics/:topic_id` | `/group/join`, `/group/leave`, `/forum/topics`, `/forum/topics/:topic_id/replies`, `/forum/posts/:post_id/remove` (author or first sharer only) |
 | `/events/:id` | event itself | `/rsvp` |
 | `/events/:id` with `FREEDOM_EVENT_PARTICIPATION_ENABLED=true` | `/participation`, `/calendar` | `/waitlist` |
 

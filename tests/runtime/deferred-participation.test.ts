@@ -49,7 +49,17 @@ test('incomplete password member can read, join, discuss and leave just one obje
   const detail=topics+'/'+topic.data.post_id;
   assert.equal((await call(detail)).status,200);assert.equal((await call(detail+'/replies',{body:'我的回覆'})).status,201);
   assert.equal((await call(share+'/group/leave',{})).data.joined,false);
-  assert.equal((await call(share+'/forum/posts/'+topic.data.post_id+'/remove',{})).data.code,'onboarding_required');
+  const remove=(postId:string)=>share+'/forum/posts/'+postId+'/remove';
+  const other=await call(topics,{title:'另一個主題',body:'其他人的內容'},app,leader);
+  assert.equal(other.status,201);
+  const refused=await call(remove(other.data.post_id),{});
+  assert.equal(refused.status,403);assert.equal(refused.data.code,'forum_remove_forbidden');
+  const own=remove(topic.data.post_id);
+  assert.equal((await call(own,{},off)).data.code,'onboarding_required');
+  const removed=await call(own,{});
+  assert.equal(removed.status,200);assert.equal(removed.data.removed,true);
+  assert.equal((await call(detail)).status,404);
+  assert.equal((await call(topics+'/'+other.data.post_id)).status,200);
 });
 
 test('unavailable shares keep the same visibility checks before guild selection',async()=>{
@@ -91,7 +101,9 @@ test('member RSVP and optional participation keep event policy checks',async()=>
 test('exact methods and UUIDs only, no extra workspace authority and OFF restores gate',async()=>{
   for(const [path,body] of [['/shares',undefined],['/shares',{}],[share+'/links',{}],[share+'/report',{}],
     [share+'/claim',{}],[share+'/group/join',undefined],[share+'/community',{}],[share+'/community/extra',undefined],
-    [share+'/forum/topics/invalid',undefined],['/shares/'+'a'.repeat(36),undefined],[event+'/reminder',undefined],
+    [share+'/forum/topics/invalid',undefined],[share+'/forum/posts/invalid/remove',{}],
+    [share+'/forum/posts/'+id+'/remove/extra',{}],[share+'/forum/posts/'+id+'/remove',undefined],
+    ['/shares/'+'a'.repeat(36),undefined],[event+'/reminder',undefined],
     [event+'/cancel',{}],['/me/first-participation-summary',undefined],['/members',undefined]] as const){
     const r=await call(path,body);
     assert.equal(r.data.code,'onboarding_required',path);

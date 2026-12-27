@@ -145,7 +145,7 @@ const UNPAIRED_JSON_SURROGATE=/[\uD800-\uDFFF]/u;
 const objectId='[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
 const sharePath=`/api/v1/shares/${objectId}`,eventPath=`/api/v1/events/${objectId}`;
 const deferredRead=new RegExp(`^(?:${sharePath}(?:/community|/group/members|/forum/topics(?:/${objectId})?)?|${eventPath})$`);
-const deferredWrite=new RegExp(`^(?:${sharePath}/(?:group/(?:join|leave)|forum/topics(?:/${objectId}/replies)?)|${eventPath}/rsvp)$`);
+const deferredWrite=new RegExp(`^(?:${sharePath}/(?:group/(?:join|leave)|forum/topics(?:/${objectId}/replies)?|forum/posts/${objectId}/remove)|${eventPath}/rsvp)$`);
 const participationRead=new RegExp(`^${eventPath}/(?:participation|calendar)$`);
 const participationWrite=new RegExp(`^${eventPath}/waitlist$`);
 function deferredAllowed(path:string,method:string,events:boolean) {
