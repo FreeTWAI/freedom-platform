@@ -46,6 +46,7 @@ export const TESTER_FLAGS = {
   social_achievements_enabled: 'off',
   // Added in 0.16.0 after the dated observation; code default only.
   agent_object_community_enabled: 'off',
+  email_code_login_enabled: 'off',
   community_certification_enabled: 'off',
   line_enabled: 'off',
   community_search_enabled: 'on',
@@ -111,6 +112,7 @@ export const TESTER_AREAS: readonly TesterArea[] = [
       { id: 'entry.preview', pages: ['registration'], href: '/', redesign: [1004], name: ['登入前免費預覽', 'Free preview before signing in', 'ログイン前の無料プレビュー', '로그인 전 무료 미리보기', 'Vista previa gratuita antes de iniciar sesión'] },
       { id: 'entry.register', pages: ['registration'], href: '/', flag: 'registration_enabled', name: ['Email 註冊', 'Email sign-up', 'メールで登録', '이메일 가입', 'Registro con email'] },
       { id: 'entry.login', pages: ['registration'], href: '/', name: ['登入、登出與兩步驟驗證登入', 'Sign in, sign out and two-step sign-in', 'ログイン・ログアウト・2段階認証', '로그인 · 로그아웃 · 2단계 로그인', 'Iniciar y cerrar sesión, verificación en dos pasos'] },
+      { id: 'entry.email-code', pages: ['registration'], href: '/', flag: 'email_code_login_enabled', name: ['用 Email 驗證碼登入或加入（不用密碼）', 'Sign in or join with an email code (no password)', 'メールの確認コードでログイン・参加（パスワード不要）', '이메일 인증 코드로 로그인 또는 가입(비밀번호 없음)', 'Entrar o unirse con un código por email (sin contraseña)'] },
       { id: 'entry.password', pages: ['registration'], href: '/', flag: 'password_recovery_enabled', name: ['忘記密碼與重設', 'Forgot and reset password', 'パスワードの再設定', '비밀번호 찾기와 재설정', 'Recuperar y restablecer la contraseña'] },
       { id: 'entry.email', pages: ['registration'], name: ['Email 驗證連結', 'Email verification link', 'メール認証リンク', '이메일 인증 링크', 'Enlace de verificación del email'] },
       { id: 'entry.join', pages: ['onboarding'], name: ['選主要公會完成加入', 'Join by choosing a main guild', 'メインギルドを選んで参加', '주 길드를 골라 참여 완료', 'Unirse eligiendo el gremio principal'] },

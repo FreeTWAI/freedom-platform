@@ -12,7 +12,7 @@ import {distributionPhotosInstalled} from './routes/hosted-distribution-photos.j
 import {supplyOfferPhotosInstalled} from './routes/hosted-supply-offer-photos.js';
 import {commerceOrderNotificationsInstalled} from './routes/hosted-checkout.js';
 
-type MailServices=Pick<PlatformRuntime,'passwordEmailSender'|'eventEmailSender'>;
+type MailServices=Pick<PlatformRuntime,'passwordEmailSender'|'eventEmailSender'>&{emailCodeSender?:NonNullable<PlatformRuntime['eventEmailSender']>};
 
 export async function localMail(env:FreedomEnv,dir:string|undefined):Promise<MailServices>{
   if(dir===undefined)return {};
@@ -27,6 +27,7 @@ export async function localMail(env:FreedomEnv,dir:string|undefined):Promise<Mai
   return {
     passwordEmailSender:(to,url)=>capture(to,'自由工坊：重設密碼',`請在 30 分鐘內開啟以下連結重設密碼：\n${url}`),
     eventEmailSender:capture,
+    emailCodeSender:capture,
   };
 }
 

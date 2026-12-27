@@ -475,7 +475,7 @@ function MemberApp({initialGoogleCallback}:{initialGoogleCallback:GoogleCallback
     )
   }
 
-  const deferred=site?.email_code_login===true&&onboarding?.required&&!onboarding.completed&&
+  const deferred=site?.email_code_login_enabled===true&&onboarding?.required&&!onboarding.completed&&
     !choosingGuild&&(isShareRoute(locationHash)||Boolean(publicEventId))
   if(needsName)return <DisplayNamePrompt client={client} session={session} onDone={next=>{if(next)setSession(next);setNeedsName(false)}}/>
   return (
@@ -716,7 +716,7 @@ export function LoginView({
   }
 
   const accessExpired = Boolean(bootError?.accessExpired || errorDetails?.accessExpired)
-  const codeEnabled=site?.email_code_login===true
+  const codeEnabled=site?.email_code_login_enabled===true
   const codeForm=codeEnabled&&!passwordMode&&(activeMode==='login'||activeMode==='register')
   const plain = !resetToken && !returnPath && !skillReturn
     && !storefrontReturn && !postReturnPath && !memberPostPath && !entryIntent
@@ -761,6 +761,7 @@ export function LoginView({
         {!accessExpired&&codeForm&&<EmailCodeForm key={activeMode+postEntryUrl} client={client} email={email} onEmailChange={setEmail}
           registrationEnabled={Boolean(site?.registration_enabled)} onPending={setPending}
           onPassword={()=>{setPasswordMode(true);setMode('login');setError(null)}}
+          notice={site?.registration_enabled?<PolicyLinks context="join"/>:undefined}
           onComplete={(next,registered)=>completeSession(next,authEpoch.current,registered)}/>}
         {!accessExpired && !codeForm && <form ref={authForm} className="stack" onSubmit={(event) => void onSubmit(event)}>
           {activeMode==='register'&&<p className="registration-progress">{t('auth.progress')}</p>}

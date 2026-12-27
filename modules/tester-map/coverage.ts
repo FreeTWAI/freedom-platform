@@ -17,6 +17,7 @@ export const TESTER_COVERAGE: Record<string, CoverageEntry> = {
   'entry.preview': { status: '未測' },
   'entry.register': { status: '未測' },
   'entry.login': { status: '未測' },
+  'entry.email-code': { status: '未測' },
   'entry.password': { status: '未測' },
   'entry.email': { status: '未測' },
   'entry.join': { status: '未測' },

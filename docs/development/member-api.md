@@ -216,7 +216,7 @@ body/version/key and prevent list replacement until the same operation resolves.
 
 ## Email code login and signup
 
-`GET /api/v1/site` exposes `email_code_login`. With the flag off, the two code endpoints are absent and password registration and login continue as before. With it on, send same-origin JSON with the application's trusted Origin. Both POSTs use the browser flow cookie and require no existing session.
+`GET /api/v1/site` exposes `email_code_login_enabled`. With the flag off, the two code endpoints are absent and password registration and login continue as before. With it on, send same-origin JSON with the application's trusted Origin. Both POSTs use the browser flow cookie and require no existing session.
 
 | POST under `/api/v1/auth` | Body | Result |
 |---|---|---|

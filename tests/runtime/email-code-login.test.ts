@@ -61,7 +61,7 @@ test('disabled by default, fail closed on incomplete injection, ordinary guest t
   const off=createApp(pool,origin,'local');
   for(const [host,enabled] of [[off,false],[app,true]] as const){
     const site=await host.request(origin+'/api/v1/site');
-    assert.equal((await site.json() as any).email_code_login,enabled);
+    assert.equal((await site.json() as any).email_code_login_enabled,enabled);
     assert.equal(host.routes.some(r=>r.path==='/api/v1'+path),enabled);
   }
   for(const override of [{emailCodeSender:undefined},{totpEncryptionKey:undefined},{totpEncryptionKey:'bad'}])

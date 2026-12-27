@@ -109,7 +109,7 @@ export function nodeRuntime(freedomEnv:FreedomEnv,origin:string,options:Omit<Nod
     eventOutcomesEnabled:options.eventOutcomesEnabled===true,
     notificationPreferencesEnabled:options.notificationPreferencesEnabled===true,
     eventParticipationEnabled:options.eventParticipationEnabled===true,
-    emailCodeLogin:options.emailCodeLoginEnabled===true?createEmailCodeLogin(options.emailCodeSender,options.totpEncryptionKey):undefined,
+    emailCodeLogin:options.emailCodeLoginEnabled===true?createEmailCodeLogin(options.emailCodeSender,options.totpEncryptionKey??process.env.TOTP_ENCRYPTION_KEY):undefined,
     firstParticipationEnabled:options.firstParticipationEnabled===true,
     participationMetricsEnabled:options.participationMetricsEnabled===true,
     communityCertificationEnabled:options.communityCertificationEnabled===true,
