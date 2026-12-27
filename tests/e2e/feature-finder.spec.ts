@@ -156,7 +156,7 @@ const paths = {
     ['我的好友','friends'], ['工坊夥伴','members'], ['搜尋社群內容','community-search'], ['技能書架','skills'],
     ['作品與合作','showcase'], ['社群活動','events'], ['活動集錦','highlights'], ['社員服務','services'],
     ['自由工坊社群','community'], ['社群入口總覽','community-hub'], ['我的個人空間','profile'],
-    ['入門指南','todos'], ['業務空間','business'], ['推廣排行榜','promotion'], ['會員首頁','home'],
+    ['入門指南','todos'], ['業務空間','business'], ['我的貢獻','promotion'], ['推廣排行榜','promotion?view=rankings'], ['會員首頁','home'],
   ],
   '商店與工具': [
     ['購買與預留紀錄','reservations'], ['我的商店','stores'], ['供貨商品管理','stores/supply'],
@@ -309,4 +309,16 @@ test('finder indexes visible session tools without loading a frame until selecti
   await extra.click();
   await expect(page).toHaveURL(/#guilds\/guild_ai_project\/tools\/extra$/);
   await expect(page.frameLocator('iframe[title="專案加值工具"]').locator('body')).toHaveText('ready');
+});
+
+test('rankings shortcut reveals the standings separately from credit', async ({page}) => {
+  await loginToHome(page);
+  await findFeature(page,'推廣排行榜');
+  const standings = page.locator('.promotion-boards');
+  await expect(standings).toBeVisible();
+  await expect(standings).toBeFocused();
+  await expect(page).toHaveURL(/#me\/credit\?view=rankings$/);
+  await findFeature(page,'我的貢獻');
+  await expect(page).toHaveURL(/#me\/credit$/);
+  await expect(page.getByRole('heading',{name:'我的貢獻',exact:true}).first()).toBeVisible();
 });

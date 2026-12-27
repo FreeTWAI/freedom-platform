@@ -61,7 +61,14 @@ export const communityFeatures = {
   },
   "promotion": {
     moduleId: "community", placement: 'page',
-    render: ({client}) => <><MyCredit client={client}/><details className="legacy-promotion"><summary>舊的推廣紀錄</summary><PromotionBoards client={client} boardsOnly/></details></>,
+    render: ({client, locationHash, selection = 0}) => {
+      const rankings = new URLSearchParams(locationHash.split('?')[1]).get('view') === 'rankings';
+      return <><MyCredit client={client}/>
+        <details className="legacy-promotion" open={rankings}>
+          <summary>舊的推廣紀錄</summary>
+          <PromotionBoards client={client} boardsOnly rankingsSelection={rankings ? selection : undefined}/>
+        </details></>;
+    },
   },
   "tester-map": {
     moduleId: "tester-map", placement: 'page',

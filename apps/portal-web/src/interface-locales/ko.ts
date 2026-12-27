@@ -353,6 +353,7 @@ const table:Readonly<Record<InterfaceMessage,string>>={
   "nav.ar":"AR 이미지 체험",
   "nav.social":"커뮤니티 피드",
   "nav.services":"회원 서비스",
+  "nav.credit":"내 기여",
   "nav.promotion":"홍보 순위",
   "nav.highlights":"행사 모음",
   "nav.tester-map":"테스터 지도",

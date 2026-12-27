@@ -16,6 +16,7 @@ const page = (tab: TabId, hash = portalHash(tab)): Page => ({tab, hash});
 // Keep deep links next to their parent tab. The shell owns navigation and all leave guards.
 const settings = (view: SettingsView) => page('account', settingsHash(view));
 const views = {
+  credit: page('promotion'),
   saved: page('profile', '#me/saved'),
   publicPage: settings('page'),
   linkAccounts: settings('connections'),
@@ -43,7 +44,7 @@ const groups = {
   projects: ['workbench','guilds','squads','cocreation','engagement','positioning','newbie-village','tester-map','guild-workspace'],
   create: ['work','opensource','collaborate','cocreate'],
   connect: ['home','friends','members','community-search','showcase','events','highlights','services','community','community-hub'],
-  personal: ['profile','saved','account','publicPage','avatar','socialLinks','cardSharing','recognition','todos','business','promotion'],
+  personal: ['profile','saved','account','publicPage','avatar','socialLinks','cardSharing','recognition','todos','business','credit','promotion'],
   accountTools: ['privacy','security','loginEmail','twoFactor','linkAccounts','notifications'],
   businessTools: ['reservations','stores','commerceSupply','supplier','retail','marketing','virtual-commerce','product-start','product','product-store','product-supply'],
   automationTools: ['agent','private-ai','devices','models','connections','ar','arcade'],
@@ -99,7 +100,7 @@ const keywords: Partial<Record<Id, string>> = {
   reservations:'預留 訂單 查詢 取消', stores:'商店 開店 店鋪 商品 上架 發布',
   'tester-map':'測試 測試週 回報 問題 社群測試', commerceSupply:'供應商 供貨 商品庫',
   post:'貼文 寫動態 分享近況', home:'動態', arcade:'小遊戲', positioning:'測驗',
-  linkAccounts:'連結帳號 綁定', saved:'收藏', promotion:'我的貢獻', todos:'新手',
+  linkAccounts:'連結帳號 綁定', saved:'收藏', todos:'新手',
 };
 const labels: Partial<Record<Id, InterfaceMessage>> = {
   reservations:'nav.commerceOrders', supplier:'nav.commerceSupplier', retail:'nav.commerceRetail',
@@ -120,6 +121,7 @@ function describe(id: Id, t: Translate) {
 }
 
 function target(id: Id): Page | {share: ShareTarget} {
+  if (id === 'promotion') return page('promotion', portalHash('promotion', '', 'view=rankings'));
   if (id === 'opensource') return {share: 'resource'};
   if (id in TAB_TITLES || id in views) return view(id as ViewId);
   return {share: id as Action};
