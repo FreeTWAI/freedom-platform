@@ -1,5 +1,5 @@
 import {test, expect, type Page} from './fixtures.js';
-import {expandHomeSections, openHomeGuide,openHomeLearning} from './navigation.js';
+import {expandHomeSections, openHomeGuide,openHomeLearning,signOut} from './navigation.js';
 
 const memberId = '20000000-0000-4000-8000-000000000001';
 const guild = {guild_key: 'guild_security', name: '測試資安公會'};
@@ -33,7 +33,7 @@ async function prepare(page: Page, currentBook = () => book) {
     await route.fulfill({json: {...data, items}});
   });
 }
-async function login(page: Page) {
+async function login(page: Page, expand = true) {
   await page.goto('/');
   await page.getByLabel('電子郵件', {exact: true}).fill('maker@local.test');
   await page.getByLabel('密碼', {exact: true}).fill('freedom-local-demo');
@@ -42,8 +42,10 @@ async function login(page: Page) {
   await page.getByRole('button', {name: '登入', exact: true}).click();
   expect((await authenticated).status()).toBe(200);
   await expect(page.getByRole('heading', {name: '動態', level: 1, exact: true})).toBeVisible();
-  await openHomeGuide(page);
-  await openHomeLearning(page);
+  if (expand) {
+    await openHomeGuide(page);
+    await openHomeLearning(page);
+  }
 }
 const guidance = (page: Page) => page.getByRole('region', {name: '公會與技能書建議', exact: true});
 async function returnAfterStale(page: Page) {
@@ -55,6 +57,96 @@ async function returnAfterStale(page: Page) {
   });
 }
 
+test('closed personal home section reads labels once for the card and recommendations on first open',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const held=barrier();
+  let labelReads=0;
+  await prepare(page);
+  await stub(page,`/api/v1/members/${memberId}`,{...memberCard,capabilities:['synthetic-skill','custom:自訂能力']});
+  await page.route(url=>url.pathname==='/api/v1/assessment-definition',async route=>{
+    labelReads++;
+    await held.promise;
+    await route.fulfill({json:{capability_categories:[{id:'synthetic',label:'合成能力',options:[{id:'synthetic-skill',label:'公開能力名稱'}]}],equipment_categories:[]}});
+  });
+  await login(page,false);
+  const personal=page.locator('.home-personal'),summary=personal.locator('.home-member-summary');
+  try{
+    await expect(page.locator('.home-timeline')).toBeVisible();
+    await expect(personal).toHaveJSProperty('open',false);
+    await expect(summary).toHaveAttribute('aria-busy','false');
+    await page.waitForLoadState('networkidle');
+    expect(labelReads).toBe(0);
+    await openHomeGuide(page);
+    await expect(personal.locator('.member-recommendation')).toBeVisible();
+    await expect.poll(()=>labelReads).toBe(1);
+    await expect(summary).toContainText('正在載入能力名稱…');
+    await expect(summary).toContainText('自訂能力');
+    await expect(summary).not.toContainText('synthetic-skill');
+  }finally{held.release();}
+  await expect(summary).toContainText('公開能力名稱');
+  await expect(summary).toContainText('自訂能力');
+  await expect(summary).not.toContainText('synthetic-skill');
+  await page.waitForLoadState('networkidle');
+  expect(labelReads).toBe(1);
+  await personal.locator(':scope > summary').click();await personal.locator(':scope > summary').click();
+  await expect(summary).toContainText('公開能力名稱');
+  await page.waitForLoadState('networkidle');
+  expect(labelReads).toBe(1);
+});
+
+test('a custom-only card displays its name before recommendations request labels',async({page})=>{
+  const held=barrier();
+  let labelReads=0,waiting=false;
+  await prepare(page);
+  await stub(page,`/api/v1/members/${memberId}`,{...memberCard,featured_capabilities:['custom:自訂能力']});
+  await page.route(/\/assets\/MemberRecommendations-[^/]+\.js$/,async route=>{
+    waiting=true;await held.promise;await route.continue();
+  });
+  await page.route('**/api/v1/assessment-definition',route=>{
+    labelReads++;
+    return route.fulfill({json:{capability_categories:[],equipment_categories:[]}});
+  });
+  try{
+    await login(page,false);
+    await openHomeGuide(page);
+    await expect.poll(()=>waiting).toBe(true);
+    await expect(page.locator('.home-member-skills')).toHaveText('自訂能力');
+    expect(labelReads).toBe(0);
+  }finally{held.release();}
+  await expect(page.locator('.member-recommendation')).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  expect(labelReads).toBe(1);
+});
+
+test('a pending personal label read cannot populate a fresh login generation',async({page})=>{
+  const held=barrier();let old=true,oldReads=0;
+  await prepare(page);
+  await stub(page,`/api/v1/members/${memberId}`,{...memberCard,capabilities:['synthetic-skill']});
+  const definition=(label:string)=>({capability_categories:[{id:'synthetic',label:'合成能力',options:[{id:'synthetic-skill',label}]}],equipment_categories:[]});
+  await page.route(url=>url.pathname==='/api/v1/assessment-definition',async route=>{
+    if(old){oldReads++;await held.promise;await route.fulfill({json:definition('舊世代能力名稱')}).catch(()=>{});}
+    else await route.fulfill({json:definition('新世代能力名稱')});
+  });
+  try{
+    await login(page);
+    const personal=page.locator('.home-personal'),summary=personal.locator('.home-member-summary');
+    await expect.poll(()=>oldReads).toBeGreaterThan(0);
+    await expect(summary).toContainText('正在載入能力名稱…');
+    await expect(summary).not.toContainText('synthetic-skill');
+    await signOut(page);
+    await expect(page.getByLabel('電子郵件',{exact:true})).toBeVisible();old=false;
+    await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');
+    await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');
+    await page.getByRole('button',{name:'登入',exact:true}).click();
+    await expect(page.locator('.home-timeline')).toBeVisible();
+    await expect(personal).toHaveJSProperty('open',false);
+    await personal.locator(':scope > summary').click();
+    await expect(summary).toContainText('新世代能力名稱');
+    held.release();await page.waitForLoadState('networkidle');
+    await expect(summary).toContainText('新世代能力名稱');
+    await expect(summary).not.toContainText('舊世代能力名稱');
+  }finally{held.release();}
+});
 test('home shows the granted book while work and task requests remain held', async ({page}) => {
   const held = barrier();
   let waiting = 0;
@@ -330,4 +422,32 @@ test('leaving and returning to the primary guild discards the old suggestions un
   } finally { held.release(); }
   await expect(openBook).toBeVisible();
   await expect(resume).toBeVisible();
+});
+
+test('credit never blocks home or prefetches cards and the fallback link works after failure',async({page})=>{
+  await page.setViewportSize({width:320,height:844});
+  const waiting=barrier(),release=barrier();
+  const failed=page.waitForResponse(response=>response.url().endsWith('/me/credit?view=summary')&&response.status()===503);
+  let cards=0,attempts=0;
+  page.on('request',req=>{if(new URL(req.url()).pathname==='/api/v1/me/share-results')cards++;});
+  await page.route('**/api/v1/me/credit?view=summary',async route=>{
+    if(++attempts===1){
+      waiting.release();
+      await release.promise;
+      await route.fulfill({status:503,json:{code:'unavailable'}});
+    }else await route.fulfill({json:{credits:[]}});
+  });
+  await prepare(page);
+  try{
+    await login(page);
+    await waiting.promise;
+    await expect(page.locator('.home-timeline')).toBeVisible();
+    await expect(page.getByRole('link',{name:'查看我的貢獻'})).toHaveAttribute('href','#me/credit');
+    expect(cards).toBe(0);
+  }finally{release.release();}
+  await failed;
+  await page.getByRole('link',{name:'查看我的貢獻'}).press('Enter');
+  await expect(page).toHaveURL(/#me\/credit$/);
+  await expect(page.getByRole('list',{name:'貢獻統計'})).toContainText('首次分享 0');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });

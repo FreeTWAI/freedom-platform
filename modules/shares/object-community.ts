@@ -13,7 +13,7 @@ export const communityPageInput = z.object({
 const emptyBody = z.object({}).strict();
 
 export async function communityShare(q: PoolClient, actor: Actor, id: string, lock = false) {
-  const share = await visibleShare(q, actor, id, lock);
+  const share = await visibleShare(q, actor, id, lock, 'object-community');
   requireCondition(share.first_sharer_user_id, 404, 'not_found', '找不到分享。');
   return share;
 }
@@ -49,14 +49,22 @@ export async function categorizeObject(pool: Pool, input: Command, id: string) {
     return { share_id: id, guild_key: body.guild_key };
   });
 }
+// All forum projections bind $1 share, $2 community, $3 viewer before paging.
+export function visibleForumPost(alias: 'p' | 'r') {
+  return `${alias}.removed_at IS NULL AND NOT is_verification_test_account(${alias}.author_user_id)
+    AND NOT EXISTS (SELECT 1 FROM member_interaction_blocks b WHERE b.community_id=$2 AND b.state='active'
+      AND ((b.owner_ref=$3 AND b.target_ref=${alias}.author_user_id)
+        OR (b.target_ref=$3 AND b.owner_ref=${alias}.author_user_id)))`;
+}
+
 export async function objectCommunity(q: PoolClient, actor: Actor, id: string, raw: unknown) {
   communityPageInput.parse(raw);
   const share = await communityShare(q, actor, id);
   const leader = (await q.query('SELECT user_id,display_name FROM users WHERE user_id=$1', [share.first_sharer_user_id])).rows[0];
   const isLeader = leader.user_id === actor.user_id;
   const joined = isLeader || Boolean((await q.query("SELECT 1 FROM share_group_members WHERE share_id=$1 AND user_id=$2 AND state='active'", [id, actor.user_id])).rowCount);
-  const topics = (await q.query(`SELECT count(*)::int AS n FROM share_forum_posts WHERE share_id=$1 AND parent_post_id IS NULL
-    AND removed_at IS NULL AND NOT is_verification_test_account(author_user_id)`, [id])).rows[0].n;
+  const topics = (await q.query(`SELECT count(*)::int AS n FROM share_forum_posts p WHERE p.share_id=$1 AND p.parent_post_id IS NULL
+    AND ${visibleForumPost('p')}`, [id, actor.community_id, actor.user_id])).rows[0].n;
   return { share_id: id, object_type: share.link_type??share.kind, leader, guild_key: share.guild_key, can_categorize: isLeader, can_uncategorize: isLeader || await currentGuildOfficer(q, actor, share.guild_key), group: { member_count: await memberCount(q, id, leader.user_id), joined, is_leader: isLeader }, forum: { topic_count: topics } };
 }
 export async function joinObjectGroup(pool: Pool, input: Command, id: string) {

@@ -44,6 +44,8 @@ export type PlatformRuntime = {
   guildToolSigner?:import('../../../modules/guild-tools/tokens.js').ToolSigner;
   /** Outbound signed wake-up ping transport for member agent connections; absent uses default fetch. */
   agentPingFetch?: AgentPingFetch;
+  /** FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED: member Agents may use object group and forum operations. */
+  agentObjectCommunityEnabled?: boolean;
   /** Kill switch for agent wake-up test pings and scheduled sweeps. */
   agentPingsDisabled?: boolean;
   /** Optional Google login; false/absent is OFF. Secrets never enter public config. */
@@ -160,8 +162,6 @@ export type PlatformRuntime = {
   socialAchievementsEnabled?: boolean;
   /** Explicit release setting for community content search. Absent or false leaves routes unregistered. */
   communitySearchEnabled?: boolean;
-  /** Additive sharing navigation only; domain authorization remains authoritative. */
-  unifiedSharingEnabled?: boolean;
   /** Private bookmarks and follows require both this setting and community search. */
   communityRelationsEnabled?: boolean;
   /** Owner-only content management release setting; absent or false keeps the new surface unavailable. */
@@ -170,6 +170,7 @@ export type PlatformRuntime = {
   squadOutcomesEnabled?: boolean;
   /** Event summaries and current-authorized canonical outcome links. */
   eventOutcomesEnabled?: boolean;
+  emailCodeLogin?:import('../../../modules/identity-membership/email-code.js').EmailCodeLogin;
   firstParticipationEnabled?: boolean;
   /** Owner notification preference release setting; does not authorize Email digests. */
   notificationPreferencesEnabled?: boolean;
@@ -182,3 +183,7 @@ export type PlatformRuntime = {
   /** Opt-in linked GitHub Star prerequisite for skill grants and full-tier promotion. */
   skillBookStarGateEnabled?: boolean;
 };
+
+export function registrationEnabled(runtime:PlatformRuntime,freedomEnv:string) {
+  return freedomEnv==='local'||Boolean(runtime.registrationCommunityId());
+}

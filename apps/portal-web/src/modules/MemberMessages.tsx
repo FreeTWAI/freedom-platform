@@ -27,7 +27,7 @@ import {chatPollDue,idleChatPoll,resetChatPoll} from './adaptive-chat-poll';
 import {reconcileMessageAck,refreshLoadedMessages} from './message-refresh';
 import {COMMUNICATION_PAGE_MAX_LIMIT,isOrderNotificationAction,type DirectMessageReceiptPage,type OrderNotificationAction} from '../../../../modules/member-communications/types';
 
-type ActionTab='members'|'squads'|'guilds'|'guild-workspace'|'messages'|'events'|'social'|'stores'|'reservations';
+type ActionTab='members'|'squads'|'guilds'|'guild-workspace'|'messages'|'events'|'social'|'shares'|'stores'|'reservations';
 type NotificationAction={tab:Exclude<ActionTab,'stores'|'reservations'>;resource_id:string|null}|OrderNotificationAction;
 type Notice={notification_id:string;kind:string;title:string;body:string;created_at:string;read_at:string|null;action:NotificationAction|null};
 type NoticePage={items:Notice[];unread_count:number;next_offset:number|null};
@@ -45,7 +45,7 @@ const PAGE=20,MAX_BODY=2000,LIVE_POLL_MS=1000;
 const CONVERSATION_OFFSET_MAX=10000,CONVERSATION_POLL_MS=8000;
 const conversationNext=(offset:number|null)=>offset!==null&&offset<=CONVERSATION_OFFSET_MAX?offset:null;
 // Actions map to fixed in-app pages only; a notification can never supply a link.
-const actionLabels:Record<ActionTab,string>={members:'前往工坊夥伴',squads:'前往小隊集合',guilds:'前往職業公會','guild-workspace':'前往公會管理',messages:'開啟私訊',events:'前往活動',social:'查看貼文',stores:'查看店家訂單',reservations:'查看我的訂單'};
+const actionLabels:Record<ActionTab,string>={members:'前往工坊夥伴',squads:'前往小隊集合',guilds:'前往職業公會','guild-workspace':'前往公會管理',messages:'開啟私訊',events:'前往活動',social:'查看貼文',shares:'查看分享',stores:'查看店家訂單',reservations:'查看我的訂單'};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fail=(cause:unknown,fallback='暫時無法讀取，請稍後重試。')=>cause instanceof Error&&cause.message?cause.message:fallback;
 /** No response, timeout or 5xx: the server may already have applied the write. */
@@ -53,7 +53,7 @@ const unconfirmed=(cause:unknown)=>!(cause instanceof ApiError)||cause.network||
 const merge=<T,>(current:T[],next:T[],id:(value:T)=>string)=>{const seen=new Set(current.map(id));return [...current,...next.filter(value=>!seen.has(id(value)))];};
 const usableAction=(action:NotificationAction|null)=>{
   if(action?.tab==='stores'||action?.tab==='reservations')return isOrderNotificationAction(action)?action:null;
-  return !action||!Object.hasOwn(actionLabels,action.tab)||(action.tab==='messages'||action.tab==='social')&&!uuid.test(action.resource_id??'')?null:action;
+  return !action||!Object.hasOwn(actionLabels,action.tab)||(action.tab==='messages'||action.tab==='social'||action.tab==='shares')&&!uuid.test(action.resource_id??'')?null:action;
 };
 const unreadText=(count:InboxUnread)=>count===undefined?'':count===null?'未讀數未確認':count>0?`${count} 則未讀`:'沒有未讀';
 
@@ -101,7 +101,7 @@ export function MemberMessages({client,session,messageImagesEnabled=false,member
   </section>;
 }
 
-export function Notifications({client,onUnread,onNavigate,onSocial,onOrder,onOpenPeer}:{client:PortalClient;onUnread:()=>((count:InboxUnread,items?:ReadonlyArray<{notification_id:string;read_at:string|null}>)=>void);onNavigate:(id:TabId)=>void;onSocial?:(action:{tab:'social';resource_id:string})=>void;onOrder?:(action:OrderNotificationAction)=>void;onOpenPeer:(id:string)=>void}){
+export function Notifications({client,onUnread,onNavigate,onSocial,onOrder,onOpenPeer}:{client:PortalClient;onUnread:()=>((count:InboxUnread,items?:ReadonlyArray<{notification_id:string;read_at:string|null}>)=>void);onNavigate:(id:TabId)=>void;onSocial?:(action:{tab:'social'|'shares';resource_id:string})=>void;onOrder?:(action:OrderNotificationAction)=>void;onOpenPeer:(id:string)=>void}){
   const [items,setItems]=useState<Notice[]>([]),[nextOffset,setNextOffset]=useState<number|null>(null);
   const [status,setStatus]=useState<'loading'|'ready'|'error'>('loading'),[error,setError]=useState('');
   const [more,setMore]=useState<{loading:boolean;error:string}>({loading:false,error:''});
@@ -173,6 +173,7 @@ export function Notifications({client,onUnread,onNavigate,onSocial,onOrder,onOpe
   function go(action:NotificationAction){
     if(action.tab==='stores'||action.tab==='reservations'){if(isOrderNotificationAction(action))onOrder?.(action);return;}
     if(action.tab==='messages'){onOpenPeer(action.resource_id!);return;}
+    if(action.tab==='shares'){onSocial?.({tab:'shares',resource_id:action.resource_id!});return;}
     if(action.tab==='social'&&onSocial){onSocial({tab:'social',resource_id:action.resource_id!});return;}
     onNavigate(action.tab);
   }

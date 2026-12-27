@@ -8,7 +8,7 @@ export type ReportCase={case_id:string;case_number:string;state:'received'|'in_p
 export type AdminReportCase=ReportCase&{target_kind:ReportKind;target_id:string;reason:Reason;note?:string|null;evidence?:unknown;image_url?:string|null;handler_user_id:string|null;processing_reason:string|null;action:'none'|'hide'|'restore'};
 const stateLabel={received:'已收到',in_progress:'處理中',closed:'已結案'};
 const reasons:[Reason,string][]=[['harassment','騷擾'],['spam','垃圾訊息'],['fraud','詐騙'],['other','其他']];
-const policy='正式檢舉規則、保留期限與人工申訴管道尚未提供。請勿把私人證據貼到 GitHub。';
+const policy=<>請參閱<a href="/rules" hrefLang="zh-Hant" target="_blank" rel="noopener noreferrer" aria-label="社群規則（在新分頁開啟）">社群規則</a>。檢舉資料的保留期限與人工申訴管道尚未提供。請勿把私人證據貼到 GitHub。</>;
 type Target={kind:ReportKind;id:string;label:string};
 const ReportingContext=createContext<((target:Target,trigger:HTMLButtonElement)=>void)|null>(null);
 
@@ -115,7 +115,7 @@ function AdminReportItem({client,item,onSaved,onDenied,onHeld}:{client:PortalCli
 }
 
 /** Only a successful member-session API read grants evidence UI access. */
-export function AdminReports({client,initialOpen=false}:{client:PortalClient;initialOpen?:boolean}){
+export function AdminReports({client,initialOpen=false,selection,onAvailable}:{client:PortalClient;initialOpen?:boolean;selection?:number;onAvailable?:(available:boolean)=>void}){
   const enabled=useContext(ReportingContext),[items,setItems]=useState<AdminReportCase[]|null>(null),[open,setOpen]=useState(initialOpen),[loading,setLoading]=useState(false),[error,setError]=useState(''),[cursor,setCursor]=useState<string|null>(null),[filter,setFilter]=useState('all'),[heldCount,setHeldCount]=useState(0),held=useRef(new Set<string>()),sequence=useRef(0),generation=client.sessionGeneration;
   async function load(next?:string,state=filter){
     if(held.current.size)return;
@@ -126,6 +126,12 @@ export function AdminReports({client,initialOpen=false}:{client:PortalClient;ini
     finally{if(ticket===sequence.current&&generation===client.sessionGeneration)setLoading(false);}
   }
   useEffect(()=>{if(enabled)void load();return()=>{sequence.current++;};},[enabled,client,generation]);
+  const available = !!enabled && items !== null;
+  useEffect(() => {
+    onAvailable?.(available);
+    return () => onAvailable?.(false);
+  }, [available,onAvailable]);
+  useEffect(() => { if (initialOpen) setOpen(true); }, [initialOpen,selection]);
   if(!enabled||items===null)return null;
   return <section className="card stack report-admin" aria-label="平台檢舉案件">
     <button type="button" className="btn btn-ghost" aria-expanded={open} onClick={()=>{setOpen(!open);if(!open)void load();}}>平台檢舉案件</button>

@@ -16,7 +16,7 @@ const url=process.env.TEST_DATABASE_URL!;
 assert.ok(url?.includes('/fp_'),'explicit isolated database required');
 const schema=`fp_mcp_${process.pid}_${Date.now()}`,admin=createPool(url),pool=new Pool({connectionString:url,options:`-c search_path=${schema}`,max:12});
 let shareFetchOffline=false,shareFetchCalls=0;
-const app=createApp(pool,origin,'local',{eventParticipationEnabled:true,socialAchievementsEnabled:true,linkPreviewFetch:async url=>{shareFetchCalls++;if(shareFetchOffline)throw Error('synthetic upstream offline');return new Response('<title>Synthetic '+new URL(String(url)).pathname+'</title>',{headers:{'Content-Type':'text/html'}});}});
+const app=createApp(pool,origin,'local',{agentObjectCommunityEnabled:true,eventParticipationEnabled:true,socialAchievementsEnabled:true,linkPreviewFetch:async url=>{shareFetchCalls++;if(shareFetchOffline)throw Error('synthetic upstream offline');return new Response('<title>Synthetic '+new URL(String(url)).pathname+'</title>',{headers:{'Content-Type':'text/html'}});}});
 before(async()=>{await admin.query(`CREATE SCHEMA ${schema}`);await migrate(pool);});
 after(async()=>{await pool.end();await admin.query(`DROP SCHEMA ${schema} CASCADE`);await admin.end();});
 beforeEach(async()=>{shareFetchOffline=false;shareFetchCalls=0;await pool.query('TRUNCATE communities,login_attempts,auth_rate_limits CASCADE');await seedLocal(pool);});
@@ -223,7 +223,7 @@ test('contract and MCP tools/list expose response, 202 pending and 4xx error sch
  const defs=Object.values(agentContract.paths).flatMap((p:any)=>Object.values(p)) as any[];
  for(const op of agentOperations.filter(op=>op.granted!==false)){
   const def=defs.find(d=>d.operationId===op.id)!;
-  const successStatus=['events.share','repositories.share','posts.note','posts.link','posts.comment','services.create','works.create','skills.draft','skills.upload','journal.submit'].includes(op.id)?'201':'200';
+  const successStatus=['events.share','shares.forum.create','shares.forum.reply','repositories.share','posts.note','posts.link','posts.comment','services.create','works.create','skills.draft','skills.upload','journal.submit'].includes(op.id)?'201':'200';
   assert.ok(def.responses[successStatus],op.id);
   const expected=schemas.agentResponseSchemas[op.id];
   if(expected)assert.deepEqual(def.responses[successStatus].content?.['application/json']?.schema,agentJsonSchema(expected),op.id);
@@ -352,4 +352,63 @@ test('MCP exposes works.create and profile.read and enforces consent and confirm
  assert.equal(created.data.result.isError,false,JSON.stringify(created.data));
  assert.equal(created.data.result.structuredContent.title,'MCP 分享作品');
  assert.equal(created.data.result.structuredContent.via_agent,true);
+});
+
+test('object tools follow scope and runtime gates, including the normal unavailable-tool result',async()=>{
+ const session=await ready(),off=createApp(pool,origin,'local',{eventParticipationEnabled:true,socialAchievementsEnabled:true});
+ for(const [scope,ids] of Object.entries({
+  read:['shares.community','shares.forum.read','shares.forum.topics'],
+  react:['shares.group.join','shares.group.leave'],share:['shares.forum.create','shares.forum.reply'],rsvp:[],
+ })){
+  const token=(await issue(session,[scope])).access_token;
+  const on=(await rpc(token,'tools/list')).data.result.tools;
+  const disabled=(await rpc(token,'tools/list',undefined,{},off)).data.result.tools.map((t:any)=>t.name);
+  assert.deepEqual(on.map((t:any)=>t.name).sort(),[...disabled,...ids].sort());
+  for(const id of ids){
+   const tool=on.find((t:any)=>t.name===id);
+   assert.equal(tool.annotations.readOnlyHint,scope==='read');
+   assert.equal(tool.annotations.destructiveHint,id==='shares.group.leave');
+   assert.equal(tool.annotations.idempotentHint,true);
+   if(scope==='share')assert.equal(tool.outputSchema.anyOf.length,2);
+   const op=agentOperations.find(o=>o.id===id)!;
+   const args={share_id:randomUUID(),...(op.route.includes(':topic_id')?{topic_id:randomUUID()}:{}),
+    ...(op.method==='POST'?{body:op.example,idempotency_key:randomUUID()}:{})};
+   const hidden=await rpc(token,'tools/call',{name:id,arguments:args},{},off);
+   assert.equal(hidden.data.result.isError,true);
+   assert.equal(result(hidden).status,403);assert.equal(result(hidden).code,'scope_required');
+  }
+  for(const id of ['shares.category','shares.group.members','shares.forum.remove'])assert.ok(!on.some((t:any)=>t.name===id));
+ }
+ assert.equal((await pool.query('SELECT 1 FROM agent_pending_publications')).rowCount,0);
+});
+
+test('forum MCP validates nested arguments and delegates a confirmed reply to REST once',async()=>{
+ const owner=await ready(),session=await ready(1),issued=await issue(session),token=issued.access_token;
+ const share_id=(await req('/api/v1/shares',{session:owner,body:{url:'https://example.com/forum'}})).data.share_id;
+ const topics=`/api/v1/shares/${share_id}/forum/topics`;
+ const topic_id=(await req(topics,{session:owner,body:{title:'主題',body:'內容'}})).data.post_id;
+ const args={share_id,topic_id,body:{body:'回覆'},idempotency_key:randomUUID()};
+ for(const invalid of [{headers:{}},{url:origin},{topic_id:'bad'},{body:{}},{idempotency_key:'bad'}]){
+  assert.equal((await invoke(token,'shares.forum.reply',{...args,...invalid})).data.error.code,-32602);
+ }
+ assert.equal((await invoke(token,'shares.forum.read',{share_id,topic_id,query:{limit:'1'}})).data.error.code,-32602);
+ const call=()=>invoke(token,'shares.forum.reply',args);
+ const pending=await call();assert.equal(result(pending).code,'pending_member');
+ assert.equal(pending.data.result.isError,false);
+ const proposal=(await req('/api/v1/me/agent-tokens',{session})).data.items[0].pending_publication;
+ const path=topics+'/'+topic_id+'/replies';
+ assert.equal(proposal.operation,'POST '+path);
+ assert.equal((await req(`/api/v1/me/agent-tokens/${issued.connection_id}/confirm`,{session,body:{request_sha256:proposal.request_sha256}})).status,200);
+ const reply=result(await call());
+ assert.equal(reply.via_agent,true);
+ assert.deepEqual(reply,(await req(path,{token,body:args.body,key:args.idempotency_key})).data);
+ const detail=result(await invoke(token,'shares.forum.read',{share_id,topic_id,query:{limit:1,offset:0}}));
+ assert.deepEqual(detail,(await req(topics+'/'+topic_id+'?limit=1&offset=0',{token})).data);
+ assert.equal(detail.replies.items[0].post_id,reply.post_id);
+ assert.equal((await pool.query('SELECT public_items FROM agent_daily_usage WHERE connection_id=$1',[issued.connection_id])).rows[0].public_items,1);
+ const missing=result(await invoke(token,'shares.forum.read',{share_id,topic_id:randomUUID()}));
+ assert.equal(missing.code,'forum_post_not_found');
+ assert.equal((await pool.query('SELECT failure_count FROM agent_token_connections WHERE connection_id=$1',[issued.connection_id])).rows[0].failure_count,1);
+ await req(`/api/v1/me/agent-tokens/${issued.connection_id}/revoke`,{session,body:{}});
+ assert.equal((await call()).status,401);
 });

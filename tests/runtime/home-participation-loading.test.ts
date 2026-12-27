@@ -1,3 +1,5 @@
+import * as creditSummary from '../../apps/portal-web/src/share/credit-summary.js';
+import {portalHash} from '../../apps/portal-web/src/portal-route.js';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readFileSync} from 'node:fs';
@@ -48,10 +50,14 @@ function fixture(file: string, edit: (code: string) => string = code => code) {
   const component = compile(edit(source(file)), name => {
     if (name === 'react') return hooks;
     if (name === 'react/jsx-runtime') return {jsx, jsxs: jsx};
+    if (name === '../portal-route') return {portalHash};
+    if (name === '../share/credit-summary') return creditSummary;
     if (name === './member-home-loading') return reads;
+    if (name === '../share/ShareListingControl') return {ShareListingPrompt: () => {throw Error('listing is disabled');}};
     if (name === '../share/RecentEvents') return compile(source('../share/RecentEvents.tsx'), dependency => {
       if (dependency === 'react') return hooks;
       if (dependency === 'react/jsx-runtime') return {jsx, jsxs: jsx};
+      if (dependency === '../../../../packages/shared/event-time') return compile(source('../../../../packages/shared/event-time.ts'), () => {throw Error('unexpected event time import');});
       throw Error(`unexpected recent events import: ${dependency}`);
     });
     if (name === '../language') return {useLanguage: () => ({t: (key: string) => key})};

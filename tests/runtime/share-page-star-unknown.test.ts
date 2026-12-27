@@ -149,6 +149,8 @@ function loadSharePage(harness: ReturnType<typeof createHarness>, store: {
     if (specifier === './share.css') return {};
     if (specifier === '../api') return { ApiError };
     if (specifier === '../modules/GitHubSocial') return { useGitHubSocialStore: () => store };
+    // The page reads its two retry strings from the language context; this harness renders outside a provider.
+    if (specifier === '../language') return { useLanguage: () => ({ language: 'zh-Hant', preference: 'auto', selectLanguage() {}, t: (key: string) => key }) };
     if (specifier === './ShareButton') {
       return {
         promotionLink: (c: { post: (p: string, b: unknown) => Promise<unknown> }, kind: string, target: string) =>
@@ -216,7 +218,7 @@ async function renderCommunityWithDirectory(directory: () => Promise<unknown>) {
   const client = {
     sessionGeneration: 1,
     async get(path: string) {
-      if (path === '/guilds/directory') return directory();
+      if (path === '/guilds/directory?projection=labels') return directory();
       if (path === `/shares/${id}/community`) return {
         guild_key: 'guild_marketing', can_categorize: true, can_uncategorize: true,
         leader: { user_id: crypto.randomUUID(), display_name: '測試員' },

@@ -4,6 +4,8 @@ import {actionInput} from '../../../modules/community/event-waitlist.js';
 import {socialMetadataInput} from '../../../modules/community/social-content.js';
 import {projectInput} from '../../../modules/opensource-marketing/service.js';
 import {showcaseInput} from '../../../modules/opportunity-project-work/business.js';
+import {topicInput,replyInput} from '../../../modules/shares/object-forum.js';
+import {SHARE_OBJECT_TYPES} from '../../../modules/shares/types.js';
 import {shareInput} from '../../../modules/shares/service.js';
 import {manualInput} from '../../../modules/skill-submissions/service.js';
 import {skillSubmissionPayload} from '../../../modules/skill-submissions/payload.js';
@@ -44,6 +46,8 @@ export const agentBodySchemas:Record<string,z.ZodType>={
  'notifications.list':empty,'notifications.mark_read':empty,
  'notifications.mark_all_read':z.object({scope:z.literal('notifications')}).strict(),
  'agent.events':empty,'shares.preview':shareInput,'shares.create':shareInput,
+ 'shares.community':empty,'shares.forum.topics':empty,'shares.forum.read':empty,
+ 'shares.group.join':empty,'shares.group.leave':empty,'shares.forum.create':topicInput,'shares.forum.reply':replyInput,
  'shares.list':empty,'shares.read':empty,'shares.retract':empty,'shares.links':empty,'credit.read':empty,'credit.results':empty,
  'posts.list':empty,'posts.comments':empty,
  'posts.note':z.object({...socialMetadataInput,text:z.string().trim().min(1).max(2000)}).strict(),
@@ -81,14 +85,16 @@ export const agentBodySchemas:Record<string,z.ZodType>={
  'profile.read':empty,
 };
 export const agentPathSchemas:Record<string,z.ZodType>={
- id:z.uuid(),share_id:z.uuid(),guild:z.string().regex(/^guild_[a-zA-Z0-9_]+$/).max(100),
+ id:z.uuid(),share_id:z.uuid(),topic_id:z.uuid(),guild:z.string().regex(/^guild_[a-zA-Z0-9_]+$/).max(100),
  tool:z.string().regex(/^[a-z][a-z0-9-]{0,47}$/),
  kind:developmentKind,target:z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
 };
 const offset=z.number().int().min(0).max(10000).optional();
+const sharePageQuery=z.object({limit:z.number().int().min(1).max(50).optional(),offset}).strict();
 export const agentQuerySchemas:Record<string,z.ZodObject>={
  'agent.events':z.object({after:z.string().max(64).optional()}).strict(),
- 'shares.list':z.object({limit:z.number().int().min(1).max(50).optional(),offset}).strict(),
+ 'shares.list':sharePageQuery,'shares.community':sharePageQuery,
+ 'shares.forum.topics':sharePageQuery,'shares.forum.read':sharePageQuery,
  'credit.read':z.object({offset}).strict(),
  'credit.results':z.object({offset}).strict(),
  'posts.list':z.object({
@@ -358,6 +364,13 @@ const supplierRequestView=z.looseObject({
  created_at:z.string(),
  ...commercePreviewFields,
 });
+const forumAuthor=z.strictObject({user_id:z.uuid(),display_name:z.string()});
+const forumCount=z.number().int().nonnegative();
+const membership=z.strictObject({joined:z.boolean(),member_count:forumCount});
+const forumPost={post_id:z.uuid(),author:forumAuthor,created_at:z.string()};
+const forumReply=z.strictObject({...forumPost,body:z.string(),can_remove:z.boolean()});
+const createdReply=z.strictObject({...forumPost,body:z.string(),via_agent:z.literal(true)});
+const forumPage=(item:z.ZodType)=>z.strictObject({items:z.array(item),next_offset:forumCount.nullable()});
 export const agentResponseSchemas:Record<string,z.ZodType>={
  'guilds.list':z.looseObject({
   items:z.array(z.looseObject({
@@ -440,6 +453,15 @@ export const agentResponseSchemas:Record<string,z.ZodType>={
   next_cursor:z.string().nullable(),
   has_more:z.boolean(),
  }),
+ 'shares.community':z.strictObject({
+  share_id:z.uuid(),object_type:z.enum(SHARE_OBJECT_TYPES),guild_key:z.string().nullable(),leader:forumAuthor,
+  can_categorize:z.boolean(),can_uncategorize:z.boolean(),group:membership.extend({is_leader:z.boolean()}),
+  forum:z.strictObject({topic_count:forumCount}),
+ }),
+ 'shares.group.join':membership,'shares.group.leave':membership,
+ 'shares.forum.topics':forumPage(z.strictObject({...forumPost,title:z.string(),reply_count:forumCount})),
+ 'shares.forum.read':forumReply.extend({title:z.string(),replies:forumPage(forumReply)}),
+ 'shares.forum.create':createdReply.extend({title:z.string()}),'shares.forum.reply':createdReply,
  'shares.list':z.looseObject({
   items:z.array(z.looseObject({
    share_id:z.string(),

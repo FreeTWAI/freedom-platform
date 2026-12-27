@@ -1,4 +1,5 @@
 import {useCallback,useEffect,useId,useRef,useState,type FormEvent} from 'react';
+import type {RegisterSettingsLeave} from './account-settings-leave';
 import type {PortalClient} from '../api';
 import {useModuleMutation} from './shared';
 import './MemberSocialLinks.css';
@@ -38,7 +39,7 @@ export function SocialLinksList({client,memberId,self=false}:{client:PortalClien
   return <section className="member-social-display" aria-label="社群帳號與網站"><h4>社群帳號與網站</h4>{error?<div role="alert"><p>{error}</p><button type="button" className="btn btn-ghost" onClick={()=>void load()}>重讀社群連結</button></div>:<><div className="member-social-buttons">{items.map(item=>{const href=safeUrl(item.url);return href?<a className="member-social-link" key={item.link_id} href={href} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"><span>{platformName(item.platform)}</span><strong>{item.label}</strong><span aria-hidden="true">↗</span></a>:null;})}</div>{!loading&&total===0&&<p className="field-hint">{self?'尚未新增社群連結。':'沒有對你公開的社群連結。'}</p>}{loading&&<p className="field-hint">正在載入社群連結…</p>}{next!==null&&<button type="button" className="btn btn-ghost" disabled={loading} onClick={()=>{if(!lock.current)void load(next);}}>查看更多社群連結</button>}</>}</section>;
 }
 
-export function MemberSocialLinks({client,memberId}:{client:PortalClient;memberId:string}){
+export function MemberSocialLinks({client,memberId,registerLeave}:{client:PortalClient;memberId:string;registerLeave?:RegisterSettingsLeave}){
   const [items,setItems]=useState<OwnLink[]>([]),[next,setNext]=useState<number|null>(null),[total,setTotal]=useState<number|null>(null),[loading,setLoading]=useState(true),[loadError,setLoadError]=useState(''),[notice,setNotice]=useState(''),[draft,setDraft]=useState<Draft|null>(null),[fieldError,setFieldError]=useState('');
   const generation=useRef(0),offsetRef=useRef(0),loadLock=useRef(false),draftLabel=useRef<HTMLInputElement>(null),id=useId();
   const {mutate,busy,error,setError}=useModuleMutation(client);
@@ -51,7 +52,16 @@ export function MemberSocialLinks({client,memberId}:{client:PortalClient;memberI
   },[client,memberId]);
   useEffect(()=>{void load();return()=>{generation.current++;};},[load]);
   useEffect(()=>{if(draft)draftLabel.current?.focus();},[draft?.link_id,draft!==null]);
-  function edit(item?:OwnLink){setDraft(item?{link_id:item.link_id,aggregate_version:item.aggregate_version,platform:item.platform,label:item.label,url:item.url,audiences:[...item.audiences]}:{platform:'facebook',label:platformName('facebook'),url:'',audiences:[]});setNotice('');setFieldError('');setError(null);}
+  const initialDraft = useRef<Draft | null>(null);
+  const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(initialDraft.current);
+  useEffect(() => registerLeave?.(() => !busy && (!dirty || window.confirm('還有修改尚未儲存，確定離開？'))), [registerLeave,busy,dirty]);
+  function edit(item?:OwnLink){
+    initialDraft.current = item
+      ? {link_id:item.link_id,aggregate_version:item.aggregate_version,platform:item.platform,label:item.label,url:item.url,audiences:[...item.audiences]}
+      : {platform:'facebook',label:platformName('facebook'),url:'',audiences:[]};
+    setDraft(initialDraft.current);
+    setNotice('');setFieldError('');setError(null);
+  }
   function cancel(){setDraft(null);setFieldError('');setError(null);}
   async function refreshAfterMutation(message:string){const confirmed=await load();setNotice(confirmed?message:`${message}清單暫時無法更新，請重新載入。`);window.dispatchEvent(new CustomEvent('freedom-social-links-updated',{detail:{memberId}}));}
   async function save(event:FormEvent){

@@ -7,7 +7,7 @@ let directory: { client: PortalClient; generation: number; read: Promise<ObjectG
 export function objectGuilds(client: PortalClient) {
   const generation = client.sessionGeneration;
   if (directory?.client === client && directory.generation === generation) return directory.read;
-  const read = client.get<{ items: ObjectGuild[] }>('/guilds/directory').then(result => {
+  const read = client.get<{ items: ObjectGuild[] }>('/guilds/directory?projection=labels').then(result => {
     if (!Array.isArray(result?.items) || !result.items.every(item =>
       typeof item?.guild_key === 'string' && typeof item.name === 'string'
       && guildKeyFromHash(`#guilds/${item.guild_key}`) === item.guild_key)) throw new Error('暫時無法載入討論。');

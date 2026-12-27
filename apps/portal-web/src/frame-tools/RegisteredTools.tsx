@@ -1,11 +1,12 @@
 import {useEffect,useRef,useState,type ReactNode} from 'react';
+import type {PortalFeatureContext} from '../features/types';
 import type {PortalClient} from '../api';
 import type {SiteConfig} from '../modules/Community';
 import {GuildToolPage} from '../guild-tools/GuildToolPage';
 import {GUILD_TOOLS,type GuildTool} from '../guild-tools/catalog';
 import {FrameTool} from './FrameTool';
 import {BRIDGE_VERSION,SCOPES,isNativeTool,type ToolRecord} from '../../../../modules/guild-tools/contract';
-export function RegisteredTools({guildKey,tool,toolId,children,site,onNavigate,client,memberKey='guest'}:{guildKey:string;tool?:GuildTool;toolId?:string;children?:ReactNode;site?:SiteConfig|null;onNavigate?:(hash:string)=>void;client?:PortalClient;memberKey?:string}){
+export function RegisteredTools({onTools,guildKey,tool,toolId,children,site,onNavigate,client,memberKey='guest'}:{onTools?:PortalFeatureContext['onTools'];guildKey:string;tool?:GuildTool;toolId?:string;children?:ReactNode;site?:SiteConfig|null;onNavigate?:(hash:string)=>void;client?:PortalClient;memberKey?:string}){
  const managing=useRef(false);
  const [items,setItems]=useState<ToolRecord[]>([]),[loadedGuild,setLoadedGuild]=useState<string|null>(null),[error,setError]=useState(''),[tokenAvailable,setTokenAvailable]=useState(false),[registrationAvailable,setRegistrationAvailable]=useState(false),[manage,setManage]=useState(false),[leader,setLeader]=useState(false),[member,setMember]=useState(false),[adding,setAdding]=useState(false),[editing,setEditing]=useState<ToolRecord|undefined>(undefined),[previewDraft,setPreviewDraft]=useState<ToolRecord|null>(null),[draftError,setDraftError]=useState(''),[draftBusy,setDraftBusy]=useState(false);
  useEffect(()=>{let live=true;setLoadedGuild(null);setManage(false);setLeader(false);setMember(false);setRegistrationAvailable(false);setTokenAvailable(false);setAdding(false);setEditing(undefined);setPreviewDraft(null);setDraftError('');setError('');
@@ -19,6 +20,11 @@ export function RegisteredTools({guildKey,tool,toolId,children,site,onNavigate,c
  document.addEventListener('visibilitychange',onVisibility);
  return()=>{live=false;managing.current=false;stopTimer();document.removeEventListener('visibilitychange',onVisibility);};},[guildKey,client,memberKey]);
  const loaded=loadedGuild===guildKey;
+ useEffect(()=>{
+   if(!onTools || (!loaded && !error))return;
+   const visible = items.filter(t => t.guild_key===guildKey && t.state==='enabled' && !t.draft_expires_at);
+   onTools(guildKey, error ? [] : visible.map(({guild_key,tool_id,title}) => ({guild_key,tool_id,title})));
+ },[onTools,loaded,error,items,guildKey]);
  const frames=items.filter(t=>!isNativeTool(t.guild_key,t.tool_id));
  const drafts=frames.filter(t=>t.state==='pending'&&Boolean(t.draft_expires_at));
  const routeTool=toolId??tool?.tool_id;

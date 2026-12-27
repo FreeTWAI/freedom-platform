@@ -578,14 +578,14 @@ export function SkillSubmission({ client, userId, resumeId = null, resumeTrigger
       <li aria-current={!published && review ? 'step' : undefined}>4 預覽／公開</li>
       <li aria-current={published ? 'step' : undefined}>5 分享連結</li>
     </ol>
-    {published ? <section ref={success} tabIndex={-1} className="work-sharing-success stack" aria-label="投稿完成">
+    {published ? <section ref={success} data-share-entry="resource" tabIndex={-1} className="work-sharing-success stack" aria-label="投稿完成">
       <h2>你的工具已分享！</h2><p>已公開為社群技能書，夥伴現在就能閱讀與分享。公會指定技能書另有選書流程。</p>
       <p>這本技能書已可使用。可再補上 100 則分享介紹，示意圖選填；新版公開前，現在的版本保持不變。</p>
       <PublishedSkillLinks submission={published}/>{published.project_id && <a className="btn btn-secondary btn-small" href={`#opensource?project=${encodeURIComponent(published.project_id)}`}>管理這份作品</a>}<div className="actions"><button type="button" className="btn btn-ghost" disabled={upgrade.busy} onClick={() => void startUpgrade()}>補充分享介紹（示意圖選填）</button><button type="button" className="btn btn-ghost" onClick={() => void copyLink()}>複製作品連結</button><a className="btn btn-ghost" href="#cocreation">找人一起開發</a></div>
       {upgrade.error && <p className="banner banner-error" role="alert">{upgrade.error}</p>}
       {copied && <p role="status">{copied}</p>}<button type="button" className="btn btn-ghost" onClick={() => { ignoreWithdrawnFor.current = null; setPublished(null); setStep('url'); setDraft({ ...blank }); }}>再投稿一個工具</button>
     </section> : review ? <form className="stack" onSubmit={event => void publish(event)} aria-busy={pending}>
-      <h2 ref={previewHeading} tabIndex={-1}>確認這樣分享，好嗎？</h2>
+      <h2 data-share-entry="resource" ref={previewHeading} tabIndex={-1}>確認這樣分享，好嗎？</h2>
       <h3>{draft.title}</h3><p className="work-sharing-preview">{draft.description}</p>
       <SkillSubmissionPagePreview source={{ title: draft.title, description: draft.description, use_notes: draft.use_notes || defaultNotes, ...(draft.page ? { page_content: manualSkillPageContent(draft.page) } : {}) }}/>
       {localPath(saved?.illustration_url) && <img className="skill-upload-illustration" src={localPath(saved?.illustration_url)!} alt={`${draft.title}的投稿插圖`}/>}
@@ -611,10 +611,10 @@ export function SkillSubmission({ client, userId, resumeId = null, resumeTrigger
       if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) validateField(field);
     }}>
       <div className="section-head"><h2>投稿你的開源工具</h2><p>先貼上公開專案網址，再選擇自己填寫或交給 Agent 整理。</p></div>
-      <label className="field">GitHub 專案網址<input name="repository_url" data-manual-source required type="url" maxLength={300} placeholder="https://github.com/你的帳號/專案名稱" data-guide-anchor="opensource:repository" value={draft.repository_url} onChange={event => setDraft({ ...draft, repository_url: event.target.value })}/></label>
+      <label className="field">GitHub 專案網址<input name="repository_url" data-manual-source required type="url" maxLength={300} placeholder="https://github.com/你的帳號/專案名稱" data-share-entry="resource" data-guide-anchor="opensource:repository" value={draft.repository_url} onChange={event => setDraft({ ...draft, repository_url: event.target.value })}/></label>
       <div className="actions"><button className="btn btn-primary">下一步</button></div>
     </form> : activeStep === 'choice' ? <div className="stack">
-      <div className="section-head"><h2>選擇填寫方式</h2><p>專案網址：<span className="work-sharing-preview">{draft.repository_url.trim()}</span></p></div>
+      <div className="section-head"><h2 data-share-entry="resource" tabIndex={-1}>選擇填寫方式</h2><p>專案網址：<span className="work-sharing-preview">{draft.repository_url.trim()}</span></p></div>
       <div className="actions">
         <button type="button" className="btn btn-primary" disabled={pending} onClick={() => { setError(null); clearAgentState(); setStep('manual'); }}>我自己填</button>
         <button type="button" className="btn btn-secondary btn-small" disabled={pending} onClick={() => void startAgent()}>{agentMutation.busy ? '產生中…' : '用我的 Agent 上傳'}</button>
@@ -623,7 +623,7 @@ export function SkillSubmission({ client, userId, resumeId = null, resumeTrigger
       {agentMutation.error && <p role="alert" className="banner banner-error">{agentMutation.error}</p>}
     </div> : activeStep === 'agent' ? <div className="stack">
       <div className="section-head">
-        <h2 ref={agentHeading} tabIndex={-1}>用我的 Agent 上傳</h2>
+        <h2 data-share-entry="resource" ref={agentHeading} tabIndex={-1}>用我的 Agent 上傳</h2>
         <p className="field-hint">Agent 只會上傳一份私人草稿，回到這裡預覽並確認後才會公開。</p>
       </div>
       {activeAgentDraft?.seed && <p className="status-note">正在補完：{activeAgentDraft.seed.title}</p>}
@@ -713,7 +713,7 @@ export function SkillSubmission({ client, userId, resumeId = null, resumeTrigger
       const field = event.target;
       if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) validateField(field);
     }}>
-      <div className="section-head"><h2>投稿你的開源工具</h2><p>填寫真實用途與三步流程，先預覽再公開。</p></div>
+      <div className="section-head"><h2 data-share-entry="resource" tabIndex={-1}>投稿你的開源工具</h2><p>填寫真實用途與三步流程，先預覽再公開。</p></div>
       <fieldset disabled={pending || saveUnknown || publishUnknown} className="stack" style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
       <label className="field">GitHub 專案網址<input name="repository_url" data-manual-source required type="url" maxLength={300} placeholder="https://github.com/你的帳號/專案名稱" value={draft.repository_url} onChange={event => setDraft({ ...draft, repository_url: event.target.value })}/></label>
       <label className="field">作品名稱<input data-manual-source required maxLength={120} placeholder="例如：自動整理會議筆記" value={draft.title} onChange={event => setDraft({ ...draft, title: event.target.value })}/></label>

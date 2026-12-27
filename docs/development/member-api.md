@@ -105,10 +105,19 @@ This keeps the existing two database queries and the absolute, non-sliding
 30-day session lifetime. Existing domain-level current-session and
 authorization checks remain unchanged; presence is not an authorization grant.
 
+## Contribution credit
+
+`GET /api/v1/me/credit?view=summary` is session-only and accepts exactly one query field, once. It returns `{credits:[{basis,role,count}]}` for the signed-in member and community, net of reversals under the same audience rules as the paged ledger. Missing categories display as zero after a successful response. Qualified click days are counted separately per share. The results cards still show tracked clicks from `GET /api/v1/me/share-results?offset=N`. Default ledger pagination and Agent reads are unchanged.
+
+## Public policy pages
+
+`GET /rules` ([社群規則](https://freetwai.com/rules)) and `GET /privacy` ([隱私說明](https://freetwai.com/privacy)) return public HTML without a session. `/terms` permanently redirects to `/rules`. HEAD returns the same headers. Unlisting does not revoke a public URL. The member command `POST /api/v1/shares/:share_id/retract` withdraws the caller’s share and reverses its credit. Other shares and the source may remain available.
+
 ## Community content search cursor boundary (#716)
 
 `GET /api/v1/community-search` is available only with
 `FREEDOM_COMMUNITY_SEARCH_ENABLED=true` (default off; otherwise 404).
+The flag is enabled in staging and production (verified 2026-12-27).
 Anonymous reads retain public-source visibility; a current member session adds
 only that member's authorized community content.
 
@@ -120,7 +129,7 @@ and DEL in the ID, or any extra tuple field (even empty), return
 `422 invalid_cursor` before source queries or search-operation recording.
 Invalid cursors disclose no content or input fragments. Ordering continues to
 compare the original microsecond sort strings; it does not round through
-JavaScript dates. No feature activation or deployment is implied by this fix.
+JavaScript dates.
 
 `GET /api/v1/community-search/mine` reads the member's taggable content on
 one transaction client, awaiting posts, works, events and book appointments
@@ -139,7 +148,8 @@ This does not change publication consent, other owners' access or pagination.
 
 ## Member reporting and moderation cases
 
-This surface is default OFF. Only `FREEDOM_MEMBER_REPORTING_ENABLED=true`
+Reporting defaults to OFF and remains off in production (verified 2026-12-27).
+Only `FREEDOM_MEMBER_REPORTING_ENABLED=true`
 enables it; `/api/v1/site` exposes `member_reporting_enabled`. Disabled reporting
 routes return 404 before session authentication. Existing messaging and channel
 permissions are unchanged.
@@ -194,8 +204,7 @@ permissions are unchanged.
 
 Reports are not sent to the reported member. Other members cannot read cases
 or evidence, including private-message evidence they could not originally see.
-Pending migration `160_member_reports.sql` follows the integrated account and
-participation migrations 156–159; published 001–148 bytes remain unchanged.
+Migration `160_member_reports.sql` has been applied in staging and production.
 Evidence retention period and an owner-approved general rules/appeal page are
 deferred to #261; no appeal contact is invented here.
 
@@ -205,6 +214,23 @@ owned schema. Enabled and default-OFF cases run in the ordinary suite, including
 pin change is needed. The admin view loads evidence on demand and supports state
 filters and additional pages. Unknown transition results retain their exact
 body/version/key and prevent list replacement until the same operation resolves.
+
+## Email code login and signup
+
+`GET /api/v1/site` exposes `email_code_login_enabled`. Email code login requires migration 224 and `FREEDOM_EMAIL_CODE_LOGIN_ENABLED=true` (default off). The flag is off in staging and production as of 2026-12-27. The 0.16.0 release configuration enables it in both environments. With the flag off, the two code endpoints are absent and password registration and login continue as before. With it on, send same-origin JSON with the application's trusted Origin. Both POSTs use the browser flow cookie and require no existing session.
+
+| POST under `/api/v1/auth` | Body | Result |
+|---|---|---|
+| `/email-code` | `{email}` | 202 `{requested:true}` for a valid request regardless of account existence or delivery. The latest accepted request replaces this browser's previous proof. |
+| `/email-code/verify` | `{email,code,totp_code?}` | Use six ASCII digits as a string. 200 `{totp_required:true}` keeps the proof usable. Resubmit the same email and code with an authenticator or backup code. Success returns the normal session plus `registered` and `needs_display_name`, both true only on creation. |
+
+The ten-minute flow cookie is HttpOnly, SameSite=Strict, Path=/, host-only and cleared on success. HTTPS uses Secure `__Host-freedom_email_code`. Local HTTP uses `freedom_local_email_code`. Use the same browser. Wait 60 seconds between sends. Hourly issue limits are five per email, twenty per network and five hundred overall. Each network can submit 120 verification requests per hour. Further requests are rejected before reading the proof. Correct email codes also count toward ordinary login budgets. Rate denials return 429 `auth_rate_limited`.
+
+A rejected proof returns 400 `invalid_code`. Five wrong guesses consume a bound proof. Across flows, only wrong codes for a live proof with the matching browser cookie and email count toward the address limit of 20 per 24 hours. After 20, even a correct code returns 429 `auth_rate_limited` and consumes the presented proof until the window ends. A wrong second factor counts toward the proof and factor attempt limits and returns 401 `invalid_totp`. The shared factor can also return 429 `totp_rate_limited` or 503 `totp_unavailable`.
+
+Verification checks registration availability before creating an absent account. For an active account with an unverified email, a correct code consumes the proof and returns 409 `email_unverified_account` before the second factor. The account and sessions stay unchanged. Use password login or [password recovery](../../modules/identity-membership/README.md). For verified accounts, existing credentials and unrelated sessions survive login.
+
+Successful transactions record `register_email_code` or `login_email_code` in the journal with an empty payload. Operational events contain a fixed event name and an outcome only. [Pre-guild permissions](onboarding-api.md) apply equally after password or code login.
 
 ## Existing member APIs
 
@@ -292,8 +318,7 @@ the same per-run batch limit (default 500) and `FOR UPDATE SKIP LOCKED`; live,
 recently expired and currently locked proofs stay untouched, with skipped stale
 rows eligible on a later run. This removes short-lived proof/address metadata,
 not members, sessions, account journals or business history. It adds no new cron,
-permissions, feature flag or mail provider; deployment remains separately
-authorized. Node does not acquire an automatic scheduler through this change.
+permissions, feature flag or mail provider. Node does not acquire an automatic scheduler through this change.
 
 - `GET /api/v1/site`: brand, registration_enabled, demo_accounts_enabled, community.
 - `POST /auth/register`: `{email,password,nickname?,contacts?}`. Password 12–128
@@ -343,7 +368,7 @@ The member secret is AES-256-GCM encrypted with user-bound associated data.
 Missing/malformed keys fail closed with `503 totp_unavailable` for factor checks;
 ordinary accounts still log in. Keep the key stable and securely backed up:
 changing it without separately migrating ciphertext makes enabled factors unreadable.
-No deployment, remote key installation or authenticator-device acceptance is implied.
+The deployed code does not establish remote key installation or authenticator-device acceptance.
 
 The login form invalidates a pending authenticator challenge and clears its code
 when the active authentication mode, email or password changes, not when a new
@@ -371,8 +396,8 @@ authenticator/backup-code entry intact while retaining credential/mode invalidat
   proofs, before the transaction returns (#492). Expiry during proof-lock or
   competing-proof waits rolls back verification and all proof consumption;
   another still-valid link remains usable.
-  Apply migration `157_email_verification.sql` before using these routes; no
-  deployment or mail-provider availability is implied by this implementation.
+  Migration `157_email_verification.sql` has been applied in staging and
+  production. Mail-provider availability requires separate verification.
 - `GET /me/account`: `{user_id,nickname,identity_label,login_email,email_verified,contacts,
   aggregate_version}`. Each contact additionally has `verified:false`.
 - `POST /me/account/email-change/request`: authenticated, CSRF-protected
@@ -392,7 +417,7 @@ authenticator/backup-code entry intact while retaining credential/mode invalidat
   guarantee; a lost database commit after mail acceptance can cause a duplicate
   notification on retry. The old-address notice describes a change attempt, not
   committed success: delivery can cross the final proof expiry check, which still
-  rolls the transaction back. No production delivery/deployment is claimed.
+  rolls the transaction back. Production mail delivery remains unverified.
 - `POST /me/account`: `{nickname,identity_label?,contacts}` (all four contact entries, **without**
   `verified`); social entries are `{value,audiences}`; email is **only**
   `{audiences}`. Sending `email.value` is rejected. GET still includes the
@@ -786,13 +811,15 @@ deployment or independently exercise every visibility/newcomer variant.
 
 ## Event highlights and published squad outcomes (#257)
 
-This source candidate adds `154_squad_outcomes.sql` and
-`155_event_outcomes.sql`. Apply both **before switching source, even with
-features off**: existing highlight media readers always check persisted
-bindings. `FREEDOM_SQUAD_OUTCOMES_ENABLED` and
-`FREEDOM_EVENT_OUTCOMES_ENABLED` default off; event outcomes require squad
-outcomes, and an incomplete combination fails runtime configuration. Disabled
-new API routes return 404 before authentication. Flags off do not erase
+Migrations `154_squad_outcomes.sql` and `155_event_outcomes.sql` have been
+applied in staging and production. Existing highlight media readers always check
+persisted bindings, even with the features off.
+`FREEDOM_SQUAD_OUTCOMES_ENABLED` and
+`FREEDOM_EVENT_OUTCOMES_ENABLED` default off. Both flags are off in staging and
+production as of 2026-12-27. The 0.16.0 release configuration enables both
+flags in both environments. Event outcomes require squad outcomes, and an
+incomplete combination fails runtime configuration. Disabled new API routes
+return 404 before authentication. Flags off do not erase
 bindings or bypass their ACL. Do not roll back to a reader that ignores them.
 
 The agreed publishing boundary is the current active squad owner publishing
@@ -880,8 +907,8 @@ session-and-ACL snapshots before and after object I/O; revoked or expired
 sessions return `401 session_expired` even when the underlying event is public.
 The anonymous media endpoint continues to enforce its own public policy.
 
-Local isolated database/browser checks are not trusted CI, deployment,
-flag-on, actual attendance, formal acceptance, XP or external delivery evidence.
+Local isolated database/browser checks do not establish trusted CI, actual
+attendance, formal acceptance, XP or external delivery.
 
 ## Public event registration page
 
@@ -894,13 +921,15 @@ cancel a committed registration or recall a provider-accepted email.
 
 ## Event calendar, reminders and waitlists (#256)
 
-The candidate uses migrations `153_event_participation.sql` and
-`178_guest_invitation_credit.sql`. Apply both **before switching source, even
-with the feature off**: existing RSVP capacity and guest acknowledgement paths
-also use their columns. The new routes and UI require
+Migrations `153_event_participation.sql` and `178_guest_invitation_credit.sql`
+have been applied in staging and production. Existing RSVP capacity and guest
+acknowledgement paths also use their columns even with the feature off.
+The new routes and UI require
 `FREEDOM_EVENT_PARTICIPATION_ENABLED=true` (default off); disabled routes return
 404 before authentication. Worker enablement requires a usable `EMAIL.send`
-binding. This is not deployment, sender authorization or trusted CI evidence.
+binding. The flag is off in staging and production as of 2026-12-27. The
+0.16.0 release configuration enables it in both environments. Sender authorization
+and trusted CI require separate verification.
 
 All routes below use `/api/v1`. Member routes retain session, CSRF,
 Idempotency-Key and quoted If-Match controls:
@@ -1002,10 +1031,9 @@ into the past, preserving `invited_at < expires_at` so database constraints rema
 active while testing an unswept, genuinely expired offer.
 The nullable column is necessary because transient request state disappears on
 provider failure and email/hold correlation cannot prove actual invitation use.
-Existing rows are not backfilled by inference. Cutover must stop old writers and
-drain their ten-minute pending holds before installing the new writer; do not
-roll back to a writer that ignores exact credit. Schema178's release capability
-floor applies even with participation OFF. No deployment or flag change is implied.
+Existing rows are not backfilled by inference. Do not roll
+back to a writer that ignores exact credit. Schema178's release capability
+floor applies even with participation OFF.
 An expired hold grants no extension and allows the next candidate to advance.
 While the event is still published and not started, disabling its waitlist
 cancels unconsumed queue entries and offers, not a guest's admitted live hold.
@@ -1085,7 +1113,9 @@ cron deployment, attendance rate, XP, ticketing or payment completion.
 ## Personal content inventory query compatibility (#573)
 
 `GET /api/v1/me/content` requires an active member session and the existing
-`FREEDOM_PERSONAL_CONTENT_ENABLED` flag. It reads the owner's original showcases,
+`FREEDOM_PERSONAL_CONTENT_ENABLED` flag (default off).
+The flag is enabled in staging and production (verified 2026-12-27).
+The endpoint reads the owner's original showcases,
 skill submissions, events and social posts, including private and closed records;
 it does not grant publication or bypass the original commands' authorization.
 
@@ -1100,14 +1130,17 @@ Changes between requests can shift page boundaries.
 Session/user locking and a final PostgreSQL physical-clock check still surround
 the entire projection: a source lookup that waits beyond session expiry returns
 `401 session_expired` without inventory data. The existing source SQL, ordering,
-native states, visibility and actions remain unchanged. This source change is
-not deployment, a driver upgrade or Foundation acceptance evidence.
+native states, visibility and actions remain unchanged. This query change does
+not upgrade the driver or establish Foundation acceptance.
 
 ## Optional first participation (#259)
 
-This source candidate adds `152_first_participation.sql` on top of #344's
-personal-content prerequisite. `FREEDOM_FIRST_PARTICIPATION_ENABLED` defaults off
-in Node and Worker; `/site` exposes `first_participation_enabled`. Enabling it
+Migration `152_first_participation.sql` and #344's personal-content prerequisite
+have been applied in staging and production.
+`FREEDOM_FIRST_PARTICIPATION_ENABLED` defaults off
+in Node and Worker. The flag is off in staging and production as of 2026-12-27.
+The 0.16.0 release configuration enables it in both environments.
+`/site` exposes `first_participation_enabled`. Enabling it
 requires `FREEDOM_PERSONAL_CONTENT_ENABLED`. Disabled routes return 404 before
 authentication; invalid dependency combinations fail closed before pool/static work.
 
@@ -1152,8 +1185,8 @@ cannot claim or release their own request through alternate UUID casing; both
 return `403 self_claim_forbidden`. Existing receipt identities remain unchanged.
 
 Local verification is synthetic source evidence only. Consented real-human
-newcomer trial, operational receptionist handoff, native #193 paths,
-production activation and formal #261 policy acceptance remain unverified.
+newcomer trial, operational receptionist handoff, native #193 paths
+and formal #261 policy acceptance remain unverified.
 
 Build before the isolated `FREEDOM_E2E_FIRST_PARTICIPATION=1` browser pass.
 After changing worktree dependency links, rebuild the portal: an existing bundle
@@ -1197,7 +1230,8 @@ SVG, animated upload or anonymous avatar endpoint is enabled.
 
 ## Direct-message images (#230)
 
-Optional and **off by default**. The Worker flag
+Optional and **off by default**. The Worker flag is enabled in staging and
+production (verified 2026-12-27). Setting
 `FREEDOM_MESSAGE_IMAGE_ENABLED="true"` (with MEDIA/IMAGES), or both injected Node
 ports, installs the image routes. `/site` reports this installation state as
 `message_images_enabled`; absent ports mean false and image routes answer 404.
@@ -1206,8 +1240,9 @@ New uploads also require the operator's `domain_media_storage_policy` row
 at least 1 MiB retained capacity and `persistence_allowed=true`. If that policy
 is unavailable, a new upload answers 503 while the site installation flag stays
 true. Stopping new persistence does not revoke authorized reads of existing
-images or erase an upload whose result is unknown. Apply migration `139_member_message_images.sql` before switching the
-source, even with the feature off.
+images or erase an upload whose result is unknown.
+Migration `139_member_message_images.sql` is required even with the feature off
+and has been applied in staging and production.
 
 - `POST /me/conversations/:userId/images`: raw `image/jpeg|png|webp` bytes,
   session, CSRF and `Idempotency-Key` (no `If-Match`). Input at most 2 MiB, static,
@@ -1263,6 +1298,13 @@ reads only, not provider or object-store I/O.
   `secondary_position:1|2|null`. Member cards add `joined_guilds` for remaining
   active memberships; `secondary_guilds` contains at most two in chosen order.
   Each guild entry retains `guild_key`, `name`, and `joined_at`.
+- The exact member URL `GET /guilds/directory?projection=labels` is an additive
+  presentation projection for share filters and guild links: `{items:[{guild_key,name}]}`
+  in the same primary/active/key order as the full directory. It reads only those
+  columns, uses the existing member boundary plus a current session transaction,
+  and returns `private, no-store`, `Vary: Cookie`, and no validators. This is not
+  membership or permission evidence. The no-projection directory and the separate
+  `view=search` contract retain their previous shape and behavior.
 - Migration `027_secondary_guild_preferences.sql` saves existing choices as the
   first two active non-primary guild keys in ascending key order (or `[]`).
   Setting a primary for the first time also saves the initial choices. Later
@@ -1377,32 +1419,24 @@ State is decided by the first matching rule (the first matching rule wins):
 
 ## Unified sharing entry (#258)
 
-There is a single sharing entry: the existing top-bar “＋分享” launcher. This
-candidate adds no second page, navigation item or home shortcut.
-`FREEDOM_UNIFIED_SHARING_ENABLED=true` (Node and Worker default off; `/site`
-exposes `unified_sharing_enabled`) only extends that dialog: each option states
-who can see the result and what is merely a draft, and two entries are added,
-“找人合作” (the original bilateral work-opportunity button on a community work)
-and “發起共創邀請” (the original registered-source co-creation form). With the
-flag off the dialog is unchanged. When the guild launchpad is on (`/site`
-`guild_launchpad_enabled`), the 「刊登商品」 submenu first offers 「在站內商店刊登」
-(`#stores`) and 「供貨給其他店家」 (`#stores/supply`) above the two product-result
-options; both only navigate and focus, with no new route, API or flag. The
-candidate adds no database migration,
-unified publishing route or permission.
+In production, the toolbar’s 「＋分享」 opens a single composer. 「網址」 previews a link and
+supports a manual title. 「貼文」 publishes a community note and supports an
+image. 「活動」 loads the event editor on demand. These flows can publish from
+the dialog with the original session, CSRF, visibility, permission and retry
+checks. Opening the dialog does not publish anything.
 
-Every option only navigates to the original form and moves focus to its real
-control; nothing is submitted or prefilled. Original session/CSRF, ownership,
-license, publication consent, visibility, CAS and idempotency policies remain
-authoritative. Ordinary works do not require GitHub, Agent authorization or
-JSON. “發文” uses the existing native note: visible to members of the same
-community, published on send, with no draft state, typed question kind or
-reply notification. This change does not alter those #193 contracts; a private
-bilateral opportunity is not a public question.
+「更多」 links to 「作品」 and 「服務」 and opens the existing editors for
+「上傳商品」、「準備商品」、「開源投稿」、「找人合作」 and 「共創邀請」. When
+`/site` reports `guild_launchpad_enabled`, 「刊登商品」 and 「供貨」 also appear.
+`FREEDOM_GUILD_LAUNCHPAD_ENABLED` defaults to off and is enabled in production
+(verified 2026-12-27).
+These shortcuts navigate without submitting. Ownership, license, consent,
+visibility, version and idempotency checks stay with the original editor.
+A bilateral opportunity remains private.
 
 Unsent work, manual submission and invitation inputs, consent, in-flight
 mutation state and actual receipts survive same-account form unmounts only in
-the current document's login-session memory (not flag-controlled). Reload,
+the current document's login-session memory. Reload,
 logout, expiry, account switch or a replacement session for the same user clears
 it, including when forms are unmounted. Reapplying the same client session
 generation preserves drafts; the memory store never retains a CSRF token.
@@ -1410,15 +1444,15 @@ Server-saved private drafts retain their original persistence rules. Late
 completions cannot update a new account or initiate its publication stage.
 Unknown network outcomes reuse the original command's Idempotency-Key.
 Successful receipts point to actual original work/submission/opportunity/
-project readers, not provisional drafts or inferred acceptance. The entry itself
-collects no content. Local verification is not deployment, flag-on or full #258
-acceptance evidence.
+project readers. Local checks cover only the tested paths and do not establish
+full #258 acceptance.
 
 ## Participation metrics (#262)
 
-This source candidate adds `159_participation_metrics.sql` (number provisional
-until merge order is known) and `FREEDOM_PARTICIPATION_METRICS_ENABLED`
-(default off in Node and Worker; a non-boolean value fails closed). With the
+Migration `159_participation_metrics.sql` has been applied in staging and
+production. `FREEDOM_PARTICIPATION_METRICS_ENABLED` defaults to off in Node
+and Worker. A non-boolean value fails closed.
+The flag is off in production (verified 2026-12-27). With the
 flag off the report route does not exist and search records nothing.
 
 `GET /admin/api/participation-metrics?from=YYYY-MM-DD&to=YYYY-MM-DD` is behind

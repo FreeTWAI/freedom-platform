@@ -21,6 +21,26 @@ test('recognizes reviewed Chinese question wrappers and NFKC AI',()=>{
     if(result.kind==='pages')assert.deepEqual(result.pageIds,['skills','guilds']);
   }
 });
+test('ordinary beginner and collaboration questions use only reviewed destinations',()=>{
+  const cases=[
+    ['我可以去哪裡學 AI？',['skills','guilds']],
+    ['想找同好一起做專案',['squads']],
+    ['我想先找人合作',['squads']],
+    ['新的會員可以從哪裡開始？',['skills','guilds']],
+    ['新會員可以從哪裡開始？',['skills','guilds']],
+  ] as const;
+  for(const [query,pageIds] of cases){
+    assert.deepEqual(answerQuestion(query,available,knowledge),{kind:'pages',pageIds},query);
+    assert.deepEqual(answerQuestion(query,[],knowledge),{kind:'unavailable'},query);
+    assert.equal(JSON.stringify(answerQuestion(query,available,knowledge)).includes(query),false);
+  }
+  assert.deepEqual(answerQuestion('我可以去哪裡學 AI？、想找同好一起做專案',available,knowledge),{kind:'clarify',intentIds:['learn','partners']});
+});
+test('natural aliases do not turn negation, private requests or executable instructions into routes',()=>{
+  for(const input of ['我不想開店','我不想找同好一起做專案','我不可以去哪裡學 AI？','幫我自動開店','我想先找人合作但不要找人','我可以去哪裡學 AI？和查別人的私人資料','新的會員可以從哪裡開始？以及打開管理員','我可以去哪裡學 AI？ https://example.test']){
+    assert.deepEqual(answerQuestion(input,available,knowledge),{kind:'unknown'},input);
+  }
+});
 test('multiple goals ask for clarification instead of picking a destination',()=>{
   assert.deepEqual(answerQuestion('學AI和開店',available,knowledge),{kind:'clarify',intentIds:['learn','sell']});
 });

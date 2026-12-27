@@ -17,7 +17,7 @@ export function PasswordSetup({client,email}:{client:GoogleUiClient;email:string
     finally{if(current()){locked.current=false;setBusy(false);}}
   }
   return <section className="card stack password-setup" aria-labelledby="password-setup-heading">
-    <h3 id="password-setup-heading">設定工坊密碼</h3>
+    <h3 id="password-setup-heading" tabIndex={-1}>設定工坊密碼</h3>
     <p>你的帳號尚未設定工坊密碼。請透過帳號信箱 {email} 的重設連結設定真正的密碼，不是輸入 Google 密碼。</p>
     <p className="field-hint">設定後才能變更登入 Email、管理雙因素驗證、解除 Google 連結或停用帳號。郵件連結會驗證信箱，既有重設與雙因素驗證規則不變；不會以 Google 授權取代這些操作的密碼確認。</p>
     <div className="actions"><button type="button" className="btn btn-secondary btn-small" style={{minHeight:44}} disabled={busy} aria-busy={busy} onClick={()=>void request()}>{busy?'寄送中…':'寄送設定密碼連結'}</button></div>

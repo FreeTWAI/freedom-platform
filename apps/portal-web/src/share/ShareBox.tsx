@@ -1,3 +1,5 @@
+import {ListingToggle} from './ListingToggle';
+import {PolicyLinks} from '../modules/CommunityBrand';
 import {SHARE_LINK_TYPES,type ShareLinkType} from '../../../../modules/shares/types';
 import {shareKindLabel} from './share-labels';
 import {Suspense,lazy,useCallback,useEffect,useId,useRef,useState,type MutableRefObject} from 'react';
@@ -15,8 +17,8 @@ type Pending={key:string;body:object;source?:ShareComposeRequest['source'];note?
 function refusedBeforeEffect(e:unknown):e is ApiError{
   return e instanceof ApiError&&e.definitiveResponse&&!e.network&&[400,401,403,413,415,422,429].includes(e.status);
 }
-type Props={client:PortalClient;userId:string;onChoose:(target:ShareTarget)=>void;disabled?:boolean;guided?:boolean;storesEnabled?:boolean};
-export function ShareBoxLauncher({client,userId,onChoose,disabled=false,storesEnabled=false}:Props){
+type Props={listingEnabled?:boolean;client:PortalClient;userId:string;onChoose:(target:ShareTarget)=>void;disabled?:boolean;primary?:boolean;storesEnabled?:boolean};
+export function ShareBoxLauncher({listingEnabled=false,client,userId,onChoose,disabled=false,primary=false,storesEnabled=false}:Props){
   const [interrupted,setInterrupted]=useState(false);
   const [request,setRequest]=useState<ShareComposeRequest|null>(null),finish=useRef<((r:ShareComposeResult)=>void)|null>(null),trigger=useRef<HTMLButtonElement>(null);
   const operation=useRef<Pending|null>(null),publishInFlight=useRef(false),retainedImage=useRef<Blob|undefined>(undefined),retainedMode=useRef<'link'|'post'>('link');
@@ -28,6 +30,11 @@ export function ShareBoxLauncher({client,userId,onChoose,disabled=false,storesEn
     try{if(type)sessionStorage.setItem(`share-link-type:${userId}`,type);else sessionStorage.removeItem(`share-link-type:${userId}`);}catch{}
   }
   const [draft,setDraft]=useState(()=>{try{return sessionStorage.getItem(`share-draft:${userId}`)??'';}catch{return '';}});
+  const [listed,setListed]=useState(()=>{try{return sessionStorage.getItem(`share-listed:${userId}`)!=='false';}catch{return true;}});
+  function retainListed(value:boolean){
+    setListed(value);
+    try{sessionStorage.setItem(`share-listed:${userId}`,String(value));}catch{}
+  }
   const [manualTitle,setManualTitle]=useState(()=>{try{return sessionStorage.getItem(`share-title:${userId}`)??'';}catch{return '';}});
   useEffect(()=>installShareComposer((r,resolve)=>{
     const original=operation.current?.source;
@@ -35,21 +42,22 @@ export function ShareBoxLauncher({client,userId,onChoose,disabled=false,storesEn
     // Tool identity is not game-result identity: Arcade can send several distinct results from the same source.
     if(operation.current&&r.source){setInterrupted(true);resolve({status:'cancelled'});return;}
     setInterrupted(false);
-    finish.current?.({status:'cancelled'});finish.current=resolve;setRequest(original?{...r,source:original}:r);if(!operation.current){if(r.url||r.text)setDraft(r.url??r.text??'');if(r.image)retainedImage.current=r.image;if(r.text||r.url||r.image)retainedMode.current=(r.text||r.image)&&!r.url?'post':'link';}}),[]);
+    finish.current?.({status:'cancelled'});finish.current=resolve;setRequest(original?{...r,source:original}:r);if(!operation.current){if(r.url||r.text){retainListed(true);setDraft(r.url??r.text??'');}if(r.image)retainedImage.current=r.image;if(r.text||r.url||r.image)retainedMode.current=(r.text||r.image)&&!r.url?'post':'link';}}),[]);
   useEffect(()=>()=>{finish.current?.({status:'cancelled'});finish.current=null;},[]);
-  function done(result:ShareComposeResult){finish.current?.(result);finish.current=null;setRequest(null);trigger.current?.focus();if(result.status==='published'){setInterrupted(false);operation.current=null;retainedImage.current=undefined;setDraft('');setManualTitle('');retainLinkType(undefined);try{sessionStorage.removeItem(`share-draft:${userId}`);sessionStorage.removeItem(`share-title:${userId}`);}catch{}if(!request?.source&&resolvePortalRoute(window.location.hash).place==='home'&&result.share_id){window.dispatchEvent(new CustomEvent('freedom-share-published',{detail:{shareId:result.share_id,url:result.url,title:result.title,kind:result.kind}}));}else if(result.url&&!request?.source){if(result.url.startsWith('/events/'))window.location.assign(result.url);else window.location.hash=result.url.replace(/^\/+#/,'#');}}}
-  return <><button ref={trigger} className="btn btn-secondary" disabled={disabled} aria-label="分享或提交" aria-haspopup="dialog" aria-expanded={request!==null} onClick={()=>void openShareComposer()}>＋分享</button>
+  function done(result:ShareComposeResult){finish.current?.(result);finish.current=null;setRequest(null);trigger.current?.focus();if(result.status==='published'){retainListed(true);setInterrupted(false);operation.current=null;retainedImage.current=undefined;setDraft('');setManualTitle('');retainLinkType(undefined);try{sessionStorage.removeItem(`share-draft:${userId}`);sessionStorage.removeItem(`share-title:${userId}`);}catch{}if(!request?.source&&resolvePortalRoute(window.location.hash).place==='home'&&result.share_id){window.dispatchEvent(new CustomEvent('freedom-share-published',{detail:{shareId:result.share_id,url:result.url,title:result.title,kind:result.kind}}));}else if(result.url&&!request?.source){if(result.url.startsWith('/events/'))window.location.assign(result.url);else window.location.hash=result.url.replace(/^\/+#/,'#');}}}
+  return <><button ref={trigger} className={primary?'btn btn-primary':'btn btn-secondary'} disabled={disabled} aria-label="分享或提交" aria-haspopup="dialog" aria-expanded={request!==null} onClick={()=>void openShareComposer()}>＋分享</button>
     {interrupted&&<span role="status">還有一筆分享待確認，請先從「分享或提交」接續，再分享新的成果。</span>}
-    {request&&<ShareBox pending={operation} publishInFlight={publishInFlight} retainedImage={retainedImage} retainedMode={retainedMode} initialLinkType={retainedLinkType} onLinkTypeChange={retainLinkType} client={client} request={request} value={draft} manualTitle={manualTitle} onTitleChange={v=>{setManualTitle(v);try{sessionStorage.setItem(`share-title:${userId}`,v);}catch{}}} onChange={v=>{setDraft(v);setManualTitle('');try{sessionStorage.setItem(`share-draft:${userId}`,v);sessionStorage.removeItem(`share-title:${userId}`);}catch{/* Memory draft remains. */}}} onDone={done} onChoose={onChoose} storesEnabled={storesEnabled}/>}
+    {request&&<ShareBox listingEnabled={listingEnabled} listed={listed} onListed={retainListed} pending={operation} publishInFlight={publishInFlight} retainedImage={retainedImage} retainedMode={retainedMode} initialLinkType={retainedLinkType} onLinkTypeChange={retainLinkType} client={client} request={request} value={draft} manualTitle={manualTitle} onTitleChange={v=>{setManualTitle(v);try{sessionStorage.setItem(`share-title:${userId}`,v);}catch{}}} onChange={v=>{setDraft(v);setManualTitle('');try{sessionStorage.setItem(`share-draft:${userId}`,v);sessionStorage.removeItem(`share-title:${userId}`);}catch{/* Memory draft remains. */}}} onDone={done} onChoose={onChoose} storesEnabled={storesEnabled}/>}
   </>;
 }
-export function ShareBox({pending,publishInFlight:hostInFlight,retainedImage,retainedMode,initialLinkType,onLinkTypeChange,client,request,value,manualTitle,onTitleChange,onChange,onDone,onChoose,storesEnabled}:{pending:MutableRefObject<Pending|null>;publishInFlight?:MutableRefObject<boolean>;retainedImage:MutableRefObject<Blob|undefined>;retainedMode:MutableRefObject<'link'|'post'>;initialLinkType:ShareLinkType|undefined;onLinkTypeChange:(type:ShareLinkType|undefined)=>void;client:PortalClient;request:ShareComposeRequest;value:string;manualTitle:string;onTitleChange:(v:string)=>void;onChange:(v:string)=>void;onDone:(r:ShareComposeResult)=>void;onChoose:(t:ShareTarget)=>void;storesEnabled:boolean}){
+export function ShareBox({listingEnabled,listed,onListed,pending,publishInFlight:hostInFlight,retainedImage,retainedMode,initialLinkType,onLinkTypeChange,client,request,value,manualTitle,onTitleChange,onChange,onDone,onChoose,storesEnabled}:{listingEnabled?:boolean;listed?:boolean;onListed?:(value:boolean)=>void;pending:MutableRefObject<Pending|null>;publishInFlight?:MutableRefObject<boolean>;retainedImage:MutableRefObject<Blob|undefined>;retainedMode:MutableRefObject<'link'|'post'>;initialLinkType:ShareLinkType|undefined;onLinkTypeChange:(type:ShareLinkType|undefined)=>void;client:PortalClient;request:ShareComposeRequest;value:string;manualTitle:string;onTitleChange:(v:string)=>void;onChange:(v:string)=>void;onDone:(r:ShareComposeResult)=>void;onChoose:(t:ShareTarget)=>void;storesEnabled:boolean}){
   const localInFlight=useRef(false),publishInFlight=hostInFlight??localInFlight;
   const dialog=useRef<HTMLDialogElement>(null),inputRef=useRef<HTMLTextAreaElement>(null),id=useId(),generation=client.sessionGeneration;
   const [preview,setPreview]=useState<Preview|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[more,setMore]=useState(false),[eventMode,setEventMode]=useState(request.kind==='event');
   const [image,setImage]=useState<Blob|undefined>(retainedImage.current??request.image),[mode,setMode]=useState<'link'|'post'>(retainedMode.current);
   const [linkType,setLinkType]=useState<ShareLinkType|undefined>(request.link_type??initialLinkType);
   const typedLink=linkType&&!linkScope(value).repo?{kind:'link',link_type:linkType}:{};
+  const showListing=listingEnabled&&mode==='link'&&request.kind!=='event';
   const [manual,setManual]=useState(false),[retry,setRetry]=useState<'preview'|'publish'|null>(null),[attempt,setAttempt]=useState(0);
   const sequence=useRef(0),live=useRef(true);
   useEffect(()=>{if(!more&&!eventMode)inputRef.current?.focus();},[mode,more,eventMode]);
@@ -85,7 +93,7 @@ export function ShareBox({pending,publishInFlight:hostInFlight,retainedImage,ret
   async function publish(){
     if((!preview&&!(manual&&manualTitle.trim()))||publishInFlight.current)return;if(image&&(image.size>2*1024*1024||!['image/png','image/jpeg','image/webp'].includes(image.type))){setError('圖片限 2 MB 的 PNG、JPEG 或 WebP。');return;}if(mode==='link'&&image){setError('附圖請選貼文。');return;}publishInFlight.current=true;setBusy(true);setError('');setRetry(null);
     try{
-      if(!pending.current)pending.current={key:crypto.randomUUID(),...(request.source?{source:{...request.source}}:{}),body:mode==='post'?{text:value.trim()}:{url:value.trim(),...(['repository','link','event'].includes(request.kind??'')?{kind:request.kind}:{}),...typedLink,...(manual?{manual_title:manualTitle.trim()}:{}),...(request.text&&request.url?{text:request.text}:{})}};
+      if(!pending.current)pending.current={key:crypto.randomUUID(),...(request.source?{source:{...request.source}}:{}),body:mode==='post'?{text:value.trim()}:{url:value.trim(),...(['repository','link','event'].includes(request.kind??'')?{kind:request.kind}:{}),...typedLink,...(showListing?{public_listed:listed}:{}),...(manual?{manual_title:manualTitle.trim()}:{}),...(request.text&&request.url?{text:request.text}:{})}};
       const p=pending.current;
       let result:{share_id:string;url:string;title?:string;kind?:string};
       if(mode==='post'){
@@ -140,11 +148,13 @@ export function ShareBox({pending,publishInFlight:hostInFlight,retainedImage,ret
       <button className="btn btn-secondary btn-small" onClick={()=>editor('collaborate')}>找人合作</button><button className="btn btn-secondary btn-small" onClick={()=>editor('cocreate')}>共創邀請</button>
     </div>:eventMode?<Suspense fallback={<p className="muted" role="status">載入中…</p>}><EventComposer client={client} onDone={finish} initialUrl={value}/></Suspense>:<>
       <label htmlFor={id+'-input'}>{mode==='link'?'貼上連結':'內容'}</label>
-      <textarea ref={inputRef} id={id+'-input'} autoFocus value={value} maxLength={mode==='post'?500:2048} disabled={busy||!!pending.current} onChange={e=>onChange(e.target.value)} placeholder={mode==='link'?'https://github.com/…':'分享近況'} rows={3}/>
+      <textarea ref={inputRef} id={id+'-input'} autoFocus value={value} maxLength={mode==='post'?2000:2048} disabled={busy||!!pending.current} onChange={e=>onChange(e.target.value)} placeholder={mode==='link'?'https://github.com/…':'分享近況'} rows={3}/>
       {mode==='link'&&!linkScope(value).repo&&<><label htmlFor={id+'-type'}>連結類型</label><select id={id+'-type'} value={linkType??''} disabled={busy||!!pending.current} onChange={e=>{const next=SHARE_LINK_TYPES.find(type=>type===e.target.value);setLinkType(next);onLinkTypeChange(next);}}><option value="">{shareKindLabel.link}</option>{SHARE_LINK_TYPES.map(type=><option key={type} value={type}>{shareKindLabel[type]}</option>)}</select></>}
       {mode==='post'&&<label className="share-image">圖片<input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy||!!pending.current} onChange={e=>{const file=e.target.files?.[0];setImage(file);retainedImage.current=file;}}/></label>}
+      <PolicyLinks context="share"/>
       {preview&&<article className="card share-preview"><strong>{preview.title}</strong>{mode==='link'&&<small> · 公開</small>}<p>{preview.description}</p>{preview.original_author&&<small>原作帳號：{preview.original_author}</small>}</article>}
       {error&&<div className="share-error"><p role="alert">{error}</p>{retry&&<button type="button" className="btn btn-secondary btn-small" onClick={()=>retry==='preview'?setAttempt(n=>n+1):void publish()}>再試一次</button>}</div>}
+      {showListing&&onListed&&<ListingToggle creating checked={listed!==false} disabled={busy||!!pending.current} onChange={onListed}/>}
       {manual&&<div className="share-manual-title"><label>分享標題<input value={manualTitle} maxLength={120} disabled={busy||!!pending.current} onChange={e=>onTitleChange(e.target.value)}/></label></div>}
       <button className="btn btn-primary" disabled={(!preview&&!(manual&&manualTitle.trim()))||busy||retry!==null} onClick={()=>void publish()}>{busy?(confirmedGuildNote?'補記中…':'發布中…'):confirmedGuildNote?'重試補記來源':'發布'}</button>
       {confirmedGuildNote&&<button type="button" className="btn btn-secondary btn-small" disabled={busy} onClick={()=>keepPublishedNote(confirmedGuildNote.key)}>保留貼文，不再補記來源</button>}

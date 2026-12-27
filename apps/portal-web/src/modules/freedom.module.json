@@ -27,6 +27,7 @@
   ],
   "module_id": "member-card",
   "owned_paths": [
+    "apps/portal-web/src/modules/freedom.module.json",
     "modules/identity-membership/member-sharing.ts",
     "modules/identity-membership/social-links.ts",
     "modules/identity-membership/member-connections.ts",
@@ -68,6 +69,10 @@
     "apps/portal-web/src/modules/AccountSecurity.tsx",
     "apps/portal-web/src/modules/MemberDirectory.css",
     "modules/identity-membership/account-security.ts",
+    "modules/identity-membership/email-code.ts",
+    "modules/identity-membership/README.md",
+    "tests/runtime/email-code-login.test.ts",
+    "tests/e2e/email-code-join.spec.ts",
     "modules/identity-membership/password-recovery.ts",
     "tests/e2e/account-security.spec.ts",
     "tests/runtime/account-security.test.ts",
@@ -117,6 +122,7 @@
     "apps/portal-web/src/modules/AccountSettings.css",
     "tests/e2e/membership-settings.spec.ts",
     "apps/portal-web/src/modules/account-settings-leave.ts",
+    "apps/portal-web/src/modules/account-settings-view.ts",
     "tests/runtime/account-settings-leave.test.ts",
     "apps/portal-web/src/modules/ProfileDesign.tsx",
     "apps/portal-web/src/modules/ProfileLayoutEditor.tsx",
@@ -127,7 +133,14 @@
     "apps/portal-web/src/modules/EventMemberCards.tsx",
     "apps/portal-web/src/modules/EventMemberCards.css",
     "tests/runtime/event-member-cards.test.ts",
-    "tests/e2e/event-member-cards.spec.ts"
+    "tests/e2e/event-member-cards.spec.ts",
+    "modules/identity-membership/member-card-cases.ts",
+    "apps/portal-web/src/modules/MemberCardCases.tsx",
+    "migrations/222_member_card_cases.sql",
+    "migrations/224_email_login_codes.sql",
+    "tests/runtime/member-card-cases.test.ts",
+    "tests/e2e/member-card-cases.spec.ts",
+    "docs/development/member-card-cases.md"
   ],
   "owner_role": "foundation",
   "public_exports": [

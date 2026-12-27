@@ -241,6 +241,30 @@ test('slow requests log once at the threshold using nested route patterns, witho
   assert.doesNotMatch(String(logs[0][0]), /ebaf4467|private|email|user_id|Bearer/);
 });
 
+test('a disconnected JSON stream logs only the method and route pattern', async t => {
+  const abort = new AbortController();
+  const info = t.mock.method(console, 'info', () => {});
+  const errors = t.mock.method(console, 'error', () => {});
+  const warnings = t.mock.method(console, 'warn', () => {});
+  const body = new ReadableStream({
+    pull(controller) {
+      abort.abort();
+      controller.error(new Error('broken stream'));
+    },
+  }, { highWaterMark: 0 });
+  const response = await app.request(new Request(origin + '/api/v1/shares/private-id?private', {
+    method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' },
+    signal: abort.signal, body, duplex: 'half',
+  } as RequestInit));
+  assert.equal(response.status, 499);
+  assert.equal(response.body, null);
+  assert.deepEqual(info.mock.calls.map(call => call.arguments), [
+    [JSON.stringify({ event: 'client_disconnected', method: 'POST', route: 'unmatched' })],
+  ]);
+  assert.equal(errors.mock.callCount(), 0);
+  assert.equal(warnings.mock.callCount(), 0);
+});
+
 test('handled errors retain the existing response and request_failed log, with one server_error entry', async t => {
   let now = 0;
   t.mock.method(performance, 'now', () => now);

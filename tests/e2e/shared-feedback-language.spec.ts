@@ -80,7 +80,9 @@ for(const [index,language] of languages.entries()){
     try{
       const page=await context.newPage();
       await page.route('**/api/v1/site',async route=>{reads++;const response=await route.fetch();await gate;await route.fulfill({response});});
-      await page.goto('/');const feedback=page.locator('.request-feedback');
+      // A signed-out member link shows the sign-in form at once. The plain landing waits for the site read
+      // before it chooses between the guest wall and the sign-in page.
+      await page.goto('/#account');const feedback=page.locator('.request-feedback');
       await expect(feedback).toHaveText(language.reading);await expect.poll(()=>reads).toBe(1);
       const input=page.locator('.login-card form [name=email]');await input.fill('kept-feedback@example.test');
       const next=languages[(index+1)%languages.length];

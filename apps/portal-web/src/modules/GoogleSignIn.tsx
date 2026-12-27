@@ -1,3 +1,4 @@
+import {PolicyLinks} from './CommunityBrand';
 import {safePortalReturn} from '../portal-route';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {ApiError,type PortalClient} from '../api';
@@ -110,7 +111,7 @@ function googleError(cause:unknown):string{
   return '這次 Google 驗證未完成或已失效。請返回原入口重新開始；原本的 Email 與密碼登入仍可使用。';
 }
 
-export function GoogleSignIn({client,disabled=false}:{client:PortalClient;disabled?:boolean}){
+export function GoogleSignIn({client,disabled=false,showJoinNotice}:{client:PortalClient;disabled?:boolean;showJoinNotice:boolean}){
   const [enabled,setEnabled]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const live=useRef(false),locked=useRef(false);
   useEffect(()=>{live.current=true;void client.get<{enabled:boolean}>('/auth/google/config',{skipAuthHandler:true,suppressConsole:true}).then(value=>{if(live.current)setEnabled(value.enabled===true)}).catch(()=>{});return()=>{live.current=false}},[client]);
@@ -122,6 +123,7 @@ export function GoogleSignIn({client,disabled=false}:{client:PortalClient;disabl
   }
   if(!enabled)return null;
   return <div className="stack google-sign-in">
+    {showJoinNotice&&<PolicyLinks context="join"/>}
     <div className="actions"><button type="button" className="btn btn-secondary btn-small" style={{minHeight:44}} disabled={disabled||busy} aria-busy={busy} onClick={()=>void start()}>{busy?'正在前往 Google…':'使用 Google 繼續'}</button></div>
     <p className="field-hint">新帳號限 Gmail 或 Google Workspace。已有工坊帳號請先用原登入方式進入「我的名片」連結，不會依同名信箱自動合併，也不匯入 Google 頭像或顯示名稱。</p>
     {error&&<p role="alert" className="banner banner-error">{error}</p>}

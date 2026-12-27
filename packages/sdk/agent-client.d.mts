@@ -4,6 +4,7 @@ export interface AgentOperation {
   readonly path: string;
   readonly scope: string;
   readonly if_match: boolean;
+  readonly featureFlag?: string;
 }
 
 export type AgentFetcher = (input: string | URL | Request, init?: RequestInit) => Response | Promise<Response>;

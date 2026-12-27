@@ -26,6 +26,9 @@ export async function pruneExpiredAuthRecords(pool:Pool,{batch=500,sessionRefere
   // Consumed and unused mailbox proofs share reset links' post-expiry grace.
   await pool.query(`DELETE FROM email_verification_tokens WHERE token_hash IN (SELECT token_hash FROM email_verification_tokens WHERE expires_at < now() - interval '1 day' LIMIT $1 FOR UPDATE SKIP LOCKED)`,[batch]);
   await pool.query(`DELETE FROM login_email_change_tokens WHERE token_hash IN (SELECT token_hash FROM login_email_change_tokens WHERE expires_at < now() - interval '1 day' LIMIT $1 FOR UPDATE SKIP LOCKED)`,[batch]);
+  await pool.query(`DELETE FROM email_login_codes WHERE flow_hash IN (
+    SELECT flow_hash FROM email_login_codes WHERE expires_at<statement_timestamp()
+    ORDER BY expires_at,flow_hash LIMIT $1 FOR UPDATE SKIP LOCKED)`,[batch]);
   // OAuth attempts and MFA challenges contain no retained provider tokens.
   for(const table of ['google_login_states','google_login_challenges'])await pool.query(`DELETE FROM ${table} WHERE ctid IN (SELECT ctid FROM ${table} WHERE expires_at<clock_timestamp() LIMIT $1 FOR UPDATE SKIP LOCKED) AND expires_at<clock_timestamp()`,[batch]);
   // Changes have a 30-day retention window; grants/challenges have their own

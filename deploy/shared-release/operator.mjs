@@ -10,10 +10,24 @@ import { join, resolve } from 'node:path';
 import { PHASES, requireRelease, isSha, isDigest } from './admission.mjs';
 import { BACKUP_PHASES } from './scheduled-admission.mjs';
 import { publicFlagChanges } from './portable/flag-decisions.mjs';
+import { operatorLoginInputs } from './portable/login-bindings.mjs';
 
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const json = value => JSON.stringify(value, null, 2) + '\n';
-export const operatorCommand = (image, source, privateDir, resultDir, name, workDir) => [
+const LOGIN_CAPABILITY = '--login-bindings-v1';
+const entryArguments = loginSupport => [
+  '--request', '/release/input/request.json', '--config', '/release/input/config.json',
+  '--credentials', '/release/input/credentials.json', '--result', '/release/output/result.json',
+  ...(loginSupport ? [LOGIN_CAPABILITY] : []),
+];
+
+export function entryLoginSupport(args) {
+  const supported = args.at(-1) === LOGIN_CAPABILITY;
+  requireRelease(JSON.stringify(args) === JSON.stringify(entryArguments(supported)), 'release_entry_arguments_invalid');
+  return supported;
+}
+
+export const operatorCommand = (image, source, privateDir, resultDir, name, workDir, loginSupport = false) => [
   'run', '--pull=never', '--name', name, '--init', '--read-only', '--cap-drop=ALL',
   '--security-opt=no-new-privileges', '--pids-limit=512', '--user=1001:1001',
   '--tmpfs=/tmp:rw,nosuid,nodev,size=2g,uid=1001,gid=1001',
@@ -22,8 +36,7 @@ export const operatorCommand = (image, source, privateDir, resultDir, name, work
   '--mount', `type=bind,src=${resultDir},dst=/release/output`,
   '--mount', `type=bind,src=${workDir},dst=/release/work`,
   '--entrypoint=/usr/local/bin/freedom-release', image,
-  '--request', '/release/input/request.json', '--config', '/release/input/config.json',
-  '--credentials', '/release/input/credentials.json', '--result', '/release/output/result.json',
+  ...entryArguments(loginSupport),
 ];
 
 // Operator output is private; even error text may contain a database URI or token.
@@ -236,7 +249,8 @@ export function operatorProgress(value, admission, installation, requestDigest) 
 }
 
 export async function runOperator({ admission, installation, sourceRoot, temporaryRoot, registry, config, credentials,
-  scheduleEvidence, recoveryEvidence, handoffRecoveryEvidence, migrationRecoveryEvidence, run = quietCommand, onProgress = async () => {} }) {
+  scheduleEvidence, recoveryEvidence, handoffRecoveryEvidence, migrationRecoveryEvidence, requireLoginSupport = false,
+  run = quietCommand, onProgress = async () => {} }) {
   const source = resolve(sourceRoot), privateDir = join(temporaryRoot, 'input'), resultDir = join(temporaryRoot, 'output');
   const workDir = join(temporaryRoot, 'work');
   requireRelease(![source, privateDir, resultDir, workDir].some(path => /[,\r\n]/.test(path)), 'release_mount_path_invalid');
@@ -258,6 +272,10 @@ export async function runOperator({ admission, installation, sourceRoot, tempora
         && credentials[key].length <= 1024 && !/[\r\n\0]/.test(credentials[key]), 'release_staging_access_required');
     }
   }
+  const loginSupport = requireLoginSupport || Object.hasOwn(credentials, 'loginBindings');
+  const loginBindings = operatorLoginInputs(credentials, admission.mode, loginSupport);
+  const credentialBytes = json({ ...credentials, ...(Object.keys(loginBindings).length ? { loginBindings } : {}) });
+  requireRelease(Buffer.byteLength(credentialBytes) <= 65536, 'release_login_input_invalid');
   const requestBytes = json({ ...admission, operatorImage: installation.image, scheduleEvidence, recoveryEvidence, handoffRecoveryEvidence,
     migrationRecoveryEvidence, configSha256: installation.configSha256,
     requiredPhases: admission.mode === 'backup' ? BACKUP_PHASES : releasePhases(admission) });
@@ -275,13 +293,13 @@ export async function runOperator({ admission, installation, sourceRoot, tempora
   try {
     await writeFile(join(privateDir, 'request.json'), requestBytes, { mode: 0o600, flag: 'wx' });
     await writeFile(join(privateDir, 'config.json'), config, { mode: 0o600, flag: 'wx' });
-    await writeFile(join(privateDir, 'credentials.json'), json(credentials), { mode: 0o600, flag: 'wx' });
+    await writeFile(join(privateDir, 'credentials.json'), credentialBytes, { mode: 0o600, flag: 'wx' });
     // Hosted Ubuntu runner UID is 1001. Refuse other hosts rather than widening file permissions.
     requireRelease(process.getuid?.() === 1001 || run !== quietCommand, 'release_runner_uid_invalid');
     await pullOperatorImage({ image: installation.image, temporaryRoot, registry, run });
     timer = setInterval(() => { progressTask = progressTask.then(readProgress); }, 10_000);
     containerAttempted = true;
-    await run('docker', operatorCommand(installation.image, source, privateDir, resultDir, name, workDir));
+    await run('docker', operatorCommand(installation.image, source, privateDir, resultDir, name, workDir, loginSupport));
     const validate = admission.mode === 'backup' ? validateBackupOperatorResult : validateOperatorResult;
     const result = validate(await boundedJson(join(resultDir, 'result.json')), admission, installation, digest(requestBytes));
     // Capture final recovery diagnostics even if handoff finished between polls.

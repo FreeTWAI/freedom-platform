@@ -209,11 +209,12 @@ test('member previews an event, an authorized officer approves it, and participa
     const loginLink=publicPage.getByRole('link',{name:'登入報名',exact:true});
     const loginUrl=new URL((await loginLink.getAttribute('href'))!,publicPage.url());
     expect(loginUrl.searchParams.get('ref')).toBe(publicUrl.searchParams.get('ref'));
-    const managementUrl=new URL((await publicPage.getByRole('link',{name:'參與設定',exact:true}).getAttribute('href'))!,publicPage.url());
-    expect(new URLSearchParams(managementUrl.hash.split('?')[1]).get('ref')).toBe(publicUrl.searchParams.get('ref'));
+    expect(loginUrl.pathname).toBe(publicUrl.pathname);
+    expect(loginUrl.searchParams.get('app')).toBe('1');
+    await expect(publicPage.getByRole('link',{name:'參與設定',exact:true})).toHaveCount(0);
     for(const query of ['ref=invalid&return_to=https%3A%2F%2Fexample.test',`ref=${publicUrl.searchParams.get('ref')}&ref=${publicUrl.searchParams.get('ref')}`]){
       const rejected=await publicPage.request.get(`/events/${event.event_id}?${query}`);expect(rejected.status()).toBe(200);
-      const html=await rejected.text();expect(html).toContain(`href="/events/${event.event_id}?app=1"`);expect(html).toContain(`href="/#explore/events/${event.event_id}"`);
+      const html=await rejected.text();expect(html).toContain(`href="/events/${event.event_id}?app=1">登入報名</a>`);expect(html).not.toMatch(/(?:[?&]|&amp;)ref=/);
     }
     await loginLink.click();
     // Authentication retains public identity/referral and the explicit native-app selector, so a reload stays in the app.

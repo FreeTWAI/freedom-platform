@@ -173,3 +173,48 @@ test('F3 paired-device read equivalents allowlist retail.* and supplier.* as rea
  assert.equal(agentOperations.some(op=>op.granted!==false&&op.method!=='GET'&&(op.route.startsWith('/api/v1/retail/')||op.route.startsWith('/api/v1/supplier/'))),false);
  assert.equal(agentOperations.some(op=>op.granted!==false&&op.route.includes('client-connections')),false);
 });
+
+test('object operations publish strict input, paging, success and error schemas',()=>{
+ const defs=Object.values(agentContract.paths).flatMap(path=>Object.values(path)) as any[];
+ const uuid='11111111-1111-4111-8111-111111111111';
+ const ops=agentOperations.filter(op=>op.featureFlag==='FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED');
+ assert.equal(ops.length,7);
+ for(const op of ops){
+  const def=defs.find(d=>d.operationId===op.id);
+  assert.equal(def['x-feature-flag'],op.featureFlag);
+  assert.equal(def['x-required-scope'],op.scope);
+  const write=op.method==='POST',nested=op.route.includes(':topic_id');
+  assert.deepEqual(def.parameters.filter((p:any)=>p.in==='path').map((p:any)=>[p.name,p.schema.format]),
+   nested?[['share_id','uuid'],['topic_id','uuid']]:[['share_id','uuid']]);
+  for(const status of ['400','404','422',...(write?['413','415']:[]),...(op.publicItem?['201','202']:['200'])]){
+   assert.ok(def.responses[status]?.content?.['application/json'].schema,op.id+' '+status);
+  }
+  assert.equal(def.responses[op.publicItem?'201':'200'].content['application/json'].schema.additionalProperties,false);
+  const schema=z.fromJSONSchema(def['x-input-schema']);
+  const args={share_id:uuid,...(nested?{topic_id:uuid}:{}),...(write?{body:op.example,idempotency_key:'agent-key'}:{})};
+  assert.ok(schema.safeParse(args).success);
+  for(const invalid of [{share_id:'bad'},{topic_id:'bad'},{actor:uuid},{headers:{}},{url:'https://example.com'}]){
+   assert.equal(schema.safeParse({...args,...invalid}).success,false);
+  }
+  if(write){
+   assert.deepEqual(def.requestBody.content['application/json'].example,op.example);
+   assert.equal(schema.safeParse({...args,body:{...op.example,author:uuid}}).success,false);
+   assert.equal(schema.safeParse({...args,idempotency_key:'bad'}).success,false);
+   if(op.publicItem){
+    const validator=agentBodySchemas[op.id];
+    const create=op.id==='shares.forum.create';
+    const body={...(create?{title:' 標題 '}:{}),body:' <正文> '};
+    assert.deepEqual(validator.parse(body),{...(create?{title:'標題'}:{}),body:'<正文>'});
+    for(const patch of [{body:' '},{body:'字'.repeat(6001)},{title:' '},{title:'字'.repeat(121)}]){
+     assert.equal(validator.safeParse({...body,...patch}).success,false);
+    }
+    assert.ok(validator.safeParse({...(create?{title:'字'.repeat(120)}:{}),body:'字'.repeat(6000)}).success);
+   }
+  }else{
+   for(const query of [{limit:1,offset:0},{limit:50,offset:10000}])assert.ok(schema.safeParse({...args,query}).success);
+   for(const query of [{limit:51},{offset:10001},{limit:1.5},{limit:'1'},{offset:-1},{extra:true}]){
+    assert.equal(schema.safeParse({...args,query}).success,false);
+   }
+  }
+ }
+});

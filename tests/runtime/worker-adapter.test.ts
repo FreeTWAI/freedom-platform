@@ -76,6 +76,20 @@ function env(overrides: Partial<WorkerEnv> = {}): WorkerEnv & { ASSETS: ReturnTy
 const stagingEnv = (o: Partial<WorkerEnv> = {}) => env({ FREEDOM_ENV: 'staging', APP_ORIGIN: 'https://staging-next.freetwai.com', FREEDOM_RELEASE_SHA: SHA_A, FREEDOM_DATABASE_NAME: 'freedom_candidate', FREEDOM_TRUST_CF_CONNECTING_IP: 'true', ...o });
 const publicEnv = (o: Partial<WorkerEnv> = {}) => env({ FREEDOM_ENV: 'public', APP_ORIGIN: 'https://next.freetwai.com', FREEDOM_RELEASE_SHA: SHA_B, FREEDOM_DATABASE_NAME: 'freedom_candidate', FREEDOM_REGISTRATION_COMMUNITY_ID: COMMUNITY, FREEDOM_TRUST_CF_CONNECTING_IP: 'true', ...o });
 
+test('agent object community is independent, defaults off and stays local to each Worker request',async()=>{
+  for(const flag of ['TRUE','1',''])assert.throws(()=>readWorkerConfig(env({FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED:flag})),{name:'ReadinessError'});
+  const handler=createWorkerHandler({createPool:()=>fakePool() as unknown as Pool});
+  for(const flag of [undefined,'true','false','true',undefined]){
+    const configuration=env({FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED:flag});
+    assert.equal(workerRuntime(configuration,readWorkerConfig(configuration)).agentObjectCommunityEnabled,flag==='true');
+    const pending:Promise<unknown>[]=[];
+    const response=await handler.fetch(new Request('http://127.0.0.1:8787/api/v1/site'),configuration,{waitUntil:work=>pending.push(work)});
+    assert.equal(response.status,200);
+    assert.equal((await response.json() as {agent_object_community_enabled:boolean}).agent_object_community_enabled,flag==='true');
+    await Promise.all(pending);
+  }
+});
+
 test('appearance flag is an exact default-OFF boolean requiring only guild launchpad, independent of media',()=>{
   for(const flag of [undefined,'false']){
     const configuration=env({FREEDOM_STORE_APPEARANCE_ENABLED:flag});
@@ -835,4 +849,42 @@ test('Worker startup installs the generated optional signer once and hides excha
   for(const response of responses){const body=response.bodyUsed?'':await response.text();assert.ok(!body.includes(JSON.parse(generated).d));}
   assert.ok(!logged.join('\n').includes(JSON.parse(generated).d));
  }
+});
+
+test('default site fields match on Node and Worker even with no catalog cache available',async()=>{
+  const {TESTER_FLAGS,TESTER_NON_FEATURE_SITE_FIELDS}=await import('../../modules/tester-map/areas.js');
+  const {PUBLIC_BOOK_SUMMARY_SQL}=await import('../../modules/shares/repository-cache.js');
+  const expected=['brand','community',...TESTER_NON_FEATURE_SITE_FIELDS,...Object.keys(TESTER_FLAGS)].sort();
+  const origin='http://127.0.0.1:8787';
+  const nodePool=fakePool(),workerPool=fakePool();
+  const node=createApp(nodePool as unknown as Pool,origin);
+  const worker=createWorkerHandler({createPool:()=>workerPool as unknown as Pool});
+  const pending:Promise<unknown>[]=[];
+  const url=origin+'/api/v1/site';
+  for(const response of [await node.request(url),await worker.fetch(new Request(url),env(),{waitUntil:p=>pending.push(p)})]){
+    assert.equal(response.status,200);
+    const site=await response.json() as Record<string,unknown>;
+    assert.deepEqual(Object.keys(site).sort(),expected);
+    for(const field of Object.keys(TESTER_FLAGS))assert.equal(typeof site[field],'boolean',field);
+  }
+  await Promise.all(pending);
+  for(const pool of [nodePool,workerPool]){
+    assert.equal(pool.state.queries.length,1);
+    assert.ok(pool.state.queries[0]===PUBLIC_BOOK_SUMMARY_SQL);
+  }
+});
+
+test('email code readiness requires exact switch, reset mail binding and canonical TOTP key',()=>{
+  const ready={FREEDOM_EMAIL_CODE_LOGIN_ENABLED:'true',FREEDOM_PASSWORD_RESET_EMAIL_ENABLED:'true',
+    TOTP_ENCRYPTION_KEY:Buffer.alloc(32).toString('base64'),EMAIL:{send:async()=>({messageId:'test'})}};
+  for(const override of [{EMAIL:undefined},{EMAIL:{} as WorkerEnv['EMAIL']},{FREEDOM_PASSWORD_RESET_EMAIL_ENABLED:'false'},
+    {TOTP_ENCRYPTION_KEY:undefined},{TOTP_ENCRYPTION_KEY:'invalid'}])
+    assert.throws(()=>readWorkerConfig(env({...ready,...override})),{name:'ReadinessError',message:'email_code_login_unavailable'});
+  for(const flag of ['TRUE','1',''])assert.throws(()=>readWorkerConfig(env({FREEDOM_EMAIL_CODE_LOGIN_ENABLED:flag})),{name:'ReadinessError'});
+  for(const flag of ['true','false',undefined]){
+    const bindings=env({...ready,FREEDOM_EMAIL_CODE_LOGIN_ENABLED:flag});
+    const config=readWorkerConfig(bindings);
+    assert.equal(Boolean(workerRuntime(bindings,config).emailCodeLogin),flag==='true');
+    assert.ok(!JSON.stringify(config).includes(ready.TOTP_ENCRYPTION_KEY));
+  }
 });

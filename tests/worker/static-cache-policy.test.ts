@@ -338,3 +338,16 @@ test('Node known sticker URLs cannot cache a missing-file shell or a directory i
     }
   } finally { await rm(root, { recursive: true, force: true }); }
 });
+
+test('public policies take precedence over Worker assets and the SPA fallback', async () => {
+  let assets = 0;
+  const worker = stickerWorker({async fetch() { assets++; return new Response('shell'); }} as WorkerEnv['ASSETS']);
+  for (const path of ['/rules', '/privacy', '/terms']) {
+    const response = await worker.request(path);
+    assertSecurity(response, path);
+    if (path === '/terms') assert.equal(response.headers.get('location'), '/rules');
+    else assert.match(await response.text(), /<time datetime=/);
+  }
+  assert.equal(assets, 0);
+  assert.equal(worker.counts().queries, 0);
+});

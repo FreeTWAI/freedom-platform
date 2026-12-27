@@ -1,3 +1,4 @@
+import {formatEventTime as highlightWhen} from '../../packages/shared/event-time.js';
 import {escapeHtml as escape} from '../../packages/shared/html.js';
 import type {Pool} from 'pg';
 import {highlightShareImage, listHighlightEvents, readHighlightCursor, readHighlightEvent, readHighlightMode} from './event-highlights.js';
@@ -7,14 +8,7 @@ import {listEventOutcomes} from './event-outcomes.js';
 const modeLabel: Record<string, string> = {online: '線上', in_person: '實體', hybrid: '線上＋實體'};
 const kindLabel: Record<string, string> = {reading_group: '線上讀書會', meetup: '聚會', guild_skill_exchange: '公會技能交流', other: '其他活動'};
 const platformLabel: Record<string, string> = {youtube: 'YouTube', facebook: 'Facebook', instagram: 'Instagram', threads: 'Threads', tiktok: 'TikTok', x: 'X', vimeo: 'Vimeo', google_drive: 'Google 雲端硬碟', google_photos: 'Google 相簿', other: '連結'};
-const dayFormat = new Intl.DateTimeFormat('zh-TW', {timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit'});
-const timeFormat = new Intl.DateTimeFormat('zh-TW', {timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
-
-export function highlightWhen(starts: string, ends: string) {
-  const start = new Date(starts), end = new Date(ends);
-  const same = dayFormat.format(start) === dayFormat.format(end);
-  return same ? `${dayFormat.format(start)} ${timeFormat.format(start)}–${timeFormat.format(end)}` : `${dayFormat.format(start)} ${timeFormat.format(start)} – ${dayFormat.format(end)} ${timeFormat.format(end)}`;
-}
+export {highlightWhen};
 export function highlightMetaDescription(description: string | null | undefined) {
   const collapsed = (description ?? '').replace(/\s+/g, ' ').trim();
   if (!collapsed) return '自由工坊社群活動回顧：海報、照片與錄影連結。';

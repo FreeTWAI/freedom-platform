@@ -1,3 +1,6 @@
+import * as creditSummary from '../../apps/portal-web/src/share/credit-summary.js';
+import {portalHash} from '../../apps/portal-web/src/portal-route.js';
+import {createHomeReadCycle} from '../../apps/portal-web/src/modules/member-home-loading.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -113,8 +116,8 @@ function createHookHarness() {
     const flat = children.length === 0 ? props?.children : children.length === 1 ? children[0] : children;
     return { type, props: { ...(props ?? {}), ...(flat !== undefined ? { children: flat } : {}) } };
   }
-  function jsx(type: unknown, props: Record<string, any>) {
-    return { type, props: props ?? {} };
+  function jsx(type: unknown, props: Record<string, any>, key?: string) {
+    return { type, props: {...props,key} };
   }
 
   const reactStub = {
@@ -136,7 +139,7 @@ function createHookHarness() {
     if (v.type === Fragment) return expand(v.props.children, `${path}/F`, seenKeys);
     if (typeof v.type === 'function') {
       const fn = v.type as (p: Record<string, any>) => unknown;
-      const key = `${path}/${fn.name || 'anon'}`;
+      const key = `${path}/${fn.name || 'anon'}:${v.props.key ?? ''}`;
       seenKeys.add(key);
       cursor = { key, state: 0, ref: 0, memo: 0, callback: 0, effect: 0 };
       currentEffects = [];
@@ -247,9 +250,12 @@ function loadMemberHome(harness: ReturnType<typeof createHookHarness>) {
     },
   };
 
+  let now = 0;
   const stubs: Record<string, unknown> = {
     react: harness.reactStub,
     'react/jsx-runtime': harness.jsxRuntime,
+    '../share/credit-summary': creditSummary,
+    '../portal-route': {portalHash},
     '../share/RecentEvents': { RecentEvents: () => null },
     '../language': { useLanguage: () => ({ t: (k: string) => k }) },
     './FirstParticipation': { FirstParticipation: () => null },
@@ -269,9 +275,12 @@ function loadMemberHome(harness: ReturnType<typeof createHookHarness>) {
     },
     './member-home-loading': {
       consumeHomeJournalIntent: () => false,
-      createHomeReadCycle: () => ({ begin: () => null, cancel: () => {} }),
+      createHomeReadCycle: (generation:()=>number) => createHomeReadCycle(generation,()=>now),
       loadHomeNextSteps: async () => {},
-      observeHomeReturns: () => () => {},
+      observeHomeReturns: (_: unknown, onReturn:()=>void) => {
+        win.addEventListener('focus',onReturn);
+        return ()=>win.removeEventListener('focus',onReturn);
+      },
       resolveHomeJournalUrl: () => '',
     },
   };
@@ -297,6 +306,7 @@ function loadMemberHome(harness: ReturnType<typeof createHookHarness>) {
   return {
     MemberHome: mod.exports.MemberHome as (p: any) => unknown,
     win,
+    advance: (ms:number) => {now+=ms;},
     listenerCount: (type: string) => listeners.get(type)?.size ?? 0,
   };
 }
@@ -305,7 +315,7 @@ test('UX-F-06: MemberHome shows published share as first focused article in .hom
   const harness = createHookHarness();
   const { MemberHome, win, listenerCount } = loadMemberHome(harness);
   const client = new PortalClient();
-  client.get = (async () => ({})) as PortalClient['get'];
+  client.get = (async (path:string) => path.includes('/credit')?{credits:[]}:new Promise(()=>{})) as PortalClient['get'];
   const session = { user: { user_id: 'u-1', display_name: '測試會員' } };
   let mounted = true;
   const renderHome = () => harness.render(() =>
@@ -315,7 +325,7 @@ test('UX-F-06: MemberHome shows published share as first focused article in .hom
   );
 
   let tree = renderHome();
-  assert.equal(listenerCount('freedom-share-published'), 1);
+  assert.equal(listenerCount('freedom-share-published'), 2);
   let timeline = collectNodes(tree).find(n => n.type === 'section' && hasClass(n, 'home-timeline'))!;
   assert.ok(timeline, '.home-timeline section exists');
   assert.equal(directChildren(timeline).filter(n => n.type === 'article').length, 0);
@@ -378,4 +388,54 @@ test('UX-F-06: MemberHome shows published share as first focused article in .hom
   mounted = false;
   renderHome();
   assert.equal(listenerCount('freedom-share-published'), 0);
+});
+
+test('home credit refresh cancels older reads, throttles returns and drops stale sessions',async()=>{
+  const harness=createHookHarness();
+  const {MemberHome,win,advance}=loadMemberHome(harness);
+  const client=new PortalClient();
+  const requests:{signal:AbortSignal;resolve:(value:unknown)=>void;reject:()=>void}[]=[];
+  client.get=((path:string,options:{signal:AbortSignal})=>new Promise<unknown>((resolve,reject)=>{
+    if(path==='/me/credit?view=summary')requests.push({signal:options.signal,resolve,reject});
+  })) as PortalClient['get'];
+  const session={user:{user_id:'u1',display_name:'會員'}};
+  const line=()=>{
+    const tree=harness.render(()=>harness.reactStub.createElement(MemberHome,{client,session,openHomeJournal:()=>false}));
+    const link=collectNodes(tree).find(n=>hasClass(n,'home-credit-line'))!;
+    assert.equal(link.props.href,'#me/credit');
+    return nodeText(link);
+  };
+  const settle=()=>new Promise<void>(resolve=>setImmediate(resolve));
+  const fallback='查看我的貢獻';
+  assert.equal(line(),fallback);
+  win.dispatchEvent({type:'freedom-share-published',detail:{shareId:'published'}});
+  assert.equal(requests[0].signal.aborted,true);
+  requests[1].resolve({credits:[
+    {basis:'created',role:'sharer',count:3},{basis:'shared_again',role:'co_sharer',count:4},
+    {basis:'claim_verified',role:'organizer',count:2},{basis:'claim_verified',role:'original_author',count:5},
+  ]});
+  requests[0].resolve({credits:[]});
+  await settle();
+  assert.equal(line(),'我的貢獻：首次分享 3 次、再分享 4 次、認領成功 7 次');
+  win.dispatchEvent({type:'focus'});
+  assert.equal(requests.length,2);
+  advance(60_001);
+  win.dispatchEvent({type:'focus'});
+  requests[2].reject();
+  await settle();
+  assert.equal(line(),fallback);
+  advance(15_001);
+  win.dispatchEvent({type:'focus'});
+  session.user.user_id='u2';
+  client.csrfToken='another-session';
+  assert.equal(line(),fallback);
+  assert.equal(requests[3].signal.aborted,true);
+  requests[3].resolve({credits:[{basis:'created',role:'sharer',count:9}]});
+  await settle();
+  assert.equal(line(),fallback);
+  requests[4].resolve({credits:[]});
+  await settle();
+  assert.equal(line(),'我的貢獻：首次分享 0 次、再分享 0 次、認領成功 0 次');
+  harness.render(()=>null);
+  assert.equal(requests[4].signal.aborted,true);
 });

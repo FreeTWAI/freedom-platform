@@ -50,7 +50,7 @@ Agent／聊天 AI／CLI 上傳保留在進階工具中；其既有 100 則短文
 - `migrations/126_project_public_metadata.sql`：新增公開介紹已修訂標記；尚未修訂的既有投稿繼續呈現原投稿內容。
 - 依 #222 維護者決策，`edit-access` 保持 Portal-only；該次交付未發布 Preview `0.4.0`，preview bundle／SDK 當時維持 revision `0.3.0`，外倉 pins 未變。
 
-本次本機驗證使用隔離 PostgreSQL schema 與明示的合成 GitHub OAuth／組織 Repo 回應；瀏覽器實跑管理者核對、儲存、書架與公開介紹頁同步，390px 書架無水平溢出。未使用真實組織憑證，未部署正式站。
+本次本機驗證使用隔離 PostgreSQL schema 與明示的合成 GitHub OAuth／組織 Repo 回應；瀏覽器實跑管理者核對、儲存、書架與公開介紹頁同步，390px 書架無水平溢出。原驗證未使用真實組織憑證。migration 126 已套用於 staging 與正式環境。
 
 修正後實跑：`npm run typecheck`、`npm run build`、`git diff --check` 通過；organization-project-editing、opensource-marketing、skill-submissions、github-social、preview-protocol 五份 runtime suite **57/57**；migration-plan／release-compatibility **98/98**（macOS 使用 `TMPDIR=/private/tmp`，避免系統 temporary path 的 symlink 被 migration 安全檢查拒絕）。全倉測試與真實 GitHub 組織授權尚未驗證。
 
@@ -63,7 +63,7 @@ Agent／聊天 AI／CLI 上傳保留在進階工具中；其既有 100 則短文
 - `POST /api/v1/me/skill-submissions/:id/manual`：只修改本人、尚未公開、沒有 Agent grant 的手動草稿；要求 If-Match。
 - `POST /api/v1/me/skill-submissions/:id/publish`：沿用現有公開機制、來源查驗、稽核與交易回滾。
 - 私人投稿 DTO 新增 `can_edit`，不回傳 grant hash。
-- 新 migration：`migrations/073_showcase_public_url.sql`。原為 071；合併時 main 已用到 072，因此改為 073。不依賴其他新 migration。
+- `migrations/073_showcase_public_url.sql` 已套用於 staging 與正式環境。不依賴其他新 migration。
 
 手動內容解析與 Agent 協議獨立。仍要求 session、Origin／CSRF、會員資格、rate limit、idempotency 和本人公開同意；客戶端不能寫入 official、owner 或會員身分。公開 API 保留原作者、來源關係（自行聲明）、固定 SHA、授權與正式收錄尚未審核的狀態。
 
@@ -78,11 +78,11 @@ Agent／聊天 AI／CLI 上傳保留在進階工具中；其既有 100 則短文
 
 ## 後續共創社群電商方向
 
-以下為下一階段產品規劃，不是這一版已完成或已部署的功能。
+第一階段的作品分享與投稿流程已部署至正式環境。其餘階段為後續產品規劃。
 
 | 階段 | 真實使用旅程 | 驗收與觀察 |
 | --- | --- | --- |
-| 1（本 PR） | 展示作品／投稿工具 → 分享 → 找夥伴／提出需求 | 完整流程、同意範圍、失敗恢復、手機和三主題；正式站採用成效待觀察 |
+| 1（已部署） | 展示作品／投稿工具 → 分享 → 找夥伴／提出需求 | 完整流程、同意範圍、失敗恢復、手機和三主題；正式站採用成效待觀察 |
 | 2 | 把合作需求整理成清楚的專案，列出所需角色、交付、期限和報酬 | 找到第一位夥伴的時間、需求回覆率、雙方同意率、實際交付率 |
 | 3 | 用 AI 協助整理需求、比較公開的能力與作品，再由人選擇夥伴 | 推薦理由能追溯公開資料、可修改與拒絕；不自動聯絡或授予權限 |
 | 4 | 商品／服務 → 合作約定 → 交付 → 外部 Seller 收款 → 可追溯成果分享 | 真實成交／收款證據、退款與爭議流程、回購和再次合作 |
@@ -113,4 +113,4 @@ Agent／聊天 AI／CLI 上傳保留在進階工具中；其既有 100 則短文
 
 ![320px 預覽投稿](../design/simple-work-sharing/review-320.png)
 
-發布與完整 CI 結果以此 PR 的最新 head 為準；本機沒有部署到 staging 或 Live。Hao 與 Codex 協作完成程式、介面與測試，既有品牌圖片和作者授權保留。
+正式環境已部署簡化的作品分享與投稿流程。完整 CI 結果以原 PR 紀錄為準。Hao 與 Codex 協作完成程式、介面與測試，既有品牌圖片和作者授權保留。

@@ -285,6 +285,7 @@ default GET /api/v1/me/hosted-orders
 default GET /api/v1/me/hosted-orders/:order_id
 default GET /api/v1/me/hosted-orders/by-intent/:client_order_id
 flag GET /api/v1/me/line
+default GET /api/v1/me/member-card-cases
 default GET /api/v1/me/member-card-share
 flag GET /api/v1/me/notification-preferences
 flag GET /api/v1/me/notification-preferences/channel-reminders
@@ -306,6 +307,7 @@ default GET /api/v1/me/reservations
 default GET /api/v1/me/reservations/:order_id
 default GET /api/v1/me/reservations/by-intent/:client_order_id
 default GET /api/v1/me/sessions
+default GET /api/v1/me/share-listing
 default GET /api/v1/me/share-results
 flag GET /api/v1/me/showcases
 flag GET /api/v1/me/showcases/:id
@@ -350,6 +352,7 @@ default GET /api/v1/promotion/links/mine
 default GET /api/v1/protocol
 default GET /api/v1/public-shops/:id
 default GET /api/v1/public/community-discovery
+default GET /api/v1/public/community-discovery/wall
 default GET /api/v1/public/event-highlights/:eventId/banner
 flag GET /api/v1/public/event-highlights/:eventId/outcomes
 default GET /api/v1/public/event-highlights/media/:mediaId/image
@@ -385,12 +388,14 @@ default GET /api/v1/retail/catalog
 default GET /api/v1/retail/listings
 default GET /api/v1/retail/stores
 default GET /api/v1/session
+default GET /api/v1/session/optional
 default GET /api/v1/shares
 default GET /api/v1/shares/:share_id
 default GET /api/v1/shares/:share_id/community
 default GET /api/v1/shares/:share_id/forum/topics
 default GET /api/v1/shares/:share_id/forum/topics/:topic_id
 default GET /api/v1/shares/:share_id/group/members
+default GET /api/v1/shares/:share_id/listing
 default GET /api/v1/showcases
 default GET /api/v1/site
 default GET /api/v1/skill-books/:id/editor
@@ -532,7 +537,10 @@ default GET /pay/ecpay/back/:attempt_id
 default GET /pay/ecpay/handoff.css
 default GET /pay/ecpay/handoff.js
 default GET /posts/:id
+default GET /privacy
 default GET /public-revalidation.js
+default GET /robots.txt
+default GET /rules
 default GET /s/:share_id
 default GET /services
 default GET /services/:id{[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]-[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]-[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]-[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]-[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]}
@@ -550,7 +558,9 @@ flag GET /shops/:slug/payment-return/:attempt_ref
 flag GET /shops/:slug/policies/:kind
 flag GET /shops/:slug/policies/:kind/v/:version_id
 flag GET /shops/:slug/products/:sku
+default GET /sitemap.xml
 flag GET /squad-outcomes/:id
+default GET /terms
 default GET /works/:id
 flag HEAD /api/v1/tenants/:tenant_id/works/:work_id/results/:result_id/content
 flag PATCH /api/v1/events/:id/reminder
@@ -621,6 +631,8 @@ default POST /agent-api/v1/skill-submissions/:id
 flag POST /api/v1/admin/reports/:id/transition
 flag POST /api/v1/admin/social-achievements/:id
 default POST /api/v1/auth/email-change/confirm
+flag POST /api/v1/auth/email-code
+flag POST /api/v1/auth/email-code/verify
 default POST /api/v1/auth/email-verification/confirm
 default POST /api/v1/auth/google/activate
 default POST /api/v1/auth/google/cancel
@@ -790,6 +802,7 @@ default POST /api/v1/me/hosted-orders/:order_id/cancel
 default POST /api/v1/me/inbox/read-all
 flag POST /api/v1/me/line/link
 flag POST /api/v1/me/line/unlink
+default POST /api/v1/me/member-card-cases/:id/close
 default POST /api/v1/me/member-card-share
 default POST /api/v1/me/notifications/:id/read
 default POST /api/v1/me/onboarding/answers
@@ -804,6 +817,7 @@ default POST /api/v1/me/profile-publication
 flag POST /api/v1/me/reports
 default POST /api/v1/me/reservations/:order_id/cancel
 default POST /api/v1/me/sessions/revoke-others
+default POST /api/v1/me/share-listing
 flag POST /api/v1/me/showcases
 flag POST /api/v1/me/showcases/:id/publish
 flag POST /api/v1/me/showcases/:id/withdraw
@@ -850,6 +864,7 @@ flag POST /api/v1/public/events/:id/participation
 flag POST /api/v1/public/events/:id/participation-request
 default POST /api/v1/public/events/:id/register
 default POST /api/v1/public/guild-tool-token/status
+default POST /api/v1/public/member-cards/:token/cases
 default POST /api/v1/public/order-access/forget
 default POST /api/v1/public/stores/:slug/cart-quotes
 default POST /api/v1/public/stores/:slug/checkouts
@@ -871,6 +886,7 @@ default POST /api/v1/shares/:share_id/forum/topics/:topic_id/replies
 default POST /api/v1/shares/:share_id/group/join
 default POST /api/v1/shares/:share_id/group/leave
 default POST /api/v1/shares/:share_id/links
+default POST /api/v1/shares/:share_id/listing
 default POST /api/v1/shares/:share_id/report
 default POST /api/v1/shares/:share_id/retract
 default POST /api/v1/shares/:share_id/star

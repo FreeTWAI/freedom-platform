@@ -143,9 +143,10 @@ async function assertBuildAssetHeaders(fetch: (path: string, init?: RequestInit)
       for (const name of securityHeaders) assert.equal(response.headers.get(name), security.headers.get(name), `${path}: ${name}`);
       if (method === 'HEAD') assert.equal(await response.text(), '');
     }
-    for (const path of ['/', '/guilds', '/assets/skill-social.js', '/outside-AbCdEf12.js', '/assets/short-AbCd.js', '/assets/page-AbCdEf12.html', '/assets/x-AbCdEf12.js', '/api/unknown', '/api/v1/health']) {
+    for (const path of ['/', '/guilds', '/rules', '/privacy', '/assets/skill-social.js', '/outside-AbCdEf12.js', '/assets/short-AbCd.js', '/assets/page-AbCdEf12.html', '/assets/x-AbCdEf12.js', '/api/unknown', '/api/v1/health']) {
       const response = await fetch(path, { method });
-      const html = ['/', '/guilds', '/assets/page-AbCdEf12.html', '/assets/x-AbCdEf12.js'].includes(path);
+      if ((path === '/rules' || path === '/privacy') && method === 'GET') assert.match(await response.text(), /<time datetime=/);
+      const html = ['/', '/guilds', '/rules', '/privacy', '/assets/page-AbCdEf12.html', '/assets/x-AbCdEf12.js'].includes(path);
       assert.equal(response.headers.get('cache-control'), host === 'worker' && html ? 'no-store, no-transform' : 'no-store', path);
       for (const name of securityHeaders) assert.equal(response.headers.get(name),
         (path === '/' ? homeSecurity : security).headers.get(name), `${path}: ${name}`);
@@ -233,6 +234,22 @@ test('workerd: agent routes reject missing, malformed and unknown bearer credent
     await assertAgentProblem(await call(path), 405, 'agent_method_not_allowed');
   }
   assert.equal((await db.query('SELECT count(*)::int AS n FROM skill_submissions')).rows[0].n, before);
+});
+
+test('signed-in members see the same policy documents as guests on both hosts', async () => {
+  const login = await call('/api/v1/auth/login', { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: DEMO_USERS[0].email, password: DEMO_PASSWORD }) });
+  assert.equal(login.status, 200);
+  const headers = { Cookie: login.headers.get('set-cookie')!.split(';')[0] };
+  const node = createApp(db, origin, 'local');
+  for (const path of ['/rules', '/privacy']) {
+    const guest = await (await call(path)).text();
+    for (const response of [await call(path, {headers}), await node.request(origin + path, {headers})]) {
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.has('set-cookie'), false);
+      assert.ok(await response.text() === guest);
+    }
+  }
 });
 
 test('workerd: a member-issued bearer key creates a private draft without a cookie', async () => {
@@ -495,4 +512,32 @@ test('workerd registers a hosted tool, proves its origin and exchanges identity 
     // A tool's backend makes the documented call with no Origin, Cookie or CSRF header.
     assert.deepEqual(await (await send('/api/v1/public/guild-tool-token/status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:token.access_token,audience:registered.id})})).json(),{active:true});
   }finally{await hosted.dispose();}
+});
+
+test('workerd nodejs_compat derives the email proof key and issues a code with the Worker binding',async()=>{
+  // A local wrapper supplies only the mail binding. No external send or test mailbox endpoint.
+  const wrapper=resolve(bundleDir,'email-test.js');
+  const email='workerd@example.test';
+  const instance=new Miniflare(convertV4MiniflareOptions({workers:[{
+    name:'email-code-workerd',compatibilityDate,compatibilityFlags:['nodejs_compat'],
+    modules:[
+      {type:'ESModule',path:wrapper,contents:`import worker from './worker.js';
+        export default {fetch(request,env,ctx){
+          return worker.fetch(request,{...env,EMAIL:{async send(){return {messageId:'local'}}}},ctx);
+        }};`},
+      {type:'ESModule',path:resolve(bundleDir,'worker.js')}
+    ],
+    bindings:{FREEDOM_ENV:'local',APP_ORIGIN:origin,FREEDOM_EMAIL_CODE_LOGIN_ENABLED:'true',
+      FREEDOM_PASSWORD_RESET_EMAIL_ENABLED:'true',TOTP_ENCRYPTION_KEY:Buffer.alloc(32).toString('base64')},
+    hyperdrives:{HYPERDRIVE:workerDatabase.href},
+    assets:{directory:assetsDir,binding:'ASSETS',routerConfig:{has_user_worker:true,invoke_user_worker_ahead_of_assets:true},assetConfig:{html_handling:'auto-trailing-slash',not_found_handling:'none'}}
+  }]}));
+  try{
+    const r=await instance.dispatchFetch(origin+'/api/v1/auth/email-code',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({email})});
+    assert.equal(r.status,202);
+    const {createHmac,hkdfSync}=await import('node:crypto');
+    const key=Buffer.from(hkdfSync('sha256',Buffer.alloc(32),'','freedom.email-code.v1',32));
+    const expected=createHmac('sha256',key).update(JSON.stringify(['freedom.email-code.v1',origin,'email',email])).digest('hex');
+    assert.equal((await db.query('SELECT 1 FROM email_login_codes WHERE email_hash=$1',[expected])).rowCount,1);
+  }finally{await instance.dispose();}
 });

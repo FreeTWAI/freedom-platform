@@ -210,7 +210,9 @@ test('an unavailable share page reports failure, keeps retry and does not create
   await chooseCollaborate();await expect(page.getByRole('status').filter({hasText:'分享入口暫時無法載入'})).toBeVisible();
   await expect(page.getByRole('button',{name:'重新載入',exact:true})).toBeEnabled();
   unavailable=false;await page.getByRole('button',{name:'重新載入',exact:true}).click();
-  await expect(page.getByRole('button',{name:'發布作品',exact:true})).toBeVisible();await chooseCollaborate();
+  await expect(page.getByRole('button',{name:'發布作品',exact:true})).toBeVisible();
+  await expect(page.getByRole('status').filter({hasText:'分享入口暫時無法載入'})).toHaveCount(0);
+  await chooseCollaborate();
   await expect(page.locator('[data-share-entry="collaboration"]')).toBeFocused();
   await page.getByRole('button',{name:'發布作品',exact:true}).click();
   await expect(page.getByLabel('作品標題',{exact:true})).toBeFocused();
@@ -224,6 +226,15 @@ test('an unavailable share page reports failure, keeps retry and does not create
   const box=page.getByRole('dialog',{name:'分享',exact:true});
   await box.getByRole('button',{name:'活動',exact:true}).click();
   for(const field of ['名稱','時間','地點'])await expect(box.getByLabel(field,{exact:true})).toBeVisible();
+  const start=box.getByLabel('時間',{exact:true});
+  const deviceTime=await page.evaluate(()=>{
+    const instant=new Date('2028-01-01T16:00Z');
+    return new Date(instant.getTime()-instant.getTimezoneOffset()*60_000).toISOString().slice(0,16);
+  });
+  await start.fill(deviceTime);
+  await expect(box.getByText('顯示為：台灣時間 2028/01/02 00:00',{exact:true})).toBeVisible();
+  await start.fill('');
+  await expect(box.getByText(/^顯示為：/)).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(box).toBeHidden();
   for(const [label,hash] of [

@@ -1,3 +1,4 @@
+import {formatEventTime} from '../../../../packages/shared/event-time';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import { publicDiscoverySchema, type PublicDiscovery as DiscoveryData, type PublicDiscoverySection } from '../../../../packages/shared/community-discovery';
@@ -68,14 +69,8 @@ export function PublicDiscovery({ onJoin, registrationEnabled }: { onJoin: () =>
       .catch(() => { if (!controller.signal.aborted) setError(true); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
   }, []);
-  useEffect(() => {
-    refresh();
-    const visible = () => { if (document.visibilityState === 'visible') refresh(); };
-    window.addEventListener('focus', refresh);
-    window.addEventListener('pageshow', refresh);
-    document.addEventListener('visibilitychange', visible);
-    return () => { request.current?.abort(); window.removeEventListener('focus', refresh); window.removeEventListener('pageshow', refresh); document.removeEventListener('visibilitychange', visible); };
-  }, [refresh]);
+  const cancel = useCallback(() => request.current?.abort(), []);
+  useDiscoveryRefresh(refresh, cancel);
   return <section className="public-discovery stack" aria-labelledby="discovery-heading">
     <header className="discovery-heading"><h1 id="discovery-heading">探索自由工坊</h1><p className="muted">先看看公開資源、作品與活動，找到想參與的事。</p>
       <div className="actions"><a className="btn btn-ghost" href="#discovery-resources">探索公開內容</a>{registrationEnabled && <button className="btn btn-primary" type="button" onClick={onJoin}>加入並分享</button>}</div>
@@ -88,9 +83,20 @@ export function PublicDiscovery({ onJoin, registrationEnabled }: { onJoin: () =>
         {loading ? <p className="muted" role="status">正在載入{title}…</p> : unavailable ? <div><p role="status">{title}暫時無法載入。{!error && '其他已載入的內容仍可探索。'}</p><button type="button" className="btn btn-ghost" onClick={refresh}>重新載入{title}</button></div> : !source?.items.length ? <p className="muted">{empty}</p> :
           <div className="discovery-cards">{source.items.map(item => {
             const path = publicDiscoveryPath(item.path);
-            return path ? <article className="card discovery-card" key={item.id}><h3><a href={path}>{item.title}</a></h3><p>{item.summary}</p><div className="discovery-card-meta">{item.author_name && <span>由 {item.author_name} 分享</span>}{item.occurred_at && Number.isFinite(Date.parse(item.occurred_at)) && <time dateTime={item.occurred_at}>{new Date(item.occurred_at).toLocaleDateString('zh-TW')}</time>}</div></article> : null;
+            return path ? <article className="card discovery-card" key={item.id}><h3><a href={path}>{item.title}</a></h3><p>{item.summary}</p><div className="discovery-card-meta">{item.author_name && <span>由 {item.author_name} 分享</span>}{item.occurred_at && Number.isFinite(Date.parse(item.occurred_at)) && <time dateTime={item.occurred_at}>{kind==='events'||kind==='highlights'?formatEventTime(item.occurred_at):new Date(item.occurred_at).toLocaleDateString('zh-TW')}</time>}</div></article> : null;
           })}</div>}
       </section>;
     })}
   </section>;
+}
+
+export function useDiscoveryRefresh(refresh:()=>void, cancel:()=>void) {
+  useEffect(() => {
+    refresh();
+    const visible = () => { if (document.visibilityState === 'visible') refresh(); };
+    window.addEventListener('focus', refresh);
+    window.addEventListener('pageshow', refresh);
+    document.addEventListener('visibilitychange', visible);
+    return () => { cancel(); window.removeEventListener('focus', refresh); window.removeEventListener('pageshow', refresh); document.removeEventListener('visibilitychange', visible); };
+  }, [refresh, cancel]);
 }

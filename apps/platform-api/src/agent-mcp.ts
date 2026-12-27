@@ -1,7 +1,7 @@
 import type {Handler} from 'hono';
 import type {Pool} from 'pg';
 import {z} from 'zod';
-import {agentOperations,type AgentOperation} from './agent-allowlist.js';
+import {agentOperations,isAgentObjectCommunity,type AgentOperation} from './agent-allowlist.js';
 import {agentContract} from '../../../modules/client-connections/agent-contract.js';
 import {authenticateAgent,recordAgentResponse} from '../../../modules/client-connections/agent-authority.js';
 import {Problem,requireCondition} from '../../../packages/shared/problem.js';
@@ -25,10 +25,13 @@ const tools=agentOperations.filter(op=>op.granted!==false).map(op=>{
  const outputSchema=success?(op.publicItem&&pending?{anyOf:[success,pending]}:success):undefined;
  let compiled:ReturnType<typeof z.fromJSONSchema>|undefined;
  return {op,validator:()=>compiled??=z.fromJSONSchema(definition['x-input-schema']),tool:{name:op.id,title:op.title,description:op.title,
-  inputSchema:definition['x-input-schema'],...(outputSchema?{outputSchema}:{}),annotations:{readOnlyHint:op.method==='GET',destructiveHint:['shares.retract','events.rsvp','events.waitlist','posts.delete','services.delete'].includes(op.id),idempotentHint:op.id!=='tools.identity',openWorldHint:true}}};
+  inputSchema:definition['x-input-schema'],...(outputSchema?{outputSchema}:{}),annotations:{readOnlyHint:op.method==='GET',destructiveHint:['shares.retract','shares.group.leave','events.rsvp','events.waitlist','posts.delete','services.delete'].includes(op.id),idempotentHint:op.id!=='tools.identity',openWorldHint:true}}};
 });
 function available(op:AgentOperation,runtime:PlatformRuntime,registered:(op:AgentOperation)=>boolean){
- if(!registered(op))return false;
+ return registered(op)&&operationEnabled(op,runtime);
+}
+export function operationEnabled(op:AgentOperation,runtime:PlatformRuntime){
+ if(isAgentObjectCommunity(op))return runtime.agentObjectCommunityEnabled===true;
  if(op.featureFlag==='FREEDOM_EVENT_PARTICIPATION_ENABLED'&&runtime.eventParticipationEnabled!==true)return false;
  if(op.featureFlag==='FREEDOM_SOCIAL_ACHIEVEMENTS_ENABLED'&&runtime.socialAchievementsEnabled!==true)return false;
  if(op.featureFlag&&!['FREEDOM_EVENT_PARTICIPATION_ENABLED','FREEDOM_SOCIAL_ACHIEVEMENTS_ENABLED'].includes(op.featureFlag))return false;

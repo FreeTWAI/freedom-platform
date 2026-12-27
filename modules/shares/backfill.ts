@@ -55,8 +55,8 @@ export async function applyShareBackfill(pool:Pool,plan:Pick<BackfillPlan,'repos
   await q.query('BEGIN');await q.query("SELECT pg_advisory_xact_lock(hashtextextended('shares/backfill/v1',0))");
   for(const g of plan.repositories)await attachRepositorySources(q,g,counts);
   for(const e of plan.events){
-   const r=(await q.query(`INSERT INTO shares(community_id,kind,canonical_key,canonical_url,ref_table,ref_id,title,first_sharer_user_id,created_at)
-    VALUES($1,'event',$2,$3,'community_events',$4,$5,$6,$7) ON CONFLICT(community_id,kind,canonical_key) DO NOTHING RETURNING share_id`,[e.community_id,`event:${e.event_id}`,`/events/${e.event_id}`,e.event_id,e.title,e.organizer_ref,e.created_at])).rows[0];if(r)counts.shares++;
+   const r=(await q.query(`INSERT INTO shares(community_id,kind,canonical_key,canonical_url,ref_table,ref_id,title,first_sharer_user_id,created_at,listing_prompt_eligible)
+    VALUES($1,'event',$2,$3,'community_events',$4,$5,$6,$7,false) ON CONFLICT(community_id,kind,canonical_key) DO NOTHING RETURNING share_id`,[e.community_id,`event:${e.event_id}`,`/events/${e.event_id}`,e.event_id,e.title,e.organizer_ref,e.created_at])).rows[0];if(r)counts.shares++;
    const id=r?.share_id??(await q.query("SELECT share_id FROM shares WHERE community_id=$1 AND kind='event' AND canonical_key=$2",[e.community_id,`event:${e.event_id}`])).rows[0].share_id;
    await addOwner(q,id,e.organizer_ref,counts);
   }

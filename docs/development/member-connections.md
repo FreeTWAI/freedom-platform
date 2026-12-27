@@ -116,7 +116,7 @@ migration `075_member_card_profile_links.sql` 加上 `show_profile_links` 和 `p
 
 只靠目錄的規則不需要模型。它用共同主題、描述用詞與技能書，列出最多 12 組可討論的方向，標示為依公會目錄與技能書比對。
 
-選配的 AI 分析預設關閉。三項都要有才會呼叫：`FREEDOM_GUILD_REVIEW_ENABLED=true`、`AI` binding、`FREEDOM_GUILD_REVIEW_MODEL`。目前的部署模板沒有設定這三項。通過驗證的模型輸出才標成 AI。建議只接受目錄裡不同的公會鍵、限長理由、目的差異，以及 `collaborate`、`clarify` 或 `consider_merge`，最多 12 組，不接受額外欄位。送給模型的只有公會名稱、目的、主題與技能書標題，沒有會員、答案或聯絡資料。
+選配的 AI 分析預設關閉，正式環境仍關閉（2026-12-27 核對）。三項都要有才會呼叫：`FREEDOM_GUILD_REVIEW_ENABLED=true`、`AI` binding、`FREEDOM_GUILD_REVIEW_MODEL`。目前的部署模板沒有設定這三項。通過驗證的模型輸出才標成 AI。建議只接受目錄裡不同的公會鍵、限長理由、目的差異，以及 `collaborate`、`clarify` 或 `consider_merge`，最多 12 組，不接受額外欄位。送給模型的只有公會名稱、目的、主題與技能書標題，沒有會員、答案或聯絡資料。
 
 分析不會寫入或合併公會。合併仍是管理員的決定。
 

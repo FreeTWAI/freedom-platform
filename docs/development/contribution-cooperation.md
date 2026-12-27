@@ -19,7 +19,7 @@
 
 ## API 與資料責任
 
-需先套用 additive migration **163**，再換入這份 reader/writer；未啟用新的部署流程。新表只容許 `community_collaboration`，composite FK 同時綁 Work、community 和 member。私人／tenant Work 沒有 role child 或公開 reader。
+需要 additive migration **163**，已套用於 staging 與正式環境。新表只容許 `community_collaboration`，composite FK 同時綁 Work、community 和 member。私人／tenant Work 沒有 role child 或公開 reader。
 
 | 入口 | 行為 |
 | --- | --- |
@@ -97,6 +97,6 @@ trusted CI、merge、部署、評分或付款證明。
 - 無全站信用排行、公開負評／星等、可轉移點數或回報獎勵。公開評價的保存、更正、申訴與營運政策仍需有權負責人定案，不能由這份 source PR 代替 #261。
 - 歷史對話提案若要署名，需本人在對應 Work 填寫、由合資格另一人確認，沒有自動補造。
 - Migration163 是額外表與 unique constraint，舊 community Work 欄位／receipt 不改寫。既有 schema162 與私人資料／媒體 reader 的回退下限仍適用；不要為撤回這個 UI 降級到不相容的舊 reader。
-- 交付是可審查程式與本機真實測試；不代表已合併、正式站上線、長期會員留存或完整 Foundation 完成。
+- 正式環境已部署角色署名功能。長期會員留存與完整 Foundation 驗收仍須另行確認。
 
 測試入口：`tests/runtime/contribution-roles.test.ts`、`tests/e2e/contribution-roles.spec.ts`、受影響的 `member-experience.spec.ts`；既有 flows、benefits、work-privacy、member-directory、tenant-data-catalog 保護相容性。

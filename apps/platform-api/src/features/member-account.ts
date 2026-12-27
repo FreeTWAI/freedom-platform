@@ -1,3 +1,5 @@
+import type {Handler} from 'hono';
+import type {PlatformEnv} from '../module-context.js';
 import {googleAvailable,startGoogleLogin,completeGoogleLogin,cancelGoogleLogin,googleIdentityStatus,unlinkGoogleIdentity} from '../../../../modules/identity-membership/google/service.js';
 import {cancelOtherGoogleFlow,googleCookieVerifier,setGoogleFlowCookie,clearGoogleFlowCookie} from './authentication.js';
 import {readSessionCookie} from '../session-cookie.js';
@@ -40,13 +42,15 @@ export function registerMemberAccountRoutes(app: PlatformFeatureApp, context: Pl
     const actor=c.get('actor');await authRateLimit(pool,'google-unlink-user',actor.user_id,8);await authRateLimit(pool,'google-unlink-network',authNetwork(c),20);
     const body=z.object({password:z.string().min(1).max(200),identity_id:z.uuid()}).strict().parse(await c.req.json());return c.json(await unlinkGoogleIdentity(pool,actor,body.password,body.identity_id));
   });
-  app.get('/api/v1/session',async c=>{
+  const session:Handler<PlatformEnv>=async c=>{
     const actor=c.get('actor');
     // Navigation hint only. /admin still requires its independent Access identity.
     const admin_entry_visible=await readWithMemberSession(pool,actor,q=>canHideMemberContent(q,actor));
     c.header('Cache-Control','private, no-store');c.header('Vary','Cookie');
     return c.json({...sessionView(actor),admin_entry_visible});
-  });
+  };
+  app.get('/api/v1/session',session);
+  app.get('/api/v1/session/optional',session);
   app.post('/api/v1/me/account/email-change/request',async c=>{
     requireCondition(runtime.eventEmailSender,503,'email_change_unavailable','Email 變更郵件服務尚未設定。');
     const actor=c.get('actor');

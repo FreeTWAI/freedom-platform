@@ -8,7 +8,7 @@ import { communitySwitched, getPreferenceView, setCategoryPreference } from '../
 import { searchGuildDirectory } from '../../../../modules/positioning/guild-search.js';
 import { requireCondition } from '../../../../packages/shared/problem.js';
 
-import { assessmentDefinition,onboardingView,saveAssessmentAnswers,evaluateSavedAssessment,completeOnboarding,guildDirectory,guildPreferences,setSecondaryGuilds,setPrimaryGuild,listSkillBooks,createGuildApplication,listGuildApplications,listGuildAnswers,saveGuildAnswers } from '../../../../modules/positioning/onboarding.js';
+import { assessmentDefinition,onboardingView,saveAssessmentAnswers,evaluateSavedAssessment,completeOnboarding,guildDirectory,guildDirectoryLabels,guildPreferences,setSecondaryGuilds,setPrimaryGuild,listSkillBooks,createGuildApplication,listGuildApplications,listGuildAnswers,saveGuildAnswers } from '../../../../modules/positioning/onboarding.js';
 
 export function createPositioningRoutes(pool:Pool,options:{guildLaunchpadEnabled?:boolean;communitySearchEnabled?:boolean}={}) {
   const app=new Hono<PlatformEnv>();
@@ -41,6 +41,12 @@ export function createPositioningRoutes(pool:Pool,options:{guildLaunchpadEnabled
       c.header('Cache-Control','private, no-store');c.header('Vary','Cookie');c.header('X-Robots-Tag','noindex, nofollow');
       requireCondition(options.communitySearchEnabled===true&&options.guildLaunchpadEnabled===true,404,'not_found','找不到這個頁面。');
       return c.json(await searchGuildDirectory(pool,c.get('actor'),params));
+    }
+    // Explicit URL variant: legacy full directory and the existing search contract remain unchanged.
+    if(params.size===1&&params.get('projection')==='labels'){
+      c.header('Cache-Control','private, no-store');c.header('Vary','Cookie');c.header('X-Robots-Tag','noindex, nofollow');
+      const actor=c.get('actor');
+      return c.json({items:await readWithMemberSession(pool,actor,q=>guildDirectoryLabels(q,actor))});
     }
     return c.json({items:await guildDirectory(pool,c.get('actor'))});
   });

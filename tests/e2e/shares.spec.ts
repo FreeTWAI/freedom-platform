@@ -19,8 +19,17 @@ test('one share box publishes recorded original README, star action and member c
  const box=page.getByRole('dialog',{name:'分享',exact:true});await expect(box).toBeVisible();
  await box.getByLabel('貼上連結',{exact:true}).fill('https://github.com/freetwai-test/shared-repo');
  await expect(box.getByText('freetwai-test/shared-repo',{exact:true})).toBeVisible();
+ const policy=box.getByRole('link',{name:'社群規則（在新分頁開啟）'});
+ await policy.focus();
+ const [tab]=await Promise.all([page.waitForEvent('popup'),policy.press('Enter')]);
+ await expect(tab).toHaveURL(/\/rules$/);await tab.close();
+ await expect(box.getByLabel('貼上連結',{exact:true})).toHaveValue('https://github.com/freetwai-test/shared-repo');
+ await expect(box.getByRole('link',{name:/隱私說明/})).toHaveAttribute('href','/privacy');
  await box.getByRole('button',{name:'發布',exact:true}).click();
  await expect(page).toHaveURL(/#home$/);
+ const homeCredit=page.locator('.home-credit-line');
+ await expect(homeCredit).toHaveAttribute('href','#me/credit');
+ await expect(homeCredit).toHaveText(/我的貢獻：首次分享 [1-9]\d* 次、再分享 \d+ 次、認領成功 \d+ 次/);
  const item=page.locator('.home-timeline > article').first();
  await expect(item).toBeFocused();
  await expect(item).toContainText('freetwai-test/shared-repo');
@@ -58,6 +67,7 @@ test('one share box publishes recorded original README, star action and member c
  await expect(page).toHaveURL(/#me\/credit$/);
  await expect(page.getByLabel('我的檢視').locator('option').filter({hasText:'分享成效'})).toHaveCount(0);
  await expect(page.getByRole('button',{name:'交給我的 Agent',exact:true})).toBeVisible();
+ await expect(page.getByRole('list',{name:'貢獻統計'}).getByRole('listitem')).toHaveCount(9);
  await expect(page.getByRole('region',{name:'我的貢獻'}).getByRole('link',{name:'freetwai-test/shared-repo'})).toBeVisible();
  // Scope to this repository's card: other specs on the same server may have given this member other shares.
  await expect(page.getByRole('region',{name:'我的貢獻'}).getByRole('article').filter({has:page.getByRole('link',{name:'freetwai-test/shared-repo',exact:true})}).getByText('還沒有人點開',{exact:true})).toBeVisible();

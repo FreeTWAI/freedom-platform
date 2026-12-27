@@ -81,3 +81,51 @@ test('member creates one token in the portal; their agent registers and reads it
  await expect(page.getByRole('region',{name:'Agent 連線'}).locator('summary').filter({hasText:'我的 Agent'})).toContainText('已撤銷');
  expect((await fetch(origin+'/api/v1/agent/events',{headers:{Authorization:'Bearer '+token}})).status).toBe(401);
 });
+
+test('object group and first forum publication use the member’s Agent key and browser approval',async({page,e2eAuthPool})=>{
+ const id=randomUUID(),origin=e2eOrigin(),base=origin+'/api/v1/shares/'+id;
+ await e2eAuthPool.query(`INSERT INTO shares(share_id,community_id,kind,canonical_key,canonical_url,title,first_sharer_user_id)
+   SELECT $1,community_id,'link',$2,$3,'物件社群測試',user_id FROM users WHERE email='reviewer@local.test'`,[id,id,'https://example.com/'+id]);
+ await page.goto('/');
+ await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');
+ await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');
+ await page.getByRole('button',{name:'登入',exact:true}).click();
+ await expect(page.locator('.shell')).toBeVisible();
+ await page.goto('/#automation/agent');
+ const panel=page.getByRole('region',{name:'Agent 連線'});
+ await expect(panel).toContainText('發表討論主題');
+ await panel.getByLabel('名稱',{exact:true}).fill('物件測試 Agent');
+ await panel.getByRole('button',{name:'建立金鑰',exact:true}).click();
+ const token=/fw_agent_[A-Za-z0-9_-]{43}/.exec(await panel.getByLabel('交給 Agent（僅此一次）').inputValue())![0];
+ await panel.getByRole('button',{name:'已保存',exact:true}).click();
+ const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'};
+ const post=(path:string,body:unknown,key=randomUUID())=>fetch(base+path,{method:'POST',headers:{...headers,'Idempotency-Key':key},body:JSON.stringify(body)});
+ const joined=await post('/group/join',{});
+ const enabled=process.env.FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED==='true';
+ expect(joined.status).toBe(enabled?200:404);
+ const key=randomUUID(),publish=()=>post('/forum/topics',{title:'會員確認的討論',body:'此文透過會員金鑰送出'},key);
+ expect((await publish()).status).toBe(enabled?202:404);
+ await panel.getByRole('button',{name:'更新連線'}).click();
+ const connection=panel.locator('details').filter({hasText:'物件測試 Agent'});
+ await connection.locator('summary').click();
+ if(enabled){
+  expect(await joined.json()).toEqual({joined:true,member_count:2});
+  await expect(connection.locator('pre')).toContainText('此文透過會員金鑰送出');
+  await connection.getByRole('button',{name:'確認公開此內容'}).click();
+  await expect(connection.getByText('已確認，請 Agent 重試')).toBeVisible();
+  const sent=await publish();
+  expect(sent.status).toBe(201);
+  expect((await sent.json() as {via_agent:boolean}).via_agent).toBe(true);
+ }else{
+  await expect(connection.getByText('首次公開',{exact:true})).toHaveCount(0);
+ }
+ await connection.getByRole('button',{name:'撤銷',exact:true}).click();
+ await expect(connection.locator('summary')).toContainText('已撤銷');
+ expect((await publish()).status).toBe(401);
+ if(enabled){
+  await page.goto('/#shares/'+id);
+  await expect(page.getByText('成員 2 人',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'會員確認的討論',exact:true}).click();
+  await expect(page.getByRole('article',{name:'討論內容'})).toContainText('此文透過會員金鑰送出');
+ }
+});

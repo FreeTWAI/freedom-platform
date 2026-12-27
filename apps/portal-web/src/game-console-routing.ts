@@ -29,6 +29,8 @@ const NOTIFICATION_CONSOLE_CHANNELS = {
   event_start_reminder: 'system',
   squad_member_removed: 'system',
   social_post_commented: 'system',
+  share_forum_topic_created: 'system',
+  share_forum_replied: 'system',
   social_post_liked: 'system',
   squad_join_requested: 'system',
   squad_join_accepted: 'system',

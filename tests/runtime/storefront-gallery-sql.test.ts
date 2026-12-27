@@ -1,3 +1,4 @@
+import {setFixtureRolePasswords} from './fixture-role-password.js';
 import assert from 'node:assert/strict';
 import {createHash,randomUUID} from 'node:crypto';
 import {readFile,readdir} from 'node:fs/promises';
@@ -76,6 +77,7 @@ before(async()=>{
   await q.query('BEGIN');for(const f of [a,b])await seedGalleryRows(q,{tenantId:f.tenant,instanceId:f.instance,productId:f.item,secondary:f.second});await q.query('COMMIT');
  }finally{q.release();}
  await admin.query(`CREATE ROLE ${role} LOGIN NOSUPERUSER NOBYPASSRLS;GRANT USAGE ON SCHEMA ${schema} TO ${role};GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA ${schema} TO ${role}`);
+ await setFixtureRolePasswords(admin,[role]);
  const url=new URL(connectionString);url.username=role;url.password='';runtime=new Pool({connectionString:url.toString(),options:`-c search_path=${schema}`});
 });
 after(async()=>{await runtime?.end();await pool.end();await admin.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE;DROP ROLE IF EXISTS ${role}`);await admin.end();});

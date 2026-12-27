@@ -15,6 +15,8 @@ import {sendDirectMessage,conversationMessages,conversationActivity,listConversa
 import {sendChannelMessage,channelMessages,listChannels} from '../../modules/member-communications/channels.js';
 import {inviteToSquad,resolveSquadInvitation} from '../../modules/identity-membership/squad-invitations.js';
 import {memberRecommendations,friendDirectory} from '../../modules/identity-membership/member-connections.js';
+import {createShare} from '../../modules/shares/service.js';
+import {createObjectTopic,replyObjectTopic} from '../../modules/shares/object-forum.js';
 import {Problem} from '../../packages/shared/problem.js';
 import {BlockStateSchema,BlockListSchema} from '../../packages/shared/member-blocking.js';
 
@@ -267,4 +269,22 @@ test('recommendations recheck a block committed after candidate selection and be
   }});
   const page=await memberRecommendations(lateBlockPool,a,{limit:3});assert.equal(selected,true);assert.equal(page.total,2,'count remains the candidate snapshot');
   assert.deepEqual(page.items.map(row=>row.member.user_id),[C]);
+});
+
+test('a block committed while a forum reply waits hides its root, including on replay',async()=>{
+  const [a,b,c]=actors;
+  const {share_id}=await createShare(pool,cmd(c,'share',{kind:'link',url:'https://example.com/forum',manual_title:'合成物件'}));
+  const {post_id}=await createObjectTopic(pool,cmd(a,'topic',{title:'討論',body:'測試'}),share_id);
+  const reply=(key:string)=>replyObjectTopic(pool,cmd(b,'reply',{body:'回覆'},undefined,key),share_id,post_id);
+  const key=randomUUID();
+  await reply(key);
+  const held=await barrier(()=>reply(randomUUID()));
+  const denial=assert.rejects(held.pending,problem('forum_post_not_found'));
+  try{
+    await held.q.query("INSERT INTO member_interaction_blocks(community_id,owner_ref,target_ref,state) VALUES($1,$2,$3,'active')",[DEMO_COMMUNITY,A,B]);
+    await held.q.query('COMMIT');
+  }finally{held.q.release();}
+  await denial;
+  await assert.rejects(reply(key),problem('forum_post_not_found'));
+  assert.equal(await count('share_forum_posts'),2);
 });

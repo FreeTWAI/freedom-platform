@@ -1,3 +1,4 @@
+import {createEmailCodeLogin} from '../../../modules/identity-membership/email-code.js';
 import {detachAfterResponse} from '../../../modules/agent-commerce/operations/due-work.js';
 import {commerceEmailOutbox} from '../../../modules/agent-commerce/operations/notifications/outbox.js';
 import {createCheckoutPaymentPorts} from '../../../modules/agent-commerce/payments/attempts.js';
@@ -24,14 +25,16 @@ import type { ModuleProviderMap } from '../../../modules/module-registry/provide
 import { createAgentPingFetch } from '../../../modules/client-connections/agent-pings.js';
 import { createNodePreviewFetch } from './node-preview-fetch.js';
 
-type NodeAppOptions = {agentPingFetch?:PlatformRuntime['agentPingFetch'];agentPingsDisabled?:boolean;guildToolFetch?:PlatformRuntime['guildToolFetch'];guildToolSigner?:PlatformRuntime['guildToolSigner'];shortVideosEnabled?:boolean;supplyMaterialAssetStore?:PlatformRuntime['supplyMaterialAssetStore'];supplyMaterialAssets?:PlatformRuntime['supplyMaterialAssets'];supplyMaterialUploadsEnabled?:boolean;afterResponse?:PlatformRuntime['afterResponse'];commerceQueryTransport?:PlatformRuntime['commerceQueryTransport'];commercePayments?:PlatformRuntime['commercePayments'];commerceJournal?:PlatformRuntime['commerceJournal'];commerceEmailSender?:PlatformRuntime['commerceEmailSender'];commerceCredentialKeyring?:PlatformRuntime['commerceCredentialKeyring'];commerceSettings?:PlatformRuntime['commerceSettings'];commerceOrderNotificationsEnabled?:boolean;commerceSelfShipEnabled?:boolean;commerceDropShipEnabled?:boolean;commercePorts?:PlatformRuntime['commercePorts'];arEnabled?:boolean;arAssetStore?:PlatformRuntime['arAssetStore'];storePhotoAssetStore?:PlatformRuntime['storePhotoAssetStore'];storePhotoAssets?:PlatformRuntime['storePhotoAssets'];storeAppearanceAssets?:PlatformRuntime['storeAppearanceAssets'];storeGalleryAssets?:PlatformRuntime['storeGalleryAssets'];storePhotoUploadsEnabled?:boolean;shopKeyPolicy?:PlatformRuntime['shopKeyPolicy'];publicGuideAssets?:PlatformRuntime['publicGuideAssets'];adminVerifier?:AdminAccessVerifier;githubSocial?:GitHubSocialOptions;passwordEmailSender?:PasswordEmailSender;
+type NodeAppOptions = {agentPingFetch?:PlatformRuntime['agentPingFetch'];agentPingsDisabled?:boolean;agentObjectCommunityEnabled?:boolean;guildToolFetch?:PlatformRuntime['guildToolFetch'];guildToolSigner?:PlatformRuntime['guildToolSigner'];shortVideosEnabled?:boolean;supplyMaterialAssetStore?:PlatformRuntime['supplyMaterialAssetStore'];supplyMaterialAssets?:PlatformRuntime['supplyMaterialAssets'];supplyMaterialUploadsEnabled?:boolean;afterResponse?:PlatformRuntime['afterResponse'];commerceQueryTransport?:PlatformRuntime['commerceQueryTransport'];commercePayments?:PlatformRuntime['commercePayments'];commerceJournal?:PlatformRuntime['commerceJournal'];commerceEmailSender?:PlatformRuntime['commerceEmailSender'];commerceCredentialKeyring?:PlatformRuntime['commerceCredentialKeyring'];commerceSettings?:PlatformRuntime['commerceSettings'];commerceOrderNotificationsEnabled?:boolean;commerceSelfShipEnabled?:boolean;commerceDropShipEnabled?:boolean;commercePorts?:PlatformRuntime['commercePorts'];arEnabled?:boolean;arAssetStore?:PlatformRuntime['arAssetStore'];storePhotoAssetStore?:PlatformRuntime['storePhotoAssetStore'];storePhotoAssets?:PlatformRuntime['storePhotoAssets'];storeAppearanceAssets?:PlatformRuntime['storeAppearanceAssets'];storeGalleryAssets?:PlatformRuntime['storeGalleryAssets'];storePhotoUploadsEnabled?:boolean;shopKeyPolicy?:PlatformRuntime['shopKeyPolicy'];publicGuideAssets?:PlatformRuntime['publicGuideAssets'];adminVerifier?:AdminAccessVerifier;githubSocial?:GitHubSocialOptions;passwordEmailSender?:PasswordEmailSender;
   googleLogin?:PlatformRuntime['googleLogin'];
   lineEnabled?:boolean;
   line?:PlatformRuntime['line'];
   registrationCommunityId?:string;
+  emailCodeLoginEnabled?:boolean;
+  emailCodeSender?:EventEmailSender;
   totpEncryptionKey?:string;
   eventEmailSender?:EventEmailSender;maintainerWebhookSecret?:string;now?:()=>Date;avatarAssetStore?:PlatformRuntime['avatarAssetStore'];serviceCoverAssets?:PlatformRuntime['serviceCoverAssets'];serviceCoverAssetStore?:PlatformRuntime['serviceCoverAssetStore'];messageImageAssets?:PlatformRuntime['messageImageAssets'];messageImageAssetStore?:PlatformRuntime['messageImageAssetStore'];eventBannerAssets?:PlatformRuntime['eventBannerAssets'];eventBannerAssetStore?:PlatformRuntime['eventBannerAssetStore'];eventPrizePhotoAssetStore?:PlatformRuntime['eventPrizePhotoAssetStore'];gameSourceAssetStore?:PlatformRuntime['gameSourceAssetStore'];eventVideoAssets?:PlatformRuntime['eventVideoAssets'];eventVideoAssetStore?:PlatformRuntime['eventVideoAssetStore'];skillImageAssets?:PlatformRuntime['skillImageAssets'];skillImageAssetStore?:PlatformRuntime['skillImageAssetStore'];socialThumbnailAssets?:PlatformRuntime['socialThumbnailAssets'];socialThumbnailAssetStore?:PlatformRuntime['socialThumbnailAssetStore'];eventHighlightAssets?:PlatformRuntime['eventHighlightAssets'];eventHighlightAssetStore?:PlatformRuntime['eventHighlightAssetStore'];
-  linkPreviewFetch?:PlatformRuntime['linkPreviewFetch'];privateAiProduct?:PrivateAiProductTransport;moduleProviders?:ModuleProviderMap;guildLaunchpadEnabled?:boolean;hostedReservationsEnabled?:boolean;supplierConsoleEnabled?:boolean;distributionPhotosEnabled?:boolean;supplyOfferPhotosEnabled?:boolean;storeAppearanceEnabled?:boolean;storePoliciesEnabled?:boolean;storeVariantsEnabled?:boolean;storeCategoriesEnabled?:boolean;storeGalleryEnabled?:boolean;tenantCursorSigningKey?:string;communityDiscoveryEnabled?:boolean;memberBlockingEnabled?:boolean;memberReportingEnabled?:boolean;communitySearchEnabled?:boolean;unifiedSharingEnabled?:boolean;communityRelationsEnabled?:boolean;personalContentEnabled?:boolean;notificationPreferencesEnabled?:boolean;firstParticipationEnabled?:boolean;eventParticipationEnabled?:boolean;squadOutcomesEnabled?:boolean;eventOutcomesEnabled?:boolean;participationMetricsEnabled?:boolean;communityCertificationEnabled?:boolean;socialAchievementsEnabled?:boolean;skillBookStarGateEnabled?:boolean;tenantWorkAssetStore?:PlatformRuntime['tenantWorkAssetStore']};
+  linkPreviewFetch?:PlatformRuntime['linkPreviewFetch'];privateAiProduct?:PrivateAiProductTransport;moduleProviders?:ModuleProviderMap;guildLaunchpadEnabled?:boolean;hostedReservationsEnabled?:boolean;supplierConsoleEnabled?:boolean;distributionPhotosEnabled?:boolean;supplyOfferPhotosEnabled?:boolean;storeAppearanceEnabled?:boolean;storePoliciesEnabled?:boolean;storeVariantsEnabled?:boolean;storeCategoriesEnabled?:boolean;storeGalleryEnabled?:boolean;tenantCursorSigningKey?:string;communityDiscoveryEnabled?:boolean;memberBlockingEnabled?:boolean;memberReportingEnabled?:boolean;communitySearchEnabled?:boolean;communityRelationsEnabled?:boolean;personalContentEnabled?:boolean;notificationPreferencesEnabled?:boolean;firstParticipationEnabled?:boolean;eventParticipationEnabled?:boolean;squadOutcomesEnabled?:boolean;eventOutcomesEnabled?:boolean;participationMetricsEnabled?:boolean;communityCertificationEnabled?:boolean;socialAchievementsEnabled?:boolean;skillBookStarGateEnabled?:boolean;tenantWorkAssetStore?:PlatformRuntime['tenantWorkAssetStore']};
 
 // Node host adapter. The Worker bundle never imports this module, so the
 // socket-based address below is only ever read from a real Node server.
@@ -81,6 +84,7 @@ export function nodeRuntime(freedomEnv:FreedomEnv,origin:string,options:Omit<Nod
     guildToolSigner:options.guildToolSigner,
     guildToolFetch:options.guildToolFetch??options.linkPreviewFetch??createNodePreviewFetch(),
     agentPingFetch:options.agentPingFetch??createAgentPingFetch(globalThis.fetch,origin),
+    agentObjectCommunityEnabled:options.agentObjectCommunityEnabled===true,
     agentPingsDisabled:(options.agentPingsDisabled??process.env.FREEDOM_AGENT_PINGS_DISABLED==='true')===true,
     linkPreviewFetch:options.linkPreviewFetch??createNodePreviewFetch(),
     moduleProviders:options.moduleProviders,
@@ -99,13 +103,13 @@ export function nodeRuntime(freedomEnv:FreedomEnv,origin:string,options:Omit<Nod
     memberReportingEnabled:options.memberReportingEnabled===true,
     socialAchievementsEnabled:options.socialAchievementsEnabled===true,
     communitySearchEnabled:options.communitySearchEnabled===true,
-    unifiedSharingEnabled:options.unifiedSharingEnabled===true,
     communityRelationsEnabled:options.communityRelationsEnabled===true,
     personalContentEnabled:options.personalContentEnabled===true,
     squadOutcomesEnabled:options.squadOutcomesEnabled===true,
     eventOutcomesEnabled:options.eventOutcomesEnabled===true,
     notificationPreferencesEnabled:options.notificationPreferencesEnabled===true,
     eventParticipationEnabled:options.eventParticipationEnabled===true,
+    emailCodeLogin:options.emailCodeLoginEnabled===true?createEmailCodeLogin(options.emailCodeSender,options.totpEncryptionKey??process.env.TOTP_ENCRYPTION_KEY):undefined,
     firstParticipationEnabled:options.firstParticipationEnabled===true,
     participationMetricsEnabled:options.participationMetricsEnabled===true,
     communityCertificationEnabled:options.communityCertificationEnabled===true,

@@ -11,6 +11,8 @@ npm ci
 npm run demo
 ```
 
+僅在 `FREEDOM_ENV=local` 時，可指定 `FREEDOM_LOCAL_MAIL_DIR` 為專用目錄的絕對路徑。Node 會建立目錄（0700），把密碼重設信與活動信各存為一份 JSON（0600），不對外寄送。檔案含私人連結，請放在網站與版本庫外，用完刪除。啟動時若有已開旗標但缺少寄信服務、物件儲存等條件的功能，會以一行 `effective_features_off` 列出名稱與原因。
+
 開啟 <http://127.0.0.1:4310>。指令依序啟動只綁 loopback 的 PostgreSQL、套用 migration、以冪等方式建立虛構示範帳號、build Portal，再啟動 API。資料放在此專案的 Docker named volume；重啟與 seed 不會重設已做的工作。API 與 DB 都只供本機使用。
 
 | 帳號 | 示範用途 |
@@ -19,7 +21,7 @@ npm run demo
 | `reviewer@local.test` | 第一張工作卡的需求者與驗收者 |
 | `client@local.test` | 提出商機、確認合作與交付、核對收款回報 |
 
-三個帳號密碼均為 `freedom-local-demo`。它們不是實際人的身分；示範帳號不能成為獨立自然人、正式 QC、A4 或已收款證據。這一版明確拒絕 `NODE_ENV=production` 啟動，沒有對外部署設定。
+三個帳號密碼均為 `freedom-local-demo`。它們不是實際人的身分；示範帳號不能成為獨立自然人、正式 QC、A4 或已收款證據。本機環境拒絕以 `NODE_ENV=production` 啟動。
 
 ## 兩條可操作流程
 
@@ -32,7 +34,7 @@ npm run demo
 
 ## 程式與資料邊界
 
-- `apps/platform-api`：Hono HTTP transport；Node loopback adapter 供本機重跑，尚未部署 Worker。
+- `apps/platform-api`：Hono HTTP transport；Node loopback adapter 供本機重跑。
 - `apps/portal-web`：React/Vite 繁中會員工作台。
 - `modules/identity-membership`：salted scrypt password、伺服器 session、撤銷與登入次數限制。沒有 LINE／Discord／GitHub OAuth。
 - `modules/opportunity-project-work`：工作生命週期、immutable submission revision、驗收與 Contribution；以及當前本機合作觀測流程。

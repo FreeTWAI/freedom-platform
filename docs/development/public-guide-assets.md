@@ -1,4 +1,4 @@
-# Public guide assets: bounded release candidate
+# Public guide assets
 
 The application implements independently gated Dragon and AI Sister guide asset paths. Its local plan
 tool does not create buckets, upload art, grant credentials or deploy Workers.
@@ -7,8 +7,9 @@ The separate operator publications are recorded in
 [AI Sister publisher evidence](ai-sister-publisher-2026-10-05.md). Their independent
 activation pins in `packages/public-guide-assets/release.ts` and
 `packages/public-guide-assets/ai-sister-release.ts` bind the respective receipt sets.
-The native host still defaults OFF without `FREEDOM_PUBLIC_GUIDE_ENABLED=true` and
-its separate `GUIDE_STATIC` binding; activation requires CI, review and merge before deployment.
+The native host defaults to OFF and requires `FREEDOM_PUBLIC_GUIDE_ENABLED=true`
+and its separate `GUIDE_STATIC` binding.
+The flag is enabled in staging and production (verified 2026-12-27).
 
 ## Public content, private origin
 
@@ -100,7 +101,7 @@ or canonicalization can substitute for the exact-byte pin.
 `dragon-manifest.generated.ts` embeds those identical bytes in the Worker bundle.
 The local checker rejects any drift among source file, literal and pin.
 
-The Dragon v1 candidate records
+The Dragon v1 release records
 `https://github.com/mars-tw/freedom-platform` commit
 `46a40342509a9278c3a7b8a940bce27b7f464227`. The manifest records provenance, not new
 licensing rights, official status or publisher approval. Source attribution and
@@ -147,7 +148,7 @@ objects, perform actual readback checks and retain receipts tied to the manifest
 pin. The code activation then requires CI, independent review and merge. Enable
 the host flag on staging for remote acceptance before deploying production.
 The implementation performs none of those external actions automatically. The
-actual publisher run and remaining deployment gates are recorded in
+original publisher run and its deployment gates are recorded in
 [publisher evidence](guide-publisher-2026-10-05.md).
 
 ## Focused checks

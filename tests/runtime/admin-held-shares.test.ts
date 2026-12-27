@@ -9,6 +9,7 @@ import {tokenHash,type Actor} from '../../modules/identity-membership/service.js
 import {createApp} from '../../apps/platform-api/src/app.js';
 import {createAdminAccessVerifier} from '../../modules/platform-admin/access.js';
 import {createEvent,listEvents,readEvent,listAdminEventQueue,reviewEventAsAdmin,reviewEventAsGuildMaster} from '../../modules/community/events.js';
+import {issueAgentToken} from '../../modules/client-connections/agent-tokens.js';
 import {reportShare} from '../../modules/shares/service.js';
 import {listHeldShares} from '../../modules/shares/moderation.js';
 import type {AdminActor} from '../../modules/platform-admin/service.js';
@@ -32,7 +33,7 @@ before(async()=>{
  admin={admin_id:randomUUID(),community_id:DEMO_COMMUNITY,email,display_name:'合成管理員',role:'super_admin',subject:'held-admin'};
  await pool.query('INSERT INTO platform_admins(admin_id,community_id,email,display_name) VALUES($1,$2,$3,$4)',[admin.admin_id,admin.community_id,email,admin.display_name]);
  adminHeaders={'Cf-Access-Jwt-Assertion':jwt,'X-Admin-CSRF':(await verifier(new Request(origin,{headers:{'Cf-Access-Jwt-Assertion':jwt}}))).csrfToken};
- app=createApp(pool,origin,'local',{adminVerifier:verifier});master=await member();
+ app=createApp(pool,origin,'local',{agentObjectCommunityEnabled:true,adminVerifier:verifier});master=await member();
  await pool.query("INSERT INTO positioning_profession_memberships(membership_id,community_id,user_id,guild_key,state) VALUES($1,$2,$3,'guild_event_space','active')",[randomUUID(),DEMO_COMMUNITY,master.actor.user_id]);
  await pool.query("INSERT INTO positioning_guild_officers(community_id,guild_key,user_id) VALUES($1,'guild_event_space',$2)",[DEMO_COMMUNITY,master.actor.user_id]);
 });
@@ -87,6 +88,17 @@ test('reported event has exactly one review queue, a minimal projection, and res
  assert.equal((await pool.query('SELECT state FROM community_events WHERE event_id=$1',[e.event_id])).rows[0].state,'published');
  assert.equal((await listHeldShares(pool,admin)).some(row=>row.share_id===e.share_id),false);
  assert.equal((await listEvents(pool,master.actor)).some(row=>row.event_id===e.event_id),true);assert.equal(await netCredit(e.share_id),1);
+});
+
+test('an Agent can only enter a reported event forum after restoration, never after confirmation',async()=>{
+ const key=await issueAgentToken(pool,master.actor,{name:'討論檢視',scopes:['read']});
+ for(const action of ['restore','confirm'] as const){
+  const {e}=await fixture();
+  const list=()=>app.request(origin+'/api/v1/shares/'+e.share_id+'/forum/topics',{headers:{Authorization:'Bearer '+key.access_token}});
+  assert.equal((await list()).status,404);
+  assert.equal((await decision(e.share_id,action)).status,200);
+  assert.equal((await list()).status,action==='restore'?200:404);
+ }
 });
 
 test('confirmation keeps the event held, removes the decision row and reverses each credit only once',async()=>{

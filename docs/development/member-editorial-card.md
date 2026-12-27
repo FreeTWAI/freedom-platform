@@ -32,7 +32,7 @@
 - `apps/portal-web/src/modules/MemberCardQr.tsx`：四個模組寬的白色保留區、深色 QR、同來源分享路徑校驗。
 - `apps/portal-web/src/modules/MemberCardDownload.tsx`：PNG 匯出、錯誤與過期操作處理。
 - `MemberShare.tsx`、`Membership.tsx`、`PublicMemberPage.tsx`：本人預覽、個人名片與公開頁接線。
-- `migrations/112_member_card_editorial.sql`：原 #87 的 070 暫定改為 112，避開固定 PR #108 快照已占用的 076–111；只新增允許樣式與新卡預設，既有名片選擇不變。正式接手最新 #108 時須再核對編號，尚未執行於外部環境。
+- `migrations/112_member_card_editorial.sql`：已套用於 staging 與正式環境，只新增允許樣式與新卡預設，既有名片選擇不變。
 
 ## 套件與素材
 
@@ -59,7 +59,7 @@
 - `npm run worker:dry-run`：local／staging-next／next 三環境通過，沒有部署。
 - `npm audit --omit=dev`：0 漏洞；全依賴 audit 仍列出上游既有 miniflare／undici／wrangler 開發工具鏈問題，此輪沒有升級發布工具。
 
-沒有宣稱 staging／正式站驗收或已上線。合併及發布由維護者處理。
+「工坊誌」已部署至正式環境。原 PR 的本機驗證未涵蓋 staging／正式站驗收。
 
 ## PR #108 相容試作（2026-10-04）
 

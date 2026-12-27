@@ -21,6 +21,47 @@ test('member helper host uses current canonical help without new writes or raw q
   await expect(question(page)).toHaveValue('');await expect(helper(page)).not.toContainText('請問我要怎麼學AI？');expect(writes).toEqual([]);
   await page.keyboard.press('Escape');await expect(launcher(page)).toBeFocused();await launcher(page).click();await expect(question(page)).toHaveValue('');
 });
+test('at 390px natural questions find only existing member destinations and require an explicit click',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/');await expect(launcher(page)).toHaveCount(0);
+  await login(page);
+  const initialUrl=page.url(),writes:string[]=[];
+  const record=(request:import('@playwright/test').Request)=>{if(!['GET','HEAD','OPTIONS'].includes(request.method()))writes.push(new URL(request.url()).pathname);};
+  page.on('request',record);
+  await launcher(page).click();
+  const ask=async(text:string)=>{
+    await question(page).fill(text);await question(page).press('Enter');
+    await expect(question(page)).toHaveValue('');await expect(helper(page)).not.toContainText(text);
+    await expect(page).toHaveURL(initialUrl);
+  };
+  await ask('我可以去哪裡學 AI？');
+  await expect(helper(page).locator('.platform-helper-card h3')).toHaveText([PORTAL_FEATURE_METADATA.skills.title,PORTAL_FEATURE_METADATA.guilds.title]);
+  for(const text of ['想找同好一起做專案','我想先找人合作']){
+    await ask(text);
+    await expect(helper(page).locator('.platform-helper-card h3')).toHaveText([PORTAL_FEATURE_METADATA.squads.title,PORTAL_FEATURE_METADATA.showcase.title]);
+  }
+  await ask('新的會員可以從哪裡開始？');
+  await expect(helper(page).locator('.platform-helper-card h3')).toHaveText([PORTAL_FEATURE_METADATA.todos.title,PORTAL_FEATURE_METADATA.skills.title,PORTAL_FEATURE_METADATA.guilds.title]);
+  await ask('我不想找同好一起做專案');
+  await expect(helper(page).locator('.platform-helper-card')).toHaveCount(0);
+  await expect(helper(page).getByRole('status')).toContainText('目前只能辨識少數站內方向');
+  await ask('我可以去哪裡學 AI？和查別人的私人資料');
+  await expect(helper(page).locator('.platform-helper-card')).toHaveCount(0);
+  await ask('我可以去哪裡學 AI？、想找同好一起做專案');
+  await expect(helper(page).getByRole('status')).toHaveText('你提到了不只一個方向，想先看哪一個？');
+  await expect(helper(page).locator('.platform-helper-card')).toHaveCount(0);
+  await expect(helper(page).locator('.platform-helper-choices button')).toHaveText(['學 AI','找合作夥伴']);
+  expect(writes).toEqual([]);
+  await helper(page).getByRole('button',{name:'學 AI',exact:true}).click();
+  await expect(page).toHaveURL(initialUrl);
+  await helper(page).getByRole('button',{name:'前往技能書架',exact:true}).click();
+  await expect(page).toHaveURL(/#explore\/resources$/);await expect(helper(page)).not.toBeVisible();
+  page.off('request',record);
+  await launcher(page).click();await expect(question(page)).toHaveValue('');await expect(helper(page).locator('.platform-helper-card')).toHaveCount(0);
+  await question(page).fill('舊登入的合成問題');await page.keyboard.press('Escape');
+  await signOut(page);await expect(launcher(page)).toHaveCount(0);
+  await login(page);await launcher(page).click();await expect(question(page)).toHaveValue('');await expect(helper(page).locator('.platform-helper-card')).toHaveCount(0);
+});
 test('member helper host yields to page tools, share dialog and messages without closing their UI',async({page})=>{
   await login(page);await openPageTools(page);await expect(launcher(page)).toHaveCount(0);
   await page.getByRole('button',{name:'頁面說明',exact:true}).click();

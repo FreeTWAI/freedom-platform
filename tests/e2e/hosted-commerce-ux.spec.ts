@@ -97,7 +97,7 @@ test('retail work areas preserve a draft, prevent another area overwriting it, a
     await page.evaluate(theme=>{localStorage.setItem('freedom-theme',theme);dispatchEvent(new StorageEvent('storage',{key:'freedom-theme',newValue:theme}));},theme);await page.setViewportSize({width,height:900});
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     for(const button of await page.getByRole('navigation',{name:'商店工作區',exact:true}).getByRole('button').all())expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    await page.screenshot({path:`.rd/commerce/retail-${theme}-${width}.png`,fullPage:true});
+    await page.screenshot({path:test.info().outputPath(`commerce/retail-${theme}-${width}.png`),fullPage:true});
   }
 });
 
@@ -137,7 +137,7 @@ test('read-only cooperation stays explicit after an active writer loses permissi
     release();
     await expect(operatorPage.getByText('你可以檢視這間商店，但不能修改。',{exact:true})).toBeVisible();
     for(const width of [390,768,1440]){
-      await operatorPage.setViewportSize({width,height:900});await operatorPage.screenshot({path:`.rd/commerce-review/read-only-${width}.png`,fullPage:true});
+      await operatorPage.setViewportSize({width,height:900});await operatorPage.screenshot({path:test.info().outputPath(`commerce-review/read-only-${width}.png`),fullPage:true});
       expect(await operatorPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     }
     await expect(operatorPage.locator('#store-cooperation-panel')).toContainText('你沒有供貨合作的管理權限');

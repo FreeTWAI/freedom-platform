@@ -11,10 +11,11 @@ import { admitAutomaticRelease } from './automatic-admission.mjs';
 import { admitPairedRelease } from './paired-admission.mjs';
 import { checkEnvironment, checkFlagDecisions } from './environment-check.mjs';
 import { MAX_FLAG_CHANGES, readFlagDecisions, plannedFlagChanges, publicFlagChanges } from './portable/flag-decisions.mjs';
+import { readLoginInputs, loginDecisions } from './portable/login-bindings.mjs';
 
 const json = value => JSON.stringify(value, null, 2) + '\n';
 
-export async function main(env = process.env, { api: suppliedApi, executeOperator = runOperator,
+export async function main(env = process.env, { api: suppliedApi, executeOperator = runOperator, fetchImpl = fetch,
   controllerRoot = fileURLToPath(new URL('../../', import.meta.url)) } = {}) {
   const output = resolve(env.PUBLIC_RECEIPT_DIRECTORY ?? 'release-public');
   await mkdir(output, { recursive: true, mode: 0o700 });
@@ -68,8 +69,10 @@ export async function main(env = process.env, { api: suppliedApi, executeOperato
       receipt.environmentReadiness = 'not_checked';
       return;
     }
+    const loginInputs = ['check', 'deploy'].includes(request.mode) ? readLoginInputs(env) : {};
+    const suppliedNames = Object.keys(loginInputs);
     if (request.mode === 'check') {
-      receipt.environmentCheck = await checkEnvironment(env, request.target, { flagDecisions });
+      receipt.environmentCheck = await checkEnvironment(env, request.target, { flagDecisions, suppliedNames, fetchImpl });
       if (receipt.environmentCheck.flagChangesObservation === 'live') {
         receipt.flagChanges = publicFlagChanges(receipt.environmentCheck.flagChanges);
         receipt.flagChangesObservation = 'live';
@@ -84,8 +87,10 @@ export async function main(env = process.env, { api: suppliedApi, executeOperato
     const installation = admitInstallation(env);
     receipt.operatorImage = installation.image;
     receipt.configSha256 = installation.configSha256;
-    if (request.mode === 'deploy' && Object.keys(flagDecisions.targets[request.target] ?? {}).length > MAX_FLAG_CHANGES) {
-      receipt.flagChanges = await checkFlagDecisions(env, request.target, flagDecisions);
+    const selected = flagDecisions.targets[request.target] ?? {};
+    const { checkLive, requireLoginSupport } = loginDecisions(selected);
+    if (request.mode === 'deploy' && (suppliedNames.length || checkLive || Object.keys(selected).length > MAX_FLAG_CHANGES)) {
+      receipt.flagChanges = await checkFlagDecisions(env, request.target, flagDecisions, { suppliedNames, fetchImpl });
       receipt.flagChangesObservation = 'live';
     }
     const recoveryEvidence = admission.recoverRunId ? await requireFailedBackup(api, admission, installation) : undefined;
@@ -157,7 +162,7 @@ export async function main(env = process.env, { api: suppliedApi, executeOperato
     // the installed image's existing deploy request and phase protocol intact.
     const { authorization, ...operatorAdmission } = admission;
     receipt.phases = await executeOperator({ admission: authorization ? operatorAdmission : admission, installation, recoveryEvidence, handoffRecoveryEvidence, migrationRecoveryEvidence,
-      sourceRoot: source, temporaryRoot,
+      sourceRoot: source, temporaryRoot, requireLoginSupport: request.mode === 'deploy' && requireLoginSupport,
       registry: { username: env.GITHUB_ACTOR, token: env.GH_TOKEN },
       onProgress: async phases => {
         receipt.operatorProgress = phases;
@@ -169,6 +174,7 @@ export async function main(env = process.env, { api: suppliedApi, executeOperato
         if (current) process.stdout.write(`Release phase: ${current.name} (${current.reportedStatus})\n`);
       },
       config: env.RELEASE_CONFIG_JSON, credentials: {
+        ...(suppliedNames.length ? { loginBindings: loginInputs } : {}),
         cloudflareApiToken: env.CLOUDFLARE_API_TOKEN,
         migrationDatabaseUrl: env.MIGRATION_DATABASE_URL,
         runtimeDatabaseUrl: env.RUNTIME_DATABASE_URL,

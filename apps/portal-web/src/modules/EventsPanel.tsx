@@ -1,6 +1,8 @@
+import {formatEventTime} from '../../../../packages/shared/event-time';
+import {useLanguage} from '../language';
 import {AgentHandoff} from './AgentHandoff';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { ApiError, type PortalClient } from '../api';
+import { ApiError, requireItems, type PortalClient } from '../api';
 import type { SessionPayload } from '../types';
 import { formatIsoLocal, hoursFromNowLocalInput, localInputToIso } from '../format';
 import { useModuleMutation } from './shared';
@@ -162,7 +164,7 @@ function EventDraftPreview({value,banner,existingBanner}:{value:EventDraft;banne
     const url=URL.createObjectURL(banner);setLocalBanner(url);
     return()=>URL.revokeObjectURL(url);
   },[banner]);
-  const time=(input:string)=>{const date=new Date(input);return Number.isNaN(date.getTime())?'尚未填寫':formatIsoLocal(date.toISOString());};
+  const hasTime=Number.isFinite(Date.parse(value.starts_at))&&(!value.ends_at||Number.isFinite(Date.parse(value.ends_at)));
   const visibility={workshop:'僅自由工坊會員可查看',guild:'僅指定公會成員可查看',referral:'活動頁公開，報名需要會員分享連結',open:'活動頁公開，所有人可查看'}[value.visibility];
   const image=localBanner??typedCover(value.source_cover_url)??existingBanner;
   return <details className="help-box"><summary>送出前預覽活動</summary><section className="stack" aria-label="活動送審預覽">
@@ -172,12 +174,12 @@ function EventDraftPreview({value,banner,existingBanner}:{value:EventDraft;banne
     {value.help_need?.trim()&&<p className="multiline-text">需要幫手：{value.help_need}</p>}
     <p className="multiline-text">{value.description.trim()||'尚未填寫活動說明'}</p>
     <EventPrizeDraftPreview value={value.prize_details??[]}/>
-    <dl className="experience-meta"><div><dt>參與範圍</dt><dd>{visibility}</dd></div><div><dt>報名方式</dt><dd>{value.registration_policy==='community_member'?'社群帳號登入後報名':'允許訪客（仍依參與範圍限制）'}</dd></div><div><dt>時間</dt><dd>{time(value.starts_at)} ～ {time(value.ends_at)}（{Intl.DateTimeFormat().resolvedOptions().timeZone}）</dd></div><div><dt>形式與場地</dt><dd>{modeLabel[value.mode]} · {value.location.trim()||'尚未填寫場地'}</dd></div><div><dt>人數上限</dt><dd>{value.capacity?`${value.capacity} 人`:'未設上限'}</dd></div></dl>
+    <dl className="experience-meta"><div><dt>參與範圍</dt><dd>{visibility}</dd></div><div><dt>報名方式</dt><dd>{value.registration_policy==='community_member'?'社群帳號登入後報名':'允許訪客（仍依參與範圍限制）'}</dd></div><div><dt>時間</dt><dd>{hasTime?formatEventTime(value.starts_at,value.ends_at):'尚未填寫'}</dd></div><div><dt>形式與場地</dt><dd>{modeLabel[value.mode]} · {value.location.trim()||'尚未填寫場地'}</dd></div><div><dt>人數上限</dt><dd>{value.capacity?`${value.capacity} 人`:'未設上限'}</dd></div></dl>
     {value.online_url&&<p className="multiline-text">{value.visibility==='referral'?'報名後的私人線上資訊（不放在公開活動頁）':'線上參與連結'}：{value.online_url}</p>}
   </section></details>;
 }
 
-type EventsPanelProps={client:PortalClient;session:SessionPayload;locationHash:string;registerLeave:(guard:(()=>boolean)|null)=>void;onList:()=>void;participationEnabled?:boolean;renderMemberCards?:(eventId:string)=>ReactNode;renderMissions?:(eventId:string,onBlockedChange:(blocked:boolean)=>void)=>ReactNode};
+type EventsPanelProps={deferred?:boolean;client:PortalClient;session:SessionPayload;locationHash:string;registerLeave:(guard:(()=>boolean)|null)=>void;onList:()=>void;participationEnabled?:boolean;renderMemberCards?:(eventId:string)=>ReactNode;renderMissions?:(eventId:string,onBlockedChange:(blocked:boolean)=>void)=>ReactNode};
 export function EventsPanel(props:EventsPanelProps){
   // Drafts, selected files and in-flight commands belong to one account/session.
   const owner=useRef({client:props.client,generation:props.client.sessionGeneration,userId:props.session.user.user_id,key:0});
@@ -186,7 +188,8 @@ export function EventsPanel(props:EventsPanelProps){
   }
   return <EventsPanelSession key={owner.current.key} {...props}/>;
 }
-function EventsPanelSession({client,session,locationHash,registerLeave,onList,participationEnabled=false,renderMemberCards,renderMissions}:EventsPanelProps) {
+function EventsPanelSession({deferred=false,client,session,locationHash,registerLeave,onList,participationEnabled=false,renderMemberCards,renderMissions}:EventsPanelProps) {
+  const {t}=useLanguage();
   const saveOwner=useRef({active:true,generation:client.sessionGeneration,csrfToken:client.csrfToken});
   // Revoke the old owner during commit, before passive cleanup or ACK microtasks.
   useLayoutEffect(()=>{saveOwner.current.active=true;return()=>{saveOwner.current.active=false;};},[]);
@@ -249,7 +252,8 @@ function EventsPanelSession({client,session,locationHash,registerLeave,onList,pa
   const bannerSelection=useRef(0);
   useEffect(()=>()=>{bannerSelection.current++;},[client,session.user.user_id]);
   function cancelBannerPreparation(){bannerSelection.current++;setPreparingBanner(false);setBannerError('');}
-  const [guilds,setGuilds]=useState<Guild[]>([]),[bulletins,setBulletins]=useState<Bulletin[]>([]);
+  const [guilds,setGuilds]=useState<Guild[]>([]),[bulletins,setBulletins]=useState<Bulletin[]|null>(null);
+  const [bulletinLoading,setBulletinLoading]=useState(true),[bulletinError,setBulletinError]=useState(''),bulletinRequest=useRef(0);
   const reviewTrigger=useRef<HTMLButtonElement|null>(null);
   const [reviewing,setReviewing]=useState<string|null>(null),[reviewReason,setReviewReason]=useState('');
   const [notice,setNotice]=useState('');
@@ -332,22 +336,46 @@ function EventsPanelSession({client,session,locationHash,registerLeave,onList,pa
     window.addEventListener('beforeunload',beforeUnload);
     return()=>{registerLeave(null);window.removeEventListener('beforeunload',beforeUnload);};
   },[registerLeave]);
-  const load=useCallback(async()=>{
+  // The event list and guild directory still settle together: the directory
+  // supplies membership restrictions for authoring and managing activities.
+  const loadEvents=useCallback(async()=>{
+    // A deferred detail owns only its single event read, including after mutations.
+    if(deferred){setInitialLoadPending(false);setLoading(false);setSelectedAttempt(value=>value+1);return;}
     const token=++loadRequest.current,generation=client.sessionGeneration;
     const current=()=>loadRequest.current===token&&client.sessionGeneration===generation;
     setLoading(true);setLoadError('');
-    try{const [events,directory,announcements]=await Promise.all([
-      client.get<{items:CommunityEvent[]}>('/events'),client.get<{items:Guild[]}>('/guilds/directory'),client.get<{items:Bulletin[]}>('/events/bulletins')]);
+    try{const [events,directory]=await Promise.all([
+      client.get<{items:CommunityEvent[]}>('/events'),client.get<{items:Guild[]}>('/guilds/directory')]);
       if(!current())return;
       const stalePhoto=events.items.some(item=>item.aggregate_version<(photoFloors.current.get(item.event_id)??1));
       setItems(current=>events.items.map(item=>item.aggregate_version<(photoFloors.current.get(item.event_id)??1)?current.find(old=>old.event_id===item.event_id)??item:item));
       if(stalePhoto)setLoadError('活動照片有較新的版本，請重新讀取。');
       else if([...photoFloors.current].every(([id,version])=>events.items.some(item=>item.event_id===id&&item.aggregate_version>=version))){photoReadBarrier.current=false;setPhotoReadRequired(false);}
-      setGuilds(directory.items);setBulletins(announcements.items);
+      setGuilds(directory.items);
     }catch(cause){if(current())setLoadError(cause instanceof Error?cause.message:'活動暫時無法載入。');}
     finally{if(current()){setLoading(false);setInitialLoadPending(false);}}
-  },[client]);
-  useEffect(()=>{void load();return()=>{loadRequest.current++;};},[load]);
+  },[client,deferred]);
+  // Announcements are independently authorized display data, not an eligibility input.
+  const loadBulletins=useCallback(async()=>{
+    // A deferred member sees only the event detail, which has no announcement board.
+    if(deferred)return;
+    const owner=saveOwner.current,generation=client.sessionGeneration;
+    const inScope=()=>saveOwner.current===owner&&owner.active&&owner.generation===generation&&client.sessionGeneration===generation&&owner.csrfToken===client.csrfToken;
+    if(!inScope())return;
+    const token=++bulletinRequest.current,current=()=>inScope()&&bulletinRequest.current===token;
+    // Do not retain potentially restricted announcements across a failed authority refresh.
+    setBulletins(null);setBulletinLoading(true);setBulletinError('');
+    try{
+      const announcements=requireItems<Bulletin>(await client.get<unknown>('/events/bulletins'),'活動公告');
+      if(announcements.some(item=>!item||typeof item.bulletin_id!=='string'||typeof item.message!=='string'||typeof item.created_at!=='string'||!Number.isFinite(Date.parse(item.created_at))))throw new Error('活動公告回應格式不正確。');
+      if(current())setBulletins(announcements);
+    }catch(cause){if(current())setBulletinError(cause instanceof Error?cause.message:'活動公告暫時無法載入。');}
+    finally{if(current())setBulletinLoading(false);}
+  },[client,deferred]);
+  // Mutation callers still await both refreshes; neither lane can overwrite the
+  // other lane's error, readiness, data or version floors.
+  const load=useCallback(async()=>{await Promise.all([loadEvents(),loadBulletins()]);},[loadEvents,loadBulletins]);
+  useEffect(()=>{void load();return()=>{loadRequest.current++;bulletinRequest.current++;};},[load]);
   useEffect(()=>{
     // An opened event waits for the first list read. A listed event needs no detail read, and an
     // unlisted one gets a single read after it, not one at mount plus another when the list lands.
@@ -549,7 +577,7 @@ function EventsPanelSession({client,session,locationHash,registerLeave,onList,pa
     const statusLabel=item.state==='pending'?'待審核':item.state==='rejected'?'未通過審核':item.state==='cancelled'?'已取消':ended?'已結束':started?'進行中':'開放報名';
     const cardState=item.state==='pending'?'審核中':item.state==='rejected'?'未通過審核':item.state==='cancelled'?'已取消':ended?'已結束':started?'進行中':item.my_rsvp==='going'?'已報名':item.capacity!==null&&item.attending_count>=item.capacity?'名額已滿':null;
     const link=participationUrl(item.location),onlineLink=participationUrl(item.online_url??'');
-    const helpers=selectedId===item.event_id&&item.help_need&&(item.state==='published'||item.state==='cancelled')&&<EventHelpers key={`${session.user.user_id}:${client.sessionGeneration}:${item.event_id}`} client={client} eventId={item.event_id} userId={session.user.user_id} isOrganizer={mine} referralCode={referralCode(item.event_id)} onBlockedChange={onHelperBlocked}/>;
+    const helpers=!deferred&&selectedId===item.event_id&&item.help_need&&(item.state==='published'||item.state==='cancelled')&&<EventHelpers key={`${session.user.user_id}:${client.sessionGeneration}:${item.event_id}`} client={client} eventId={item.event_id} userId={session.user.user_id} isOrganizer={mine} referralCode={referralCode(item.event_id)} onBlockedChange={onHelperBlocked}/>;
     return <article className={ended?'card experience-card experience-card-ended':'card experience-card'} key={item.event_id}>
       <div className="experience-card-head"><div><span className="experience-kicker">{kindLabel[item.event_kind]??'其他活動'} · {modeLabel[item.mode]} · {item.visibility==='guild'?'公會內部 · ':item.visibility==='workshop'?'工坊會員 · ':item.visibility==='referral'?'推薦連結公開 · ':'完全公開 · '}{statusLabel}</span><h3>{item.title}{ended&&<span className="event-ended-badge">已結束</span>}</h3></div>{item.state==='published'&&<span className="experience-count">{item.attending_count}{item.capacity===null?' 人報名':` / ${item.capacity} 人`}</span>}</div>
       {management&&mine&&<>
@@ -573,19 +601,19 @@ function EventsPanelSession({client,session,locationHash,registerLeave,onList,pa
       </>}
       {management&&mine&&helpers}
       {!management&&<>
-      {(item.source_cover_url||item.banner_url)&&<img referrerPolicy="no-referrer" className="experience-banner-image" src={item.source_cover_url??item.banner_url!} alt="活動海報" width={item.banner_orientation==='portrait'?900:1200} height={item.banner_orientation==='portrait'?1200:675}/>}
-      {item.video_url&&<video className="experience-video" controls preload="metadata" aria-label={`${item.title} 的活動影片`}><source src={item.video_url} type={item.video_mime??undefined}/></video>}
-      {item.topic&&<p>主題：{item.topic}</p>}<p className="multiline-text">{item.description}</p><EventPrizeDetails value={item.prize_details} eventId={item.event_id} photos={item.prize_photos} renderPhotoAction={management&&mine&&['pending','published'].includes(item.state)&&!started&&!exchangeBlocked?prize=><button type="button" className="btn btn-ghost btn-small" disabled={photoMutationBlocked||busy||saving||saveFlight.current||lastFailureUnknown||mediaUnknown||Boolean(editing)||creating||Boolean(reviewing)||!validEventPrizePhotos(item.prize_photos===undefined?[]:item.prize_photos,item.event_id,item.prize_details??[])} onClick={e=>{if(!isSaveOwner()||saveFlight.current||saving||busy||lastFailureUnknown||mediaUnknown||editing||creating||reviewing||photoLocked()||!leaveGuard.current())return;discardDrafts();photoTrigger.current=e.currentTarget;photoLocation.current=locationHash;setPhotoTarget({event:item,prize});}}>{`管理 ${prize.name} 的照片`}</button>:undefined}/><dl className="experience-meta"><div><dt>時間</dt><dd>{formatIsoLocal(item.starts_at)} ～ {formatIsoLocal(item.ends_at)}（依裝置時區）</dd></div><div><dt>地點</dt><dd>{link?<a href={link} target="_blank" rel="noopener noreferrer">開啟參與連結 ↗</a>:item.location}</dd></div>{onlineLink&&<div><dt>線上參與</dt><dd><a href={onlineLink} target="_blank" rel="noopener noreferrer">開啟線上連結 ↗</a></dd></div>}<div><dt>發佈者</dt><dd>{item.organizer_name}（會員活動）</dd></div></dl>
+      {!deferred&&(item.source_cover_url||item.banner_url)&&<img referrerPolicy="no-referrer" className="experience-banner-image" src={item.source_cover_url??item.banner_url!} alt="活動海報" width={item.banner_orientation==='portrait'?900:1200} height={item.banner_orientation==='portrait'?1200:675}/>}
+      {!deferred&&item.video_url&&<video className="experience-video" controls preload="metadata" aria-label={`${item.title} 的活動影片`}><source src={item.video_url} type={item.video_mime??undefined}/></video>}
+      {item.topic&&<p>主題：{item.topic}</p>}<p className="multiline-text">{item.description}</p>{!deferred&&<EventPrizeDetails value={item.prize_details} eventId={item.event_id} photos={item.prize_photos} renderPhotoAction={management&&mine&&['pending','published'].includes(item.state)&&!started&&!exchangeBlocked?prize=><button type="button" className="btn btn-ghost btn-small" disabled={photoMutationBlocked||busy||saving||saveFlight.current||lastFailureUnknown||mediaUnknown||Boolean(editing)||creating||Boolean(reviewing)||!validEventPrizePhotos(item.prize_photos===undefined?[]:item.prize_photos,item.event_id,item.prize_details??[])} onClick={e=>{if(!isSaveOwner()||saveFlight.current||saving||busy||lastFailureUnknown||mediaUnknown||editing||creating||reviewing||photoLocked()||!leaveGuard.current())return;discardDrafts();photoTrigger.current=e.currentTarget;photoLocation.current=locationHash;setPhotoTarget({event:item,prize});}}>{`管理 ${prize.name} 的照片`}</button>:undefined}/>}<dl className="experience-meta"><div><dt>時間</dt><dd>{formatEventTime(item.starts_at,item.ends_at)}</dd></div><div><dt>地點</dt><dd>{link?<a href={link} target="_blank" rel="noopener noreferrer">開啟參與連結 ↗</a>:item.location}</dd></div>{onlineLink&&<div><dt>線上參與</dt><dd><a href={onlineLink} target="_blank" rel="noopener noreferrer">開啟線上連結 ↗</a></dd></div>}<div><dt>發佈者</dt><dd>{item.organizer_name}（會員活動）</dd></div></dl>
       {canJoin&&item.my_rsvp!=='going'&&missingReferral&&<p className="banner banner-info">這場活動須從會員分享的連結報名，請向分享者取得連結。登入不會取代分享碼。</p>}
       {item.registration_policy==='community_member'&&<p className="field-hint">報名方式：使用本社群帳號報名。</p>}
       {item.help_need&&(selectedId!==item.event_id?<span className="pill">徵求幫手</span>:<div className="event-help-need"><h4>這場活動需要幫手</h4><p className="multiline-text">{item.help_need}</p></div>)}
       {item.state==='rejected'&&item.review_reason&&<p className="banner banner-info">審核理由：<span className="multiline-text">{item.review_reason}</span></p>}
       {exchangeBlocked&&<p className="field-hint">{INTERN_WRITE}</p>}
-      <div className="experience-actions">{selectedId!==item.event_id?<><a className="btn btn-secondary" href={'#explore/events/'+item.event_id}>{cardState?'查看活動':'查看並報名'}</a>{cardState&&<span className="field-hint">{cardState}</span>}</>:canJoin&&<button type="button" className={item.my_rsvp==='going'?'btn btn-secondary btn-danger':'btn btn-primary'} disabled={photoMutationBlocked||busy||saving||recoveringSave||recoveringReview||recoveringAction||mediaUnknown||(item.my_rsvp!=='going'&&(missingReferral||item.capacity!==null&&item.attending_count>=item.capacity))} onClick={()=>void action(item,'rsvp',item.my_rsvp!=='going')}>{item.my_rsvp==='going'?'取消報名':item.capacity!==null&&item.attending_count>=item.capacity?'名額已滿':'我要參加'}</button>}{selectedId===item.event_id&&item.state==='published'&&<a className="btn btn-ghost" href={`/events/${item.event_id}`}>活動專頁</a>}{item.state==='published'&&!ended&&<ShareButton title={item.title} fallbackUrl={`/events/${item.event_id}`} makeLink={promotionLink(client,'event',item.event_id)} label="分享活動" disabled={photoMutationBlocked||saving||busy||recoveringReview||recoveringAction||mediaUnknown}/>}{mine&&<a className="btn btn-ghost btn-small" href={`#explore/events/${item.event_id}/manage`}>管理活動</a>}{item.can_review&&<button type="button" className="btn btn-secondary" disabled={photoMutationBlocked||busy||saving||recoveringSave||recoveringReview||recoveringAction||mediaUnknown} onClick={event=>{if(!leaveGuard.current())return;discardDrafts();reviewTrigger.current=event.currentTarget;setReviewing(item.event_id);setReviewReason('');}}>審核活動</button>}</div>
+      <div className="experience-actions">{selectedId!==item.event_id?<><a className="btn btn-secondary" href={'#explore/events/'+item.event_id}>{cardState?'查看活動':'查看並報名'}</a>{cardState&&<span className="field-hint">{cardState}</span>}</>:canJoin&&<button type="button" className={item.my_rsvp==='going'?'btn btn-secondary btn-danger':'btn btn-primary'} disabled={photoMutationBlocked||busy||saving||recoveringSave||recoveringReview||recoveringAction||mediaUnknown||(item.my_rsvp!=='going'&&(missingReferral||item.capacity!==null&&item.attending_count>=item.capacity))} onClick={()=>void action(item,'rsvp',item.my_rsvp!=='going')}>{item.my_rsvp==='going'?'取消報名':item.capacity!==null&&item.attending_count>=item.capacity?'名額已滿':'我要參加'}</button>}{!deferred&&<>{selectedId===item.event_id&&item.state==='published'&&<a className="btn btn-ghost" href={`/events/${item.event_id}`}>活動專頁</a>}{item.state==='published'&&!ended&&<ShareButton title={item.title} fallbackUrl={`/events/${item.event_id}`} makeLink={promotionLink(client,'event',item.event_id)} label="分享活動" disabled={photoMutationBlocked||saving||busy||recoveringReview||recoveringAction||mediaUnknown}/>}{mine&&<a className="btn btn-ghost btn-small" href={`#explore/events/${item.event_id}/manage`}>管理活動</a>}{item.can_review&&<button type="button" className="btn btn-secondary" disabled={photoMutationBlocked||busy||saving||recoveringSave||recoveringReview||recoveringAction||mediaUnknown} onClick={event=>{if(!leaveGuard.current())return;discardDrafts();reviewTrigger.current=event.currentTarget;setReviewing(item.event_id);setReviewReason('');}}>審核活動</button>}</>}</div>
 
       {helpers}
       {selectedId===item.event_id&&item.state==='published'&&item.mode!=='online'&&renderMemberCards?.(item.event_id)}
-      {participationEnabled&&selectedId===item.event_id&&<EventParticipation client={client} session={session} eventId={item.event_id} eventVersion={item.aggregate_version} rsvpState={item.my_rsvp} referralCode={referralCode(item.event_id)} onChanged={()=>void load()} registerPendingCommand={registerParticipationPending}/>}
+      {participationEnabled&&selectedId===item.event_id&&<EventParticipation allowReminders={!deferred} client={client} session={session} eventId={item.event_id} eventVersion={item.aggregate_version} rsvpState={item.my_rsvp} referralCode={referralCode(item.event_id)} onChanged={()=>void load()} registerPendingCommand={registerParticipationPending}/>}
       </>}
       {editing===item.event_id&&<form className="experience-editor" onSubmit={e=>void save(e)}><button type="button" className="btn btn-ghost btn-small" onClick={event=>{attendeesTrigger.current=event.currentTarget;setAttendeesFor({event_id:item.event_id,title:item.title,locationHash});}}>報名名單</button><EventFields progressive value={editDraft} onChange={setEditDraft} guilds={guilds} guildLocked registrationLocked={item.state==='published'} disabled={photoMutationBlocked||saving||busy||lastFailureUnknown||mediaUnknown}/>{internExchange(editDraft,guilds)&&<p className="field-hint">{INTERN_WRITE}</p>}{item.state==='pending'&&<details className="event-form-options"><summary>加上海報或影片（選填）</summary><div className="experience-fields"><label className="field">活動海報（選填）<input type="file" accept="image/jpeg,image/png,image/webp" disabled={photoMutationBlocked||saving||busy||recoveringSave||recoveringReview||recoveringAction||mediaUnknown||internExchange(editDraft,guilds)} onChange={e=>void chooseBanner(e.target.files?.[0]??null,true)}/><small>直式、橫式皆可；JPEG、PNG 或 WebP，20 MB 內會自動調整大小。{editBannerFile?` 已選擇 ${editBannerFile.name}`:''}</small></label>{preparingBanner&&<p className="field-hint" role="status">正在處理圖片…</p>}<label className="field">活動影片（選填）<input type="file" accept="video/mp4,video/webm" disabled={photoMutationBlocked||saving||busy||recoveringSave||recoveringReview||recoveringAction||mediaUnknown||internExchange(editDraft,guilds)} onChange={e=>chooseVideo(e.target.files?.[0]??null,true)}/><small>MP4 或 WebM，20 MiB 以下。{editVideoFile?` 已選擇 ${editVideoFile.name}`:''}</small></label></div></details>}<label className="field">封面網址（選填）<input disabled={photoMutationBlocked||saving||busy||lastFailureUnknown||mediaUnknown} type="url" maxLength={2048} value={editDraft.source_cover_url??''} onChange={e=>setEditDraft({...editDraft,source_cover_url:e.target.value||null})}/></label><EventDraftPreview value={editDraft} banner={editBannerFile} existingBanner={item.banner_url}/><div className="experience-actions"><button className="btn btn-primary" disabled={photoMutationBlocked||busy||saving||mediaUnknown||preparingBanner||Boolean(bannerError)||internExchange(editDraft,guilds)}>儲存修改</button>{mediaUnknown?<button type="button" className="btn btn-ghost" disabled={photoMutationBlocked||saving||busy} onClick={()=>void reconcileMedia()}>重試確認保存</button>:bannerError&&(editBannerFile||editVideoFile)&&<button type="button" className="btn btn-ghost" onClick={()=>setBannerError('')}>重試保存</button>}{item.state==='pending'&&item.banner_url&&<button type="button" className="btn btn-ghost" disabled={photoMutationBlocked||saving||busy||recoveringSave||recoveringReview||recoveringAction||mediaUnknown||internExchange(editDraft,guilds)} onClick={()=>void removeBanner(item)}>移除海報</button>}{item.state==='pending'&&item.video_url&&<button type="button" className="btn btn-ghost" disabled={photoMutationBlocked||saving||busy||recoveringSave||recoveringReview||recoveringAction||mediaUnknown||internExchange(editDraft,guilds)} onClick={()=>void removeVideo(item)}>移除影片</button>}<button type="button" className="btn btn-ghost" disabled={saving} onClick={()=>{if(leaveGuard.current())discardDrafts();}}>返回</button></div></form>}
       {reviewing===item.event_id&&<div className="experience-editor"><label className="field">審核理由<textarea disabled={photoMutationBlocked||busy||saving||lastFailureUnknown||mediaUnknown} required minLength={1} maxLength={500} value={reviewReason} onChange={e=>setReviewReason(e.target.value)}/></label><div className="experience-actions">{recoveringReview&&<button type="button" className="btn btn-primary" disabled={photoMutationBlocked||busy||saving} onClick={()=>{const attempt=reviewAttempt.current;if(attempt)void review(item,attempt.decision);}}>重試原審核</button>}<button type="button" className="btn btn-secondary" disabled={photoMutationBlocked||busy||saving||lastFailureUnknown||mediaUnknown||!reviewReason.trim()} onClick={()=>void review(item,'approve')}>核准並公告</button><button type="button" className="btn btn-secondary" disabled={photoMutationBlocked||busy||saving||lastFailureUnknown||mediaUnknown||!reviewReason.trim()} onClick={()=>void review(item,'reject')}>退回</button><button type="button" className="btn btn-ghost" onClick={()=>{if(leaveGuard.current()){setReviewing(null);setReviewReason('');reviewTrigger.current?.focus();}}}>返回</button></div></div>}
@@ -597,6 +625,11 @@ function EventsPanelSession({client,session,locationHash,registerLeave,onList,pa
   const selected=selectedId&&(items.find(item=>item.event_id===selectedId)??selectedItem);
   if(attendanceScope.current!==selectedId)attendanceScope.current=null;
   if(selected&&selected.organizer_ref===session.user.user_id)attendanceScope.current=selectedId;
+  if(deferred)return <section className="experience-panel event-flow stack" aria-label="活動專頁">
+    {selected?render(selected):!currentSelectedRead||currentSelectedRead.loading?<p role="status">正在載入活動…</p>
+      :<div role="alert">{t('auth.unavailableObject')} <button className="btn btn-secondary btn-small" onClick={()=>void load()}>{t('auth.reloadObject')}</button></div>}
+    {actionRecovery}{notice&&<p role="status">{notice}</p>}{error&&<p role="alert">{error}</p>}
+  </section>;
   if(selectedId)return <section className="experience-panel event-flow stack" aria-label={management?"管理活動":"活動專頁"}>{!management&&<AgentHandoff screen="events" task="協助我參加這場活動" resourceId={selectedId} features={participationEnabled?['FREEDOM_EVENT_PARTICIPATION_ENABLED']:[]}/>}<div className="experience-actions"><button className="btn btn-ghost" type="button" ref={photoPageReturn} onClick={onList}>返回活動列表與行事曆</button>{management&&<a className="btn btn-ghost" href={'/events/'+selectedId}>活動專頁</a>}</div>{selected?(management&&selected.organizer_ref!==session.user.user_id?<p>只有主辦者可管理活動。</p>:render(selected)):detailRecovery||<p role="status">{loading||!currentSelectedRead||currentSelectedRead.loading?'正在載入活動…':'找不到這場活動，或目前無法查看。'}</p>}{management&&manageSection==='attendance'&&attendanceScope.current===selectedId&&<><EventAttendance client={client} eventId={selectedId} userId={session.user.user_id} canView={Boolean(selected&&selected.organizer_ref===session.user.user_id)} onBlockedChange={onAttendanceBlocked}/><button type="button" className="btn btn-ghost btn-small" onClick={()=>{if(leaveGuard.current())setManageSection('');}}>返回</button></>}{!management&&renderMissions?.(selectedId,onMissionBlocked)}<EventAttendees key={locationHash} client={client} event={currentAttendeesFor} onClose={()=>{setAttendeesFor(null);attendeesTrigger.current?.focus();attendeesTrigger.current=null;}}/>{photoEditor}{loadError&&<div role="alert" className="banner banner-error">{loadError}<button className="btn btn-ghost" onClick={()=>void load()}>重試</button></div>}{actionRecovery}{notice&&<p role="status" className="banner banner-info">{notice}</p>}{error&&<p role="alert" className="banner banner-error">{error}</p>}{bannerError&&<p role="alert" className="banner banner-error">{bannerError}</p>}</section>;
   return <section className="experience-panel event-flow stack" aria-label="活動發佈區">
     <AgentHandoff screen="events" task="協助我查看、分享或報名活動" features={participationEnabled?['FREEDOM_EVENT_PARTICIPATION_ENABLED']:[]}/>
@@ -611,7 +644,10 @@ function EventsPanelSession({client,session,locationHash,registerLeave,onList,pa
       <div className="experience-heading"><h2 ref={upcomingHeading} tabIndex={-1}>即將舉辦</h2><span>{upcoming.length} 場</span></div>{upcoming.length?<div className="experience-grid">{upcoming.map(render)}</div>:<p className="empty">目前沒有即將舉辦的活動。你可以提交第一場。</p>}
       {endedPublished.length>0&&<section aria-label="過去的活動"><div className="experience-heading"><h2>過去的活動</h2><span>{endedPublished.length} 場</span></div><div className="experience-grid">{endedPublished.map(render)}</div></section>}
       {closed.length>0&&<details className="experience-history"><summary>已取消或退回（{closed.length}）</summary><div className="experience-grid">{closed.map(render)}</div></details>}
-      <div className="experience-heading"><h2>系統公告欄</h2><span>最近 {bulletins.length} 則</span></div>{bulletins.length?<ol className="experience-bulletins">{bulletins.map(item=><li key={item.bulletin_id}><span>{item.message}</span><time dateTime={item.created_at}>{formatIsoLocal(item.created_at)}</time></li>)}</ol>:<p className="empty">目前沒有活動公告。</p>}
+      <section className="stack" aria-label="系統公告欄">
+        <div className="experience-heading"><h2>系統公告欄</h2>{bulletins!==null&&<span>最近 {bulletins.length} 則</span>}</div>
+        {bulletinLoading?<p role="status">正在載入公告…</p>:bulletinError?<div role="alert" className="banner banner-error">公告暫時無法載入。{bulletinError}<button type="button" className="btn btn-ghost" onClick={()=>void loadBulletins()}>重新載入公告</button></div>:bulletins!==null&&(bulletins.length?<ol className="experience-bulletins">{bulletins.map(item=><li key={item.bulletin_id}><span>{item.message}</span><time dateTime={item.created_at}>{formatIsoLocal(item.created_at)}</time></li>)}</ol>:<p className="empty">目前沒有活動公告。</p>)}
+      </section>
     </>}
   </section>;
 }

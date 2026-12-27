@@ -45,6 +45,7 @@ export function verifyImageCheckout({ sourceRoot, sourceSha, sourceTree }) {
     && git(['status', '--porcelain', '--untracked-files=all']) === '', 'release_checkout_identity_invalid');
   for (const path of ['package.json', 'package-lock.json', 'deploy/shared-release/image/Dockerfile',
     'deploy/shared-release/image/freedom-release', 'deploy/shared-release/portable/entry.mjs',
+    'deploy/shared-release/portable/login-bindings.mjs',
     'deploy/shared-release/test/image-native.mjs', 'deploy/shared-release/test/backup-integration.mjs',
     'deploy/shared-release/test/migration-integration.mjs', 'deploy/shared-release/test/smoke-integration.mjs']) {
     const entry = git(['ls-tree', sourceSha, '--', path]);

@@ -66,7 +66,7 @@ async function creditVisit(browser: Browser, url: string, expected: (url: URL) =
 }
 
 async function openBoards(page: Page) {
-  await navigate(page, '推廣排行榜');
+  await navigate(page, '我的貢獻');
   const legacy = page.locator('.legacy-promotion');
   if (!await legacy.evaluate(element => (element as HTMLDetailsElement).open)) await legacy.locator(':scope > summary').click();
   const rankings = page.locator('.promotion-rankings');
@@ -141,7 +141,7 @@ test('a skill-book share link credits one guest click on the weekly board', asyn
   const dialog = page.getByRole('dialog', { name: '分享「Hao 社群貼文技能書」', exact: true });
   const url = dialog.locator('.skill-share-url');
   await expect(url).toHaveText(/\/go\/[A-Za-z0-9_-]{10}(\?intro=\d+)?$/);
-  await expect(dialog.locator('.share-credit-note')).toHaveText('有人點開，會記在你名下。');
+  await expect(dialog.locator('.share-credit-note')).toHaveText('有人經由這個連結開啟或註冊時，會記入你的貢獻。');
   const boardsBefore = await (await page.request.get('/api/v1/promotion/leaderboards?period=week')).json() as { boards: { kind: string; me?: { points: number } | null }[] };
   const weekBefore = Number(boardsBefore.boards.find(board => board.kind === 'repository')?.me?.points ?? 0);
   const go = (await url.innerText()).trim();
@@ -185,7 +185,7 @@ test('an event share link lands on the public page and shows the click', async (
   await card.getByRole('button', { name: '分享活動', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: `分享「${EVENT_TITLE}」`, exact: true });
   await expect(dialog.locator('.skill-share-url')).toHaveText(/\/go\/[A-Za-z0-9_-]{10}$/);
-  await expect(dialog.locator('.share-credit-note')).toHaveText('有人點開，會記在你名下。');
+  await expect(dialog.locator('.share-credit-note')).toHaveText('有人經由這個連結開啟或註冊時，會記入你的貢獻。');
   eventGo = (await dialog.locator('.skill-share-url').innerText()).trim();
   await dialog.getByRole('button', { name: '關閉分享', exact: true }).click();
   await creditVisit(browser, eventGo, url => url.pathname === `/events/${eventId}` && url.searchParams.has('ref'), e2eAuthPool);
@@ -232,7 +232,7 @@ test('sharing the workshop from home and the leaderboard uses one personal link'
   const dialog = page.getByRole('dialog', { name: '分享「自由工坊」', exact: true });
   await expect(dialog.locator('.skill-share-url')).toHaveText(/\/go\/[A-Za-z0-9_-]{10}$/);
   await expect(dialog).toContainText('自由工坊：加入公會、領取 Repo 技能書，和夥伴一起供貨、開店與做開源作品。');
-  await expect(dialog.locator('.share-credit-note')).toHaveText('有人點開，會記在你名下。');
+  await expect(dialog.locator('.share-credit-note')).toHaveText('有人經由這個連結開啟或註冊時，會記入你的貢獻。');
   const boardsBefore = await (await page.request.get('/api/v1/promotion/leaderboards?period=week')).json() as { boards: { kind: string; me?: { points: number } | null }[] };
   // The platform link credits through the community's link share, so its points land on the 連結 board.
   const weekBefore = Number(boardsBefore.boards.find(board => board.kind === 'link')?.me?.points ?? 0);
@@ -367,8 +367,8 @@ test('the home share button stays as compact as the profile button', async ({ pa
   expect(phoneShare.height).toBeGreaterThanOrEqual(44);
   expect(phoneShare.width).toBeLessThan(phoneRow.width * 0.6);
   expect(phoneShare.width).toBeLessThan(phoneDiscovery.width * 0.5);
-  // 2348fc61d moved 分享自由工坊 out of .home-member-actions (0.875rem, 0.5rem 0.8rem) to .home-discovery-links as .btn.btn-primary (0.55rem 0.95rem, bold), adding ~4.8px padding + weight over 5-char 編輯個人頁.
-  expect(phoneShare.width).toBeLessThanOrEqual(phoneEdit.width + 24);
+  await expect(share).toHaveClass('btn btn-secondary btn-small');
+  expect(phoneShare.width).toBeLessThanOrEqual(phoneEdit.width + 16);
   await noOverflow(page);
 
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -383,6 +383,13 @@ test('the home share button stays as compact as the profile button', async ({ pa
   await shot(page, 'home-light-1280');
   await page.setViewportSize({ width: 390, height: 844 });
   await shot(page, 'home-light-390');
+  await page.setViewportSize({ width: 320, height: 844 });
+  const credit = page.getByRole('link', { name: /^我的貢獻：首次分享/ });
+  await expect(credit).toBeVisible();
+  expect(await credit.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await noOverflow(page);
+  await shot(page, 'home-light-320');
+  await page.setViewportSize({ width: 390, height: 844 });
   await themeOf(page, 'dark');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await shot(page, 'home-dark-390');
@@ -927,7 +934,7 @@ test('sharing starts with real content choices and keeps ranking optional', asyn
     await expect(choices.getByRole('option',{name:label,exact:true})).toHaveAttribute('value',hash);
   }
   await expect(page.getByRole('navigation',{name:'主要工作區',exact:true}).getByRole('button',{name:'動態',exact:true})).toBeVisible();
-  await navigate(page, '推廣排行榜');
+  await navigate(page, '我的貢獻');
   await expect(page.locator('.legacy-promotion')).not.toHaveAttribute('open');
   await page.locator('.legacy-promotion > summary').click();
   await expect(page.locator('.promotion-rankings')).not.toHaveAttribute('open');
@@ -949,10 +956,10 @@ test('sharing starts with real content choices and keeps ranking optional', asyn
 test('failed personal-link reads are not presented as an empty sharing history', async ({page}) => {
   await login(page);
   await page.route('**/api/v1/me/share-results*', route => route.fulfill({status:503,contentType:'application/problem+json',body:JSON.stringify({status:503,detail:'合成讀取失敗'})}));
-  await navigate(page, '推廣排行榜');
+  await navigate(page, '我的貢獻');
   const credit=page.getByRole('region',{name:'我的貢獻',exact:true});
   await expect(credit.getByRole('alert')).toBeVisible();
-  await expect(credit).not.toContainText('還沒有分享。');
+  await expect(credit).not.toContainText('目前沒有可列出的分享成果');
   await page.unroute('**/api/v1/me/share-results*');
   await credit.getByRole('button',{name:'再試一次',exact:true}).click();
   await expect(credit.getByRole('alert')).toHaveCount(0);

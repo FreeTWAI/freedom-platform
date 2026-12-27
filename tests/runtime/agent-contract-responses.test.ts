@@ -14,7 +14,7 @@ const origin='http://127.0.0.1:4310';
 const url=process.env.TEST_DATABASE_URL!;
 assert.ok(url?.includes('/fp_'),'explicit isolated database required');
 const schema=`fp_resp_${process.pid}_${Date.now()}`,admin=createPool(url),pool=new Pool({connectionString:url,options:`-c search_path=${schema}`,max:12});
-const app=createApp(pool,origin,'local',{eventParticipationEnabled:true,socialAchievementsEnabled:true,linkPreviewFetch:async url=>new Response('<title>Synthetic '+new URL(String(url)).pathname+'</title>',{headers:{'Content-Type':'text/html'}})});
+const app=createApp(pool,origin,'local',{agentObjectCommunityEnabled:true,eventParticipationEnabled:true,socialAchievementsEnabled:true,linkPreviewFetch:async url=>new Response('<title>Synthetic '+new URL(String(url)).pathname+'</title>',{headers:{'Content-Type':'text/html'}})});
 before(async()=>{await admin.query(`CREATE SCHEMA ${schema}`);await migrate(pool);});
 after(async()=>{await pool.end();await admin.query(`DROP SCHEMA ${schema} CASCADE`);await admin.end();});
 beforeEach(async()=>{await pool.query('TRUNCATE communities,login_attempts,auth_rate_limits CASCADE');await seedLocal(pool);});
@@ -84,6 +84,11 @@ test('every operation with a response schema parses its live REST agent answer o
  const sharesList=await req('/api/v1/shares',{token});
  assert.equal(sharesList.status,200,JSON.stringify(sharesList.data));
  const shareId=sharesList.data.items?.[0]?.share_id??(await req('/api/v1/shares',{session,body:{kind:'link',url:'https://example.com/seeded'}})).data.share_id;
+ const topics=`/api/v1/shares/${shareId}/forum/topics`;
+ const topic=await req(topics,{session,body:{title:'主題',body:'正文'}});
+ assert.equal(topic.status,201);
+ const detail=topics+'/'+topic.data.post_id;
+ assert.equal((await req(detail+'/replies',{session,body:{body:'回覆'}})).status,201);
  const {notifyMember}=await import('../../modules/member-communications/notifications.js');
  const communityId=(await pool.query('SELECT community_id FROM users WHERE user_id=$1',[session.user.user_id])).rows[0].community_id;
  await notifyMember(pool,{community_id:communityId,recipient_ref:session.user.user_id,kind:'friend_request',source_key:randomUUID(),title:'測試通知',body:'通知內容',action:null});
@@ -128,6 +133,9 @@ test('every operation with a response schema parses its live REST agent answer o
   'credit.achievements':'/api/v1/me/social-achievements',
   'notifications.list':'/api/v1/me/notifications',
   'agent.events':'/api/v1/agent/events',
+  'shares.community':`/api/v1/shares/${shareId}/community`,
+  'shares.forum.topics':topics,
+  'shares.forum.read':detail,
   'shares.list':'/api/v1/shares',
   'shares.read':`/api/v1/shares/${shareId}`,
   'credit.read':'/api/v1/me/credit',
@@ -152,6 +160,8 @@ test('every operation with a response schema parses its live REST agent answer o
   assert.ok(path,`missing route mapping for ${op.id}`);
   const r=await req(path,{token});
   verifyContractResponse(op.id,r.status,r.data,200);
+  if(op.id==='shares.forum.topics')assert.equal(r.data.items[0].reply_count,1);
+  if(op.id==='shares.forum.read')assert.equal(r.data.replies.items[0].body,'回覆');
   if(op.id==='posts.list'||op.id==='posts.comments'||op.id==='services.mine'||op.id==='skills.drafts')assert.ok(r.data.items.length>=1,`expected seeded item for ${op.id}`);
  }
  const filteredPosts=await req(`/api/v1/social-posts?kind=note&post_id=${postId}`,{token});
@@ -220,6 +230,22 @@ test('every write operation with a response schema parses its live REST agent an
 
  const sharesLinks=await req(`/api/v1/shares/${createdShareId}/links`,{token,body:{}});
  verifyContractResponse('shares.links',sharesLinks.status,sharesLinks.data,200);seen.add('shares.links');
+
+ const memberToken=(await issue(await ready(1),['react'])).access_token;
+ for(const action of ['join','leave']){
+  const group=await req(`/api/v1/shares/${createdShareId}/group/${action}`,{token:memberToken,body:{}});
+  verifyContractResponse('shares.group.'+action,group.status,group.data);
+  assert.equal(group.data.joined,action==='join');
+  seen.add('shares.group.'+action);
+ }
+ const topics=`/api/v1/shares/${createdShareId}/forum/topics`;
+ const root=await runPublicItem(session,'shares.forum.create',topics,{title:'主題',body:'正文'},201,seen,['share']);
+ const reply=await runPublicItem(session,'shares.forum.reply',topics+'/'+root.post_id+'/replies',{body:'回覆'},201,seen,['share']);
+ for(const item of [root,reply]){
+  assert.equal(item.via_agent,true);
+  assert.equal(item.author.user_id,session.user.user_id);
+  assert.equal(new Date(item.created_at).toISOString(),item.created_at);
+ }
 
  const sharesRetract=await req(`/api/v1/shares/${createdShareId}/retract`,{token,body:{}});
  verifyContractResponse('shares.retract',sharesRetract.status,sharesRetract.data,200);seen.add('shares.retract');

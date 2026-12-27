@@ -29,7 +29,7 @@ function validReply(reply: Reply) {
   return validPost(reply) && typeof reply.body === 'string' && typeof reply.can_remove === 'boolean';
 }
 
-export default function ObjectCommunity({ client, id }: { client: PortalClient; id: string }) {
+export default function ObjectCommunity({ client, id, deferred }: { client: PortalClient; id: string; deferred?: boolean }) {
   const base = `/shares/${id}`, generation = client.sessionGeneration;
   const live = useRef(false), sequence = useRef(0);
   const [overview, setOverview] = useState<Overview | null>(null), [unavailable, setUnavailable] = useState(false);
@@ -122,7 +122,7 @@ export default function ObjectCommunity({ client, id }: { client: PortalClient; 
     {!overview ? <><p role="status">正在載入分享社群…</p><button className="btn btn-secondary btn-small" disabled={reading} onClick={() => void load()}>重新載入</button></> : <>
       <p>公會長：{overview.leader.display_name}</p>
       <div className="share-actions"><GuildChip guildKey={overview.guild_key} guilds={guilds} /></div>
-      {overview.can_categorize ? <form className="share-actions" onSubmit={event => {
+      {!deferred && overview.can_categorize ? <form className="share-actions" onSubmit={event => {
         event.preventDefault();
         if (!frozen) void change(base + '/category', { guild_key: category || null }, async () => { await load(); if (current()) setNotice('分類已更新。'); });
       }}>
@@ -131,7 +131,7 @@ export default function ObjectCommunity({ client, id }: { client: PortalClient; 
           {overview.guild_key && !guilds?.some(guild => guild.guild_key === overview.guild_key) && <option value={overview.guild_key}>{overview.guild_key}</option>}
         </select></label>
         <button className="btn btn-secondary btn-small" disabled={frozen}>儲存分類</button>
-      </form> : overview.can_uncategorize && <button className="btn btn-secondary btn-small" disabled={frozen} onClick={() => {
+      </form> : !deferred && overview.can_uncategorize && <button className="btn btn-secondary btn-small" disabled={frozen} onClick={() => {
         if (!frozen) void change(base + '/category', { guild_key: null }, async () => { await load(); if (current()) setNotice('已移出公會。'); });
       }}>移出公會</button>}
       <section className="object-community-panel stack" aria-label="分享群組">
@@ -163,9 +163,9 @@ export default function ObjectCommunity({ client, id }: { client: PortalClient; 
         </form>}
         {detail && <article className="object-forum-topic stack" aria-label="討論內容">
           <h4>{detail.title}</h4><p className="muted">{detail.author.display_name} · {date(detail.created_at)}</p><p className="object-forum-body">{detail.body}</p>
-          {detail.can_remove && <button className="btn btn-secondary btn-small" disabled={frozen} onClick={() => void remove(detail.post_id)}>移除討論</button>}
+          {!deferred && detail.can_remove && <button className="btn btn-secondary btn-small" disabled={frozen} onClick={() => void remove(detail.post_id)}>移除討論</button>}
           {detail.replies.items.map(item => <section className="object-forum-reply" key={item.post_id} aria-label="討論回覆"><p className="muted">{item.author.display_name} · {date(item.created_at)}</p><p className="object-forum-body">{item.body}</p>
-            {item.can_remove && <button className="btn btn-secondary btn-small" disabled={frozen} onClick={() => void remove(item.post_id)}>移除回覆</button>}</section>)}
+            {!deferred && item.can_remove && <button className="btn btn-secondary btn-small" disabled={frozen} onClick={() => void remove(item.post_id)}>移除回覆</button>}</section>)}
           <div className="share-actions">{replyOffset > 0 && <button className="btn btn-secondary btn-small" disabled={frozen} onClick={() => void load(selected, topicOffset, Math.max(0, replyOffset - 20))}>上一頁回覆</button>}
             {detail.replies.next_offset !== null && <button className="btn btn-secondary btn-small" disabled={frozen} onClick={() => void load(selected, topicOffset, detail.replies.next_offset!)}>下一頁回覆</button>}</div>
           <form className="stack" onSubmit={event => { event.preventDefault(); void publish(true); }}><label>回覆討論<textarea required maxLength={6000} rows={4} value={reply} disabled={busy || lastFailureUnknown} onChange={event => setReply(event.target.value)} /></label>

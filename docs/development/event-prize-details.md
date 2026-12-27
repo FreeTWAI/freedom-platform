@@ -36,14 +36,13 @@ must preserve that PR's metadata/media classifiers. The standalone route identit
 gate covers the known #1257 fallback; full integration uses #1257's complete read
 owner mechanism. Neither dependency is a newly discovered independent fix.
 
-Migration 199 is additive. The main schema198 event UPDATE names its original
+Additive migration 199 has been applied in staging and production. The main schema198 event UPDATE names its original
 columns, so it preserves an existing prize column. Its strict create/update input
 rejects the new field, and its old public projection/UI omit prizes rather than
 claiming they were issued. This is not old-binary support for the new content.
 API and UI readers must roll out consistently before relying on prize displays.
 No new global capability floor or runtime flag is introduced; exact schema ledger
-approval and retained historical schema checks remain required. Recheck the main
-and open-PR migration frontier before integration. No migration is run by this PR.
+approval and retained historical schema checks remain required.
 
 Pure DTO, ReactDOM synthetic-host and release-planner tests are local evidence.
 The in-process Hono middleware tests use throwing database and external-fetch
@@ -51,8 +50,8 @@ fences, without listening on a port. They verify request guards, not persisted
 results. The database-backed HTTP suite and mobile keyboard/layout journeys are
 authored for official CI.
 Test discovery is not browser execution, and synthetic focus is not native-browser
-or elder/child usability acceptance. Native browser and DB integration remain open
-acceptance gates, including applying migration 199 to an existing populated schema.
+or elder/child usability acceptance. Native browser and DB integration acceptance on a populated schema
+require separate evidence.
 
 ## HTTP envelope
 

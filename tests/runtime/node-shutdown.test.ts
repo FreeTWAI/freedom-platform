@@ -95,7 +95,7 @@ test('work that a response left running finishes before the pool ends', async ()
 // Exercise the host's actual callback without starting the app or opening its database pool.
 function runUntilWrapperTimeout(shutdown: Pick<ReturnType<typeof createShutdown>, 'track'>, work: () => Promise<void>) {
   const source = readFileSync(new URL('../../apps/platform-api/src/server.ts', import.meta.url), 'utf8');
-  const callback = source.slice(source.indexOf('const afterResponse ='), source.indexOf('const app = createApp'));
+  const callback = source.slice(source.indexOf('const afterResponse ='), source.indexOf('const runtime = nodeRuntime'));
   let wrapper!: Promise<void>;
   runInNewContext(transformSync(callback + '\nafterResponse(work);', { loader: 'ts' }).code, {
     shutdown, work, console,
