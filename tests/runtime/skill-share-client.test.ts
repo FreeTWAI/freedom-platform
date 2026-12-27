@@ -1,3 +1,4 @@
+import messages from '../../apps/portal-web/src/interface-locales/zh-Hant.js';
 import {test, type TestContext} from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync, readFileSync} from 'node:fs';
@@ -135,7 +136,7 @@ function harness(t: TestContext) {
       require(name: string) {
         if (name === 'react') return React;
         if (name === 'react/jsx-runtime' || name === 'react-dom' || name === 'qrcode') return req(name);
-        if (name === '../language') return {useLanguage: () => ({t: (k: string) => k})};
+        if (name === '../language') return {useLanguage: () => ({t: (k: string) => k==='share.contribution'?messages[k]:k})};
         if (name.endsWith('.css')) return {};
         if (name.startsWith('.')) {
           const resolved = path.resolve(path.dirname(file), name);
@@ -271,7 +272,7 @@ test('successful tracking binds selected intro query, Idempotency-Key, and track
   await h.response('/api/v1/promotion/links', {path: '/go/abcdefghij'});
   await h.selectIntro(1);
   assert.equal(h.url(), origin + '/go/abcdefghij?intro=2');
-  assert.ok(h.text().includes('有人點開，會記在你名下'));
+  assert.ok(h.text().includes('有人經由這個連結開啟或註冊時，會記入你的貢獻。'));
   assert.equal(h.timers.size, 0);
   await h.click('複製連結');
   await flush();

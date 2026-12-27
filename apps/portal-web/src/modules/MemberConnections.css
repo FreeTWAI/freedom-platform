@@ -12,9 +12,24 @@
 .quick-filter-disclosure>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}
 .quick-filter-disclosure>.guild-topic-filter{margin-top:.4rem}
 .quick-show-all{min-height:44px}
-.quick-join-actions,.quick-join-finish{position:sticky;z-index:2;background:var(--bg-elev);border:1px solid var(--line);border-radius:var(--radius);padding:.65rem;box-shadow:var(--shadow)}
-.quick-join-actions{bottom:.75rem}
-.quick-join-finish{bottom:calc(48px + .75rem)}
+.quick-join-actions,.quick-join-finish{background:var(--bg-elev);border:1px solid var(--line);border-radius:var(--radius);padding:.65rem;box-shadow:var(--shadow)}
+/* Keep Next in its own row below the choices, including when the selection wraps. */
+.welcome-preview .quick-start{margin-top:0}
+@media(max-width:520px){
+  .welcome-preview:has(.quick-start){gap:.6rem}
+  .welcome-preview .welcome-preview-top{align-items:center;gap:.5rem}
+  .welcome-preview .welcome-preview-top .brand-poster{width:clamp(4.5rem,25vw,8rem)}
+  .welcome-preview .welcome-hero{padding:.75rem;gap:.35rem}
+  .welcome-preview .welcome-hero h1{font-size:1.25rem}
+  .welcome-preview .quick-start{gap:.5rem}
+}
+@media(max-width:360px){
+  .welcome-preview:has(.quick-start){padding:.625rem}
+  .welcome-preview .quick-start{padding:.625rem;gap:.375rem}
+  .welcome-preview .quick-guild-option{padding:.6rem}
+  .welcome-preview .quick-guild-options legend{margin-bottom:.35rem}
+}
+.quick-join-finish{position:sticky;z-index:2;bottom:calc(48px + .75rem)}
 @media(max-width:860px){.quick-join-finish{bottom:calc(52px + .5rem)}}
 .quick-start{min-width:0}
 .quick-start h2:focus{outline:2px solid var(--focus);outline-offset:3px}

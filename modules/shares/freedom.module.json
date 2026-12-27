@@ -26,6 +26,7 @@
     "tests/e2e/admin-held-shares.spec.ts",
     "migrations/218_share_link_types.sql",
     "migrations/223_share_public_listing.sql",
+    "migrations/225_share_forum_notifications.sql",
     "tests/runtime/share-link-types.test.ts",
     "migrations/217_share_object_community.sql",
     "tests/runtime/share-object-community.test.ts",
@@ -44,6 +45,7 @@
   ],
   "dependencies": [
     "command-core",
+    "member-communications",
     "member-card",
     "shared",
     "community",

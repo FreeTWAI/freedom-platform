@@ -139,6 +139,7 @@ const table:Readonly<Record<InterfaceMessage,string>>={
   "supplierConsole.reports":"Operations report",
   "supplierConsole.settings":"Settings and information",
   "supplierConsole.not-found":"Page not found",
+  "share.contribution":"When someone opens this link or signs up through it, you get contribution credit.",
   "action.copying":"Copying…",
   "action.sharing":"Sharing…",
   "request.working":"Working…",

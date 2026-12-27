@@ -386,6 +386,7 @@ default GET /api/v1/retail/catalog
 default GET /api/v1/retail/listings
 default GET /api/v1/retail/stores
 default GET /api/v1/session
+default GET /api/v1/session/optional
 default GET /api/v1/shares
 default GET /api/v1/shares/:share_id
 default GET /api/v1/shares/:share_id/community

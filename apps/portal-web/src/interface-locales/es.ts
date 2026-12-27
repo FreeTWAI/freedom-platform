@@ -139,6 +139,7 @@ const table:Readonly<Record<InterfaceMessage,string>>={
   "supplierConsole.reports":"Informe de operaciones",
   "supplierConsole.settings":"Configuración e información",
   "supplierConsole.not-found":"Página no encontrada",
+  "share.contribution":"Si alguien abre este enlace o se registra a través de él, contará como una contribución tuya.",
   "action.copying":"Copiando…",
   "action.sharing":"Compartiendo…",
   "request.working":"Procesando…",

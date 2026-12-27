@@ -1,3 +1,4 @@
+import * as EventTime from '../../packages/shared/event-time.js';
 import assert from 'node:assert/strict';
 import {test,after,mock} from 'node:test';
 import {readFileSync} from 'node:fs';
@@ -56,7 +57,7 @@ const source=readFileSync(new URL('../../apps/portal-web/src/modules/EventCalend
 const compiled=transformSync(source,{loader:'tsx',format:'cjs',jsx:'automatic'}).code;
 // Only CSS has no meaning in this DOM host. The complete production TSX and its
 // real React imports execute unchanged; state and handlers are never reimplemented.
-runInNewContext(compiled,{module,exports:module.exports,require:(name:string)=>{if(name==='react')return ReactRuntime;if(name==='react/jsx-runtime')return JSXRuntime;if(name==='./EventCalendar.css')return {};throw new Error(`Unexpected calendar import: ${name}`);},Date});
+runInNewContext(compiled,{module,exports:module.exports,require:(name:string)=>{if(name==='../../../../packages/shared/event-time')return EventTime;if(name==='react')return ReactRuntime;if(name==='react/jsx-runtime')return JSXRuntime;if(name==='./EventCalendar.css')return {};throw new Error(`Unexpected calendar import: ${name}`);},Date});
 function all(node:DomNode):DomNode[]{return [node,...node.childNodes.flatMap(all)];}
 function label(date:Date){return date.toLocaleDateString('zh-TW',{year:'numeric',month:'long'});}
 function key(date:Date){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;}

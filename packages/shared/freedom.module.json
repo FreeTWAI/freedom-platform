@@ -35,6 +35,8 @@
     "packages/shared/squad-kinds.ts",
     "apps/portal-web/src/modules/shared.tsx",
     "packages/shared/html.ts",
+    "packages/shared/event-time.ts",
+    "tests/runtime/event-time.test.ts",
     "tests/runtime/html-escape.test.ts",
     "packages/shared/hosted-destination.ts",
     "packages/shared/skill-acquisition.ts",

@@ -6,8 +6,9 @@ async function registration(page:Page){
   await page.goto('/');await page.getByRole('button',{name:'免費加入',exact:true}).click();
   return page.locator('.login-card form');
 }
-async function createAccount(page:Page){
+async function createAccount(page:Page,nickname?:string){
   const form=await registration(page);
+  if(nickname)await form.locator('input[name="nickname"]').fill(nickname);
   await form.getByLabel('電子郵件',{exact:true}).fill(`first-use-${randomUUID()}@example.test`);
   await form.getByLabel('密碼',{exact:true}).fill('synthetic-first-use-password');
   await form.getByRole('button',{name:'建立帳號，先逛工坊',exact:true}).click();
@@ -228,3 +229,26 @@ for(const malformed of ['null-row','non-text-title'] as const){
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   });
 }
+
+test('anonymous startup probes the optional session without a console error',async({page})=>{
+  const errors:string[]=[],probes:number[]=[];
+  page.on('console',message=>{if(message.type()==='error'&&message.location().url.includes('/api/v1/session'))errors.push(message.text());});
+  page.on('response',response=>{if(new URL(response.url()).pathname.startsWith('/api/v1/session'))probes.push(response.status());});
+  await page.goto('/');
+  await expect(page.getByRole('button',{name:'免費加入',exact:true})).toBeVisible();
+  expect(probes).toEqual([204]);
+  expect(errors).toEqual([]);
+});
+
+for(const [width,height] of [[390,844],[320,640],[1280,844]])test(`first guild is clear of the action bar at ${width}px`,async({page})=>{
+  await page.setViewportSize({width,height});
+  await createAccount(page,'新夥伴 WWWWWWWW');
+  const first=page.locator('.quick-guild-option').first(),bar=page.locator('.quick-join-actions');
+  await expect(first).toBeVisible();
+  await page.evaluate(()=>document.fonts.ready);
+  const option=await first.boundingBox(),actions=await bar.boundingBox();
+  expect(await page.evaluate(()=>scrollY)).toBe(0);
+  expect(option).toBeTruthy();expect(actions).toBeTruthy();
+  expect(option!.y).toBeGreaterThanOrEqual(0);
+  expect(option!.y+option!.height).toBeLessThanOrEqual(Math.min(height,actions!.y));
+});

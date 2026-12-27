@@ -114,7 +114,10 @@ for(const channel of ['in_app','email'] as const)for(const phase of ['event-lock
 test('Going is required and RSVP alone never opts into a reminder',async()=>{
   await assert.rejects(optIn(),problem(409,'rsvp_required'));
   assert.equal((await pool.query('SELECT count(*)::int AS n FROM community_event_reminders')).rows[0].n,0);
-  await going();assert.equal((await readEventReminder(pool,actors[1],eventId)).enabled,false);
+  await going();
+  const empty=await readEventReminder(pool,actors[1],eventId);
+  assert.equal(empty.enabled,false);assert.equal(empty.minutes_before_start,null);
+  assert.equal(empty.email_verified,true);
   let calls=0;await processEventReminders(pool,async()=>{calls++;},{enabled:true,now:due});assert.equal(calls,0);
   await optIn();assert.equal((await reminder()).enabled,true);
   await assert.rejects(saveEventReminder(pool,command(actors[1],'stale-reminder',{enabled:false},1),eventId),problem(412));
@@ -243,11 +246,27 @@ for(const revocation of ['inactive','onboarding','guild','guest-source','guest-v
   assert.deepEqual(rows,[{enabled:false,status:'cancelled'}]);
 });
 
-test('unverified member email blocks email but does not invent an email requirement for in-app records',async()=>{
+test('unverified email falls back to an in-app record once per selected channel',async()=>{
   await going();await optIn();await pool.query('UPDATE users SET email_verified_at=NULL WHERE user_id=$1',[actors[1].user_id]);
-  let calls=0;await processEventReminders(pool,async()=>{calls++;},{enabled:true,now:due});assert.equal(calls,0);assert.equal((await reminder()).status,'cancelled');assert.equal((await attempts()).length,0);
+  assert.equal((await readEventReminder(pool,actors[1],eventId)).email_verified,false);
+  let calls=0;
+  for(let i=0;i<2;i++)await processEventReminders(pool,async()=>{calls++;},{enabled:true,now:due});
+  assert.equal(calls,0);assert.equal((await reminder()).status,'recorded');
+  assert.deepEqual((await attempts()).map(row=>[row.channel,row.status]),[['email','recorded']]);
+  assert.deepEqual((await notices()).map(row=>row.source_key),[`event-reminder/${(await reminder()).reminder_id}/${start.getTime()}/60/email-unverified`]);
   await optIn('in_app');await processEventReminders(pool,async()=>{calls++;},{enabled:true,now:due});
-  assert.equal(calls,0);assert.equal((await reminder()).status,'recorded');assert.equal((await notices()).length,1);
+  assert.equal(calls,0);assert.equal((await reminder()).status,'recorded');assert.equal((await notices()).length,2);
+  assert.ok((await notices()).some(row=>row.source_key.endsWith('/in_app')));
+});
+
+test('unverified email respects quiet hours and events-off before claiming',async()=>{
+  await going();await optIn();await pool.query('UPDATE users SET email_verified_at=NULL WHERE user_id=$1',[actors[1].user_id]);
+  let calls=0;const send=async()=>{calls++;};
+  await preferences('instant',true);
+  await processEventReminders(pool,send,{enabled:true,now:due});assert.equal((await reminder()).status,'pending');
+  await preferences('off');
+  await processEventReminders(pool,send,{enabled:true,now:due});assert.equal((await reminder()).status,'cancelled');
+  assert.equal(calls,0);assert.equal((await attempts()).length,0);assert.equal((await notices()).length,0);
 });
 
 test('quiet hours defer in-app claims while events-off cancels them; explicit email opt-in is independent',async()=>{

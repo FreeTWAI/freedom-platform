@@ -139,6 +139,7 @@ const table:Readonly<Record<InterfaceMessage,string>>={
   "supplierConsole.reports":"營運報表",
   "supplierConsole.settings":"設定與資料",
   "supplierConsole.not-found":"找不到這個頁面",
+  "share.contribution":"有人經由這個連結開啟或註冊時，會記入你的貢獻。",
   "action.copying":"複製中…",
   "action.sharing":"分享中…",
   "request.working":"正在處理…",

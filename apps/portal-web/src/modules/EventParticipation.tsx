@@ -3,6 +3,7 @@ import {ApiError,type PortalClient,type RequestOptions} from '../api';
 import type {SessionPayload} from '../types';
 import {formatIsoLocal} from '../format';
 import './EventParticipation.css';
+import {settingsHash} from './account-settings-view';
 import {readEventParticipationToken} from './event-participation-token';
 export {readEventParticipationToken} from './event-participation-token';
 
@@ -11,7 +12,7 @@ export type EventParticipationDTO={
   rsvp_state:'pending'|'going'|'cancelled'|null;available_seats:number|null;
   waitlist:null|{status:'queued'|'invited'|'accepted'|'declined'|'left'|'expired'|'cancelled';aggregate_version:number;joined_at:string;invited_at:string|null;expires_at:string|null;delivery_status:string};
 };
-export type EventReminderDTO={version:number;enabled:boolean;minutes_before_start:number|null;channel:'in_app'|'email'|null;status:'pending'|'provider_accepted'|'recorded'|'cancelled'|'failed'|null};
+export type EventReminderDTO={email_verified?:boolean;version:number;enabled:boolean;minutes_before_start:number|null;channel:'in_app'|'email'|null;status:'pending'|'provider_accepted'|'recorded'|'cancelled'|'failed'|null};
 type RegisterPendingCommand=(isPending:()=>boolean)=>()=>void;
 export type EventParticipationProps={client:PortalClient;session:SessionPayload;eventId:string;eventVersion:number;rsvpState?:'going'|'cancelled'|null;referralCode?:string|null;onChanged?:()=>void;registerPendingCommand?:RegisterPendingCommand};
 export type GuestEventParticipationProps={client:PortalClient;id:string;referralCode?:string|null};
@@ -154,6 +155,7 @@ function ReminderForm({value,transport,path,guest,reload,allowed}:{value:EventRe
     {enabled&&<>
       <label className="field">開始前幾分鐘<input aria-label="開始前幾分鐘" required type="number" min={1} step={1} value={minutes} onChange={e=>setMinutes(e.target.value)}/></label>
       {!guest&&<label className="field">通知方式<select aria-label="通知方式" value={channel} onChange={e=>setChannel(e.target.value as 'email'|'in_app')}><option value="in_app">站內通知</option><option value="email">Email</option></select></label>}
+      {!guest&&channel==='email'&&value.email_verified===false&&<p className="field-hint">你的 Email 尚未驗證；驗證前會改用站內通知提醒你。 <a href={settingsHash('security')}>驗證 Email</a></p>}
       {guest&&<p className="field-hint">提醒寄到已驗證的報名信箱。</p>}
     </>}
     <button className="btn btn-ghost btn-small" disabled={transport.blocked||enabled&&(!positive(minutes)||!allowed)}>儲存提醒選擇</button>

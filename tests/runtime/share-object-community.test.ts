@@ -81,6 +81,40 @@ test('leader overview, idempotent membership, leader-first paging and rejoin ord
   assert.deepEqual((await expectStatus(second, base + '/group/members', undefined)).items.map((m: any) => m.user_id), [leader.user_id, third.user_id, second.user_id]);
 });
 
+async function forumNotifications(id: string) {
+  return (await pool.query(`SELECT kind,recipient_ref,source_key,title,body,action_tab FROM member_notifications
+    WHERE action_resource_id=$1 ORDER BY created_at,notification_id`, [id])).rows;
+}
+
+test('topics notify only the first sharer and replies only the topic author, once per write', async () => {
+  const id = await object(), topics = `/shares/${id}/forum/topics`, [leader, author, other] = members;
+  await expectStatus(leader, topics, { title: '自己的分享', body: '不提醒' }, 201);
+  const key = randomUUID(), body = { title: '新話題', body: '主題內容' };
+  const topic = await req(author, topics, body, key);
+  assert.equal(topic.status, 201);
+  assert.equal((await req(author, topics, body, key)).data.post_id, topic.data.post_id);
+  const replies = topics + '/' + topic.data.post_id + '/replies';
+  await expectStatus(author, replies, { body: '自己的回覆' }, 201);
+  const reply = await expectStatus(other, replies, { body: '文'.repeat(201) }, 201);
+  assert.deepEqual(await forumNotifications(id), [
+    { kind: 'share_forum_topic_created', recipient_ref: leader.user_id, source_key: 'share-topic:' + topic.data.post_id,
+      title: '合成會員 1 在你分享的「合成分享」開了新討論', body: '「合成分享」：主題內容', action_tab: 'shares' },
+    { kind: 'share_forum_replied', recipient_ref: author.user_id, source_key: 'share-reply:' + reply.post_id,
+      title: '合成會員 2 回覆了你的討論「新話題」', body: '「新話題」：' + '文'.repeat(199) + '…', action_tab: 'shares' },
+  ]);
+});
+
+test('a failed notification rolls back the new forum topic', async () => {
+  const id = await object();
+  await pool.query("ALTER TABLE member_notifications ADD CONSTRAINT reject_test_topic CHECK (kind<>'share_forum_topic_created') NOT VALID");
+  try {
+    await expectStatus(members[1], `/shares/${id}/forum/topics`, { title: '交易', body: '回滾' }, 500, 'internal_error');
+    assert.equal((await pool.query('SELECT 1 FROM share_forum_posts WHERE share_id=$1', [id])).rowCount, 0);
+  } finally {
+    await pool.query('ALTER TABLE member_notifications DROP CONSTRAINT reject_test_topic');
+  }
+});
+
 test('topics and replies, paging, removal authority, unreachable descendants and counts', async () => {
   const id = await object(), base = `/shares/${id}`, [leader, second, third] = members;
   const topic = await expectStatus(second, base + '/forum/topics', { title: '  主題  ', body: '  純文字 <b>內容</b>  ' }, 201);
@@ -165,7 +199,7 @@ test('verification accounts are excluded from member and forum lists and counts'
 });
 
 test('stored blocks filter forum pages and counts both ways without limiting group participation', async () => {
-  const [leader, viewer, third] = members, base = `/shares/${await object()}`, topics = base + '/forum/topics';
+  const [leader, viewer, third] = members, id = await object(), base = `/shares/${id}`, topics = base + '/forum/topics';
   const root = await expectStatus(third, topics, { title: '主題', body: '內容' }, 201);
   const replies = topics + '/' + root.post_id + '/replies';
   const hidden = await expectStatus(leader, topics, { title: '隱藏', body: '內容' }, 201);
@@ -189,8 +223,10 @@ test('stored blocks filter forum pages and counts both ways without limiting gro
     assert.equal((await expectStatus(third, topics + '/' + root.post_id, undefined)).replies.items.length, 2);
     await expectStatus(viewer, topics + '/' + hidden.post_id, undefined, 404, 'forum_post_not_found');
     await expectStatus(viewer, topics + '/' + hidden.post_id + '/replies', { body: '回覆' }, 404, 'forum_post_not_found');
+    const before = await forumNotifications(id);
     const own = await expectStatus(viewer, topics, { title: '我的', body: '內容' }, 201);
     await expectStatus(viewer, topics + '/' + own.post_id + '/replies', { body: '回覆' }, 201);
+    assert.deepEqual(await forumNotifications(id), before);
     await expectStatus(leader, topics + '/' + own.post_id, undefined, 404, 'forum_post_not_found');
     await expectStatus(viewer, base + '/forum/posts/' + own.post_id + '/remove', {});
     assert.deepEqual(await expectStatus(viewer, base + '/group/leave', {}), { joined: false, member_count: 1 });
@@ -263,6 +299,21 @@ test('exact seven grants are disabled before scope, key and domain checks, with 
   for (const table of ['share_forum_posts', 'share_group_members']) {
     assert.equal((await pool.query(`SELECT 1 FROM ${table} WHERE share_id=$1`, [id])).rowCount, 0);
   }
+});
+
+test('approved Agent forum writes notify through the same service as browser writes', async () => {
+  const id = await object(), topics = `/shares/${id}/forum/topics`, [leader, author, other] = members;
+  const root = await expectStatus(author, topics, { title: '討論', body: '原文' }, 201);
+  const agent = await issue(other, ['share']);
+  await pool.query('UPDATE agent_token_connections SET public_confirmed_at=now() WHERE connection_id=$1', [agent.connection_id]);
+  const topic = await agent.call(topics, { title: 'Agent 主題', body: '新文' });
+  const reply = await agent.call(topics + '/' + root.post_id + '/replies', { body: 'Agent 回覆' });
+  assert.deepEqual([topic.status, reply.status], [201, 201]);
+  assert.deepEqual((await forumNotifications(id)).map(n => [n.source_key, n.recipient_ref]), [
+    ['share-topic:' + root.post_id, leader.user_id],
+    ['share-topic:' + topic.data.post_id, leader.user_id],
+    ['share-reply:' + reply.data.post_id, author.user_id],
+  ]);
 });
 
 test('a known visible object has the member audience without expanding Agent discovery or endorsing it', async () => {

@@ -144,6 +144,7 @@ export const interfaceMessages = {
   'supplierConsole.reports':["營運報表", "Operations report", "運営レポート", "운영 보고서", "Informe de operaciones"],
   'supplierConsole.settings':["設定與資料", "Settings and information", "設定と情報", "설정 및 정보", "Configuración e información"],
   'supplierConsole.not-found':["找不到這個頁面", "Page not found", "ページが見つかりません", "페이지를 찾을 수 없습니다", "Página no encontrada"],
+  'share.contribution':['有人經由這個連結開啟或註冊時，會記入你的貢獻。','When someone opens this link or signs up through it, you get contribution credit.','このリンクからの閲覧や登録は、あなたの貢献として記録されます。','누군가 이 링크를 열거나 이 링크로 가입하면 내 기여로 기록됩니다.','Si alguien abre este enlace o se registra a través de él, contará como una contribución tuya.'],
   'action.copying':['複製中…','Copying…','コピー中…','복사 중…','Copiando…'],
   'action.sharing':['分享中…','Sharing…','共有中…','공유 중…','Compartiendo…'],
   'request.working':['正在處理…','Working…','処理中…','처리 중…','Procesando…'],

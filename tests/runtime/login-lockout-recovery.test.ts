@@ -300,3 +300,21 @@ for (const secure of [true, false]) test(`${secure ? 'HTTPS' : 'HTTP loopback'} 
   assert.equal(other.status, 200); assert.equal(outcome.parse(await other.json()).user?.user_id, DEMO_USERS[1].user_id);
   assert.equal((await pool.query('SELECT revoked_at FROM sessions WHERE token_hash=$1', [tokenHash(second.cookie.split('=')[1])])).rows[0].revoked_at, null);
 });
+
+test('optional session shares the member response and returns empty 204 for guests and expired sessions',async()=>{
+  const endpoint=origin+'/api/v1/session';
+  for(const headers of [undefined,{Cookie:'freedom_local_session='+'a'.repeat(43)}]){
+    const guest=await app.request(endpoint+'/optional',{headers});
+    assert.equal(guest.status,204);assert.equal(guest.body,null);
+    assert.equal(guest.headers.get('set-cookie'),null);
+    assert.match(guest.headers.get('cache-control')??'',/no-store/);
+    assert.equal((await app.request(endpoint,{headers})).status,401);
+  }
+  const login=await post('/auth/login',{email,password:DEMO_PASSWORD});
+  assert.ok(login.cookie);
+  const headers={Cookie:login.cookie};
+  const required=await app.request(endpoint,{headers}),optional=await app.request(endpoint+'/optional',{headers});
+  assert.equal(required.status,200);assert.equal(optional.status,200);
+  assert.deepEqual(await optional.json(),await required.json());
+  for(const name of ['set-cookie','cache-control','vary'])assert.equal(optional.headers.get(name),required.headers.get(name));
+});

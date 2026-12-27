@@ -1,8 +1,8 @@
+import {formatEventTime} from '../../../../packages/shared/event-time';
 import {currentLegacyHash} from '../portal-route';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {z} from 'zod';
 import {ApiError,type PortalClient} from '../api';
-import {formatIsoLocal} from '../format';
 import {GuestEventParticipation,readEventParticipationToken} from './EventParticipation';
 import {eventPrizeDetailsSchema} from '../../../../modules/community/event-prize-details';
 import {EventPrizeDetails} from './EventPrizeDetails';
@@ -127,7 +127,7 @@ function PublicEventContent({client,id,onLogin,onJoin,revalidatePublic=false,par
     {!privateManagement&&!loading&&!event&&<div className="card stack"><h1>活動目前無法公開查看</h1><p>{error||'請從會員分享的連結開啟，或登入工坊查看。'}</p><button type="button" className="btn btn-primary" onClick={onLogin}>前往會員入口</button></div>}
     {event&&<article className="card public-event-card"><p className="eyebrow">社群活動 · {event.visibility==='referral'?'推薦連結公開':'完全公開'}</p>{ended&&<span className="event-ended-badge">已結束</span>}<h1>{event.title}</h1><p className="muted">由 {event.organizer_name} 發起</p>{event.banner_url&&<img className="public-event-poster" src={event.banner_url} alt="活動海報"/>}{event.video_url&&<video className="public-event-poster" controls preload="metadata" aria-label={`${event.title} 的活動影片`}><source src={event.video_url} type={event.video_mime??undefined}/></video>}
       {event.topic&&<p><strong>主題：</strong>{event.topic}</p>}<p className="public-event-description">{event.description}</p><EventPrizeDetails value={event.prize_details} eventId={event.event_id} photos={event.prize_photos} publicRead/>
-      <dl className="public-event-meta"><div><dt>時間</dt><dd>{formatIsoLocal(event.starts_at)} ～ {formatIsoLocal(event.ends_at)}（依裝置時區）</dd></div><div><dt>地點</dt><dd>{locationLink?<a href={locationLink} target="_blank" rel="noopener noreferrer">開啟地點連結</a>:event.location}</dd></div>{onlineLink&&<div><dt>線上參與</dt><dd><a href={onlineLink} target="_blank" rel="noopener noreferrer">開啟線上連結</a></dd></div>}</dl>
+      <dl className="public-event-meta"><div><dt>時間</dt><dd>{formatEventTime(event.starts_at,event.ends_at)}</dd></div><div><dt>地點</dt><dd>{locationLink?<a href={locationLink} target="_blank" rel="noopener noreferrer">開啟地點連結</a>:event.location}</dd></div>{onlineLink&&<div><dt>線上參與</dt><dd><a href={onlineLink} target="_blank" rel="noopener noreferrer">開啟線上連結</a></dd></div>}</dl>
       <p className="muted">{event.attending_count}{event.capacity===null?' 人已報名':` / ${event.capacity} 人已報名`}</p>
       {!started&&event.visibility==='referral'&&!code&&<p className="banner banner-info">這場活動須從會員分享的連結報名，請向分享者取得連結。</p>}
       {!started&&event.registration_policy==='community_member'&&<section className="stack" aria-label="會員報名"><h2>使用社群帳號參加</h2><p>這場活動只接受本社群帳號報名。登入後請再確認報名，不會自動加入活動。</p><div className="actions"><button type="button" className="btn btn-primary btn-small" style={{minHeight:44}} onClick={onLogin}>登入後報名</button>{onJoin&&<button type="button" className="btn btn-secondary btn-small" style={{minHeight:44}} onClick={onJoin}>建立帳號後報名</button>}</div></section>}

@@ -1,3 +1,4 @@
+import messages from '../../apps/portal-web/src/interface-locales/zh-Hant.js';
 import {test, type TestContext} from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync, readFileSync} from 'node:fs';
@@ -130,7 +131,7 @@ function compile(relative: string, cache = new Map<string, any>()): any {
       if (name === 'react/jsx-runtime' || name === 'react-dom' || name === 'qrcode') return req(name);
       if (name === '../api') return {ApiError};
       if (name === '../portal-session') return {describeError: (e: any) => ({message: e.message})};
-      if (name === '../language') return {useLanguage: () => ({t: (k: string) => k})};
+      if (name === '../language') return {useLanguage: () => ({t: (k: string) => k==='share.contribution'?messages[k]:k})};
       if (name === './SocialTools') return {SocialIcon: () => null};
       if (name.endsWith('.css')) return {};
       if (name.startsWith('.')) {
@@ -381,7 +382,7 @@ for (const [kind, outcome] of [['link', 'resolve'], ['link', 'reject'], ['note',
     assert.equal(propsOf(copy()).disabled, false);
     const url = h.all().find(n => n.getAttribute('class') === 'skill-share-url')?.textContent;
     const note = h.all().find(n => n.getAttribute('class') === 'share-credit-note')?.textContent;
-    if (outcome === 'resolve') assert.deepEqual([url, note], ['https://workshop.example.test/go/link123456', '有人點開，會記在你名下。']);
+    if (outcome === 'resolve') assert.deepEqual([url, note], ['https://workshop.example.test/go/link123456', '有人經由這個連結開啟或註冊時，會記入你的貢獻。']);
     // A failed link keeps a usable plain link.
     else assert.deepEqual([url, note], ['https://workshop.example.test/?social-post=post-link#social', '這是一般連結，不會記在你名下。']);
   });

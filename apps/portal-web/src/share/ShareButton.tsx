@@ -286,7 +286,7 @@ export function SharePanel({
   return <>
     {effectiveText && <p className="skill-share-text">{effectiveText}</p>}
     <p className="skill-share-url">{busy ? '正在準備分享連結…' : url}</p>
-    {!busy && <p className="share-credit-note">{tracked ? '有人點開，會記在你名下。' : '這是一般連結，不會記在你名下。'}</p>}
+    {!busy && <p className="share-credit-note">{tracked ? t('share.contribution') : '這是一般連結，不會記在你名下。'}</p>}
     <div className={actionsClassName}>
       {hasNativeShare ? <>
         <button type="button" className="btn btn-primary" aria-busy={pending === 'share'} disabled={actionsDisabled} onClick={() => void send()}>

@@ -313,9 +313,15 @@ function MemberApp({initialGoogleCallback}:{initialGoogleCallback:GoogleCallback
   const bootstrap = useCallback(async () => {
     setPhase('boot')
     setBootError(null)
+    function anonymous(){
+      const sharedPost=window.location.pathname==='/'?anonymousSharedPost(window.location.search,currentLegacyHash()):null
+      if(sharedPost){window.location.replace(sharedPost);return}
+      toLogin()
+    }
     try {
       const entryUrl = window.location.href, generation = sessionGeneration.current
-      const next = await client.getSession()
+      const next = await client.get<SessionPayload|null>('/session/optional',{skipAuthHandler:true})
+      if(!next){anonymous();return}
       const skillReturn = !window.location.hash && window.location.pathname === '/' ? skillAcquisitionFromSearch(window.location.search) : null
       if (skillReturn) {
         const allowed = await validateSkillReturn(skillReturn)
@@ -331,9 +337,7 @@ function MemberApp({initialGoogleCallback}:{initialGoogleCallback:GoogleCallback
         return
       }
       if (err instanceof ApiError && err.unauthorized) {
-        const sharedPost=window.location.pathname==='/'?anonymousSharedPost(window.location.search,currentLegacyHash()):null
-        if(sharedPost){window.location.replace(sharedPost);return}
-        toLogin()
+        anonymous()
         return
       }
       setBootError(describeError(err))
@@ -1019,6 +1023,10 @@ function Workspace({
       window.location.assign(destination.path);return
     }
     if(action.tab==='stores'||action.tab==='reservations')return
+    if(action.tab==='shares'){
+      if(action.resource_id)selectTab('community-search',`#shares/${action.resource_id}`)
+      return
+    }
     selectTab(action.tab,action.tab==='events'&&action.resource_id?`#events/${action.resource_id}`:undefined)
     setNotificationTarget({...action,sequence:++notificationSequence.current})
   }

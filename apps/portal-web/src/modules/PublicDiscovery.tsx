@@ -1,3 +1,4 @@
+import {formatEventTime} from '../../../../packages/shared/event-time';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import { publicDiscoverySchema, type PublicDiscovery as DiscoveryData, type PublicDiscoverySection } from '../../../../packages/shared/community-discovery';
@@ -88,7 +89,7 @@ export function PublicDiscovery({ onJoin, registrationEnabled }: { onJoin: () =>
         {loading ? <p className="muted" role="status">正在載入{title}…</p> : unavailable ? <div><p role="status">{title}暫時無法載入。{!error && '其他已載入的內容仍可探索。'}</p><button type="button" className="btn btn-ghost" onClick={refresh}>重新載入{title}</button></div> : !source?.items.length ? <p className="muted">{empty}</p> :
           <div className="discovery-cards">{source.items.map(item => {
             const path = publicDiscoveryPath(item.path);
-            return path ? <article className="card discovery-card" key={item.id}><h3><a href={path}>{item.title}</a></h3><p>{item.summary}</p><div className="discovery-card-meta">{item.author_name && <span>由 {item.author_name} 分享</span>}{item.occurred_at && Number.isFinite(Date.parse(item.occurred_at)) && <time dateTime={item.occurred_at}>{new Date(item.occurred_at).toLocaleDateString('zh-TW')}</time>}</div></article> : null;
+            return path ? <article className="card discovery-card" key={item.id}><h3><a href={path}>{item.title}</a></h3><p>{item.summary}</p><div className="discovery-card-meta">{item.author_name && <span>由 {item.author_name} 分享</span>}{item.occurred_at && Number.isFinite(Date.parse(item.occurred_at)) && <time dateTime={item.occurred_at}>{kind==='events'||kind==='highlights'?formatEventTime(item.occurred_at):new Date(item.occurred_at).toLocaleDateString('zh-TW')}</time>}</div></article> : null;
           })}</div>}
       </section>;
     })}

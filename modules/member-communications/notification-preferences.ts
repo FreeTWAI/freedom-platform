@@ -188,7 +188,7 @@ export async function readNotificationReminders(pool: Pool, actor: Actor, follow
       return quiet || prefs.categories[group] !== 'instant';
     });
     // Post interactions have no separate category yet, but are social reminders, not essential notices.
-    if (quiet) suppressed.push('social_post_commented', 'social_post_liked');
+    if (quiet) suppressed.push('social_post_commented', 'social_post_liked', 'share_forum_topic_created', 'share_forum_replied');
     const unread = (await q.query(`SELECT count(*)::int AS n FROM member_notifications n
       WHERE n.community_id=$1 AND n.recipient_ref=$2 AND n.read_at IS NULL AND NOT(n.kind=ANY($3::text[]))
       AND ${eventNoticeAccessSql} AND ${notificationVisibilitySQL(orderNotificationsEnabled,'n')}`, [actor.community_id, actor.user_id, suppressed])).rows[0];
@@ -201,7 +201,7 @@ export async function readNotificationReminders(pool: Pool, actor: Actor, follow
         action = isOrderNotificationAction(candidate) ? candidate : null;
       } else {
         action = row.action_tab === 'events' ? { tab: 'events', resource_id: row.action_resource_id }
-          : row.action_tab === 'social' ? row.action_resource_id ? { tab: 'social', resource_id: row.action_resource_id } : null
+          : row.action_tab === 'social' || row.action_tab === 'shares' ? row.action_resource_id ? { tab: row.action_tab, resource_id: row.action_resource_id } : null
           : row.action_tab ? { tab: row.action_tab, resource_id: row.action_resource_id } : null;
       }
       if (group === 'events' && !row.action_resource_id) action = null;

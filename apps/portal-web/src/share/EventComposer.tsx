@@ -1,3 +1,4 @@
+import {formatEventTime} from '../../../../packages/shared/event-time';
 import {useEffect,useRef,useState} from 'react';
 import {ApiError,type PortalClient} from '../api';
 import type {ShareComposeResult} from './share-port';
@@ -37,6 +38,7 @@ export function EventComposer({client,onDone,initialUrl=''}:{client:PortalClient
   {previewing&&<small role="status">讀取活動…</small>}
   <label>名稱<input required maxLength={120} value={draft.title} disabled={locked||previewing} onChange={e=>set('title',e.target.value)}/></label>
   <label>時間<input required type="datetime-local" value={draft.starts_at} disabled={locked||previewing} onChange={e=>set('starts_at',e.target.value)}/></label>
+  {Number.isFinite(Date.parse(draft.starts_at))&&<small className="field-hint">顯示為：{formatEventTime(draft.starts_at,undefined,'Asia/Taipei')}</small>}
   <label>地點<input required maxLength={300} value={draft.location} disabled={locked||previewing} onChange={e=>set('location',e.target.value)}/></label>
   <details><summary>選填設定</summary><div className="stack">
    <label>結束時間<input type="datetime-local" value={draft.ends_at} disabled={locked} onChange={e=>set('ends_at',e.target.value)}/></label>

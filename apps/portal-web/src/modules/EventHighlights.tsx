@@ -1,3 +1,4 @@
+import {formatEventTime} from '../../../../packages/shared/event-time';
 import {currentLegacyHash} from '../portal-route';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PortalClient } from '../api';
@@ -29,15 +30,6 @@ type Detail = Card & {
 const modeLabel: Record<Mode, string> = { online: '線上', in_person: '實體', hybrid: '線上＋實體' };
 const kindLabel: Record<string, string> = { reading_group: '線上讀書會', meetup: '聚會', guild_skill_exchange: '公會技能交流', other: '其他活動' };
 const platformLabel: Record<string, string> = { youtube: 'YouTube', facebook: 'Facebook', instagram: 'Instagram', threads: 'Threads', tiktok: 'TikTok', x: 'X', vimeo: 'Vimeo', google_drive: 'Google 雲端硬碟', google_photos: 'Google 相簿', other: '連結' };
-const dayFormat = new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' });
-const timeFormat = new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-
-function when(starts: string, ends: string) {
-  const start = new Date(starts), end = new Date(ends);
-  return dayFormat.format(start) === dayFormat.format(end)
-    ? `${dayFormat.format(start)} ${timeFormat.format(start)}–${timeFormat.format(end)}`
-    : `${dayFormat.format(start)} ${timeFormat.format(start)} – ${dayFormat.format(end)} ${timeFormat.format(end)}`;
-}
 function eventIdFromHash() {
   const match = /^#highlights\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(currentLegacyHash());
   return match?.[1] ?? null;
@@ -111,9 +103,9 @@ function HighlightList({ client }: { client: PortalClient }) {
     {items && items.length === 0 && <p className="hl-empty">還沒有已結束的活動。活動結束後會自動出現在這裡。</p>}
     <div className="hl-grid" data-guide-anchor="highlights:list" aria-busy={loading}>
       {items?.map(item => <article className="hl-card" key={item.event_id} aria-label={item.title}>
-        <a className="hl-cover" href={`#highlights/${item.event_id}`} aria-label={`查看集錦：${item.title}`}><Cover cover={item.cover} mode={item.mode} whenLabel={when(item.starts_at, item.ends_at)} /></a>
+        <a className="hl-cover" href={`#highlights/${item.event_id}`} aria-label={`查看集錦：${item.title}`}><Cover cover={item.cover} mode={item.mode} whenLabel={formatEventTime(item.starts_at, item.ends_at)} /></a>
         <h2><a href={`#highlights/${item.event_id}`}>{item.title}</a></h2>
-        <p>{when(item.starts_at, item.ends_at)}</p>
+        <p>{formatEventTime(item.starts_at, item.ends_at)}</p>
         <p><span className={`hl-mode hl-mode-${item.mode}`}>{modeLabel[item.mode]}</span> {item.organizer_name}</p>
         <p className="hl-meta">{item.attending_count} 人回覆 Going · 影片 {item.counts.links}・照片 {item.counts.photos}・海報 {item.counts.posters}</p>
         <p><a className="hl-btn" href={`#highlights/${item.event_id}`}>查看集錦</a></p>
@@ -255,7 +247,7 @@ function HighlightDetail({ client, eventId,outcomesEnabled }: { client: PortalCl
     {error && <p role="alert">{error}</p>}
     <section className="hl-block">
       <h2>{detail.title}</h2>
-      <p>{when(detail.starts_at, detail.ends_at)} · <span className={`hl-mode hl-mode-${detail.mode}`}>{modeLabel[detail.mode]}</span> · {kindLabel[detail.event_kind] ?? '其他活動'}</p>
+      <p>{formatEventTime(detail.starts_at, detail.ends_at)} · <span className={`hl-mode hl-mode-${detail.mode}`}>{modeLabel[detail.mode]}</span> · {kindLabel[detail.event_kind] ?? '其他活動'}</p>
       <p>主辦 {detail.organizer_name} · {detail.attending_count} 人回覆 Going（不代表實際出席）</p>
       <div className={expanded ? undefined : 'hl-clamp'}>{(detail.description ?? '').split(/\n+/).filter(line => line.trim()).map(line => <p key={line}>{line}</p>)}</div>
       <button type="button" className="hl-btn" onClick={() => setExpanded(value => !value)}>{expanded ? '收合' : '展開'}</button>

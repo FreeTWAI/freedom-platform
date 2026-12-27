@@ -1,4 +1,6 @@
 import type {PoolClient} from 'pg';
+import type {Actor} from '../identity-membership/service.js';
+import {interactionBlocked} from '../identity-membership/blocks.js';
 import {notifyMember} from './notifications.js';
 
 // Domain hooks for existing member/admin commands. Each runs inside the
@@ -97,4 +99,18 @@ export async function notifyGuildMasterChange(q:PoolClient,communityId:string,pr
     title:'你已成為公會長',body:`你已成為「${guild}」的公會長，可以開始管理公會工作區。`,action:{tab:'guild-workspace',resource_id:officer.guild_key}});
   if(priorUserId)await notifyMember(q,{community_id:communityId,recipient_ref:priorUserId,kind:'guild_master_revoked',source_key:`${source}/revoked`,
     title:'公會長任命已變更',body:`你在「${guild}」的公會長任命已由另一位會員接任。`,action:{tab:'guilds',resource_id:officer.guild_key}});
+}
+
+/** The forum command holds the interaction pair lock for distinct users. */
+export async function notifyForumPost(q:PoolClient,actor:Actor,shareId:string,post:{post_id:string;body:string},
+  authorName:string,target:{first_sharer_user_id:string|null;title:string}|{author_user_id:string;title:string|null}){
+  const reply='author_user_id' in target;
+  const recipient=reply?target.author_user_id:target.first_sharer_user_id;
+  if(!recipient||recipient===actor.user_id||await interactionBlocked(q,actor,recipient))return;
+  const subject=clip(target.title??'',60);
+  const title=reply?`${authorName} 回覆了你的討論「${subject}」`:`${authorName} 在你分享的「${subject}」開了新討論`;
+  await notifyMember(q,{community_id:actor.community_id,recipient_ref:recipient,
+    kind:reply?'share_forum_replied':'share_forum_topic_created',
+    source_key:`${reply?'share-reply':'share-topic'}:${post.post_id}`,
+    title:clip(title,160),body:`「${subject}」：${clip(post.body,200)}`,action:{tab:'shares',resource_id:shareId}});
 }

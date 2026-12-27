@@ -141,7 +141,7 @@ test('a skill-book share link credits one guest click on the weekly board', asyn
   const dialog = page.getByRole('dialog', { name: '分享「Hao 社群貼文技能書」', exact: true });
   const url = dialog.locator('.skill-share-url');
   await expect(url).toHaveText(/\/go\/[A-Za-z0-9_-]{10}(\?intro=\d+)?$/);
-  await expect(dialog.locator('.share-credit-note')).toHaveText('有人點開，會記在你名下。');
+  await expect(dialog.locator('.share-credit-note')).toHaveText('有人經由這個連結開啟或註冊時，會記入你的貢獻。');
   const boardsBefore = await (await page.request.get('/api/v1/promotion/leaderboards?period=week')).json() as { boards: { kind: string; me?: { points: number } | null }[] };
   const weekBefore = Number(boardsBefore.boards.find(board => board.kind === 'repository')?.me?.points ?? 0);
   const go = (await url.innerText()).trim();
@@ -185,7 +185,7 @@ test('an event share link lands on the public page and shows the click', async (
   await card.getByRole('button', { name: '分享活動', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: `分享「${EVENT_TITLE}」`, exact: true });
   await expect(dialog.locator('.skill-share-url')).toHaveText(/\/go\/[A-Za-z0-9_-]{10}$/);
-  await expect(dialog.locator('.share-credit-note')).toHaveText('有人點開，會記在你名下。');
+  await expect(dialog.locator('.share-credit-note')).toHaveText('有人經由這個連結開啟或註冊時，會記入你的貢獻。');
   eventGo = (await dialog.locator('.skill-share-url').innerText()).trim();
   await dialog.getByRole('button', { name: '關閉分享', exact: true }).click();
   await creditVisit(browser, eventGo, url => url.pathname === `/events/${eventId}` && url.searchParams.has('ref'), e2eAuthPool);
@@ -232,7 +232,7 @@ test('sharing the workshop from home and the leaderboard uses one personal link'
   const dialog = page.getByRole('dialog', { name: '分享「自由工坊」', exact: true });
   await expect(dialog.locator('.skill-share-url')).toHaveText(/\/go\/[A-Za-z0-9_-]{10}$/);
   await expect(dialog).toContainText('自由工坊：加入公會、領取 Repo 技能書，和夥伴一起供貨、開店與做開源作品。');
-  await expect(dialog.locator('.share-credit-note')).toHaveText('有人點開，會記在你名下。');
+  await expect(dialog.locator('.share-credit-note')).toHaveText('有人經由這個連結開啟或註冊時，會記入你的貢獻。');
   const boardsBefore = await (await page.request.get('/api/v1/promotion/leaderboards?period=week')).json() as { boards: { kind: string; me?: { points: number } | null }[] };
   // The platform link credits through the community's link share, so its points land on the 連結 board.
   const weekBefore = Number(boardsBefore.boards.find(board => board.kind === 'link')?.me?.points ?? 0);

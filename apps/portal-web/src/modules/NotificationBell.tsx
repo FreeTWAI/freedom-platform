@@ -1,6 +1,5 @@
 import {lazy,useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import type {PortalClient} from '../api';
-import type {TabId} from '../types';
 import {formatIsoLocal} from '../format';
 import {useLanguage} from '../language';
 import {INBOX_UPDATED,announceInboxChange,useReadAllInbox,type InboxUnread} from './member-inbox';
@@ -9,14 +8,15 @@ import {isOrderNotificationAction,type OrderNotificationAction} from '../../../.
 const Notifications=lazy(()=>import('./MemberMessages').then(module=>({default:module.Notifications})));
 import './NotificationBell.css';
 
-type LegacyBellAction={tab:'members'|'squads'|'guilds'|'guild-workspace'|'messages'|'events'|'social';resource_id:string|null};
+type LegacyBellAction={tab:'members'|'squads'|'guilds'|'guild-workspace'|'messages'|'events'|'social'|'shares';resource_id:string|null};
 export type BellAction=LegacyBellAction|OrderNotificationAction;
 type Notice={notification_id:string;title:string;body:string;created_at:string;read_at:string|null;action:BellAction|null};
 type Page={items:Notice[];unread_count:number};
 type ReadFailure={item:Notice;client:PortalClient;session:number;key:string;after:number};
-const tabs=new Set<TabId>(['members','squads','guilds','guild-workspace','messages','events','social']);
+const tabs=new Set<LegacyBellAction['tab']>(['members','squads','guilds','guild-workspace','messages','events','social','shares']);
 const validAction=(action:BellAction|null)=>{
   if(action?.tab==='stores'||action?.tab==='reservations')return isOrderNotificationAction(action)?action:null;
+  if(action?.tab==='shares'&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(action.resource_id??''))return null;
   return action&&tabs.has(action.tab)&&(!action.resource_id||/^[0-9a-z_-]{1,100}$/i.test(action.resource_id))?action:null;
 };
 
