@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fixture, origin, wall, other, owner, community, link } from './public-wall-fixture.js';
+import { fixture, listedLinks, origin, live, wall, other, owner, community, link } from './public-wall-fixture.js';
 import { publicObjectWallSchema } from '../../packages/shared/community-discovery.js';
 import { transaction } from '../../packages/db/index.js';
 import { publishEventShare } from '../../modules/shares/event-ledger.js';
 import { officialGuildKeys } from '../../modules/community/catalog.js';
 import { eventPageData, eventPageHtml } from '../../modules/community/event-page.js';
 
-const {app,off,pool,member,events,links}=fixture();
+const {app,off,pool,member,events,publicApp}=fixture();
 async function get(query=''){
   const response=await app.request(origin+wall+query);
   assert.equal(response.status,200);
@@ -104,8 +104,34 @@ test('a hidden binding cannot reappear via the static guild catalog',async()=>{
   assert.equal(await listed(),false);
 });
 
+test('each first sharer gets only the newest three eligible shares across pages, without limiting indexing',async()=>{
+  const {share}=await member();
+  const all:string[]=[];
+  for(let i=1;i<=8;i++)all.push(await share({...link('Share '+i),public_listed:true}));
+  const expected=all.slice(-3);
+  for(const index of [1,2]){
+    const {share}=await member(index);
+    expected.push(await share({...link('Other '+index),public_listed:true}));
+  }
+  const paths:string[]=[];
+  let cursor:string|null=null;
+  do{
+    const page=await get('?limit=2'+(cursor?'&cursor='+cursor:''));
+    paths.push(...page.shares.items.map(item=>item.path));
+    cursor=page.shares.next_cursor;
+    assert.ok(paths.length<=expected.length);
+  }while(cursor);
+  assert.deepEqual(paths,expected.reverse().map(id=>'/s/'+id));
+  const sitemap=await (await publicApp.request(live+'/sitemap.xml')).text();
+  for(const id of all)assert.ok(sitemap.includes('/s/'+id));
+  const page=await publicApp.request(live+'/s/'+all[0]);
+  assert.equal(page.headers.get('x-robots-tag'),'index,follow');
+  await pool.query("UPDATE shares SET state='hidden' WHERE share_id=$1",[all[7]]);
+  assert.deepEqual((await get()).shares.items.slice(-3).map(item=>item.path),all.slice(4,7).reverse().map(id=>'/s/'+id));
+});
+
 test('exact keysets preserve microseconds and tied UUIDs across insertion and withdrawal',async()=>{
-  await links(28);
+  await listedLinks(pool,28);
   const ordered=(await pool.query("SELECT share_id FROM shares WHERE public_listed_at IS NOT NULL ORDER BY created_at DESC,share_id DESC")).rows.map(r=>'/s/'+r.share_id);
   const first=await get('?limit=1');
   assert.equal(first.shares.items[0].path,ordered[0]);

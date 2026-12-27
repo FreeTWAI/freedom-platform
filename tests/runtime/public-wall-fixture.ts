@@ -53,13 +53,24 @@ export function fixture(){
       SELECT gen_random_uuid(),$1,$2,'Wall event '||i,'private summary',now()+$3::interval,now()+$3::interval+interval '1 hour','online','private location','published',$4
       FROM generate_series(1,$5::int) i RETURNING event_id`,[community,owner,offset,visibility,n])).rows.map(r=>r.event_id as string);
   }
-  async function links(n:number){
-    return (await pool.query(`WITH added AS (
-      INSERT INTO shares(community_id,kind,canonical_key,canonical_url,title,first_sharer_user_id,created_at,public_listed_at,listing_prompt_eligible)
-      SELECT $1,'link','url:'||lpad(to_hex(i),64,'0'),'https://example.org/private/'||i,'Link '||i,$2,
-        now()+((i/2)*interval '1 microsecond'),now(),false FROM generate_series(1,$3::int) i RETURNING share_id
-      ) INSERT INTO share_endorsements(share_id,user_id) SELECT share_id,$2 FROM added RETURNING share_id`,
-    [community,owner,n])).rows.map(r=>r.share_id as string);
-  }
-  return {pool,app,off,publicApp,member,events,links};
+  return {pool,app,off,publicApp,member,events,links:(n:number)=>insertLinks(pool,Array(n).fill(owner))};
+}
+
+// Distinct first sharers keep large pages independent of the per-member wall limit.
+export async function listedLinks(pool:Pool,n:number){
+  const {rows}=await pool.query<{user_id:string}>(`INSERT INTO users(user_id,community_id,email,display_name,profession_membership_ref)
+    SELECT gen_random_uuid(),$1,gen_random_uuid()||'@example.org','分享者 '||i,gen_random_uuid()
+    FROM generate_series(1,$2::int) i RETURNING user_id`,[community,n]);
+  return insertLinks(pool,rows.map(row=>row.user_id));
+}
+
+async function insertLinks(pool:Pool,authors:string[]){
+  const {rows}=await pool.query<{share_id:string}>(`WITH added AS (
+    INSERT INTO shares(community_id,kind,canonical_key,canonical_url,title,first_sharer_user_id,created_at,public_listed_at,listing_prompt_eligible)
+    SELECT $1,'link','url:'||md5(user_id::text)||md5(i::text),'https://example.org/private/'||i,'公開分享 '||i,user_id,
+      now()+((i/2)*interval '1 microsecond'),now(),false FROM unnest($2::uuid[]) WITH ORDINALITY a(user_id,i)
+    RETURNING share_id,first_sharer_user_id
+  ) INSERT INTO share_endorsements(share_id,user_id) SELECT share_id,first_sharer_user_id FROM added RETURNING share_id`,
+  [community,authors]);
+  return rows.map(r=>r.share_id);
 }

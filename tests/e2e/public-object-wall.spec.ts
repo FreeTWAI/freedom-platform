@@ -1,4 +1,5 @@
 import {randomUUID} from 'node:crypto';
+import {listedLinks} from '../runtime/public-wall-fixture.js';
 import {test} from './discovery-fixture.js';
 import {expect,type Page} from './fixtures.js';
 import {DEMO_COMMUNITY,DEMO_USERS} from '../../packages/testing/seed.js';
@@ -23,11 +24,7 @@ test.describe('discovery wall',()=>{
     const event=randomUUID();
     await db.query(`INSERT INTO community_events(event_id,community_id,organizer_ref,title,description,starts_at,ends_at,mode,location,state,visibility,event_kind)
       VALUES($1,$2,$3,'公開作品交流會','合成活動',now()+interval '1 hour',now()+interval '2 hours','online','線上','published','open','other')`,[event,DEMO_COMMUNITY,organizer]);
-    const ids=(await db.query(`WITH added AS (
-      INSERT INTO shares(community_id,kind,canonical_key,canonical_url,title,first_sharer_user_id,created_at,public_listed_at,listing_prompt_eligible)
-      SELECT $1,'link','url:'||md5(gen_random_uuid()::text)||md5(i::text),'https://example.org/'||i,'公開分享 '||i,$2,now()-interval '2 days',now(),false
-      FROM generate_series(1,13) i RETURNING share_id
-    ) INSERT INTO share_endorsements(share_id,user_id) SELECT share_id,$2 FROM added RETURNING share_id`,[DEMO_COMMUNITY,organizer])).rows.map(r=>r.share_id);
+    const ids=await listedLinks(db,13);
     try{
       await page.setViewportSize({width,height:844});
       await page.goto('/');

@@ -27,11 +27,14 @@ function parseQuery(query:URLSearchParams) {
 
 async function listShares(db:Pool,community:string,host:string,{limit,cursor}:ReturnType<typeof parseQuery>) {
   const member=publicMemberSql('u','c.community_id');
-  const {rows}=await db.query(`WITH candidates AS MATERIALIZED (
+  const {rows}=await db.query(`WITH ranked AS (
     SELECT x.share_id,x.community_id,x.first_sharer_user_id,x.created_at,x.title,
-      coalesce(x.link_type,x.kind) AS object_type,x.canonical_url,leader.display_name AS leader_name
+      coalesce(x.link_type,x.kind) AS object_type,x.canonical_url,leader.display_name AS leader_name,
+      row_number() OVER (PARTITION BY x.first_sharer_user_id ORDER BY x.created_at DESC,x.share_id DESC) AS position
     FROM shares x JOIN users leader ON leader.user_id=x.first_sharer_user_id
-    WHERE ${listedSql} ${cursor?'AND (x.created_at,x.share_id)<($4::timestamptz,$5::uuid)':''}
+    WHERE ${listedSql}
+  ), candidates AS MATERIALIZED (
+    SELECT * FROM ranked x WHERE x.position<=3 ${cursor?'AND (x.created_at,x.share_id)<($4::timestamptz,$5::uuid)':''}
     ORDER BY x.created_at DESC,x.share_id DESC LIMIT $3
   )
   SELECT c.share_id,c.title,c.object_type,c.canonical_url,c.leader_name,
