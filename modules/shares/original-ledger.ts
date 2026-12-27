@@ -27,8 +27,8 @@ export async function publishOriginalShare(q: PoolClient, input: PublishOriginal
 
   const share = (
     await q.query<ShareRow>(
-      `INSERT INTO shares(community_id,kind,canonical_key,canonical_url,ref_table,ref_id,title,first_sharer_user_id,guild_key)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)
+      `INSERT INTO shares(community_id,kind,canonical_key,canonical_url,ref_table,ref_id,title,first_sharer_user_id,guild_key,listing_prompt_eligible)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,false)
        ON CONFLICT(community_id,kind,canonical_key) DO UPDATE SET title=EXCLUDED.title
        RETURNING *`,
       [

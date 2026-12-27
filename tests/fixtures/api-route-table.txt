@@ -307,6 +307,7 @@ default GET /api/v1/me/reservations
 default GET /api/v1/me/reservations/:order_id
 default GET /api/v1/me/reservations/by-intent/:client_order_id
 default GET /api/v1/me/sessions
+default GET /api/v1/me/share-listing
 default GET /api/v1/me/share-results
 flag GET /api/v1/me/showcases
 flag GET /api/v1/me/showcases/:id
@@ -351,6 +352,7 @@ default GET /api/v1/promotion/links/mine
 default GET /api/v1/protocol
 default GET /api/v1/public-shops/:id
 default GET /api/v1/public/community-discovery
+default GET /api/v1/public/community-discovery/wall
 default GET /api/v1/public/event-highlights/:eventId/banner
 flag GET /api/v1/public/event-highlights/:eventId/outcomes
 default GET /api/v1/public/event-highlights/media/:mediaId/image
@@ -392,6 +394,7 @@ default GET /api/v1/shares/:share_id/community
 default GET /api/v1/shares/:share_id/forum/topics
 default GET /api/v1/shares/:share_id/forum/topics/:topic_id
 default GET /api/v1/shares/:share_id/group/members
+default GET /api/v1/shares/:share_id/listing
 default GET /api/v1/showcases
 default GET /api/v1/site
 default GET /api/v1/skill-books/:id/editor
@@ -534,6 +537,7 @@ default GET /pay/ecpay/handoff.css
 default GET /pay/ecpay/handoff.js
 default GET /posts/:id
 default GET /public-revalidation.js
+default GET /robots.txt
 default GET /s/:share_id
 default GET /services
 default GET /services/:id{[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]-[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]-[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]-[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]-[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]}
@@ -551,6 +555,7 @@ flag GET /shops/:slug/payment-return/:attempt_ref
 flag GET /shops/:slug/policies/:kind
 flag GET /shops/:slug/policies/:kind/v/:version_id
 flag GET /shops/:slug/products/:sku
+default GET /sitemap.xml
 flag GET /squad-outcomes/:id
 default GET /works/:id
 flag HEAD /api/v1/tenants/:tenant_id/works/:work_id/results/:result_id/content
@@ -806,6 +811,7 @@ default POST /api/v1/me/profile-publication
 flag POST /api/v1/me/reports
 default POST /api/v1/me/reservations/:order_id/cancel
 default POST /api/v1/me/sessions/revoke-others
+default POST /api/v1/me/share-listing
 flag POST /api/v1/me/showcases
 flag POST /api/v1/me/showcases/:id/publish
 flag POST /api/v1/me/showcases/:id/withdraw
@@ -874,6 +880,7 @@ default POST /api/v1/shares/:share_id/forum/topics/:topic_id/replies
 default POST /api/v1/shares/:share_id/group/join
 default POST /api/v1/shares/:share_id/group/leave
 default POST /api/v1/shares/:share_id/links
+default POST /api/v1/shares/:share_id/listing
 default POST /api/v1/shares/:share_id/report
 default POST /api/v1/shares/:share_id/retract
 default POST /api/v1/shares/:share_id/star

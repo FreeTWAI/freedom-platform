@@ -83,6 +83,8 @@
     "tests/runtime/node-shutdown.test.ts",
     "tests/runtime/node-host-stop.test.ts",
     "tests/runtime/api-route-table-pin.test.ts",
+    "apps/platform-api/src/routes/public-index.ts",
+    "tests/runtime/public-index.test.ts",
     "tests/fixtures/api-route-table.txt",
     "tests/runtime/content-security-policy-pin.test.ts",
     "tests/worker/github-sync-scheduled.test.ts",

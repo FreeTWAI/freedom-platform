@@ -105,7 +105,7 @@ export async function attachRepositorySources(
   const first=ordered.find(s=>s.owner)?.owner??null;
   await q.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`share/${g.community}/repository/github:${f.id}`]);
   const created=(await q.query(
-    `INSERT INTO shares(community_id,kind,canonical_key,canonical_url,repo_id,title,first_sharer_user_id) VALUES($1,'repository',$2,$3,$4,$5,$6)
+    `INSERT INTO shares(community_id,kind,canonical_key,canonical_url,repo_id,title,first_sharer_user_id,listing_prompt_eligible) VALUES($1,'repository',$2,$3,$4,$5,$6,false)
      ON CONFLICT(community_id,kind,canonical_key) DO NOTHING RETURNING share_id`,
     [g.community,`github:${f.id}`,f.url,repoId,f.full_name,first]
   )).rows[0];
