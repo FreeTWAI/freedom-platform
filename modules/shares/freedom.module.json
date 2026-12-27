@@ -25,6 +25,7 @@
     "tests/runtime/admin-held-shares.test.ts",
     "tests/e2e/admin-held-shares.spec.ts",
     "migrations/218_share_link_types.sql",
+    "migrations/223_share_public_listing.sql",
     "tests/runtime/share-link-types.test.ts",
     "migrations/217_share_object_community.sql",
     "tests/runtime/share-object-community.test.ts",

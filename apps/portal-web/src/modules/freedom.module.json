@@ -133,6 +133,7 @@
     "modules/identity-membership/member-card-cases.ts",
     "apps/portal-web/src/modules/MemberCardCases.tsx",
     "migrations/222_member_card_cases.sql",
+    "migrations/224_email_login_codes.sql",
     "tests/runtime/member-card-cases.test.ts",
     "tests/e2e/member-card-cases.spec.ts",
     "docs/development/member-card-cases.md"

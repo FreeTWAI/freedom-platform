@@ -286,6 +286,10 @@ const FOUNDATION_NAMES = [
   '221_comfyui_skill_book.sql',
   // Private public-card help inbox and bounded notification outbox.
   '222_member_card_cases.sql',
+  // Opt-in public listing for link/repository shares and the one-time prompt decision; no new authority.
+  '223_share_public_listing.sql',
+  // Short-lived hashed email one-time login codes; no plaintext mailbox, code or session.
+  '224_email_login_codes.sql',
 ];
 // Not in SHAPES or CAPABILITIES: candidate enablement and host arrays cannot name it.
 export const INTERNAL_V2_SHAPE = Object.freeze({
