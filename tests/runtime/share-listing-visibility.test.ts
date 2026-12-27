@@ -74,6 +74,9 @@ test('personal blocks do not affect public discovery, a first-sharer withdrawal 
 test('repositories recheck upstream, moderation and every legacy association',async()=>{
   const id=await (await member()).share({public_listed:true,kind:'repository',url:'https://github.com/fixture/original'});
   await visible(id,true);
+  await pool.query("UPDATE canonical_repositories SET homepage='https://example.org/project' WHERE provider_repo_id='901'");
+  const html=await (await publicApp.request(live+'/s/'+id)).text();
+  assert.ok(html.includes('<a href="https://example.org/project" rel="nofollow ugc noopener noreferrer">網站</a>'));
   for(const field of ["fetch_state='unavailable'",`facts=facts||'{"archived":true}'`,`facts=facts||'{"fork":true}'`,"source_repo_id='42'"]){
     await pool.query(`UPDATE canonical_repositories SET ${field} WHERE provider_repo_id='901'`);
     await visible(id,false,!field.startsWith('fetch_state'));
