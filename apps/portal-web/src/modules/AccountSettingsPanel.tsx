@@ -1,4 +1,5 @@
 import {settingsSection, revealSettingsView, type SettingsSection, type SettingsView} from './account-settings-view';
+import {MemberCardCases} from './MemberCardCases';
 import {legacyHash} from '../portal-route';
 import {Suspense,useEffect,useId,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {useModuleMutation,type ModulePanelProps} from './shared';
@@ -174,6 +175,7 @@ function AccountSettings({client,session,lineEnabled,registerLeave,children,prof
         {profileExtras&&<details data-settings-view="recognition" className="account-settings-more" data-profile-recognition><summary>我的稱號與社群認證</summary><p>是否累積、是否展示，都由你自己選擇；不會自動公開個人頁。</p>{profileExtras(childGuards.register)}</details>}
         <details data-settings-view="socialLinks" className="account-settings-more"><summary>個人網站與社群連結</summary><MemberSocialLinks client={client} memberId={session.user.user_id}/></details>
         {member&&<details className="account-settings-more"><summary>查看目前的會員名片</summary><MemberCard member={member} labels={labels} client={client}/></details>}
+        <MemberCardCases client={client}/>
       </div>
     </details>
     {publicPage&&<details data-settings-view="page" className="card account-settings-section" data-settings-section="public-page" data-public-page open={openSection==='public-page'}><summary onClick={event=>{event.preventDefault();selectSection('public-page');}}><strong>公開個人頁</strong><span>誰能看你的個人頁、介紹、封面和版面</span></summary><div className="stack account-settings-body">{publicPageVisited && <Suspense fallback={<p role="status">載入公開個人頁…</p>}>

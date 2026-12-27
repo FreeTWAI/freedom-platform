@@ -285,6 +285,7 @@ default GET /api/v1/me/hosted-orders
 default GET /api/v1/me/hosted-orders/:order_id
 default GET /api/v1/me/hosted-orders/by-intent/:client_order_id
 flag GET /api/v1/me/line
+default GET /api/v1/me/member-card-cases
 default GET /api/v1/me/member-card-share
 flag GET /api/v1/me/notification-preferences
 flag GET /api/v1/me/notification-preferences/channel-reminders
@@ -790,6 +791,7 @@ default POST /api/v1/me/hosted-orders/:order_id/cancel
 default POST /api/v1/me/inbox/read-all
 flag POST /api/v1/me/line/link
 flag POST /api/v1/me/line/unlink
+default POST /api/v1/me/member-card-cases/:id/close
 default POST /api/v1/me/member-card-share
 default POST /api/v1/me/notifications/:id/read
 default POST /api/v1/me/onboarding/answers
@@ -850,6 +852,7 @@ flag POST /api/v1/public/events/:id/participation
 flag POST /api/v1/public/events/:id/participation-request
 default POST /api/v1/public/events/:id/register
 default POST /api/v1/public/guild-tool-token/status
+default POST /api/v1/public/member-cards/:token/cases
 default POST /api/v1/public/order-access/forget
 default POST /api/v1/public/stores/:slug/cart-quotes
 default POST /api/v1/public/stores/:slug/checkouts
