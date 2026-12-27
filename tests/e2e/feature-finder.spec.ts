@@ -177,3 +177,19 @@ for (const [group, routes] of Object.entries(paths)) test(`two-step mobile desti
     });
   }
 });
+
+test('reselecting open source submission focuses the current step without clearing the draft', async ({page}) => {
+  await loginToHome(page);
+  await findFeature(page, '開源投稿');
+  const url = 'https://github.com/example/project';
+  const field = page.getByLabel('GitHub 專案網址',{exact:true});
+  await field.fill(url);
+  await page.getByRole('button',{name:'下一步',exact:true}).click();
+  const choice = page.getByRole('heading',{name:'選擇填寫方式'});
+  await expect(choice).toBeVisible();
+  await findFeature(page, '開源投稿');
+  await expect(choice).toBeFocused();
+  await expect(page.getByText('正在開啟分享開源資源…')).toHaveCount(0);
+  await page.getByRole('button',{name:'修改網址'}).click();
+  await expect(field).toHaveValue(url);
+});
