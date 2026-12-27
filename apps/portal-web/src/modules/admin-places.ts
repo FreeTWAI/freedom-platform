@@ -35,23 +35,23 @@ export async function objectPage<T>(client:{request<T>(path:string):Promise<T>},
 export const adminPlaces = ['inbox', 'people', 'system'] as const;
 type AdminAccess = {
   github: boolean;
-  member: boolean;
+  reports: boolean;
   achievements: boolean;
   certifications: boolean;
   stores: boolean;
   tools: boolean;
-  availableQueues: readonly PendingKind[] | null;
+  availableQueues: readonly PendingKind[];
 };
 
 /** Mirror the inbox and system pickers without loading another copy of their data. */
 export function adminDestinations(access: AdminAccess) {
   return (Object.keys(adminLabels) as AdminTab[]).filter(tab => {
     if (tab === placeOf(tab)) return false;
-    if (tab in pendingLabels && access.availableQueues && !access.availableQueues.includes(tab as PendingKind)) return false;
+    if (tab in pendingLabels && !access.availableQueues.includes(tab as PendingKind)) return false;
     switch (tab) {
       case 'github': return access.github;
-      case 'member-reports': return access.member;
-      case 'social-achievements': return access.member && access.achievements;
+      case 'member-reports': return access.reports;
+      case 'social-achievements': return access.achievements;
       case 'community-certifications': return access.certifications;
       case 'store-admissions': return access.stores;
       case 'tool-reports': return access.tools;

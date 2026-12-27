@@ -25,23 +25,21 @@ export const identityFeatures = {
   }},
   "account": {
     moduleId: "member-card", placement: 'page',
-    render: ({client, session, site, selectTab, registerPageLeave, locationHash}) => {
+    render: ({client, session, site, selectTab, registerPageLeave, locationHash, selection}) => {
       const key = session.user.user_id + ':' + client.sessionGeneration;
       const certifications = site?.community_certification_enabled === true;
       const achievements = site?.social_achievements_enabled === true;
       return <AccountPanel client={client} session={session} lineEnabled={site?.line_enabled === true}
-        onNavigate={selectTab} registerLeave={registerPageLeave} requestedView={settingsView(locationHash)}
+        onNavigate={selectTab} registerLeave={registerPageLeave} requestedView={settingsView(locationHash)} selection={selection}
         publicPage={registerLeave => <ProfilePublicationSettings client={client} session={session}
           registerLeave={registerLeave} embedded onView={() => selectTab('profile', visitorProfileHash(session.user.user_id))}/>}
         profileExtras={certifications || achievements ? registerLeave => <>
           {certifications && <CommunityCertificationPanel key={key} client={client} registerLeave={registerLeave}/>}
           {achievements && <SocialAchievements key={key} client={client} registerLeave={registerLeave}/>}
-        </> : undefined}>
-        {site?.notification_preferences_enabled && <details className="account-settings-more" data-settings-view="notifications">
-          <summary>通知設定</summary>
+        </> : undefined}
+        notifications={site?.notification_preferences_enabled &&
           <NotificationPreferencesPanel key={key} client={client} followingEnabled={site.community_relations_enabled === true}/>
-        </details>}
-      </AccountPanel>;
+        }/>;
     },
   },
   "todos": {

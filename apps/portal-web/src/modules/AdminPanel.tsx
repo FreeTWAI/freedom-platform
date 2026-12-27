@@ -1,5 +1,5 @@
 import {shareKindLabel} from '../share/share-labels';
-import { lazy, useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { lazy, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import './AdminPermissions.css';
 import './AdminLayout.css';
 import {ADMIN_ACCESS_EXPIRED_MESSAGE,AdminClient,AdminRequestError} from './admin-client';
@@ -11,11 +11,11 @@ import {guildLabel} from './GuildName';
 import {PageTools} from '../PageTools';
 import {AdminTools} from '../frame-tools/AdminTools';
 import {AdminOrganizerClaims} from './AdminOrganizerClaims';
-import {AdminInbox} from './AdminInbox';
+import {AdminInbox,useAdminQueues} from './AdminInbox';
 import {AdminPeople} from './AdminPeople';
 import {AdminReports,MemberReportingProvider} from './MemberReporting';
 import {SocialAchievementReview} from './SocialAchievements';
-import {adminDestinations,adminPlaces,type PendingKind,adminLabels,pendingLabels,objectPage,locationTab,placeOf,systemLabels,type AdminTab} from './admin-places';
+import {adminDestinations,adminPlaces,adminLabels,pendingLabels,objectPage,locationTab,placeOf,systemLabels,type AdminTab} from './admin-places';
 import type {PortalClient} from '../api';
 import type {ShareKind} from '../../../../modules/shares/types';
 
@@ -67,6 +67,10 @@ type PendingEvent={event_id:string;title:string;description:string;organizer_nam
 type HeldShare={share_id:string;kind:ShareKind;title:string;public_url:string|null;open_reports:number;reasons:string[];hidden_at:string|null};
 
 type ApplicationState='pending'|'approved'|'declined'|'all';
+function loadIdentity(tab: AdminTab, objectId: string | null, manage: boolean, includeTest: boolean, applicationState: ApplicationState) {
+  const filter = tab === 'members' ? includeTest : tab === 'guild-applications' ? applicationState : null;
+  return JSON.stringify([tab, objectId, manage, filter]);
+}
 type GuildReviewDraft={opened:boolean;decision:'approve'|'merge'|'reject';selectedBooks:string[];alias:string;title:string;target:string;name:string;purpose:string;firstStep:string;moduleKey:string;reviewReason:string};
 const accessLabel=(state?:AccessState)=>state==='ready'?'可登入管理頁':state==='pending'?'登入權限同步中':state==='pending_removal'?'停用同步中':state==='revoked'?'登入權限已停用':'登入權限待確認';
 const moduleOptions=[['guilds','公會交流'],['engagement','社群參與'],['positioning','定位與陪跑'],['supplier','供貨'],['retail','商店與銷售'],['opensource','開源作品'],['marketing','行銷'],['workbench','互助協作']];
@@ -89,7 +93,9 @@ export function AdminPanel({memberClient}:{memberClient?:PortalClient}={}){
   const [manage,setManage]=useState(()=>manageOf(new URLSearchParams(window.location.search)));
   const place=placeOf(tab),detail=objectId!==null||manage,screen=detail||place==='system'?(tab==='system'?'credentials':tab):null;
   const [applicationState,setApplicationState]=useState<ApplicationState>('pending');
-  const [availableQueues,setAvailableQueues]=useState<PendingKind[] | null>(null);
+  const [reportsAvailable,setReportsAvailable]=useState(false);
+  const [reportsSelection,setReportsSelection]=useState(0);
+  const achievementPanel=useRef<HTMLDivElement>(null);
   const [navOpen,setNavOpen]=useState(false),[mobileNav,setMobileNav]=useState(()=>window.matchMedia('(max-width: 960px)').matches);
   const [credentialAlert,setCredentialAlert]=useState(''),[credentialKey,setCredentialKey]=useState('');
   const navDialog=useRef<HTMLDialogElement>(null),navTrigger=useRef<HTMLButtonElement>(null),content=useRef<HTMLDivElement>(null),focusContent=useRef(false);
@@ -105,7 +111,7 @@ export function AdminPanel({memberClient}:{memberClient?:PortalClient}={}){
   useEffect(()=>{const unload=(event:BeforeUnloadEvent)=>{if(moderationPending.current){event.preventDefault();event.returnValue='';}};window.addEventListener('beforeunload',unload);return()=>window.removeEventListener('beforeunload',unload);},[]);
   useEffect(()=>{let active=true;setGithubAvailable(false);if(!bootstrap||bootstrap.github_setup_enabled===false)return;void client.request<SetupStatus>('/github-app').then(status=>{if(active)setGithubAvailable(status.configured===true||status.setup_available!==false);}).catch(error=>{if(active&&!(error instanceof AdminRequestError&&error.status===404))setGithubAvailable(true);});return()=>{active=false;};},[client,bootstrap?.admin.admin_id,bootstrap?.admin.community_id,bootstrap?.github_setup_enabled]);
   const lock=useRef(false),keys=useRef(new Map<string,string>()),loadSequence=useRef(0),appliedQuery=useRef(''),startSequence=useRef(0),bootstrapOwner=useRef(''),reviewDrafts=useRef(new Map<string,GuildReviewDraft>());
-  const start=useCallback(async()=>{const sequence=++startSequence.current;setBooting(true);setBootError('');try{const value=await client.request<Bootstrap>('/bootstrap');if(sequence!==startSequence.current)return;const owner=`${value.admin.admin_id}:${value.admin.community_id}:${value.admin.role}`;if(bootstrapOwner.current&&bootstrapOwner.current!==owner){++loadSequence.current;keys.current.clear();reviewDrafts.current.clear();setObjectId(null);view.current.objectId=null;setManage(manageOf(new URLSearchParams(window.location.search)));setMembers([]);setApplications([]);setApplicationOffset(null);setNextOffset(null);setGuilds([]);setAdmins([]);setAudit([]);setClientErrors([]);setErrorLimit(20);setPendingEvents([]);setHeldShares([]);heldFocus.current=null;setNotice('');setError('');setQuery('');appliedQuery.current='';setIncludeTest(false);setApplicationState('pending');view.current.includeTest=false;view.current.applicationState='pending';setAvailableQueues(null);setCredentialAlert('');}bootstrapOwner.current=owner;client.csrf=value.csrf_token;
+  const start=useCallback(async()=>{const sequence=++startSequence.current;setBooting(true);setBootError('');try{const value=await client.request<Bootstrap>('/bootstrap');if(sequence!==startSequence.current)return;const owner=`${value.admin.admin_id}:${value.admin.community_id}:${value.admin.role}`;if(bootstrapOwner.current&&bootstrapOwner.current!==owner){++loadSequence.current;keys.current.clear();reviewDrafts.current.clear();setObjectId(null);view.current.objectId=null;setManage(manageOf(new URLSearchParams(window.location.search)));setMembers([]);setApplications([]);setApplicationOffset(null);setNextOffset(null);setGuilds([]);setAdmins([]);setAudit([]);setClientErrors([]);setErrorLimit(20);setPendingEvents([]);setHeldShares([]);heldFocus.current=null;setNotice('');setError('');setQuery('');appliedQuery.current='';setIncludeTest(false);setApplicationState('pending');view.current.includeTest=false;view.current.applicationState='pending';setCredentialAlert('');}bootstrapOwner.current=owner;client.csrf=value.csrf_token;
     // Start before publishing the shell: lazy navigation must not own the callback.
     if(githubParameters&&!githubCompletion.current){
       window.history.replaceState(null,'','/admin');
@@ -127,7 +133,11 @@ export function AdminPanel({memberClient}:{memberClient?:PortalClient}={}){
   }catch(cause){if(sequence===loadSequence.current)setError(cause instanceof Error?cause.message:'無法載入管理資料。');}finally{if(sequence===loadSequence.current)setLoading(false);}},[client]);
   useEffect(()=>{client.onAccessExpired=()=>setAccessExpired(true);client.onAccessRecovered=()=>setAccessExpired(false);return()=>{client.onAccessExpired=null;client.onAccessRecovered=null;};},[client]);
   useEffect(()=>{void start();},[start]);
-  useEffect(()=>{if(bootstrap)void load();return()=>{loadSequence.current+=1;};},[bootstrap?.admin.admin_id,bootstrap?.admin.community_id,bootstrap?.admin.role,tab,objectId,includeTest,applicationState,load]);
+  const identity = loadIdentity(tab, objectId, manage, includeTest, applicationState);
+  useLayoutEffect(() => {
+    if (bootstrap) void load();
+    return () => { loadSequence.current++; };
+  }, [bootstrap?.admin.admin_id, bootstrap?.admin.community_id, bootstrap?.admin.role, identity, load]);
   useEffect(()=>{
     const media=window.matchMedia('(max-width: 960px)'),changed=()=>{setMobileNav(media.matches);setNavOpen(false);};
     media.addEventListener('change',changed);return()=>media.removeEventListener('change',changed);
@@ -162,13 +172,18 @@ export function AdminPanel({memberClient}:{memberClient?:PortalClient}={}){
   function selectTab(next:AdminTab,push=true,id:string|null=null,management=false){
     const changed=next!==view.current.tab||id!==objectId||management!==manage;
     if(changed&&(moderationPending.current||[...certificationGuards.current].some(guard=>!guard()))){setError('請先確認尚未完成的審核結果，再切換工作區。');if(!push){const url=new URL(window.location.href);url.searchParams.set('view',view.current.tab);if(objectId)url.searchParams.set('object',objectId);else url.searchParams.delete('object');writeManage(url,view.current.tab,manage);window.history.replaceState(null,'',url);}return;}
-    if(changed){setObjectId(id);view.current.objectId=id;setManage(management);++loadSequence.current;view.current.tab=next;setTab(next);setError('');setNotice('');focusContent.current=true;}
+    if(changed){setObjectId(id);view.current.objectId=id;setManage(management);view.current.tab=next;setTab(next);setError('');setNotice('');focusContent.current=true;}
     if(push&&changed){const url=new URL(window.location.href);url.pathname='/admin';url.searchParams.set('view',next);if(id)url.searchParams.set('object',id);else url.searchParams.delete('object');writeManage(url,next,management);window.history.pushState(null,'',url);}
+    if (next === 'member-reports') setReportsSelection(n => n + 1);
+    if (next === 'social-achievements') {
+      const panel = achievementPanel.current?.querySelector('details');
+      if (panel) panel.open = true;
+    }
     if (mobileNav) closeNavigation();
     // Reselecting the current workspace has no route change to trigger the focus effect.
     if (push && !changed) focusWorkspace();
   }
-  function filterApplications(next:ApplicationState){if(view.current.applicationState===next)return;++loadSequence.current;view.current.applicationState=next;setApplicationState(next);setApplications([]);setApplicationOffset(null);setError('');setNotice('');}
+  function filterApplications(next:ApplicationState){if(view.current.applicationState===next)return;view.current.applicationState=next;setApplicationState(next);setApplications([]);setApplicationOffset(null);setError('');setNotice('');}
   const pendingAccess=admins.filter(admin=>admin.access_state==='pending'||admin.access_state==='pending_removal').map(admin=>`${admin.admin_id}:${admin.aggregate_version}`).sort().join(',');
   useEffect(()=>{
     if(!bootstrap||tab!=='admins'||!pendingAccess)return;
@@ -203,14 +218,18 @@ export function AdminPanel({memberClient}:{memberClient?:PortalClient}={}){
   async function memberSearch(event:FormEvent){event.preventDefault();appliedQuery.current=query.trim();await load();}
 
   const refreshSummary=()=>void start();
-  const destinations = adminDestinations({
-    github: githubAvailable,
-    member: !!memberClient,
-    achievements: canReviewAchievements,
+  const flags = {
     certifications: bootstrap?.community_certification_enabled === true,
     stores: bootstrap?.store_admissions_enabled !== false,
     tools: bootstrap?.tool_reports_enabled !== false,
-    availableQueues,
+  };
+  const showInbox = !detail && place === 'inbox' && !accessExpired;
+  const queues = useAdminQueues(client, bootstrap && !accessExpired ? bootstrapOwner.current : '', showInbox, flags);
+  const destinations = adminDestinations({
+    ...flags, github: githubAvailable,
+    reports: !!memberClient && reportsAvailable,
+    achievements: !!memberClient && canReviewAchievements,
+    availableQueues: queues.available,
   });
   const navigation = <nav className="admin-tabs" aria-label="平台管理選單">
     {mobileNav && <button type="button" className="btn btn-ghost admin-nav-close" aria-label="關閉管理選單" onClick={closeNavigation}>×</button>}
@@ -245,13 +264,13 @@ export function AdminPanel({memberClient}:{memberClient?:PortalClient}={}){
       {accessExpired?<div className="banner banner-error" role="alert"><p>{ADMIN_ACCESS_EXPIRED_MESSAGE}</p><div className="actions"><button type="button" className="btn btn-primary" onClick={()=>window.location.reload()}>重新載入頁面</button></div></div>:error&&tab!=='guilds'&&<div className="banner banner-error" role="alert">{error}<div className="actions"><button className="btn btn-ghost" onClick={()=>void load()} disabled={busy}>重新載入資料</button>{!client.csrf&&<button className="btn btn-ghost" onClick={()=>void start()}>重新確認管理身分</button>}</div></div>}{notice&&<p className="banner status-note" role="status">{notice}</p>}{loading&&<p role="status">正在載入管理資料…</p>}
       {detail&&<button className="btn btn-ghost btn-small" onClick={()=>selectTab(place)}>返回{adminLabels[place]}</button>}
       {place==='inbox'&&!accessExpired&&(bootstrap.pending_guild_appointments?.length??0)>0&&<section className="card stack admin-pending-appointments"><h2>我的公會長任命</h2><p>完成同信箱的會員定位後，確認連結公會長職務。</p><ul>{bootstrap.pending_guild_appointments?.map(appointment=><li key={appointment.guild_key}>{appointment.name} · {appointment.state==='bound'?'已連結會員並確認任命':'等待本人確認連結'}</li>)}</ul>{bootstrap.pending_guild_appointments?.some(appointment=>appointment.state==='pending')&&<div className="actions"><a className="btn btn-ghost" href="/" target="_blank" rel="noopener noreferrer">開啟會員登入與定位 ↗</a><button className="btn btn-primary" disabled={busy} onClick={()=>void mutate('/link-member',{})}>連結我的會員帳號並確認會長任命</button></div>}</section>}
-      {!detail&&place==='inbox'&&!accessExpired&&<AdminInbox onAvailable={setAvailableQueues} attention={!!credentialAlert} key={bootstrapOwner.current} client={client} filter={tab} certifications={bootstrap.community_certification_enabled===true} stores={bootstrap.store_admissions_enabled!==false} tools={bootstrap.tool_reports_enabled!==false} onOpen={(kind,id)=>selectTab(kind,true,id)} onFilter={kind=>selectTab(kind)} onHistory={kind=>selectTab(kind,true,null,true)}/>}
-      {memberClient&&<div hidden={accessExpired||place!=='inbox'||(detail&&tab!=='member-reports')}><MemberReportingProvider client={memberClient} enabled={true}><AdminReports client={memberClient} initialOpen={tab==='member-reports'}/></MemberReportingProvider></div>}
-      {memberClient&&canReviewAchievements&&<div className="card stack" hidden={accessExpired||place!=='inbox'||(detail&&tab!=='social-achievements')}><SocialAchievementReview client={memberClient} onPendingChange={moderationChanged} initialOpen={tab==='social-achievements'}/></div>}
+      {showInbox&&<AdminInbox queues={queues} attention={!!credentialAlert} key={bootstrapOwner.current} filter={tab} onOpen={(kind,id)=>selectTab(kind,true,id)} onFilter={kind=>selectTab(kind)} onHistory={kind=>selectTab(kind,true,null,true)}/>}
+      {memberClient&&<div hidden={accessExpired||place!=='inbox'||(detail&&tab!=='member-reports')}><MemberReportingProvider client={memberClient} enabled={true}><AdminReports client={memberClient} onAvailable={setReportsAvailable} selection={reportsSelection} initialOpen={tab==='member-reports'}/></MemberReportingProvider></div>}
+      {memberClient&&canReviewAchievements&&<div ref={achievementPanel} className="card stack" hidden={accessExpired||place!=='inbox'||(detail&&tab!=='social-achievements')}><SocialAchievementReview client={memberClient} onPendingChange={moderationChanged} initialOpen={tab==='social-achievements'}/></div>}
       {!memberClient&&place==='inbox'&&!accessExpired&&<p className="field-hint">檢舉及稱號審核需要同時登入有權限的會員帳號，請從「返回自由工坊」登入。</p>}
       {!detail&&place==='people'&&!accessExpired&&<AdminPeople client={client} onOpen={(kind,id)=>selectTab(kind,true,id)} onManage={kind=>selectTab(kind,true,null,true)}/>}
       {place==='system'&&<label className="field">系統項目<select aria-label="系統項目" value={tab==='system'?'credentials':tab} onChange={e=>selectTab(e.target.value as AdminTab)}>{([['credentials',systemLabels.credentials],...(githubAvailable?[['github',systemLabels.github] as const]:[]),['errors',systemLabels.errors],['audit',systemLabels.audit]] as const).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>}
-      {screen==='members'&&<section className="stack admin-members-section"><h2>會員管理</h2><form hidden={!!objectId} className="admin-search" onSubmit={memberSearch}><label className="field">搜尋會員<input value={query} onChange={event=>setQuery(event.target.value)} placeholder="暱稱或電子信箱" maxLength={100}/></label><button className="btn btn-ghost" disabled={loading}>搜尋</button><label className="admin-test-toggle"><input type="checkbox" checked={includeTest} onChange={event=>{++loadSequence.current;view.current.includeTest=event.target.checked;setIncludeTest(event.target.checked);}}/>顯示測試資料</label></form><div className="admin-member-list-head" aria-hidden="true"><span>會員</span><span>定位</span><span>帳號</span><span>操作</span></div><ul className="admin-member-list" aria-label="會員管理清單">{members.filter(member=>!objectId||member.user_id===objectId).map(member=><AdminMemberRow key={member.user_id} member={member} currentAdminId={bootstrap.admin.admin_id} busy={busy} onAdmins={()=>selectTab('admins',true,member.platform_admin?.admin_id??null,true)} onMutate={mutate}/>)}</ul>{!loading&&!members.length&&!error&&<p className="muted">沒有符合條件的會員。</p>}{nextOffset!==null&&<button className="btn btn-ghost admin-members-more" onClick={()=>void load(nextOffset)} disabled={loading}>查看更多會員</button>}</section>}
+      {screen==='members'&&<section className="stack admin-members-section"><h2>會員管理</h2><form hidden={!!objectId} className="admin-search" onSubmit={memberSearch}><label className="field">搜尋會員<input value={query} onChange={event=>setQuery(event.target.value)} placeholder="暱稱或電子信箱" maxLength={100}/></label><button className="btn btn-ghost" disabled={loading}>搜尋</button><label className="admin-test-toggle"><input type="checkbox" checked={includeTest} onChange={event=>{view.current.includeTest=event.target.checked;setIncludeTest(event.target.checked);}}/>顯示測試資料</label></form><div className="admin-member-list-head" aria-hidden="true"><span>會員</span><span>定位</span><span>帳號</span><span>操作</span></div><ul className="admin-member-list" aria-label="會員管理清單">{members.filter(member=>!objectId||member.user_id===objectId).map(member=><AdminMemberRow key={member.user_id} member={member} currentAdminId={bootstrap.admin.admin_id} busy={busy} onAdmins={()=>selectTab('admins',true,member.platform_admin?.admin_id??null,true)} onMutate={mutate}/>)}</ul>{!loading&&!members.length&&!error&&<p className="muted">沒有符合條件的會員。</p>}{nextOffset!==null&&<button className="btn btn-ghost admin-members-more" onClick={()=>void load(nextOffset)} disabled={loading}>查看更多會員</button>}</section>}
       {screen==='guild-applications'&&!accessExpired&&<section className="stack admin-applications-section" key={bootstrap.admin.admin_id}>
         <div className="admin-section-heading"><h2>公會申請</h2><button type="button" className="btn btn-ghost" disabled={loading||busy} onClick={()=>void load()}>更新申請</button></div>
         <div hidden={!!objectId} className="admin-filter-bar" role="group" aria-label="公會申請篩選">{([['pending','待審核'],['approved','已核准'],['declined','未核准'],['all','全部']] as const).map(([state,label])=><button type="button" key={state} aria-pressed={applicationState===state} onClick={()=>filterApplications(state)}>{label}</button>)}</div>

@@ -353,6 +353,7 @@ const table:Readonly<Record<InterfaceMessage,string>>={
   "nav.ar":"AR experiences",
   "nav.social":"Community feed",
   "nav.services":"Member services",
+  "nav.credit":"My contributions",
   "nav.promotion":"Promotion rankings",
   "nav.highlights":"Event highlights",
   "nav.tester-map":"Tester map",

@@ -215,7 +215,7 @@ test('account composition preserves the state owner, leave guard and explicit qu
 });
 
 import {destinations, filterDestinations, placeViews, type Translate} from '../../apps/portal-web/src/features/destinations.js';
-import {portalHash, resolvePortalRoute} from '../../apps/portal-web/src/portal-route.js';
+import {canonicalHash, portalHash, resolvePortalRoute} from '../../apps/portal-web/src/portal-route.js';
 import {SHARE_TARGETS} from '../../apps/portal-web/src/share/share-targets.js';
 import {interfaceMessages} from '../../apps/portal-web/src/interface-messages.js';
 import {GUILD_TOOLS, toolHash} from '../../apps/portal-web/src/guild-tools/catalog.js';
@@ -237,7 +237,13 @@ for (const [index, language] of ['zh-Hant','en','ja','ko','es'].entries()) {
     assert.equal(new Set(items.map(item => item.label)).size,items.length);
     const routes = new Set(items.map(item => {
       assert.equal(filterDestinations(items, item.label)[0]?.id, item.id, item.label);
-      if ('share' in item) return portalHash(SHARE_TARGETS[item.share].tab);
+      if ('share' in item) {
+        const target = SHARE_TARGETS[item.share];
+        const hash = target.hash ? canonicalHash(target.hash) : portalHash(target.tab);
+        if (item.share === 'product-supply') assert.equal(hash, '#guilds/guild_product_quality_supply/tools/catalog');
+        if (item.share === 'product-store') assert.equal(hash, '#guilds/guild_commerce_sales/tools/store');
+        return hash;
+      }
       assert.equal(resolvePortalRoute(item.hash).hash,item.hash);
       return item.hash;
     }));

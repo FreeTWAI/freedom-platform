@@ -2,6 +2,7 @@ import {FeatureFinder} from './features/FeatureFinder';
 import {mayHaveGuestTesterProgress} from '../../../modules/tester-map/progress-storage';
 import {RecentEvents} from './share/RecentEvents';
 import {ToolShareResume} from './frame-tools/ToolShareResume';
+import type {FinderTool} from './features/types';
 import {guildTool} from './guild-tools/catalog';
 import {canonicalHash,currentLegacyHash,legacyHash,replaceLegacyAddress,resolvePortalRoute,safePortalReturn,PORTAL_PLACES} from './portal-route';
 import {SeasonalWelcome} from './seasonal/SeasonalTheme';
@@ -879,7 +880,12 @@ function Workspace({
     return()=>{active=false;sequence++;window.clearInterval(timer);document.removeEventListener('visibilitychange',onVisibility);window.removeEventListener('focus',onFocus);window.removeEventListener('freedom-profile-updated',runHeartbeat)};
   },[session.user.user_id,session.csrf_token]);
   const [tab, setTab] = useState<TabId>(() => tabFromHash(site?.guild_launchpad_enabled === true))
-  const [locationHash, setLocationHash] = useState(() => window.location.hash)
+  const [{locationHash, selection}, setLocation] = useState(() => ({locationHash: window.location.hash, selection: 0}))
+  const setLocationHash = useCallback((locationHash: string, selected = false) => {
+    // The hashchange following a selection must not reveal the same editor twice.
+    setLocation(current => !selected && current.locationHash === locationHash
+      ? current : {locationHash, selection: current.selection + 1})
+  }, [])
   const helperScope=JSON.stringify([client.sessionGeneration,locationHash]);
   const [helperReady,setHelperReady]=useState<{scope:string;action:GuideHelperAction}|null>(null);
   const receiveHelper=useCallback((action:GuideHelperAction|null)=>{
@@ -890,6 +896,11 @@ function Workspace({
   const sellerRoute = tab === 'stores' && site?.commerce_console_enabled === true ? parseSellerConsoleRoute(legacyHash(locationHash)) : null;
   const pageLeaveGuard = useRef<((nextHash: string | null) => boolean) | null>(null)
   const acceptedHash = useRef(window.location.hash)
+  // Workspace is keyed by member and session generation. Retain only directory metadata.
+  const [registeredTools, setRegisteredTools] = useState<FinderTool[]>([])
+  const onTools = useCallback((guild: string, tools: FinderTool[]) => {
+    setRegisteredTools(current => [...current.filter(t => t.guild_key !== guild), ...tools])
+  }, [])
   const registerPageLeave = useCallback((guard: ((nextHash: string | null) => boolean) | null) => { pageLeaveGuard.current = guard ? next => guard(next === null ? null : legacyHash(next)) : null }, [])
   const replaceBuyerLocation = useCallback((hash: string) => {
     if (!buyerRoute(legacyHash(hash))) return
@@ -974,7 +985,7 @@ function Workspace({
     if(next==='friends')setFriendScope('accepted')
     // Navigation intents (for example the share launcher) observe the new page
     // immediately, even while the overlay's history traversal is finishing.
-    setTab(next);setLocationHash(nextHash)
+    setTab(next);setLocationHash(nextHash, true)
     const navigate=()=>{
       acceptedHash.current = nextHash
       setMobileOpen(false)
@@ -1183,7 +1194,7 @@ function Workspace({
           </aside>
           <div className="topbar-actions community-account-tools">
             <FeatureFinder key={session.user.user_id + ':' + client.sessionGeneration + ':' + locationHash}
-              site={site} canManageGuild={canManageGuild} chooseShare={chooseShare}
+              site={site} canManageGuild={canManageGuild} registeredTools={registeredTools} chooseShare={chooseShare}
               disabled={Boolean(pending || error?.accessExpired || messagesOpen)}
               selectTab={(id, hash) => {
                 selectTab(id, hash)
@@ -1218,7 +1229,7 @@ function Workspace({
             {tab==='home'&&!consoleRoute&&!sellerRoute&&seasonal.season&&<SeasonalWelcome season={seasonal.season} onShare={()=>chooseShare('post')} disabled={Boolean(pending)||Boolean(error?.accessExpired)}/>}
             <PageLoadBoundary label={t(`nav.${tab}`)} resetKey={tab}>
             {isShareRoute(locationHash)?<ShareRoute key={session.user.user_id+client.sessionGeneration} client={client} hash={locationHash}/>:renderPortalFeature(tab, {
-              client, session, site, locationHash, selectTab, friendScope, notificationTarget, headerMember, canManageGuild, canManagePlatform,
+              client, session, site, locationHash, selection, onTools, selectTab, friendScope, notificationTarget, headerMember, canManageGuild, canManagePlatform,
               registerPageLeave, replaceBuyerLocation, onSessionExpired,
               openHomeJournal: () => requestHomeJournalOpen(() => {
                 if (pageLeaveGuard.current && !pageLeaveGuard.current(null)) return false;

@@ -30,11 +30,11 @@ type Account={user_id:string;avatar:AvatarMetadata;nickname:string;identity_labe
 const audienceOptions: [Audience,string][]=[['public','平台公開'],['friends','平台好友'],['squad','小隊夥伴'],['guild','公會夥伴']];
 const fail=(e:unknown)=>e instanceof Error?e.message:'暫時無法讀取，請稍後再試。';
 
-type AccountPanelProps=ModulePanelProps&{lineEnabled?:boolean;registerLeave?:(guard:((hash:string|null)=>boolean)|null)=>void;children?:ReactNode|((registerLeave:RegisterSettingsLeave)=>ReactNode);profileExtras?:(registerLeave:RegisterSettingsLeave)=>ReactNode;requestedView?:SettingsView|null;publicPage?:(register:RegisterSettingsLeave)=>ReactNode;focusPublicPage?:boolean};
+type AccountPanelProps=ModulePanelProps&{lineEnabled?:boolean;registerLeave?:(guard:((hash:string|null)=>boolean)|null)=>void;children?:ReactNode|((registerLeave:RegisterSettingsLeave)=>ReactNode);profileExtras?:(registerLeave:RegisterSettingsLeave)=>ReactNode;requestedView?:SettingsView|null;selection?:number;notifications?:ReactNode;publicPage?:(register:RegisterSettingsLeave)=>ReactNode};
 export function AccountPanel(props:AccountPanelProps){
   return <AccountSettings key={`${props.session.user.user_id}:${props.client.sessionGeneration}`} {...props}/>;
 }
-function AccountSettings({client,session,lineEnabled,registerLeave,children,profileExtras,requestedView=null,publicPage}:AccountPanelProps){
+function AccountSettings({client,session,lineEnabled,registerLeave,children,profileExtras,requestedView=null,selection,notifications,publicPage}:AccountPanelProps){
   const [account,setAccount]=useState<Account|null>(null),[nickname,setNickname]=useState(''),[identityLabel,setIdentityLabel]=useState<IdentityLabel|''>(''),[contacts,setContacts]=useState<Account['contacts']|null>(null),[loadError,setLoadError]=useState(''),[notice,setNotice]=useState(''),[member,setMember]=useState<MemberCardData|null>(null),[labels,setLabels]=useState<Record<string,string>>({});
   const mutationScope={userId:session.user.user_id,type:'account-settings'};
   const {mutate,busy,error,lastFailureUnknown}=useModuleMutation(client,mutationScope);
@@ -54,13 +54,19 @@ function AccountSettings({client,session,lineEnabled,registerLeave,children,prof
   useEffect(() => {
     if (focusSection === 'public-page') setPublicPageVisited(true);
     setOpenSection(focusSection ?? 'profile');
-  }, [activeView, focusSection]);
+  }, [activeView, focusSection, selection]);
   // Only wait for data needed by this target. Re-rendering a draft must not reopen a collapsed section.
   const waitingForProfile = focusSection === 'profile' && (!accountReady || (activeView === 'recognition' && !extrasReady));
+  const passwordRequired = activeView === 'twoFactor' || activeView === 'loginEmail';
+  const waiting = waitingForProfile || (passwordRequired && !accountReady) || (activeView === 'notifications' && !notifications);
+  const needsSetup = passwordRequired && account?.has_password === false;
   useEffect(() => {
-    if (!activeView || waitingForProfile || !panel.current) return;
-    return revealSettingsView(panel.current.querySelector<HTMLDetailsElement>(`[data-settings-view="${activeView}"]`), activeView);
-  }, [activeView, waitingForProfile]);
+    if (!activeView || waiting || !panel.current) return;
+    const target = needsSetup ? 'security' : activeView;
+    const details = panel.current.querySelector<HTMLDetailsElement>(`[data-settings-view="${target}"]`);
+    const setup = needsSetup ? panel.current.querySelector<HTMLElement>('#password-setup-heading') : null;
+    return revealSettingsView(details, activeView, setup);
+  }, [activeView, selection, waiting, needsSetup]);
   const [saveLoading,setSaveLoading]=useState(false);
   const mounted=useRef(false),request=useRef(0),saving=useRef(false);
   const pending=useRef<{body:{nickname:string;identity_label:IdentityLabel|null;contacts:Record<string,unknown>};version:number}|null>(null);
@@ -173,7 +179,7 @@ function AccountSettings({client,session,lineEnabled,registerLeave,children,prof
           <details data-settings-view="avatar" className="account-settings-more"><summary>更換頭像</summary><AvatarEditor client={client} nickname={account.nickname} initial={account.avatar} onSaved={avatar=>{setAccount(current=>current?{...current,avatar}:current);setMember(current=>current?{...current,avatar_url:avatar.avatar_url}:current);}}/></details>
         </>}
         {profileExtras&&<details data-settings-view="recognition" className="account-settings-more" data-profile-recognition><summary>我的稱號與社群認證</summary><p>是否累積、是否展示，都由你自己選擇；不會自動公開個人頁。</p>{profileExtras(childGuards.register)}</details>}
-        <details data-settings-view="socialLinks" className="account-settings-more"><summary>個人網站與社群連結</summary><MemberSocialLinks client={client} memberId={session.user.user_id}/></details>
+        <details data-settings-view="socialLinks" className="account-settings-more"><summary>個人網站與社群連結</summary><MemberSocialLinks registerLeave={childGuards.register} client={client} memberId={session.user.user_id}/></details>
         {member&&<details className="account-settings-more"><summary>查看目前的會員名片</summary><MemberCard member={member} labels={labels} client={client}/></details>}
         <MemberCardCases client={client}/>
       </div>
@@ -207,6 +213,9 @@ function AccountSettings({client,session,lineEnabled,registerLeave,children,prof
         <AccountSecurity client={client} hasPassword={account?account.has_password!==false:false} secondary={Boolean(loadError)} onAccountChanged={refreshSecurityVersion}/>
         <details data-settings-view="twoFactor" className="account-settings-more"><summary>兩步驟驗證</summary>{account&&account.has_password!==false&&<TotpSettings key={session.user.user_id} client={client} email={account.login_email}/>}</details>
         <details data-settings-view="loginEmail" className="account-settings-more"><summary>更換登入信箱</summary>{account&&account.has_password!==false&&<EmailChangePanel client={client} email={account.login_email}/>}</details>
+        {notifications && <details className="account-settings-more" data-settings-view="notifications">
+          <summary>通知設定</summary>{notifications}
+        </details>}
         {typeof children==='function'?children(childGuards.register):children}
         <details data-settings-view="connections" className="account-settings-more" data-account-connections><summary>連結 GitHub 與其他工具</summary><GitHubConnectionPanel/><a className="btn btn-secondary btn-small" href="#automation/connections">工具連線</a></details>
         <OwnReports client={client}/>

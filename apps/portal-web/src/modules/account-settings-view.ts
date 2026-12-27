@@ -21,7 +21,7 @@ export function settingsSection(view: SettingsView | null) {
 }
 
 /** Reveal a nested disclosure after the shell moves focus. Never displace an active editor or dialog. */
-export function revealSettingsView(details: HTMLDetailsElement | null, view: SettingsView) {
+export function revealSettingsView(details: HTMLDetailsElement | null, view: SettingsView, focusTarget?: HTMLElement | null) {
   if (!details) return;
   const doc = details.ownerDocument;
   const win = doc.defaultView!;
@@ -31,9 +31,9 @@ export function revealSettingsView(details: HTMLDetailsElement | null, view: Set
   const frame = win.requestAnimationFrame(() => {
     if (!details.isConnected || !details.open || parent?.open === false || settingsView(win.location.hash) !== view) return;
     if (doc.querySelector('dialog[open],[aria-modal="true"]')) return;
-    const summary = details.querySelector('summary');
+    const target = focusTarget ?? details.querySelector('summary');
     const active = doc.activeElement;
-    if (active === doc.body || active?.id === 'main-content' || active === summary) summary?.focus();
+    if (active === doc.body || active?.id === 'main-content' || active === target) target?.focus();
   });
   return () => win.cancelAnimationFrame(frame);
 }

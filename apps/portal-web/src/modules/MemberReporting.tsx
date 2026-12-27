@@ -115,7 +115,7 @@ function AdminReportItem({client,item,onSaved,onDenied,onHeld}:{client:PortalCli
 }
 
 /** Only a successful member-session API read grants evidence UI access. */
-export function AdminReports({client,initialOpen=false}:{client:PortalClient;initialOpen?:boolean}){
+export function AdminReports({client,initialOpen=false,selection,onAvailable}:{client:PortalClient;initialOpen?:boolean;selection?:number;onAvailable?:(available:boolean)=>void}){
   const enabled=useContext(ReportingContext),[items,setItems]=useState<AdminReportCase[]|null>(null),[open,setOpen]=useState(initialOpen),[loading,setLoading]=useState(false),[error,setError]=useState(''),[cursor,setCursor]=useState<string|null>(null),[filter,setFilter]=useState('all'),[heldCount,setHeldCount]=useState(0),held=useRef(new Set<string>()),sequence=useRef(0),generation=client.sessionGeneration;
   async function load(next?:string,state=filter){
     if(held.current.size)return;
@@ -126,6 +126,12 @@ export function AdminReports({client,initialOpen=false}:{client:PortalClient;ini
     finally{if(ticket===sequence.current&&generation===client.sessionGeneration)setLoading(false);}
   }
   useEffect(()=>{if(enabled)void load();return()=>{sequence.current++;};},[enabled,client,generation]);
+  const available = !!enabled && items !== null;
+  useEffect(() => {
+    onAvailable?.(available);
+    return () => onAvailable?.(false);
+  }, [available,onAvailable]);
+  useEffect(() => { if (initialOpen) setOpen(true); }, [initialOpen,selection]);
   if(!enabled||items===null)return null;
   return <section className="card stack report-admin" aria-label="平台檢舉案件">
     <button type="button" className="btn btn-ghost" aria-expanded={open} onClick={()=>{setOpen(!open);if(!open)void load();}}>平台檢舉案件</button>

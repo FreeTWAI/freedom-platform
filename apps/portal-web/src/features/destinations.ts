@@ -5,9 +5,10 @@ import {portalHash, type PortalPlace, type PortalRoute} from '../portal-route';
 import type {ShareTarget} from '../share/share-targets';
 import type {TabId} from '../types';
 import {TAB_TITLES} from './metadata';
-import type {PortalFeatureContext} from './types';
+import {guildTool, toolHash} from '../guild-tools/catalog';
+import type {FinderTool, PortalFeatureContext} from './types';
 
-export type Access = Pick<PortalFeatureContext, 'site' | 'canManageGuild'>;
+export type Access = Pick<PortalFeatureContext, 'site' | 'canManageGuild'> & {registeredTools?: FinderTool[]};
 export type Translate = ReturnType<typeof useLanguage>['t'];
 type Page = {tab: TabId; hash: string};
 const page = (tab: TabId, hash = portalHash(tab)): Page => ({tab, hash});
@@ -15,6 +16,7 @@ const page = (tab: TabId, hash = portalHash(tab)): Page => ({tab, hash});
 // Keep deep links next to their parent tab. The shell owns navigation and all leave guards.
 const settings = (view: SettingsView) => page('account', settingsHash(view));
 const views = {
+  credit: page('promotion'),
   saved: page('profile', '#me/saved'),
   publicPage: settings('page'),
   linkAccounts: settings('connections'),
@@ -42,13 +44,13 @@ const groups = {
   projects: ['workbench','guilds','squads','cocreation','engagement','positioning','newbie-village','tester-map','guild-workspace'],
   create: ['work','opensource','collaborate','cocreate'],
   connect: ['home','friends','members','community-search','showcase','events','highlights','services','community','community-hub'],
-  personal: ['profile','saved','account','publicPage','avatar','socialLinks','cardSharing','recognition','todos','business','promotion'],
+  personal: ['profile','saved','account','publicPage','avatar','socialLinks','cardSharing','recognition','todos','business','credit','promotion'],
   accountTools: ['privacy','security','loginEmail','twoFactor','linkAccounts','notifications'],
   businessTools: ['reservations','stores','commerceSupply','supplier','retail','marketing','virtual-commerce','product-start','product','product-store','product-supply'],
   automationTools: ['agent','private-ai','devices','models','connections','ar','arcade'],
 } as const satisfies Record<string, readonly Id[]>;
 export type Group = keyof typeof groups;
-export type Destination = {id: Id; label: string; terms: string; group: Group} & (Page | {share: ShareTarget});
+export type Destination = {id: Id | `tool:${string}`; label: string; terms: string; group: Group} & (Page | {share: ShareTarget});
 
 const pickerViews: Partial<Record<PortalPlace, ReadonlyArray<[ViewId, string]>>> = {
   explore: [['community-search','搜尋'], ['members','夥伴'], ['skills','資源'], ['showcase','作品'], ['events','活動'], ['highlights','成果'], ['services','服務']],
@@ -98,7 +100,7 @@ const keywords: Partial<Record<Id, string>> = {
   reservations:'預留 訂單 查詢 取消', stores:'商店 開店 店鋪 商品 上架 發布',
   'tester-map':'測試 測試週 回報 問題 社群測試', commerceSupply:'供應商 供貨 商品庫',
   post:'貼文 寫動態 分享近況', home:'動態', arcade:'小遊戲', positioning:'測驗',
-  linkAccounts:'連結帳號 綁定', saved:'收藏', promotion:'我的貢獻', todos:'新手',
+  linkAccounts:'連結帳號 綁定', saved:'收藏', todos:'新手',
 };
 const labels: Partial<Record<Id, InterfaceMessage>> = {
   reservations:'nav.commerceOrders', supplier:'nav.commerceSupplier', retail:'nav.commerceRetail',
@@ -119,13 +121,14 @@ function describe(id: Id, t: Translate) {
 }
 
 function target(id: Id): Page | {share: ShareTarget} {
+  if (id === 'promotion') return page('promotion', portalHash('promotion', '', 'view=rankings'));
   if (id === 'opensource') return {share: 'resource'};
   if (id in TAB_TITLES || id in views) return view(id as ViewId);
   return {share: id as Action};
 }
 
 export function destinations(access: Access, t: Translate): Destination[] {
-  return (Object.keys(groups) as Group[]).flatMap(group => groups[group]
+  const items: Destination[] = (Object.keys(groups) as Group[]).flatMap(group => groups[group]
     .filter(id => available(id, access))
     .map(id => {
       const item = describe(id, t);
@@ -134,6 +137,14 @@ export function destinations(access: Access, t: Translate): Destination[] {
       if (id === 'profile' && available('my-content', access)) item.terms += ' ' + describe('my-content', t).terms;
       return {...item, group, ...target(id)};
     }));
+  for (const tool of access.registeredTools ?? []) {
+    if (guildTool(tool.guild_key, tool.tool_id)) continue;
+    if (tool.tool_id === 'ar' && !access.site?.ar_enabled) continue;
+    if (['catalog','store'].includes(tool.tool_id) && !access.site?.guild_launchpad_enabled) continue;
+    const hash = toolHash(tool);
+    items.push({id:`tool:${hash}`, group:'projects', label:tool.title, terms:normalize(tool.title), ...page('guilds', hash)});
+  }
+  return items;
 }
 
 export function filterDestinations(items: Destination[], raw: string) {
