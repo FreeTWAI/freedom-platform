@@ -230,6 +230,11 @@ export function createPlatformApp(pool:Pool,origin:string,freedomEnv:FreedomEnv,
   const agentObjectCommunityEnabled=runtime.agentObjectCommunityEnabled===true;
   const featureContext = {pool, origin, freedomEnv, runtime, authNetwork};
   const app=new Hono<{Variables:{actor:Actor}}>();
+  function logRoute(c:Context){
+    // Use the responding handler's pattern, not later host asset middleware.
+    const pattern=routePath(c);
+    return pattern&&pattern!=='*'&&pattern!=='/*'?pattern:'unmatched';
+  }
   app.onError((err,c)=>{
     if(err instanceof z.ZodError) return c.json({type:'about:blank',title:'Validation failed',status:422,code:'validation_failed',detail:err.issues.map(i=>{const p=i.path.join('.');return p==='ends_at'?(i.message.startsWith('結束時間')?i.message:/[\u4e00-\u9fff]/.test(i.message)?`結束時間：${i.message}`:'結束時間格式不正確。'):`${p}: ${i.message}`;}).join('; ')},422);
     if(err instanceof InstanceSelectionRequired) return c.json({type:'about:blank',title:err.code,status:err.status,code:err.code,detail:err.message,candidates:err.candidates},409);
@@ -240,6 +245,10 @@ export function createPlatformApp(pool:Pool,origin:string,freedomEnv:FreedomEnv,
       const retry=err.retryAfterSeconds;
       if(typeof retry==='number'&&Number.isFinite(retry)&&retry>=0&&retry<=86400)c.header('Retry-After',String(Math.ceil(retry)));
       return c.json({type:'about:blank',title:err.code,status:err.status,code:err.code,detail:err.message},err.status as 400);
+    }
+    if(c.req.raw.signal?.aborted){
+      console.info(JSON.stringify({event:'client_disconnected',method:c.req.method,route:logRoute(c)}));
+      return new Response(null,{status:499});
     }
     // Never echo SQL, request bodies, credentials, raw errors, or stack traces.
     console.error('request_failed', err instanceof Error ? err.name : 'unknown');
@@ -256,9 +265,8 @@ export function createPlatformApp(pool:Pool,origin:string,freedomEnv:FreedomEnv,
     const started=performance.now();
     await next();
     const duration_ms=performance.now()-started,status=c.res.status;
-    if(duration_ms<SLOW_REQUEST_THRESHOLD_MS&&status<500)return;
-    // Use the responding handler's pattern, not later host asset middleware.
-    const pattern=routePath(c),route=pattern&&pattern!=='*'&&pattern!=='/*'?pattern:'unmatched';
+    if(status===499||(duration_ms<SLOW_REQUEST_THRESHOLD_MS&&status<500))return;
+    const route=logRoute(c);
     console.warn(JSON.stringify({event:status>=500?'server_error':'slow_request',method:c.req.method,route,status,duration_ms}));
   });
   app.use('/guild-tool/v2/client.js',async(c,next)=>{c.header('Access-Control-Allow-Origin','*');await next();});
