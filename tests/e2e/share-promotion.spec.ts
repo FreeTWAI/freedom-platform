@@ -959,7 +959,7 @@ test('failed personal-link reads are not presented as an empty sharing history',
   await navigate(page, '我的貢獻');
   const credit=page.getByRole('region',{name:'我的貢獻',exact:true});
   await expect(credit.getByRole('alert')).toBeVisible();
-  await expect(credit).not.toContainText('還沒有分享。');
+  await expect(credit).not.toContainText('目前沒有可列出的分享成果');
   await page.unroute('**/api/v1/me/share-results*');
   await credit.getByRole('button',{name:'再試一次',exact:true}).click();
   await expect(credit.getByRole('alert')).toHaveCount(0);
