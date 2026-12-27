@@ -18,3 +18,7 @@ test('different viewer times appear on either the same or previous date',()=>{
 test('a viewer range follows the DST change at the event instant',()=>{
   assert.equal(formatEventTime('2026-03-08T06:30Z','2026-03-08T07:30Z','America/New_York'),'台灣時間 2026/03/08 14:30–15:30（你的時間：2026/03/08 01:30–03:30）');
 });
+test('a missing or malformed time shows a placeholder instead of throwing',()=>{
+  for(const starts of [undefined,'','not-a-date'])assert.equal(formatEventTime(starts as unknown as string,'2026-12-29T04:10Z','Asia/Taipei'),'時間未定');
+  assert.equal(formatEventTime('2026-12-29T03:10Z','not-a-date','Asia/Taipei'),'台灣時間 2026/12/29 11:10');
+});
