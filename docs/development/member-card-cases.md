@@ -1,11 +1,13 @@
 # Public member-card help cases
 
 A current public member card accepts a visitor's question without signup. The
-owner reads it in the authenticated card view or **Settings → 名片收到的聯絡**,
-can reply with their email client, and can close it. Closing/rotating the public
-card stops new intake and public retries; previously received cases remain in
-the owner's Settings inbox. Requester email addresses are self-reported, not
-verified identities. No Odoo account or intermediary forwarding is created.
+owner can open **名片收到的聯絡** on their authenticated card or under
+**Settings → 個人資料**, reply with their email client and close the case.
+The inbox only loads when the owner expands it. Collapsing it removes the
+messages from the page. Closing or rotating the public card stops new intake
+and public retries. Previously received cases remain in the owner's Settings
+inbox. Visitors provide their own email addresses without verification.
+No Odoo account or intermediary forwarding is created.
 
 ## OrgSlave integration
 

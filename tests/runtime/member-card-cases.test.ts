@@ -32,6 +32,10 @@ test('guest opens case, concurrent retry is stable, only owner reads and closes'
  const {owner,path}=await opened(),body=input();
  const results=await Promise.all([request(path,undefined,body),request(path,undefined,body)]);for(const r of results){assert.equal(r.status,201,JSON.stringify(r.data));assert.equal(r.data.case_id,body.request_id);assert.equal(r.data.notification_status,'unavailable');assert.equal('email' in r.data,false);}
  assert.equal((await pool.query('SELECT count(*)::int AS n FROM member_card_cases')).rows[0].n,1);
+ for(const result of results)assert.deepEqual(result.data,{case_id:body.request_id,status:'received',notification_status:'unavailable'});
+ const card=await request(path.slice(0,-'/cases'.length));
+ assert.equal(card.status,200);
+ for(const field of [body.email,body.message,body.name,body.request_id])assert.equal(JSON.stringify(card.data).includes(field),false);
  assert.equal((await request('/me/member-card-cases')).status,401);
  const stranger=await member('其他人');assert.deepEqual((await request('/me/member-card-cases',stranger)).data.items,[]);
  assert.equal((await request(`/me/member-card-cases/${body.request_id}/close`,stranger,{})).status,404);
@@ -39,6 +43,18 @@ test('guest opens case, concurrent retry is stable, only owner reads and closes'
  assert.equal((await request(`/me/member-card-cases/${body.request_id}/close`,owner,{})).status,200);
  assert.equal((await request(`/me/member-card-cases/${body.request_id}/close`,owner,{})).status,200);
  assert.equal((await request('/me/member-card-cases',owner)).data.items[0].state,'closed');
+});
+test('card case intake enforces strict field limits before persisting or charging a submission',async()=>{
+ const {path}=await opened();
+ for(const invalid of [
+   {name:' '},{name:'a'.repeat(81)},{email:'invalid'},{email:'a'.repeat(190)+'@example.test'},
+   {message:'x'.repeat(9)},{message:'x'.repeat(3001)},{request_id:'invalid'},{owner_user_id:randomUUID()},
+ ])assert.equal((await request(path,undefined,{...input(),...invalid})).status,422);
+ assert.equal((await pool.query('SELECT count(*)::int AS n FROM member_card_cases')).rows[0].n,0);
+ for(const length of [10,100,3000]){
+   const accepted={...input(),name:'名'.repeat(80),message:'字'.repeat(length)};
+   assert.equal((await request(path,undefined,accepted)).status,201);
+ }
 });
 test('disabled card rejects retries and foreign origin cannot write',async()=>{
  const {owner,path,share}=await opened(),body=input();assert.equal((await request(path,undefined,body,{Origin:'https://evil.example'})).status,403);

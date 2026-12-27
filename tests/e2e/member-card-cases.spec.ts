@@ -16,6 +16,7 @@ test('guest sends a real card case and owner reads, replies and closes it at des
   try{
     await visitor.goto(origin+card.share_path+'#help');
     await expect(visitor.getByRole('heading',{name:'找 名片講師 幫忙'})).toBeVisible();
+    await expect(visitor.getByText(/名片收到的聯絡/)).toHaveCount(0);
     await visitor.getByLabel('稱呼',{exact:true}).fill('需要幫忙的新人');
     await visitor.getByLabel('Email',{exact:true}).fill('newcomer@example.test');
     await visitor.getByLabel('想請教的問題',{exact:true}).fill('我希望把每週手動整理報表的流程自動化，想先了解怎麼開始。');
@@ -28,18 +29,35 @@ test('guest sends a real card case and owner reads, replies and closes it at des
     expect(await visitor.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await visitor.screenshot({path:'test-results/card-case-390.png',fullPage:true});
     await page.setViewportSize({width:1440,height:900});
+    let inboxReads=0;
+    page.on('request',request=>{
+      if(new URL(request.url()).pathname==='/api/v1/me/member-card-cases')inboxReads++;
+    });
+    const inbox=page.locator('summary').filter({hasText:'名片收到的聯絡'});
     await page.goto(card.share_path+'#help');
+    await expect(inbox).toBeVisible();
+    await expect(page.getByText(/newcomer@example.test/)).toHaveCount(0);
+    expect(inboxReads).toBe(0);
+    await inbox.click();
     await expect(page.getByRole('heading',{name:'名片收到的聯絡'})).toBeVisible();
     await expect(page.getByText('我希望把每週手動整理報表的流程自動化，想先了解怎麼開始。',{exact:true})).toBeVisible();
+    expect(inboxReads).toBe(1);
     await expect(page.getByRole('link',{name:'Email 回覆：newcomer@example.test'})).toHaveAttribute('href','mailto:newcomer@example.test');
     await page.getByRole('button',{name:'標為已結案'}).click();
     await expect(page.getByRole('heading',{name:'需要幫忙的新人 · 已結案'})).toBeVisible();
-    await page.reload();await expect(page.getByRole('heading',{name:'需要幫忙的新人 · 已結案'})).toBeVisible();
+    await inbox.click();
+    await expect(page.getByText(/newcomer@example.test/)).toHaveCount(0);
+    await page.reload();
+    await expect(inbox).toBeVisible();
+    await expect(page.getByText(/需要幫忙的新人/)).toHaveCount(0);
+    await inbox.click();
+    await expect(page.getByRole('heading',{name:'需要幫忙的新人 · 已結案'})).toBeVisible();
     for(const width of [1440,768,390]){await page.setViewportSize({width,height:900});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:`test-results/card-case-owner-${width}.png`,fullPage:true});}
     const cases=await page.request.get('/api/v1/me/member-card-cases');const rows=(await cases.json()).items;expect(rows).toHaveLength(1);expect(rows[0].state).toBe('closed');
     expect((await page.request.post('/api/v1/me/member-card-share',{headers:{...auth,'Idempotency-Key':randomUUID(),'If-Match':`"${card.aggregate_version}"`},data:{enabled:false,include_avatar:false}})).status()).toBe(200);
     await page.goto('/#account');
-    await page.locator('summary').filter({hasText:'名片收到的聯絡'}).click();
+    await expect(page.getByText(/newcomer@example.test/)).toHaveCount(0);
+    await inbox.click();
     await expect(page.getByRole('heading',{name:'需要幫忙的新人 · 已結案'})).toBeVisible();
   }finally{await guest.close();}
 });
