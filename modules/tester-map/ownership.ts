@@ -5,7 +5,7 @@ export const TESTER_FEATURE_MODULES: Readonly<Record<string,string>> = {
   'entry.register':'assets', 'entry.email':'assets', 'entry.login':'assets', 'entry.password':'assets',
   'entry.join':'positioning', 'entry.positioning':'positioning', 'entry.newbie-village':'newbie-village',
   'home.home':'portal-shell', 'home.explore':'portal-shell', 'home.categories':'social-feed',
-  'home.short':'social-feed', 'home.compose':'social-feed', 'home.interactions':'social-feed',
+  'home.short':'social-feed', 'home.compose':'social-feed', 'home.sharing':'shares', 'home.interactions':'social-feed',
   'guilds.list':'positioning', 'guilds.dialog':'positioning', 'guilds.launchpad':'guild-workspace',
   'guilds.public':'positioning', 'skills.shelf':'positioning', 'skills.read':'positioning',
   'skills.github':'positioning', 'skills.guides':'development',

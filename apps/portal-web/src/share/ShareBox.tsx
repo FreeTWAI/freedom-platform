@@ -16,7 +16,7 @@ type Pending={key:string;body:object;source?:ShareComposeRequest['source'];note?
 function refusedBeforeEffect(e:unknown):e is ApiError{
   return e instanceof ApiError&&e.definitiveResponse&&!e.network&&[400,401,403,413,415,422,429].includes(e.status);
 }
-type Props={client:PortalClient;userId:string;onChoose:(target:ShareTarget)=>void;disabled?:boolean;primary?:boolean;guided?:boolean;storesEnabled?:boolean};
+type Props={client:PortalClient;userId:string;onChoose:(target:ShareTarget)=>void;disabled?:boolean;primary?:boolean;storesEnabled?:boolean};
 export function ShareBoxLauncher({client,userId,onChoose,disabled=false,primary=false,storesEnabled=false}:Props){
   const [interrupted,setInterrupted]=useState(false);
   const [request,setRequest]=useState<ShareComposeRequest|null>(null),finish=useRef<((r:ShareComposeResult)=>void)|null>(null),trigger=useRef<HTMLButtonElement>(null);

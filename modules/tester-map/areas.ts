@@ -48,7 +48,6 @@ export const TESTER_FLAGS = {
   line_enabled: 'off',
   community_search_enabled: 'on',
   community_relations_enabled: 'off',
-  unified_sharing_enabled: 'off',
   personal_content_enabled: 'on',
   ar_enabled: 'off',
   short_videos_enabled: 'on',
@@ -131,7 +130,7 @@ export const TESTER_AREAS: readonly TesterArea[] = [
       { id: 'home.compose', pages: ['social'], href: '#home', redesign: [1005], name: ['建立貼文與發文卡內的分享外部連結', 'Create a post and share an external link from the post card', '投稿の作成と投稿カード内の外部リンク共有', '글쓰기와 글쓰기 카드의 외부 링크 공유', 'Crear publicación y compartir enlace externo desde la tarjeta'] },
       { id: 'home.interactions', pages: ['social'], href: '#home', redesign: [993, 994, 999], name: ['按讚、留言與留言已讀', 'Likes, comments and comment read state', 'いいね・コメント・既読', '좋아요 · 댓글 · 댓글 읽음', 'Me gusta, comentarios y leídos'] },
       { id: 'home.short', pages: ['social'], flag: 'short_videos_enabled', name: ['Short 短影音', 'Short videos', 'Short 動画', 'Short 짧은 영상', 'Vídeos Short'] },
-      { id: 'home.sharing', flag: 'unified_sharing_enabled', name: ['統一分享面板', 'Unified sharing panel', '共有パネルの統合', '통합 공유 패널', 'Panel de compartir unificado'] },
+      { id: 'home.sharing', name: ['統一分享面板', 'Unified sharing panel', '共有パネルの統合', '통합 공유 패널', 'Panel de compartir unificado'] },
     ],
   },
   {

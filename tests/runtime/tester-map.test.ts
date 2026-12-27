@@ -332,3 +332,16 @@ test('tester-map: commerce paths reuse canonical steps without duplicate progres
   assert.ok(COMMERCE_TEST_PATHS[0].steps.includes('market.supply'));
   assert.ok(COMMERCE_TEST_PATHS[1].steps.includes('market.store'));
 });
+
+test('home sharing is available without a guard and has its own non-publishing check',()=>{
+  const feature=features.find(f=>f.id==='home.sharing')!;
+  assert.equal(feature.flag,undefined);
+  assert.equal(isDefaultOff(feature),false);
+  const steps=QUEST_STAGES.flatMap(stage=>stage.steps);
+  const step=steps[steps.findIndex(s=>s.id==='home.compose')+1];
+  assert.equal(step.id,'home.sharing');
+  assert.deepEqual(step.features,['home.sharing']);
+  assert.equal(step.href,'#home');
+  assert.match(step.task[0],/不送出就關閉/);
+  assert.match(step.check[0],/焦點回到分享按鈕/);
+});

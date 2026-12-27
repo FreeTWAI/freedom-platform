@@ -836,3 +836,26 @@ test('Worker startup installs the generated optional signer once and hides excha
   assert.ok(!logged.join('\n').includes(JSON.parse(generated).d));
  }
 });
+
+test('default site fields match on Node and Worker even with no catalog cache available',async()=>{
+  const {TESTER_FLAGS,TESTER_NON_FEATURE_SITE_FIELDS}=await import('../../modules/tester-map/areas.js');
+  const {PUBLIC_BOOK_SUMMARY_SQL}=await import('../../modules/shares/repository-cache.js');
+  const expected=['brand','community',...TESTER_NON_FEATURE_SITE_FIELDS,...Object.keys(TESTER_FLAGS)].sort();
+  const origin='http://127.0.0.1:8787';
+  const nodePool=fakePool(),workerPool=fakePool();
+  const node=createApp(nodePool as unknown as Pool,origin);
+  const worker=createWorkerHandler({createPool:()=>workerPool as unknown as Pool});
+  const pending:Promise<unknown>[]=[];
+  const url=origin+'/api/v1/site';
+  for(const response of [await node.request(url),await worker.fetch(new Request(url),env(),{waitUntil:p=>pending.push(p)})]){
+    assert.equal(response.status,200);
+    const site=await response.json() as Record<string,unknown>;
+    assert.deepEqual(Object.keys(site).sort(),expected);
+    for(const field of Object.keys(TESTER_FLAGS))assert.equal(typeof site[field],'boolean',field);
+  }
+  await Promise.all(pending);
+  for(const pool of [nodePool,workerPool]){
+    assert.equal(pool.state.queries.length,1);
+    assert.ok(pool.state.queries[0]===PUBLIC_BOOK_SUMMARY_SQL);
+  }
+});

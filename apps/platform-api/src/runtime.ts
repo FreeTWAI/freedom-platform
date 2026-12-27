@@ -160,8 +160,6 @@ export type PlatformRuntime = {
   socialAchievementsEnabled?: boolean;
   /** Explicit release setting for community content search. Absent or false leaves routes unregistered. */
   communitySearchEnabled?: boolean;
-  /** Additive sharing navigation only; domain authorization remains authoritative. */
-  unifiedSharingEnabled?: boolean;
   /** Private bookmarks and follows require both this setting and community search. */
   communityRelationsEnabled?: boolean;
   /** Owner-only content management release setting; absent or false keeps the new surface unavailable. */
