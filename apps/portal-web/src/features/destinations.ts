@@ -100,7 +100,7 @@ const keywords: Partial<Record<Id, string>> = {
   reservations:'預留 訂單 查詢 取消', stores:'商店 開店 店鋪 商品 上架 發布',
   'tester-map':'測試 測試週 回報 問題 社群測試', commerceSupply:'供應商 供貨 商品庫',
   post:'貼文 寫動態 分享近況', home:'動態', arcade:'小遊戲', positioning:'測驗',
-  linkAccounts:'連結帳號 綁定', saved:'收藏', todos:'新手',
+  linkAccounts:'連結帳號 綁定', saved:'收藏', promotion:'推廣排行榜', todos:'新手',
 };
 const labels: Partial<Record<Id, InterfaceMessage>> = {
   reservations:'nav.commerceOrders', supplier:'nav.commerceSupplier', retail:'nav.commerceRetail',
