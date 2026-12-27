@@ -6,7 +6,7 @@ import { requireCondition } from '../../packages/shared/problem.js';
 import type { Actor } from '../identity-membership/service.js';
 import { notifyForumPost } from '../member-communications/events.js';
 import type { ShareRow } from './types.js';
-import { lockInteractionPair } from '../identity-membership/blocks.js';
+import { lockMemberPair } from '../identity-membership/blocks.js';
 import { communityPageInput, communityShare, visibleForumPost } from './object-community.js';
 
 const text = z.string().trim().min(1).max(6000);
@@ -42,8 +42,9 @@ export async function createObjectTopic(pool: Pool, input: Command, id: string) 
   let share: ShareRow;
   return command(pool, input, async q => {
     share = await communityShare(q, input.actor, id, true);
+    // Serialize with block changes for the notification; a member may discuss before choosing a guild.
     if (share.first_sharer_user_id && share.first_sharer_user_id !== input.actor.user_id) {
-      await lockInteractionPair(q, input.actor, share.first_sharer_user_id);
+      await lockMemberPair(q, input.actor, share.first_sharer_user_id);
     }
   }, async q => {
     await requireForumQuota(q, input.actor.user_id);
@@ -74,7 +75,7 @@ export async function replyObjectTopic(pool: Pool, input: Command, id: string, t
     await communityShare(q, input.actor, id, true);
     root = await visibleTopic(q, input.actor, id, topic);
     if (root.author_user_id !== input.actor.user_id) {
-      await lockInteractionPair(q, input.actor, root.author_user_id);
+      await lockMemberPair(q, input.actor, root.author_user_id);
       root = await visibleTopic(q, input.actor, id, topic);
     }
   }, async q => {

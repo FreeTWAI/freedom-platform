@@ -20,11 +20,16 @@ export async function assertInteractionMember(q:Pick<PoolClient,'query'>,actor:A
   requireCondition(row?.ready,403,'onboarding_required','請先選擇主要公會，完成加入後即可使用會員功能。');
 }
 /** One unordered pair lock, acquired in authorization before receipt SELECT/replay.
- * Actor/session SHARE locks precede it; peer SHARE locks cannot upgrade them. */
-export async function lockInteractionPair(q:PoolClient,actor:Actor,id:string){
+ * Actor/session SHARE locks precede it; peer SHARE locks cannot upgrade them.
+ * Serializes with block changes only; callers keep their own eligibility rules. */
+export async function lockMemberPair(q:PoolClient,actor:Actor,id:string){
   const [low,high]=[actor.user_id.toLowerCase(),id.toLowerCase()].sort();
   await q.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`friend/${actor.community_id}/${low}/${high}`]);
-  await assertCurrentSessionClock(q,actor);await assertInteractionMember(q,actor);
+  await assertCurrentSessionClock(q,actor);
+}
+/** The pair lock for member-to-member contact, which needs a member who has chosen a primary guild. */
+export async function lockInteractionPair(q:PoolClient,actor:Actor,id:string){
+  await lockMemberPair(q,actor,id);await assertInteractionMember(q,actor);
 }
 export async function interactionBlocked(q:PoolClient,actor:Actor,id:string){
   const blocked=(await q.query(`SELECT 1 FROM member_interaction_blocks WHERE community_id=$1 AND state='active'
