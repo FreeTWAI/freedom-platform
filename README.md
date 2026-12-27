@@ -61,7 +61,7 @@ npm run start
 會員、權限、公會、商品、商店、合作和稽核的權威寫入在本 repo 的 API／PostgreSQL。外倉用版本化契約；本機、staging、public 使用分開的資料庫。GitHub Issue／PR 保存程式協作事實；Seller／bank 保存實收事實。 跨 repo 的協定由[中央平台](https://github.com/FreeTWAI/freedom-platform)維護。
 <!-- freedom-repository-guide:end -->
 
-本 workspace 保存 Freedom 大平台的完整規格，以及 **0.15.0 自由工坊會員入口**。內建目錄為 20 個內建公會、57 本技能書（63 個原作 repo 指引）；管理員另可核准會員申請的自訂公會。新會員註冊後選擇主要公會並取得 Repo 技能書（定位測驗可稍後補做），再以「動態」「探索」「公會」「自動化」「我的」五個空間進入供貨、商店、作品、行銷、小隊、公會專屬工具（`#guilds/<guild_key>/tools/<tool_id>`）、統一「＋分享」對話框（`ShareBox`）與分享貢獻帳本，並提供受權限邊界保護的會員 Agent 通道（`/agent.md`、`/api/v1/mcp` 與 [contracts/agent/v1/openapi.json](contracts/agent/v1/openapi.json)）。會員名片有個別聯絡欄位的可見範圍。各模組共用中央會員與 PostgreSQL。
+本 workspace 保存 Freedom 大平台的完整規格，以及 **0.16.0 自由工坊會員入口**。內建目錄為 20 個內建公會、57 本技能書（63 個原作 repo 指引）；管理員另可核准會員申請的自訂公會。新會員註冊後選擇主要公會並取得 Repo 技能書（定位測驗可稍後補做），再以「動態」「探索」「公會」「自動化」「我的」五個空間進入供貨、商店、作品、行銷、小隊、公會專屬工具（`#guilds/<guild_key>/tools/<tool_id>`）、統一「＋分享」對話框（`ShareBox`）與分享貢獻帳本，並提供受權限邊界保護的會員 Agent 通道（`/agent.md`、`/api/v1/mcp` 與 [contracts/agent/v1/openapi.json](contracts/agent/v1/openapi.json)）。會員名片有個別聯絡欄位的可見範圍。各模組共用中央會員與 PostgreSQL。
 
 API 的 Node／Worker 共用 request middleware 僅在耗時 ≥ 1000 ms 或最終 status ≥ 500 時，以 `console.warn` 輸出一行 JSON：`{event, method, route, status, duration_ms}`。5xx 優先使用 `server_error`，其餘為 `slow_request`；耗時包含 I/O 等待，`route` 是含 sub-app prefix 的 Hono 路由樣板，未匹配時為 `unmatched`，不記錄實際 path／params、query、headers、cookie、body、user ID 或錯誤內容。快速 2xx／4xx 不新增 log，既有錯誤回應與 `request_failed` 保留；此候選不代表已部署。
 
