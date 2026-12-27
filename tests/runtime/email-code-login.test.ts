@@ -56,6 +56,13 @@ function invalid(r:Awaited<ReturnType<typeof verify>>) {
   assert.equal(r.status,400);assert.equal(r.data.code,'invalid_code');
   assert.equal(r.data.detail,'驗證碼錯誤或已過期，請重新取得。');assert.equal(r.cookies.length,0);
 }
+function throttled(r:Awaited<ReturnType<typeof post>>){
+  assert.equal(r.status,429);assert.equal(r.data.code,'auth_rate_limited');assert.equal(r.data.detail,'操作次數過多，請稍後再試。');assert.equal(r.cookies.length,0);
+}
+async function wrongGuessCount(){
+  const bucket=tokenHash('email-code-wrong/'+(await stored()).email_hash);
+  return (await pool.query('SELECT attempts FROM auth_rate_limits WHERE bucket=$1',[bucket])).rows[0]?.attempts??0;
+}
 const stored=async()=> (await pool.query('SELECT *,expires_at-created_at=interval \'10 min\' AS ttl FROM email_login_codes')).rows[0];
 const cooldown=()=>pool.query("UPDATE auth_rate_limits SET window_start=now()-interval '61 seconds' WHERE bucket=$1",[tokenHash('email-code-minute/'+email)]);
 const wrong=(p:Proof)=>p.code==='000000'?'000001':'000000';
@@ -126,9 +133,11 @@ test('missing, duplicate, malformed and mismatched proofs perform both MACs and 
     }
   }finally{mac.mock.restore();compare.mock.restore();syncBuiltinESMExports();}
   assert.equal((await stored()).attempts,0);
+  assert.equal(await wrongGuessCount(),0);
   for(const code of ['1',null,3,wrong(p)])invalid(await verify(p,{code}));
   assert.equal((await stored()).attempts,4);
   assert.equal((await verify(p)).status,200);
+  assert.equal(await wrongGuessCount(),4);
 });
 
 test('fifth wrong guess burns the proof, expired proofs and login lockout reject correct digits',async()=>{
@@ -144,13 +153,42 @@ test('fifth wrong guess burns the proof, expired proofs and login lockout reject
   invalid(await verify(locked));
 });
 
-test('network, global, normalized minute and hour quotas and login budget only after proof',async()=>{
-  function throttled(r:Awaited<ReturnType<typeof post>>){
-    assert.equal(r.status,429);assert.equal(r.data.code,'auth_rate_limited');assert.equal(r.data.detail,'操作次數過多，請稍後再試。');assert.equal(r.cookies.length,0);
+async function spendGuesses(count:number){
+  let previous='';
+  while(count>0){
+    if(previous)await cooldown();
+    const p=await issue(email,previous);
+    for(let i=0;i<Math.min(count,5);i++)invalid(await verify(p,{code:wrong(p)}));
+    count-=5;previous=p.cookie;
   }
+  await cooldown();
+  return issue(email,previous);
+}
+
+for(const correct of [true,false])test(`20 wrong codes across four flows burn the next ${correct?'correct':'wrong'} proof for this address`,async()=>{
+  const p=await spendGuesses(20);
+  assert.equal(await wrongGuessCount(),20);
+  throttled(await verify(p,{email:email.toUpperCase(),code:correct?p.code:wrong(p)}));
+  assert.ok((await stored()).consumed_at);assert.equal((await stored()).attempts,0);
+  assert.equal(await wrongGuessCount(),20);
+  throttled(await verify(p));
+  assert.equal((await verify(await issue(DEMO_USERS[2].email))).status,200);
+  await pool.query("UPDATE auth_rate_limits SET window_start=clock_timestamp()-interval '24 hours'");
+  invalid(await verify(p));
+  assert.equal((await verify(await issue())).status,200);
+});
+
+test('a correct code just below the daily limit signs in without spending the last guess',async()=>{
+  const p=await spendGuesses(19);
+  assert.equal((await verify(p)).status,200);
+  assert.equal(await wrongGuessCount(),19);
+});
+
+test('network, global, normalized minute and hour quotas and login budget only after proof',async()=>{
   const p=await issue();throttled(await post(path,{email:email.toUpperCase()},p.cookie));
   invalid(await verify(p,{code:wrong(p)}));
-  assert.equal((await pool.query('SELECT * FROM auth_rate_limits')).rowCount,4);
+  assert.equal((await pool.query('SELECT * FROM auth_rate_limits')).rowCount,5);
+  assert.equal(await wrongGuessCount(),1);
   for(let i=0;i<4;i++){await cooldown();await issue();}
   await cooldown();throttled(await post(path,{email}));
   await pool.query('UPDATE auth_rate_limits SET attempts=500 WHERE bucket=$1',[tokenHash('email-code-global/global')]);
@@ -240,6 +278,7 @@ test('TOTP continuation, replay, backup code and independent shared failure budg
   await pool.query('UPDATE member_totp SET secret_ciphertext=$1',[encrypted]);
   const failure=await verify(p,{totp_code:'wrong'});
   assert.equal(failure.status,401);assert.equal(failure.data.code,'invalid_totp');
+  assert.equal(await wrongGuessCount(),0);
   assert.equal((await stored()).attempts,1);assert.equal((await pool.query('SELECT failures FROM member_totp')).rows[0].failures,1);
   const otp=totpCode(secret,counter+1);
   const race=await Promise.all([verify(p,{totp_code:otp}),verify(p,{totp_code:otp})]);

@@ -76,10 +76,21 @@ function compareEmailProof(expected:{emailHash:string;codeHash:string},row?:Stor
   const codeMatches=timingSafeEqual(Buffer.from(expected.codeHash,'hex'),row?Buffer.from(row.code_hash,'hex'):dummy);
   return {emailMatches,codeMatches};
 }
-async function failedAttempt(q:PoolClient,flowHash:string,bound:boolean) {
+async function failedAttempt(q:PoolClient,flowHash:string) {
   await q.query(`UPDATE email_login_codes SET attempts=attempts+1,
     consumed_at=CASE WHEN attempts=4 THEN clock_timestamp() END
-    WHERE flow_hash=$1 AND $2 AND consumed_at IS NULL AND expires_at>clock_timestamp()`,[flowHash,bound]);
+    WHERE flow_hash=$1 AND consumed_at IS NULL AND expires_at>clock_timestamp()`,[flowHash]);
+}
+
+async function checkGuessLimit(q:PoolClient,flowHash:string,emailHash:string,charge:boolean) {
+  try{
+    await authRateLimitInTransaction(q,'email-code-wrong',emailHash,20,86400,charge?'charge':'check');
+  }catch(error){
+    if(!(error instanceof Problem&&error.code==='auth_rate_limited'))throw error;
+    // Return the denial so the transaction commits consumption of this browser's proof.
+    await q.query('UPDATE email_login_codes SET consumed_at=clock_timestamp() WHERE flow_hash=$1 AND consumed_at IS NULL',[flowHash]);
+    return error;
+  }
 }
 
 async function registerWithCode(q:PoolClient,email:string,ctx:CodeContext) {
@@ -114,7 +125,7 @@ async function finishVerifiedCode(q:PoolClient,flowHash:string,email:string,totp
     }
     const factor=await finishLoginFactor(q,existing.user_id,totp,ctx.totpKey);
     if(factor instanceof Problem){
-      if(factor.code==='invalid_totp')await failedAttempt(q,flowHash,true);
+      if(factor.code==='invalid_totp')await failedAttempt(q,flowHash);
       return factor;
     }
     if(factor?.totpRequired)return {totp_required:true} as const;
@@ -137,12 +148,16 @@ export async function verifyEmailCode(pool:Pool,raw:unknown,ctx:CodeContext) {
     const row=(await q.query<StoredProof>(`SELECT email_hash,code_hash,consumed_at FROM email_login_codes
       WHERE flow_hash=$1 FOR UPDATE`,[flowHash])).rows[0];
     const {emailMatches,codeMatches}=compareEmailProof(expected,row);
-    const bound=Boolean(ctx.flow&&row&&email&&emailMatches);
-    if(!bound||!parsed.success||!codeMatches){
-      await failedAttempt(q,flowHash,bound);
+    if(!ctx.flow||!row||!email||!emailMatches)return invalid();
+    const live=!row.consumed_at&&await proofUnexpired(q,flowHash);
+    const wrong=!parsed.success||!codeMatches;
+    const denied=await checkGuessLimit(q,flowHash,row.email_hash,live&&wrong);
+    if(denied)return denied;
+    if(!live)return invalid();
+    if(wrong){
+      await failedAttempt(q,flowHash);
       return invalid();
     }
-    if(row.consumed_at||!await proofUnexpired(q,flowHash))return invalid();
     await authRateLimitInTransaction(q,'login-network',ctx.network,60);
     await authRateLimitInTransaction(q,'login-global','global',240,60);
     await q.query('SAVEPOINT email_code_completion');

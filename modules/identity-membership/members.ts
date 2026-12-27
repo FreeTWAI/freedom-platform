@@ -51,13 +51,17 @@ export async function authRateLimit(pool:Pool,scope:string,network:string,limit:
 }
 
 /** Domain commands charge only new effects and roll the budget back on failure. */
-export async function authRateLimitInTransaction(q:PoolClient,scope:string,network:string,limit:number,seconds=900) {
+export async function authRateLimitInTransaction(q:PoolClient,scope:string,network:string,limit:number,seconds=900,mode:'charge'|'check'='charge') {
   const bucket=tokenHash(`${scope}/${network}`);
-  // DO UPDATE locks an existing row, so the scheduled prune cannot delete it before the SELECT below.
-  await q.query('INSERT INTO auth_rate_limits(bucket,window_start) VALUES($1,clock_timestamp()) ON CONFLICT(bucket) DO UPDATE SET bucket=excluded.bucket',[bucket]);
-  // The UPSERT already owns the row lock; decide expiry only after that wait.
+  // Lock before deciding expiry. Checks leave a missing bucket absent so only a charge starts the window.
+  if(mode==='check'){
+    if(!(await q.query('SELECT 1 FROM auth_rate_limits WHERE bucket=$1 FOR UPDATE',[bucket])).rowCount)return;
+  }else{
+    await q.query('INSERT INTO auth_rate_limits(bucket,window_start) VALUES($1,clock_timestamp()) ON CONFLICT(bucket) DO UPDATE SET bucket=excluded.bucket',[bucket]);
+  }
   const row=(await q.query('SELECT attempts,window_start<=clock_timestamp()-make_interval(secs=>$2) AS expired FROM auth_rate_limits WHERE bucket=$1 FOR UPDATE',[bucket,seconds])).rows[0];
   requireCondition(row.expired||row.attempts<limit,429,'auth_rate_limited','操作次數過多，請稍後再試。');
+  if(mode==='check')return;
   await q.query(`UPDATE auth_rate_limits SET attempts=$2,window_start=CASE WHEN $3 THEN clock_timestamp() ELSE window_start END WHERE bucket=$1`,[bucket,row.expired?1:row.attempts+1,row.expired]);
 }
 export function normalizeRegistrationEmail(raw:unknown) {
