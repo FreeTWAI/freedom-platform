@@ -154,6 +154,8 @@ API 的 Node／Worker 共用 request middleware 僅在耗時 ≥ 1000 ms 或最�
 
 ## 新人入口與會員交流
 
+信箱驗證碼登入預設關閉。開啟後，可用信箱驗證碼或原密碼登入。從分享頁進入 `/#shares/<id>` 或從活動頁進入 `/events/<id>?app=1` 的會員，可先加入分享群組、討論或報名，再選主要公會。參與仍須本人操作，建立分享與公開列出分享各有獨立條件。詳見[註冊到首次使用](docs/development/registration-first-use.md)。
+
 本分支新增 #249 訪客公開探索，**尚未部署，預設關閉**；只有 `FREEDOM_COMMUNITY_DISCOVERY_ENABLED=true` 才啟用，Node 與 Worker 共用有效開關，`/api/v1/site` 回報 `community_discovery_enabled`。
 
 - 首頁與 `/api/v1/public/community-discovery` 提供公開資源、會員作品、近期活動、活動回顧及會員服務，每類最多 3 筆。來源為既有技能書目錄及目前合法公開的 PostgreSQL 投影；不使用私人草稿、會員 API、聯絡方式或隱藏內容數量。作品卡不新增公開會員顯示名稱，既有投稿 API 投影不變；資源保留原作來源，活動與服務沿用已公開的名稱。真實零內容與來源暫時不可用分開顯示，單一來源失敗不抹除其他內容，訪客可重試。

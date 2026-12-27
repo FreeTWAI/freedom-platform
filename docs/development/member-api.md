@@ -206,6 +206,21 @@ pin change is needed. The admin view loads evidence on demand and supports state
 filters and additional pages. Unknown transition results retain their exact
 body/version/key and prevent list replacement until the same operation resolves.
 
+## Email code login and signup
+
+`GET /api/v1/site` exposes `email_code_login`. With the flag off, the two code endpoints are absent and password registration and login continue as before. With it on, send same-origin JSON with the application's trusted Origin. Both POSTs use the browser flow cookie and require no existing session.
+
+| POST under `/api/v1/auth` | Body | Result |
+|---|---|---|
+| `/email-code` | `{email}` | 202 `{requested:true}` for a valid request regardless of account existence or delivery. The latest accepted request replaces this browser's previous proof. |
+| `/email-code/verify` | `{email,code,totp_code?}` | Use six ASCII digits as a string. 200 `{totp_required:true}` keeps the proof usable. Resubmit the same email and code with an authenticator or backup code. Success returns the normal session plus `registered` and `needs_display_name`, both true only on creation. |
+
+The ten-minute flow cookie is HttpOnly, SameSite=Strict, Path=/, host-only and cleared on success. HTTPS uses Secure `__Host-freedom_email_code`. Local HTTP uses `freedom_local_email_code`. Use the same browser. Wait 60 seconds between sends. Hourly issue limits are five per email, twenty per network and five hundred overall. Correct email codes also count toward ordinary login budgets. Rate denials return 429 `auth_rate_limited`.
+
+A rejected proof returns 400 `invalid_code`. Five wrong guesses consume a bound proof. A wrong second factor counts toward both attempt limits and returns 401 `invalid_totp`. The shared factor can also return 429 `totp_rate_limited` or 503 `totp_unavailable`. Verification checks registration availability before creating an absent account. Existing credentials and unrelated sessions survive login. See [mailbox ownership considerations](../../modules/identity-membership/README.md).
+
+Successful transactions record `register_email_code` or `login_email_code` in the journal with an empty payload. Operational events contain a fixed event name and an outcome only. [Pre-guild permissions](onboarding-api.md) apply equally after password or code login.
+
 ## Existing member APIs
 
 Generic JSON mutations accept at most 32 KiB of UTF-8 body bytes. The limit is
