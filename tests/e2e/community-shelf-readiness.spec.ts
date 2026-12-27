@@ -1,5 +1,12 @@
 import { test, expect, type Page } from './fixtures.js';
+import { communityCatalog } from '../../modules/community/catalog.js';
 import { navigate, signOut } from './navigation.js';
+
+const communityBooks=communityCatalog.skill_books.filter(book=>!book.official_guild_keys?.length).length;
+function shelfStatus(submissions:number){
+  const total=communityBooks+submissions;
+  return `顯示 ${total} / ${total} 個社群原作資源`;
+}
 
 const id='11111111-1111-4111-8111-111111111111';
 const title='獨立公開技能書測試';
@@ -43,7 +50,7 @@ test('published submission is readable before the catalog, and stays open when c
     await expect(dialog).toContainText('合成使用說明');
     await expect(dialog.getByRole('button',{name:'關閉技能書介紹'})).toBeFocused();
     release();
-    await expect(shelf.locator('.skill-library-count')).toHaveText('顯示 27 / 27 個社群原作資源');
+    await expect(shelf.locator('.skill-library-count')).toHaveText(shelfStatus(1));
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('button',{name:'關閉技能書介紹'})).toBeFocused();
     await page.keyboard.press('Escape');
@@ -52,7 +59,7 @@ test('published submission is readable before the catalog, and stays open when c
     await expect(shelf.locator('article[data-book-id="supplier-client"]')).toHaveCount(0);
     await expect(shelf.locator('article.skill-library-book')).toHaveCount(20);
     await shelf.getByRole('button',{name:'更多',exact:true}).click();
-    await expect(shelf.locator('article.skill-library-book')).toHaveCount(27);
+    await expect(shelf.locator('article.skill-library-book')).toHaveCount(communityBooks+1);
   }finally{release();}
 });
 
@@ -71,7 +78,7 @@ test('catalog-first response waits for published prefix, keeping the existing or
     await expect(shelf.getByRole('status')).toHaveText('正在載入社群技能書…');
     await expect(shelf.locator('article.skill-library-book')).toHaveCount(0);
     release();
-    await expect(shelf.getByRole('status')).toHaveText('顯示 27 / 27 個社群原作資源');
+    await expect(shelf.getByRole('status')).toHaveText(shelfStatus(1));
     await expect(shelf.locator('article.skill-library-book').first()).toHaveAttribute('data-submission-id',id);
     await expect(shelf.locator('article.skill-library-book')).toHaveCount(20);
   }finally{release();}
@@ -94,7 +101,7 @@ test('discovery holds only catalog classification and does not reset expanded pu
     await shelf.getByRole('button',{name:'更多',exact:true}).click();
     await expect(cards).toHaveCount(21);
     release();
-    await expect(shelf.getByRole('status')).toHaveText('顯示 47 / 47 個社群原作資源');
+    await expect(shelf.getByRole('status')).toHaveText(shelfStatus(items.length));
     await expect(cards).toHaveCount(40);
     await expect(cards.nth(20)).toHaveAttribute('data-submission-id',items[20].submission_id);
     await expect(shelf.locator('article[data-book-id="supplier-client"]')).toHaveCount(0);
@@ -115,7 +122,7 @@ test('a failed catalog response leaves published work readable and a retry fills
   await expect(shelf.getByRole('alert')).toContainText('部分社群技能書暫時無法載入');
   await expect(shelf.getByRole('status')).toHaveText('顯示 1 / 1 個社群原作資源');
   await shelf.getByRole('button',{name:'重新載入社群技能書'}).click();
-  await expect(shelf.getByRole('status')).toHaveText('顯示 27 / 27 個社群原作資源');
+  await expect(shelf.getByRole('status')).toHaveText(shelfStatus(1));
   await expect(shelf.getByRole('alert')).toHaveCount(0);
   expect(catalogReads).toBe(2);
 });
@@ -141,10 +148,10 @@ test('a late previous-session published response cannot populate the next member
     await expect(page.locator('.shell')).toBeVisible();
     await navigate(page,'技能書架');
     const shelf=page.locator('.community-skill-library');
-    await expect(shelf.getByRole('status')).toHaveText('顯示 26 / 26 個社群原作資源');
+    await expect(shelf.getByRole('status')).toHaveText(shelfStatus(0));
     release();
     await expect.poll(()=>previousCompleted).toBe(true);
-    await expect(shelf.getByRole('status')).toHaveText('顯示 26 / 26 個社群原作資源');
+    await expect(shelf.getByRole('status')).toHaveText(shelfStatus(0));
     await expect(shelf.locator(`article[data-submission-id="${id}"]`)).toHaveCount(0);
   }finally{release();}
 });
