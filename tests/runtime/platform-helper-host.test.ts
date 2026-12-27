@@ -1,3 +1,4 @@
+import {staticImports} from './static-imports.js';
 import {canonicalHash} from '../../apps/portal-web/src/portal-route.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -5,6 +6,7 @@ import {build} from 'esbuild';
 import {createRequire} from 'node:module';
 import {readFileSync} from 'node:fs';
 import {pageHelp} from '../../apps/portal-web/src/page-help.js';
+import {memberPageHelp} from '../../apps/portal-web/src/member-page-help.js';
 import {PORTAL_FEATURE_METADATA} from '../../apps/portal-web/src/features/metadata.js';
 import {HELPER_PAGE_IDS} from '../../apps/portal-web/src/modules/platform-helper/model.js';
 
@@ -14,10 +16,22 @@ async function loadHost(hooks?:object){
   new Function('module','exports','require',result.outputFiles[0].text)(module,module.exports,(id:string)=>id==='react'&&hooks?hooks:require(id));
   return module.exports;
 }
+test('member host and portal entry exclude unrelated contextual help records',()=>{
+  const root='apps/portal-web/src/';
+  for(const entry of [root+'App.tsx',root+'PlatformHelperHost.tsx']){
+    const {staticPaths:graph}=staticImports(entry);
+    assert.equal(graph.has(root+'page-help.ts'),false,'full contextual help must not load with '+entry);
+    assert.ok(graph.has(root+'member-page-help.ts'),'canonical member help must stay available');
+  }
+  const {staticPaths:dialog}=staticImports('modules/portal-shell/page-tools/Dialog.tsx');
+  assert.ok(dialog.has(root+'page-help.ts'));assert.ok(dialog.has(root+'member-page-help.ts'));
+});
 test('member host projects actual current canonical title/help and strictly filters stores',async()=>{
   const host=await loadHost();
   const snapshot=host.memberHelperKnowledge(HELPER_PAGE_IDS,true);
   assert.deepEqual(snapshot.availablePageIds,HELPER_PAGE_IDS);
+  assert.deepEqual(Object.keys(memberPageHelp),HELPER_PAGE_IDS);
+  for(const id of HELPER_PAGE_IDS)assert.equal(pageHelp[id],memberPageHelp[id],'full and member help must share the single canonical record');
   for(const id of HELPER_PAGE_IDS){assert.deepEqual(snapshot.knowledge[id],{id,title:PORTAL_FEATURE_METADATA[id].title,...pageHelp[id]});assert.notEqual(snapshot.knowledge[id].steps,pageHelp[id].steps);}
   for(const flag of [false,null,undefined])assert.equal(host.memberHelperKnowledge(HELPER_PAGE_IDS,flag).availablePageIds.includes('stores'),false);
   assert.deepEqual(host.memberHelperKnowledge(['skills','messages','admin'],false).availablePageIds,['skills']);

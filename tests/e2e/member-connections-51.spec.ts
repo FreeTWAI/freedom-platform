@@ -349,6 +349,8 @@ test('a quick-entry member can finish positioning later and the invitation disap
   const refreshed=page.waitForResponse(response=>response.url().includes('/api/v1/me/onboarding')&&response.ok());
   await navigate(page,'會員首頁');
   expect((await (await refreshed).json()).assessment_completed).toBe(true);
+  await expandHomeSections(page);
+  await expect(page.locator('.home-member-skills')).toBeVisible();
   await expect(page.locator('.home-member-skills')).toContainText('剛開始探索，想從基礎學起');
   await expect(page.getByRole('button',{name:'補做定位測驗'})).toHaveCount(0);
   await expect(page.getByText('完成定位後，名片會顯示擅長能力，也更容易遇到合適的夥伴。')).toHaveCount(0);

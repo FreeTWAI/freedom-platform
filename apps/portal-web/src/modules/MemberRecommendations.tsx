@@ -1,6 +1,7 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import type {PortalClient} from '../api';
-import {MemberCard,loadLabels,type MemberCardData} from './Membership';
+import {MemberCard,type MemberCardData} from './Membership';
+import {loadHomeLabels} from './member-labels';
 import {MemberAvatar} from './MemberAvatar';
 import {useModuleMutation} from './shared';
 import './MemberConnections.css';
@@ -22,7 +23,7 @@ export function MemberRecommendations({client}:{client:PortalClient}){
     active.current=true;owner.current=client;attemptedOffset.current=0;pending.current=null;setPage(null);setLoadError('');setNotice('');setLoading(true);setExpanded(false);
     return()=>{active.current=false;generation.current++;pending.current=null;};
   },[client,session]);
-  useEffect(()=>{void load(0);let live=true;void loadLabels(client).then(data=>{if(live&&client.sessionGeneration===session)setLabels(data);}).catch(()=>{});return()=>{live=false;};},[client,session]);
+  useEffect(()=>{void load(0);let live=true;void loadHomeLabels(client).then(data=>{if(live&&client.sessionGeneration===session)setLabels(data);}).catch(()=>{});return()=>{live=false;};},[client,session]);
   const recommendation=page?.items[0],member=recommendation?.member;
   async function invite(){
     if(!member||busy||!active.current||owner.current!==client||client.sessionGeneration!==session)return;
