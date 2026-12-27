@@ -127,7 +127,7 @@ const GuildsPanel = lazy(() => import('../guild-blocks/GuildDirectoryPage').then
 export const guildsFeatures = {
   "home": {
     moduleId: "social-feed", placement: 'page',
-    render: ({client, session, site, selectTab, openHomeJournal, notificationTarget}) => <MemberHome focusPost={notificationTarget?.tab==='social'&&notificationTarget.resource_id?{id:notificationTarget.resource_id,sequence:notificationTarget.sequence}:undefined} openHomeJournal={openHomeJournal} bookmarksEnabled={site?.community_search_enabled===true && site.community_relations_enabled===true} client={client} session={session} onNavigate={selectTab} shortVideos={site?.short_videos_enabled === true} firstParticipationEnabled={site?.first_participation_enabled===true}/>,
+    render: ({client, session, site, selectTab, openHomeJournal, notificationTarget}) => <MemberHome listingEnabled={site?.community_discovery_enabled===true} focusPost={notificationTarget?.tab==='social'&&notificationTarget.resource_id?{id:notificationTarget.resource_id,sequence:notificationTarget.sequence}:undefined} openHomeJournal={openHomeJournal} bookmarksEnabled={site?.community_search_enabled===true && site.community_relations_enabled===true} client={client} session={session} onNavigate={selectTab} shortVideos={site?.short_videos_enabled === true} firstParticipationEnabled={site?.first_participation_enabled===true}/>,
   },
   "positioning": {
     moduleId: "positioning", placement: 'page',

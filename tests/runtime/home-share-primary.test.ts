@@ -69,6 +69,7 @@ function renderMemberHome() {
     if (name === '../share/credit-summary') return creditSummary;
     if (name === '../portal-route') return {portalHash};
     if (name === './member-home-loading') return reads;
+    if (name === '../share/ShareListingControl') return {ShareListingPrompt: () => {throw Error('listing is disabled');}};
     if (name === '../share/RecentEvents') return {RecentEvents: stubs.RecentEvents};
     if (name === '../share/ShareButton') return {ShareButton: stubs.ShareButton, promotionLink: stubs.promotionLink};
     if (name === '../language') return {useLanguage: () => ({t: (key: string) => homeCopy[key] ?? key})};

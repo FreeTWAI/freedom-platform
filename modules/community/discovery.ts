@@ -20,6 +20,12 @@ export async function recordConfirmedStar(q:PoolClient,githubId:string,repositor
 export async function reconcileConfirmedStar(q:PoolClient,githubId:string,repository:string,starred:boolean){
   await q.query('UPDATE skill_star_support SET active=$3,last_confirmed_at=now() WHERE github_user_id=$1 AND repository_key=$2',[githubId,repository.toLowerCase(),starred]);
 }
+export function designatedGuildKeys(bookId:string,bound:Iterable<string>){
+  const standard=Object.keys(guildTitles);
+  const designated=new Set([...officialGuildKeys(bookId),...bound]);
+  return [...standard.filter(key=>designated.has(key)),...[...designated].filter(key=>!standard.includes(key)).sort()];
+}
+
 export async function skillDiscovery(pool:Pool,now=new Date()):Promise<SkillDiscovery>{
   const [support,publications,summaries,guildNames,bindings]=await Promise.all([
     pool.query(`SELECT repository_key,count(*) FILTER(WHERE first_confirmed_at>$1 AND first_confirmed_at<=$3)::int AS week_stars,
@@ -33,12 +39,11 @@ export async function skillDiscovery(pool:Pool,now=new Date()):Promise<SkillDisc
   ]);
   const counts=new Map(support.rows.map(row=>[row.repository_key,row])),dates=new Map(publications.rows.map(row=>[row.book_id,new Date(row.published_at)]));
   const names=new Map<string,string>(guildNames.rows.map(row=>[row.guild_key,row.name]));
-  const standard=Object.keys(guildTitles),bound=new Map<string,Set<string>>();
+  const bound=new Map<string,Set<string>>();
   for(const row of bindings.rows){if(!bound.has(row.book_id))bound.set(row.book_id,new Set());bound.get(row.book_id)!.add(row.guild_key);}
   const books:SkillDiscoveryBook[]=communityCatalog.skill_books.map(book=>{
     const row=counts.get(new URL(book.upstream_url).pathname.slice(1).toLowerCase()),date=dates.get(book.id);
-    const designated=new Set<string>([...officialGuildKeys(book.id),...(bound.get(book.id)??[])]);
-    const keys=[...standard.filter(key=>designated.has(key)),...[...designated].filter(key=>!standard.includes(key)).sort()];
+    const keys=designatedGuildKeys(book.id,bound.get(book.id)??[]);
     return {book_id:book.id,...(summaries[book.id]?{summary_override:summaries[book.id]}:{}),published_at:date?.toISOString()??null,
       official_guild_keys:keys,official_guilds:keys.flatMap(guild_key=>names.has(guild_key)?[{guild_key,name:names.get(guild_key)!}]:[]),
       is_new_today:!!date&&taipei.format(date)===taipei.format(now),week_rank:null,month_rank:null,

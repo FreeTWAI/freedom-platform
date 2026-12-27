@@ -43,6 +43,7 @@ import { createUnavailableImageProcessor, runWithImageProcessor } from '../../..
 import { createCloudflareImageProcessor, type ImagesBinding } from '../../../packages/shared/image-cloudflare.js';
 import { createAdminAccessVerifier, type AdminAccessVerifier } from '../../../modules/platform-admin/access.js';
 import { assertOriginAllowed, resolveFreedomEnv, type FreedomEnv } from './env.js';
+import { sitemapUnavailable } from './routes/public-index.js';
 import { createPlatformApp, isMemberCardPage, platformResponseHeaders } from './platform-app.js';
 import { readSessionCookie } from './session-cookie.js';
 import { assertDatabaseReady, ReadinessError } from './readiness.js';
@@ -407,6 +408,14 @@ const SAFE_HEADERS = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'n
 function problem(status: number, code: string, detail: string) {
   return Response.json({ type: 'about:blank', title: code, status, code, detail }, { status, headers: SAFE_HEADERS });
 }
+function requestFailure(request: Request, status: 500 | 503) {
+  if (['GET', 'HEAD'].includes(request.method) && new URL(request.url).pathname === '/sitemap.xml') {
+    return sitemapUnavailable(request.method, SAFE_HEADERS);
+  }
+  return status === 503
+    ? problem(503, 'runtime_not_ready', '服務設定尚未完成。')
+    : problem(500, 'internal_error', '操作未完成，請重新整理並查看目前狀態。');
+}
 // Security headers from the platform middleware win over asset metadata, like the Node static server.
 const ASSET_OVERRIDDEN = new Set(['cache-control', 'content-security-policy', 'x-content-type-options', 'referrer-policy', 'set-cookie']);
 // Keep Cloudflare's automatic analytics injection out of HTML. Do not
@@ -507,7 +516,7 @@ export function createWorkerHandler(deps: WorkerDependencies = {}) {
       let config: WorkerConfig;
       try { config = readWorkerConfig(env); } catch (error) {
         console.error('runtime_not_ready', error instanceof ReadinessError ? error.message : 'invalid_configuration');
-        return problem(503, 'runtime_not_ready', '服務設定尚未完成。');
+        return requestFailure(request, 503);
       }
       const url = new URL(request.url), configured = new URL(config.origin);
       if (url.host !== configured.host) return problem(403, 'host_rejected', config.freedomEnv === 'local' ? '此版本只提供本機使用。' : '請從自由工坊網站操作。');
@@ -521,14 +530,14 @@ export function createWorkerHandler(deps: WorkerDependencies = {}) {
       // A throwing factory must not escape with its raw error or leave anything to end.
       try { pool = createPool(env); } catch (error) {
         console.error('runtime_not_ready', 'pool_unavailable', error instanceof Error ? error.name : 'unknown');
-        return problem(503, 'runtime_not_ready', '服務設定尚未完成。');
+        return requestFailure(request, 503);
       }
       try {
         if (!verified.has(env)) {
           try { await assertDatabaseReady(pool, config.freedomEnv, { registrationCommunityId: env.FREEDOM_REGISTRATION_COMMUNITY_ID || undefined, databaseName: env.FREEDOM_DATABASE_NAME || undefined }); }
           catch (error) {
             console.error('runtime_not_ready', error instanceof ReadinessError ? error.message : 'database_unavailable');
-            return problem(503, 'runtime_not_ready', '服務設定尚未完成。');
+            return requestFailure(request, 503);
           }
           verified.add(env);
         }
@@ -602,7 +611,7 @@ export function createWorkerHandler(deps: WorkerDependencies = {}) {
         return htmlResponse(await scope(env, async () => app.fetch(request, env, ctx as never)));
       } catch (error) {
         console.error('request_failed', error instanceof Error ? error.name : 'unknown');
-        return problem(500, 'internal_error', '操作未完成，請重新整理並查看目前狀態。');
+        return requestFailure(request, 500);
       } finally {
         // Sockets are request-bound in Workers; always release them, even after errors.
         ctx.waitUntil((async()=>{

@@ -1,3 +1,4 @@
+import {ShareListingControl} from './ShareListingControl';
 import type {ShareKind,ShareObjectType} from '../../../../modules/shares/types';
 import {shareKindLabel} from './share-labels';
 import {lazy,Suspense,useEffect,useRef,useState} from 'react';
@@ -10,7 +11,7 @@ const STAR_UNRECORDABLE_CODES=new Set(['github_permission_required','github_not_
 function isStarUnrecordable(cause:unknown):boolean{
   return cause instanceof ApiError&&(cause.status===403||(typeof cause.code==='string'&&STAR_UNRECORDABLE_CODES.has(cause.code)));
 }
-type Page={share_id:string;ref_id?:string|null;title:string;kind:ShareKind;object_type:ShareObjectType;canonical_url:string;sharers:{display_name:string;role:string}[];repository:null|{full_name:string;url:string;description:string|null;license_spdx:string|null;homepage:string|null;topics:string[];pushed_at:string|null;forks_count:number|null;open_issues_count:number|null;subscribers_count:number|null;readme_html:string;quick_start:string;stars:number|null;original_author:string;latest_release:{name:string;tag_name:string;html_url:string}|null;fetched_at:string|null}};
+type Page={first_sharer_user_id:string|null;share_id:string;ref_id?:string|null;title:string;kind:ShareKind;object_type:ShareObjectType;canonical_url:string;sharers:{display_name:string;role:string}[];repository:null|{full_name:string;url:string;description:string|null;license_spdx:string|null;homepage:string|null;topics:string[];pushed_at:string|null;forks_count:number|null;open_issues_count:number|null;subscribers_count:number|null;readme_html:string;quick_start:string;stars:number|null;original_author:string;latest_release:{name:string;tag_name:string;html_url:string}|null;fetched_at:string|null}};
 function shareFallbackUrl(page:Page):string{
   if(page.kind==='repository'||page.kind==='link')return `/s/${page.share_id}`;
   if(page.kind==='event'&&page.ref_id)return `/events/${page.ref_id}`;
@@ -18,7 +19,7 @@ function shareFallbackUrl(page:Page):string{
   if(page.kind==='service'&&page.ref_id)return `/services/${page.ref_id}`;
   return `/#shares/${page.share_id}`;
 }
-export function SharePage({client,id,via}:{client:PortalClient;id:string;via?:string}){
+export function SharePage({client,id,via,userId,listingEnabled}:{userId?:string;listingEnabled?:boolean;client:PortalClient;id:string;via?:string}){
   const [page,setPage]=useState<Page|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[starred,setStarred]=useState(false),[starBlocked,setStarBlocked]=useState(false);
   const [statement,setStatement]=useState(''),[reason,setReason]=useState(''),[notice,setNotice]=useState('');
   const claimKey=useRef(crypto.randomUUID()),reportKey=useRef(crypto.randomUUID());
@@ -27,8 +28,9 @@ export function SharePage({client,id,via}:{client:PortalClient;id:string;via?:st
   async function star(){setBusy(true);setError('');const wasConnected=Boolean(store.account.value?.connected);try{if(!wasConnected){window.location.assign(await store.connect(window.location.hash));return;}await client.post(`/shares/${id}/star`,via?{via}:{},{idempotencyKey:starKey.current});if(live.current&&generation===client.sessionGeneration)setStarred(true);}catch(e){if(live.current){if(isStarUnrecordable(e))setStarBlocked(true);else if(wasConnected&&e instanceof ApiError&&(e.code==='github_connect_required'||e.code==='github_reconnect_required'))void store.loadAccount(true);setError((e as Error).message);}}finally{if(live.current)setBusy(false);}}
   async function claim(){setBusy(true);setError('');try{const r=await client.post<{state:string}>(`/shares/${id}/claim`,{statement},{idempotencyKey:claimKey.current});if(live.current&&generation===client.sessionGeneration)setNotice(r.state==='verified'?'作者已驗證':'作者認領待審核');}catch(e){if(live.current)setError((e as Error).message);}finally{if(live.current)setBusy(false);}}
   async function report(){setBusy(true);setError('');try{await client.post(`/shares/${id}/report`,{reason},{idempotencyKey:reportKey.current});if(live.current&&generation===client.sessionGeneration)setNotice('檢舉已送出');}catch(e){if(live.current)setError((e as Error).message);}finally{if(live.current)setBusy(false);}}
+  const listing=listingEnabled&&<ShareListingControl key={generation+id} client={client} id={id}/>;
   if(!page){
-    if(error)return <article className="share-page stack"><p role="alert">{error}</p><div className="share-actions"><a className="btn btn-primary" href="#home">回到動態</a></div></article>;
+    if(error)return <article className="share-page stack"><p role="alert">{error}</p>{error==='找不到分享'&&listing}<div className="share-actions"><a className="btn btn-primary" href="#home">回到動態</a></div></article>;
     return <p role="status">載入中…</p>;
   }
   const repo=page.repository;
@@ -39,6 +41,7 @@ export function SharePage({client,id,via}:{client:PortalClient;id:string;via?:st
   const canStar=Boolean(repo&&store.account.value?.configured&&!starBlocked);
   return <article className="share-page stack">
     <header><h2>{page.title}</h2>{site&&<p className="muted share-site">{site}</p>}<p className="muted">{shareKindLabel[page.object_type]}</p>{page.kind==='link'&&<p className="muted">此連結會在平台外開啟。</p>}</header>
+    {userId===page.first_sharer_user_id&&(page.kind==='link'||page.kind==='repository')&&listing}
     <div className="share-actions">
       {repo&&(canStar?<button className="btn btn-primary" disabled={busy||starred} onClick={()=>void star()}>{starred?'★ 已加星':store.account.value?.connected?'☆ 加星':'連結 GitHub 加星'}</button>:<a className="btn btn-secondary btn-small" href={repo.url} target="_blank" rel="noopener noreferrer">在 GitHub 查看</a>)}
       <ShareButton title={page.title} fallbackUrl={shareFallbackUrl(page)} makeLink={()=>client.post<ShareLink>(`/shares/${page.share_id}/links`,{},{idempotencyKey:crypto.randomUUID()})} label="我也要分享" buttonClassName="btn btn-secondary btn-small"/>

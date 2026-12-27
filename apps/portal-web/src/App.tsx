@@ -1,3 +1,4 @@
+import { GuestWallHome } from './modules/PublicObjectWall'
 import {FeatureFinder} from './features/FeatureFinder';
 import {mayHaveGuestTesterProgress} from '../../../modules/tester-map/progress-storage';
 import {RecentEvents} from './share/RecentEvents';
@@ -253,7 +254,8 @@ function MemberApp({initialGoogleCallback}:{initialGoogleCallback:GoogleCallback
     try { const value=await client.get<OnboardingView>('/me/onboarding');if(generation===sessionGeneration.current)setOnboarding(value) }
     catch (error) { if(generation===sessionGeneration.current)setGateError(describeError(error).message) }
   }, [])
-  useEffect(() => { void client.get<SiteConfig>('/site').then(value => { setSite(value); setSiteLoaded(true) }).catch(() => { setSite(null); setSiteLoaded(true) }) }, [])
+  const loadSite=useCallback(() => { void client.get<SiteConfig>('/site').then(value => { setSite(value); setSiteLoaded(true) }).catch(() => { setSite(null); setSiteLoaded(true) }) }, [])
+  useEffect(loadSite,[loadSite])
   useEffect(() => { if (session) void loadOnboarding(); else setOnboarding(null) }, [session, loadOnboarding])
   useEffect(() => {
     if (!session || !onboarding || onboarding.required && !onboarding.completed || !entryIntent) return
@@ -446,7 +448,7 @@ function MemberApp({initialGoogleCallback}:{initialGoogleCallback:GoogleCallback
         {sharedCardToken&&<button type="button" className="btn btn-ghost" onClick={()=>setMemberLoginRequested(false)}>返回邀請名片</button>}
         {profileLoginRequested&&profileRoute?.kind==='visitor'&&<button type="button" className="btn btn-secondary btn-small" onClick={returnToProfile}>取消登入，返回個人頁</button>}
         <LoginView
-          site={site}
+          site={site} siteLoaded={siteLoaded} reloadSite={loadSite}
           initialMode={eventLoginRequested&&site?.registration_enabled&&window.history.state?.freedomEventAuthMode==='register'?'register':'login'}
           googleCallback={googleCallback}
           notice={loginNotice??signedOutRoute.notice}
@@ -519,8 +521,10 @@ function memberInFormField(form: HTMLFormElement | null) {
   return Boolean(active && /^(INPUT|SELECT|TEXTAREA)$/.test(active.tagName) && form?.contains(active))
 }
 
+function reloadGuestSite(){window.location.reload()}
+
 export function LoginView({
-  site,
+  site, siteLoaded=true, reloadSite=reloadGuestSite,
   initialMode='login',
   googleCallback,
   notice,
@@ -537,6 +541,8 @@ export function LoginView({
   onReturnToEvent,
 }: {
   site: SiteConfig | null
+  siteLoaded?:boolean
+  reloadSite?:()=>void
   initialMode?:'login'|'register'
   googleCallback?:GoogleCallbackEntry|null
   notice: string | null
@@ -693,20 +699,23 @@ export function LoginView({
   }
 
   const accessExpired = Boolean(bootError?.accessExpired || errorDetails?.accessExpired)
-  const isLanding = !discoveryEnabled && !resetToken && !returnPath && !skillReturn
+  const plain = !resetToken && !returnPath && !skillReturn
     && !storefrontReturn && !postReturnPath && !memberPostPath && !entryIntent
     && !onReturnToGuild && !onReturnToEvent && !accessExpired && !notice && !memberReturnHash
+  const isLanding = !discoveryEnabled && plain
+  const isPlainLanding = plain && initialMode==='login' && !googleCallback && !bootError && window.location.pathname==='/'
+    && new URLSearchParams(window.location.search).get('join')!=='1' && (!window.location.hash||window.location.hash==='#home')
+  const wall = discoveryEnabled && isPlainLanding
+  const [moreOpened,setMoreOpened]=useState(false)
   const joinPrimaryOnLanding = isLanding && activeMode === 'login' && Boolean(site?.registration_enabled)
   const displayNotice = !notice ? null
     : notice === LANDING_COPY.signInRequired['zh-Hant'] ? LANDING_COPY.signInRequired[language]
     : notice === LANDING_COPY.unknownRoute['zh-Hant'] ? LANDING_COPY.unknownRoute[language]
     : language === 'zh-Hant' ? notice : authErrorMessage({ message: notice }, language)
   if(googleCallback)return <main className="login-layout"><section className="login-story"><LoginEntryBrand/></section><div className="login-form-area"><div className="card login-card"><GoogleCallback client={client} entry={googleCallback} onLoggedIn={(next,registered)=>completeSession(next,authEpoch.current,registered)}/></div></div></main>
-  return (
-    <main className={`login-layout${discoveryEnabled ? ' discovery-login-layout' : ''}`}>
-      <div className="login-entry-tools"><LanguagePicker className="login-language-row"/><InstallAppButton/></div>
-      {discoveryEnabled ? <section className="login-story discovery-story"><LoginEntryBrand/><PublicDiscovery onJoin={join} registrationEnabled={Boolean(site?.registration_enabled)}/></section> : <section className="login-story"><LoginEntryBrand/><div className="login-story-copy"><h1>{t('auth.headline')}</h1>{joinPrimaryOnLanding && <div className="login-landing-cta"><button type="button" className="btn btn-primary" onClick={join}>{LANDING_COPY.freeJoin[language]}</button></div>}{!isLanding && <p className="login-purpose-intro">{t('auth.intro')}</p>}</div></section>}
-      <div className="login-form-area">
+  if(isPlainLanding&&!siteLoaded)return <p role="status">{t('wall.loading')}</p>
+  const tools=<div className="login-entry-tools"><LanguagePicker className="login-language-row"/><InstallAppButton/></div>
+  const form=<div className="login-form-area">
       <section className="card login-card" aria-labelledby="login-heading">
         <header className="login-card-heading"><h2 id="login-heading">{t(accessExpired?'auth.accessExpired':activeMode==='register'?'auth.join':activeMode==='request-reset'?'auth.forgot':activeMode==='confirm-reset'?'auth.newPasswordTitle':'auth.login')}</h2></header>
         {onReturnToEvent&&<p className="purpose-next-destination">登入後返回這場活動，再由你確認報名。新帳號先完成加入公會，完整定位可稍後補做。</p>}
@@ -765,16 +774,21 @@ export function LoginView({
         {onReturnToGuild&&<button type="button" className="btn btn-ghost" disabled={pending} onClick={onReturnToGuild}>返回公會啟動台</button>}
         {onReturnToEvent&&<button type="button" className="btn btn-ghost btn-small" disabled={pending} onClick={onReturnToEvent}>返回活動</button>}
         {!accessExpired&&<div className="login-secondary-actions">
-          {!isLanding&&activeMode==='login'&&site?.registration_enabled&&<button type="button" className="btn btn-secondary" disabled={pending} onClick={join}>{LANDING_COPY.freeJoin[language]}</button>}
+          {!wall&&!isLanding&&activeMode==='login'&&site?.registration_enabled&&<button type="button" className="btn btn-secondary" disabled={pending} onClick={join}>{LANDING_COPY.freeJoin[language]}</button>}
           {activeMode==='register'&&<button type="button" className="btn btn-secondary" disabled={pending} onClick={()=>{setMode('login');setError(null);setResetNotice('')}}>{t('auth.memberLogin')}</button>}
           {site?.password_recovery_enabled&&activeMode==='login'&&<button type="button" className="btn btn-ghost" disabled={pending} onClick={()=>{setMode('request-reset');setError(null);setResetNotice('')}}>{t('auth.forgotButton')}</button>}
           {activeMode==='request-reset'&&<button type="button" className="btn btn-ghost" disabled={pending} onClick={()=>{setMode('login');setError(null);setResetNotice('')}}>{t('auth.backLogin')}</button>}
           {activeMode==='confirm-reset'&&<button type="button" className="btn btn-ghost" disabled={pending} onClick={onCancelReset}>{t('auth.backLogin')}</button>}
         </div>}
       </section></div>
-      {!accessExpired&&activeMode!=='confirm-reset'&&<details className="login-more">
+  const purpose=<PlatformPurpose variant="public" disabled={pending||accessExpired} onAction={target=>{
+            if(target!=='supplier'&&target!=='showcase'&&target!=='tasks')return
+            onChooseEntry(target);setMode(site?.registration_enabled?'register':'login');setError(null);setResetNotice('')
+            requestAnimationFrame(()=>{if(!memberInFormField(authForm.current))emailInput.current?.focus()})
+          }}/>
+  const more = !accessExpired&&activeMode!=='confirm-reset'&&<details className="login-more" onToggle={e=>{if(e.currentTarget.open)setMoreOpened(true)}}>
         <summary>{LANDING_COPY.more[language]}</summary>
-        <div className="login-more-body">
+        {(!wall||moreOpened)&&<div className="login-more-body">
           {site?.demo_accounts_enabled&&activeMode==='login'&&<aside className="help-box" aria-label={t('auth.demo')}>
             <p>
               {language==='zh-Hant'?<>示範帳號（虛構身分，不是真實人士）。密碼皆為 </>:t('auth.demoHint')} <code>{DEMO_PASSWORD}</code>。
@@ -798,17 +812,28 @@ export function LoginView({
             </div>
           </aside>}
           <EntryResources client={client} communitySearchEnabled={!resetToken&&site?.community_search_enabled===true}/>
-          {!discoveryEnabled&&<PlatformPurpose variant="public" disabled={pending||accessExpired} onAction={target=>{
-            if(target!=='supplier'&&target!=='showcase'&&target!=='tasks')return
-            onChooseEntry(target);setMode(site?.registration_enabled?'register':'login');setError(null);setResetNotice('')
-            requestAnimationFrame(()=>{if(!memberInFormField(authForm.current))emailInput.current?.focus()})
-          }}/>}
+          {!discoveryEnabled&&purpose}
           <div className="login-more-tools"><PageTools pageId="registration" compact/></div>
-          <RecentEvents/>
+          {!wall&&<RecentEvents/>}
           <p className="login-language-scope field-hint">{t('language.scope')}</p>
-          <CommunityLinks/>
-        </div>
-      </details>}
+          {!wall&&<CommunityLinks/>}
+        </div>}
+      </details>
+  if(wall)return <GuestWallHome brand={<LoginEntryBrand/>} tools={tools} form={form} more={more}
+    purpose={purpose} links={<CommunityLinks/>} pending={pending} onDisabled={reloadSite}
+    joinLabel={site?.registration_enabled?LANDING_COPY.freeJoin[language]:undefined}
+    onOpen={mode=>{
+      if(mode==='register'){join();return}
+      setMode('login');setError(null);setResetNotice('')
+      requestAnimationFrame(()=>{if(!memberInFormField(authForm.current))emailInput.current?.focus()})
+    }}/>
+  return (
+    <main className={`login-layout${discoveryEnabled ? ' discovery-login-layout' : ''}`}>
+      {tools}
+      {discoveryEnabled ? <section className="login-story discovery-story"><LoginEntryBrand/><PublicDiscovery onJoin={join} registrationEnabled={Boolean(site?.registration_enabled)}/></section> : <section className="login-story"><LoginEntryBrand/><div className="login-story-copy"><h1>{t('auth.headline')}</h1>{joinPrimaryOnLanding && <div className="login-landing-cta"><button type="button" className="btn btn-primary" onClick={join}>{LANDING_COPY.freeJoin[language]}</button></div>}{!isLanding && <p className="login-purpose-intro">{t('auth.intro')}</p>}</div></section>}
+      {isPlainLanding&&!site&&<div role="status">{t('wall.unavailable')} <button className="btn btn-small btn-secondary" onClick={reloadSite}>{t('feedback.retry')}</button></div>}
+      {form}
+      {more}
       <footer className="community-footer"><PolicyLinks context="footer"/></footer>
     </main>
   )
@@ -1222,7 +1247,7 @@ function Workspace({
               <PageTools pageId={consoleRoute ? 'supplier-console' : tab} client={client} compact/>
               <div className="topbar-actions"><PlatformHelperHost pageId={consoleRoute ? 'supplier-console' : tab} routeIdentity={locationHash}
                 sessionGeneration={client.sessionGeneration} availablePageIds={Object.keys(TAB_TITLES)} guildLaunchpadEnabled={site?.guild_launchpad_enabled}
-                mobileOpen={mobileOpen} messagesOpen={messagesOpen} pending={Boolean(pending)} accessExpired={Boolean(error?.accessExpired)} onNavigate={navigateFromHelper} onHelperReady={receiveHelper}/><ShareLauncher key={session.user.user_id+client.sessionGeneration} client={client} userId={session.user.user_id} onChoose={chooseShare} primary={tab==='home'&&!consoleRoute&&!sellerRoute&&!isShareRoute(locationHash)} disabled={Boolean(pending)} storesEnabled={site?.guild_launchpad_enabled===true}/></div>
+                mobileOpen={mobileOpen} messagesOpen={messagesOpen} pending={Boolean(pending)} accessExpired={Boolean(error?.accessExpired)} onNavigate={navigateFromHelper} onHelperReady={receiveHelper}/><ShareLauncher listingEnabled={site?.community_discovery_enabled===true} key={session.user.user_id+client.sessionGeneration} client={client} userId={session.user.user_id} onChoose={chooseShare} primary={tab==='home'&&!consoleRoute&&!sellerRoute&&!isShareRoute(locationHash)} disabled={Boolean(pending)} storesEnabled={site?.guild_launchpad_enabled===true}/></div>
             </header>
             <div className="workspace-content"><ToolShareResume/>{site?.line_enabled===true&&locationHash==='#home?line-share=1'&&<LineShareEntry/>}
               <GuideHost key={helperScope} pageId={consoleRoute ? 'supplier-console' : tab} scopeKey={session.user.user_id}
@@ -1238,7 +1263,7 @@ function Workspace({
             )}
             {tab==='home'&&!consoleRoute&&!sellerRoute&&seasonal.season&&<SeasonalWelcome season={seasonal.season} onShare={()=>chooseShare('post')} disabled={Boolean(pending)||Boolean(error?.accessExpired)}/>}
             <PageLoadBoundary label={t(`nav.${tab}`)} resetKey={tab}>
-            {isShareRoute(locationHash)?<ShareRoute key={session.user.user_id+client.sessionGeneration} client={client} hash={locationHash}/>:renderPortalFeature(tab, {
+            {isShareRoute(locationHash)?<ShareRoute userId={session.user.user_id} listingEnabled={site?.community_discovery_enabled===true} key={session.user.user_id+client.sessionGeneration} client={client} hash={locationHash}/>:renderPortalFeature(tab, {
               client, session, site, locationHash, selection, onTools, selectTab, friendScope, notificationTarget, headerMember, canManageGuild, canManagePlatform,
               registerPageLeave, replaceBuyerLocation, onSessionExpired,
               openHomeJournal: () => requestHomeJournalOpen(() => {

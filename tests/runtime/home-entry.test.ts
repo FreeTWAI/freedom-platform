@@ -307,7 +307,7 @@ test('login and registration use the existing transparent wordmark without chang
   assert.doesNotMatch(html,/brand-poster|freedom-workshop\.webp/);
   const start=source.indexOf('function LoginView('),end=source.indexOf('\nfunction ',start+1);
   const login=source.slice(start,end<0?undefined:end);
-  assert.equal((login.match(/<LoginEntryBrand\/>/g)??[]).length,3,'standard, discovery and callback login layouts');
+  assert.equal((login.match(/<LoginEntryBrand\/>/g)??[]).length,4,'standard, discovery, wall and callback login layouts');
   assert.doesNotMatch(login,/<BrandPoster/);
   const poster=readFileSync(new URL('../../apps/portal-web/src/modules/CommunityBrand.tsx',import.meta.url),'utf8');
   assert.match(poster,/src="\/brand\/freedom-workshop\.webp"/);
