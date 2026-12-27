@@ -3,13 +3,14 @@
 import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { constants } from 'node:fs';
-import { open } from 'node:fs/promises';
+import { open, unlink } from 'node:fs/promises';
 import { join, resolve, relative } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { requireRelease as check, isSha } from '../admission.mjs';
 import { boundedResponseBytes } from './cloudflare.mjs';
 import { privateBackupRoot } from './backup-storage.mjs';
-import { readFlagDecisions, applyFlagDecisions } from './flag-decisions.mjs';
+import { readFlagDecisions, planReleaseBindings } from './flag-decisions.mjs';
+import { MAX_WORKER_BINDINGS, validateLoginInputs } from './login-bindings.mjs';
 
 const TARGETS = {
   'staging-next': { worker: 'freedom-platform-staging-next', origin: 'https://staging.freetwai.com', env: 'staging', database: 'freedom_staging_next' },
@@ -31,16 +32,36 @@ function disabledObservability(value) {
   return { enabled: false };
 }
 
-async function persist(root, name, value) {
+async function persist(root, name, value, onCreate) {
   await privateBackupRoot(root);
   const f = await open(join(root, name), constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);
-  try { await f.writeFile(JSON.stringify(value) + '\n'); await f.sync(); } finally { await f.close(); }
+  try { onCreate?.(); await f.writeFile(JSON.stringify(value) + '\n'); await f.sync(); } finally { await f.close(); }
   const d = await open(root, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
   try { await d.sync(); } finally { await d.close(); }
 }
 
+// Track ownership as soon as exclusive open succeeds, even on partial writes.
+// A failed cleanup must never conceal an earlier uncertain publication.
+async function withLoginFile(root, inputs, publish) {
+  if (!Object.keys(inputs).length) return publish();
+  const name = 'login-secrets.json', path = join(root, name);
+  let created = false, completed = false;
+  try {
+    try { await persist(root, name, inputs, () => { created = true; }); }
+    catch { check(false, 'release_login_file_failed'); }
+    const result = await publish(path);
+    completed = true;
+    return result;
+  } finally {
+    if (created) {
+      try { await unlink(path); }
+      catch { if (completed) check(false, 'release_login_file_failed'); }
+    }
+  }
+}
+
 function bindingSet(bindings) {
-  check(Array.isArray(bindings) && bindings.length > 0 && bindings.length <= 256
+  check(Array.isArray(bindings) && bindings.length > 0 && bindings.length <= MAX_WORKER_BINDINGS
     && bindings.every(b => b && /^[A-Z][A-Z0-9_]*$/.test(b.name))
     && new Set(bindings.map(b => b.name)).size === bindings.length, 'release_deploy_bindings_invalid');
   const fields = { plain_text: ['name', 'type', 'text'], secret_text: ['name', 'type'],
@@ -69,7 +90,7 @@ export function assertReleasePredecessor(before, state, sourceSha) {
 
 /** Start with observed bindings; only reviewed decisions from the exact source
  * SHA may change boolean plain-text feature flags. */
-export function renderWorkerConfig({ target, source, sourceRoot, sourceSha, before }) {
+export function renderWorkerConfig({ target, source, sourceRoot, sourceSha, before, suppliedNames = [] }) {
   check(Object.hasOwn(TARGETS, target) && isSha(sourceSha) && before.target === target, 'release_deploy_target_invalid');
   const spec = TARGETS[target], root = resolve(sourceRoot), env = source.env?.[target];
   check(root === sourceRoot && source.main === 'apps/platform-api/src/worker.ts'
@@ -97,7 +118,8 @@ export function renderWorkerConfig({ target, source, sourceRoot, sourceSha, befo
   const vars = Object.fromEntries(before.bindings.filter(b => b.type === 'plain_text').map(b => [b.name, b.text]));
   check(vars.APP_ORIGIN === spec.origin && vars.FREEDOM_ENV === spec.env && vars.FREEDOM_DATABASE_NAME === spec.database
     && vars.FREEDOM_RELEASE_SHA === before.sourceSha && vars.FREEDOM_TRUST_CF_CONNECTING_IP === 'true', 'release_deploy_live_variables_invalid');
-  const expected = applyFlagDecisions({ target, bindings: before.bindings, decisions: readFlagDecisions({ sourceRoot, sourceSha }) });
+  const expected = planReleaseBindings({ target, bindings: before.bindings, suppliedNames,
+    decisions: readFlagDecisions({ sourceRoot, sourceSha }) });
   expected.bindings.find(row => row.name === 'FREEDOM_RELEASE_SHA').text = sourceSha;
   bindingSet(expected.bindings);
   const config = {
@@ -119,9 +141,10 @@ export function renderWorkerConfig({ target, source, sourceRoot, sourceSha, befo
 
 /** Fixed image-owned Wrangler, bounded output/time, no shell or inherited env.
  * Any timeout/signal is failure even if the program eventually exits zero. */
-async function executeWrangler({ configPath, sourceSha, accountId, token, cwd, signal }) {
+async function executeWrangler({ configPath, secretsPath, sourceSha, accountId, token, cwd, signal }) {
   const args = ['/opt/freedom/node_modules/wrangler/bin/wrangler.js', 'deploy', '--config', configPath,
     '--strict', '--keep-vars', '--message', 'freedom release ' + sourceSha];
+  if (secretsPath) args.push('--secrets-file', secretsPath);
   const child = spawn(process.execPath, args, { cwd, detached: true, stdio: ['ignore', 'pipe', 'ignore'],
     env: { PATH: '/usr/local/bin:/usr/bin:/bin', XDG_CONFIG_HOME: cwd,
       CLOUDFLARE_ACCOUNT_ID: accountId, CLOUDFLARE_API_TOKEN: token, CI: 'true',
@@ -201,22 +224,35 @@ export function createWorkerDeployer({ accountId, zoneId, target, token, signal,
       topologySha256: hash({ owned, domains, subdomain, crons }), runtimeSha256: hash({ runtime: current.runtime, placement: current.placement, observability }) };
   };
   return Object.freeze({ inspect, async publish({ sourceSha, before, source, sourceRoot, workRoot, lease,
+    loginInputs = {}, expectedBindingsSha256, expectedUploadNames = [],
     retainIntent, execute = executeWrangler, sleep = ms => delay(ms, undefined, { signal }) }) {
     check(isSha(sourceSha) && before?.target === target && lease?.signal === signal
       && typeof retainIntent === 'function', 'release_deploy_request_invalid');
     before = structuredClone(before); source = structuredClone(source);
     const assertHeld = () => { signal.throwIfAborted(); lease.assertHeld(); };
     assertHeld(); await privateBackupRoot(workRoot);
-    const expected = renderWorkerConfig({ target, sourceSha, before, source, sourceRoot }), { config } = expected;
+    const inputs = validateLoginInputs(loginInputs);
+    const expected = renderWorkerConfig({ target, sourceSha, before, source, sourceRoot, suppliedNames: Object.keys(inputs) });
+    const { config, uploadNames } = expected;
+    same(uploadNames, expectedUploadNames, 'release_login_plan_changed');
+    if (uploadNames.length || expectedBindingsSha256 !== undefined) {
+      check(expected.bindingsSha256 === expectedBindingsSha256, 'release_login_plan_changed');
+    }
     same(await inspect(), before, 'release_deploy_predecessor_changed');
     await persist(workRoot, 'wrangler.publish.json', config);
     const intent = { sourceSha, previousSourceSha: before.sourceSha, previousVersion: before.versionId,
       target, configSha256: hash(config), automaticRetry: false, providerUploadRetryLimit: 3, outcome: 'unknown' };
-    await persist(workRoot, 'deploy-intent.json', intent);
-    await retainIntent(structuredClone(intent));
-    assertHeld();
-    const result = await execute({ configPath: join(workRoot, 'wrangler.publish.json'), sourceSha, accountId, token, cwd: workRoot, signal });
-    check(UUID.test(result?.versionId), 'release_deploy_provider_receipt_missing');
+    const result = await withLoginFile(workRoot, inputs, async secretsPath => {
+      assertHeld();
+      await persist(workRoot, 'deploy-intent.json', intent);
+      await retainIntent(structuredClone(intent));
+      assertHeld();
+      const receipt = await execute({ configPath: join(workRoot, 'wrangler.publish.json'), sourceSha, accountId, token,
+        cwd: workRoot, signal, ...(secretsPath ? { secretsPath } : {}) });
+      check(UUID.test(receipt?.versionId) && (!uploadNames.length || receipt.versionId !== before.versionId),
+        'release_deploy_provider_receipt_missing');
+      return receipt;
+    });
     await persist(workRoot, 'deploy-provider.json', { sourceSha, target, versionId: result.versionId });
     for (let attempt = 1; attempt <= 10; attempt++) {
       assertHeld();

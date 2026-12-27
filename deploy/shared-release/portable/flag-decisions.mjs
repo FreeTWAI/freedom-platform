@@ -2,6 +2,7 @@
 // Never read workflow inputs, Environment config or the network for flag values.
 import { execFileSync } from 'node:child_process';
 import { requireRelease as check, isSha } from '../admission.mjs';
+import { planLoginBindings } from './login-bindings.mjs';
 
 const PATH = 'deploy/shared-release/flag-decisions.json';
 const FORMAT = 'freedom.shared-release.flag-decisions/v1';
@@ -92,6 +93,11 @@ export function applyFlagDecisions({ target, bindings, decisions }) {
   }
   checkChangesBudget(flagChanges);
   return { bindings: expected, flagChanges };
+}
+
+export function planReleaseBindings({ target, bindings, decisions, suppliedNames }) {
+  const flags = applyFlagDecisions({ target, bindings, decisions });
+  return { ...planLoginBindings({ bindings: flags.bindings, suppliedNames }), flagChanges: flags.flagChanges };
 }
 
 // An explicit whitelist, including in operator progress/failure receipts.

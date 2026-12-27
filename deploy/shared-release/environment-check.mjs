@@ -5,7 +5,7 @@ import { requireRelease as check, isDigest, isSha, isReleaseFailureCode } from '
 import { validatePortableConfig } from './portable/config.mjs';
 import { boundedResponseBytes } from './portable/cloudflare.mjs';
 import { createWorkerDeployer } from './portable/deploy.mjs';
-import { applyFlagDecisions } from './portable/flag-decisions.mjs';
+import { planReleaseBindings } from './portable/flag-decisions.mjs';
 
 const secret = value => typeof value === 'string' && value.length > 0
   && value.length <= 4096 && !/[\r\n\0]/.test(value);
@@ -20,17 +20,17 @@ function environmentConfig(env, target) {
   return validatePortableConfig(value, target);
 }
 
-// Large accumulated decision files need a live delta before invoking the
+// Login readiness and large decision files need a live comparison before the
 // operator. This uses only Worker GETs, never unrelated readiness permissions.
-export async function checkFlagDecisions(env, target, flagDecisions, { fetchImpl = fetch } = {}) {
+export async function checkFlagDecisions(env, target, flagDecisions, { fetchImpl = fetch, suppliedNames } = {}) {
   const config = environmentConfig(env, target);
   check(secret(env.CLOUDFLARE_API_TOKEN), 'release_cloudflare_credentials_missing');
   const live = await createWorkerDeployer({ accountId: config.accountId, zoneId: config.zoneId, target,
     token: env.CLOUDFLARE_API_TOKEN, signal: AbortSignal.timeout(180_000), fetchImpl }).inspect();
-  return applyFlagDecisions({ target, bindings: live.bindings, decisions: flagDecisions }).flagChanges;
+  return planReleaseBindings({ target, bindings: live.bindings, decisions: flagDecisions, suppliedNames }).flagChanges;
 }
 
-export async function checkEnvironment(env, target, { fetchImpl = fetch, flagDecisions } = {}) {
+export async function checkEnvironment(env, target, { fetchImpl = fetch, flagDecisions, suppliedNames } = {}) {
   const config = environmentConfig(env, target), results = [];
   const report = { format: 'freedom.shared-environment-check/v1', target, configSha256: env.RELEASE_CONFIG_SHA256,
     readOnly: true, checks: results, databaseCredentials: 'not_checked', writePermissions: 'not_checked',
@@ -98,7 +98,7 @@ export async function checkEnvironment(env, target, { fetchImpl = fetch, flagDec
       'release_environment_media_mismatch');
     report.observedSourceSha = live.sourceSha;
     if (flagDecisions) {
-      report.flagChanges = applyFlagDecisions({ target, bindings: live.bindings, decisions: flagDecisions }).flagChanges;
+      report.flagChanges = planReleaseBindings({ target, bindings: live.bindings, decisions: flagDecisions, suppliedNames }).flagChanges;
       report.flagChangesObservation = 'live';
     }
   });

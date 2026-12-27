@@ -4,7 +4,7 @@ import { open, mkdir, rename } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { Pool } from 'pg';
 import { releasePhases, REPOSITORY, REPOSITORY_ID, requireRelease as check, isSha, releaseFailureCode } from '../admission.mjs';
-import { validateOperatorResult, validateBackupOperatorResult, publicControlReadFailure, publicLeaseLoss } from '../operator.mjs';
+import { entryLoginSupport, validateOperatorResult, validateBackupOperatorResult, publicControlReadFailure, publicLeaseLoss } from '../operator.mjs';
 import { BACKUP_PHASES } from '../scheduled-admission.mjs';
 import { validatePortableConfig, portableConnections } from './config.mjs';
 import { privateBackupRoot } from './backup-storage.mjs';
@@ -14,7 +14,8 @@ import { openReleaseFloor } from './floor.mjs';
 import { createWorkerDeployer, assertReleasePredecessor } from './deploy.mjs';
 import { createCloudflareRecoveryTransport, waitForPublicRelease } from './cloudflare.mjs';
 import { buildApplication, verifyApplicationSource } from './build.mjs';
-import { applyFlagDecisions, readFlagDecisions } from './flag-decisions.mjs';
+import { planReleaseBindings, readFlagDecisions } from './flag-decisions.mjs';
+import { operatorLoginInputs } from './login-bindings.mjs';
 import { deriveCandidateContract } from './candidate-contract.mjs';
 import { preparePortableMigration, runPortableMigration, verifyUnchangedSchema, sourceMigrationProfile } from './migration.mjs';
 import { runPortableBackup, restorePortableArchive } from './backup.mjs';
@@ -28,7 +29,6 @@ import { verifyPublicSmoke } from './smoke.mjs';
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const same = (a, b, code) => check(JSON.stringify(a) === JSON.stringify(b), code);
 const SOURCE = '/release/source', WORK = '/release/work', BIN = '/usr/lib/postgresql/18/bin';
-const inputPaths = ['/release/input/request.json', '/release/input/config.json', '/release/input/credentials.json'];
 async function input(path, max) {
   const f = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
   try {
@@ -50,14 +50,17 @@ async function save(path, value) {
  * The outer main-only controller authenticates admission and scheduler evidence;
  * this process performs actual provider/DB operations, not a receipt-only port. */
 export async function main(args = process.argv.slice(2)) {
-  same(args, ['--request', inputPaths[0], '--config', inputPaths[1], '--credentials', inputPaths[2],
-    '--result', '/release/output/result.json'], 'release_entry_arguments_invalid');
+  const loginSupport = entryLoginSupport(args);
   check(process.getuid() === 1001 && process.getgid() === 1001, 'release_entry_identity_invalid');
-  const [rawRequest, rawConfig, rawCredentials] = await Promise.all(inputPaths.map((path, i) => input(path, i === 2 ? 65536 : 262144)));
+  const [rawRequest, rawConfig, rawCredentials] = await Promise.all([
+    input(args[1], 262144), input(args[3], 262144), input(args[5], 65536),
+  ]);
   const request = rawRequest.value, credentials = rawCredentials.value, path = args[7];
   check(request.repository === REPOSITORY && request.repositoryId === REPOSITORY_ID && ['deploy', 'backup', 'handoff'].includes(request.mode)
     && isSha(request.sourceSha) && isSha(request.sourceTree) && isSha(request.controllerSha)
     && request.configSha256 === hash(rawConfig.bytes), 'release_entry_request_invalid');
+  const loginInputs = operatorLoginInputs(credentials, request.mode, loginSupport);
+  const suppliedNames = Object.keys(loginInputs);
   const isBackup = request.mode === 'backup', isHandoff = request.mode === 'handoff', independentRelease = request.releaseKind === 'independent',
     phases = isBackup ? BACKUP_PHASES : releasePhases(request);
   same(request.requiredPhases, phases, 'release_entry_phases_invalid');
@@ -163,10 +166,14 @@ export async function main(args = process.argv.slice(2)) {
         const { healthProof: _healthProof, ...publicObserved } = handoffObserved;
         return { ...publicObserved, leaseHeld: true, retainedFloorVerified: true };
       }
-      // Refuse oversized changes before recovery/adoption can write the floor.
-      // Build/render checks again against the verified predecessor before begin.
-      if (!isBackup) applyFlagDecisions({ target: config.target, bindings: (await deployer.inspect()).bindings,
-        decisions: readFlagDecisions({ sourceRoot: SOURCE, sourceSha: request.sourceSha }) });
+      // Validate the raw predecessor before projecting any additions. Recovery
+      // and legacy adoption have their own checks before writing the floor.
+      if (!isBackup) {
+        const live = await deployer.inspect(), prior = floor.state();
+        if (!prior.pending && !request.legacyPredecessor) assertReleasePredecessor(live, prior, request.sourceSha);
+        planReleaseBindings({ target: config.target, bindings: live.bindings, suppliedNames,
+          decisions: readFlagDecisions({ sourceRoot: SOURCE, sourceSha: request.sourceSha }) });
+      }
       let recovery, migrationRecovery;
       if (request.recoverRunId) {
         if (independentRelease) check(['before_capture', 'before_dump', 'archive_unconfirmed', 'backup_lease_lost'].includes(request.recoveryEvidence?.failureBoundary), 'release_backup_recovery_boundary_invalid');
@@ -213,7 +220,7 @@ export async function main(args = process.argv.slice(2)) {
         profile, materialPolicySha256: state.materialPolicySha256, beforeLedger: state.schemaLedger,
         workRoot: await directory('candidate-database'), binDirectory: BIN, signal: lease.signal });
       built = await buildApplication({ sourceRoot: SOURCE, sourceSha: request.sourceSha, sourceTree: request.sourceTree,
-        workRoot: await directory('build'), target: config.target, before, signal: lease.signal });
+        workRoot: await directory('build'), target: config.target, before, suppliedNames, signal: lease.signal });
       if (independentRelease && plan.pending.length === 0) {
         unchangedProof = await verifyUnchangedSchema({ pool: pools.migrator, runtimePool: pools.runtime,
           database: config.database.name, plan, expected, lease, floor });
@@ -271,6 +278,7 @@ export async function main(args = process.argv.slice(2)) {
     await phase('deploy', async () => {
       await built.assertUnchanged(); await floor.assertCurrent();
       const value = await deployer.publish({ sourceSha: request.sourceSha, before, source: built.source, sourceRoot: built.root,
+        loginInputs, expectedBindingsSha256: built.bindingsSha256, expectedUploadNames: built.uploadNames,
         workRoot: await directory('deploy'), lease, retainIntent: proof => floor.intent('deploy', 'publish', proof) });
       await floor.passed('deploy', value); return value;
     });
