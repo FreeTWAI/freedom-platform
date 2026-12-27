@@ -233,6 +233,10 @@ for (const [index, language] of ['zh-Hant','en','ja','ko','es'].entries()) {
   test(`${language} shortcuts cover every member page, tool, picker and creation target`, () => {
     const translate: Translate = key => interfaceMessages[key][index];
     const items = destinations(fullAccess, translate);
+    assert.deepEqual(items.filter(item=>item.group==='connect').slice(0,3).map(item=>item.id),['home','promotion','friends']);
+    assert.deepEqual(placeViews(resolvePortalRoute('#me'),fullAccess).choices.slice(0,2).map(item=>item.title),['個人頁','我的貢獻']);
+    assert.equal(filterDestinations(items,'推廣排行榜')[0]?.id,'promotion');
+    assert.equal(translate('nav.promotion'),['我的貢獻','My contributions','自分の貢献','내 기여','Mis contribuciones'][index]);
     assert.equal(new Set(items.map(item => item.id)).size,items.length);
     assert.equal(new Set(items.map(item => item.label)).size,items.length);
     const routes = new Set(items.map(item => {

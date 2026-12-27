@@ -22,6 +22,7 @@ for (const width of [320, 1280]) {
     await findFeature(page,'書籤與追蹤','收藏');
     await expect(page).toHaveURL(/#me\/saved$/);
     await expect(page.getByLabel('我的檢視')).toHaveValue('#me/saved');
+    expect((await page.getByLabel('我的檢視').locator('option').allTextContents()).slice(0,2)).toEqual(['個人頁','我的貢獻']);
     await findFeature(page,'我的訊息');
     await expect(page.locator('#floating-message-panel')).toBeVisible();
     await closeChat(page);
@@ -48,6 +49,10 @@ for (const width of [320, 1280]) {
       expect(bounds).toEqual({fits:true,targets:true});
     }
     await expect(dialog.getByRole('button',{name:'模型設定'})).toBeVisible();
+    const buttons=await dialog.getByRole('button').allTextContents();
+    expect(buttons[buttons.indexOf('會員首頁')+1]).toBe('我的貢獻');
+    await field.fill('推廣排行榜');
+    await expect(dialog.getByRole('button',{name:'我的貢獻',exact:true})).toBeVisible();
     await field.fill('完全沒有這個功能 xyz');
     await expect(dialog.getByRole('status')).toContainText('0');
     await field.fill('ＧｉｔＨｕｂ   連結');
@@ -156,7 +161,7 @@ const paths = {
     ['我的好友','friends'], ['工坊夥伴','members'], ['搜尋社群內容','community-search'], ['技能書架','skills'],
     ['作品與合作','showcase'], ['社群活動','events'], ['活動集錦','highlights'], ['社員服務','services'],
     ['自由工坊社群','community'], ['社群入口總覽','community-hub'], ['我的個人空間','profile'],
-    ['入門指南','todos'], ['業務空間','business'], ['推廣排行榜','promotion'], ['會員首頁','home'],
+    ['入門指南','todos'], ['業務空間','business'], ['我的貢獻','promotion'], ['會員首頁','home'],
   ],
   '商店與工具': [
     ['購買與預留紀錄','reservations'], ['我的商店','stores'], ['供貨商品管理','stores/supply'],

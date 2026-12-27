@@ -16,8 +16,8 @@ type Pending={key:string;body:object;source?:ShareComposeRequest['source'];note?
 function refusedBeforeEffect(e:unknown):e is ApiError{
   return e instanceof ApiError&&e.definitiveResponse&&!e.network&&[400,401,403,413,415,422,429].includes(e.status);
 }
-type Props={client:PortalClient;userId:string;onChoose:(target:ShareTarget)=>void;disabled?:boolean;guided?:boolean;storesEnabled?:boolean};
-export function ShareBoxLauncher({client,userId,onChoose,disabled=false,storesEnabled=false}:Props){
+type Props={client:PortalClient;userId:string;onChoose:(target:ShareTarget)=>void;disabled?:boolean;primary?:boolean;guided?:boolean;storesEnabled?:boolean};
+export function ShareBoxLauncher({client,userId,onChoose,disabled=false,primary=false,storesEnabled=false}:Props){
   const [interrupted,setInterrupted]=useState(false);
   const [request,setRequest]=useState<ShareComposeRequest|null>(null),finish=useRef<((r:ShareComposeResult)=>void)|null>(null),trigger=useRef<HTMLButtonElement>(null);
   const operation=useRef<Pending|null>(null),publishInFlight=useRef(false),retainedImage=useRef<Blob|undefined>(undefined),retainedMode=useRef<'link'|'post'>('link');
@@ -39,7 +39,7 @@ export function ShareBoxLauncher({client,userId,onChoose,disabled=false,storesEn
     finish.current?.({status:'cancelled'});finish.current=resolve;setRequest(original?{...r,source:original}:r);if(!operation.current){if(r.url||r.text)setDraft(r.url??r.text??'');if(r.image)retainedImage.current=r.image;if(r.text||r.url||r.image)retainedMode.current=(r.text||r.image)&&!r.url?'post':'link';}}),[]);
   useEffect(()=>()=>{finish.current?.({status:'cancelled'});finish.current=null;},[]);
   function done(result:ShareComposeResult){finish.current?.(result);finish.current=null;setRequest(null);trigger.current?.focus();if(result.status==='published'){setInterrupted(false);operation.current=null;retainedImage.current=undefined;setDraft('');setManualTitle('');retainLinkType(undefined);try{sessionStorage.removeItem(`share-draft:${userId}`);sessionStorage.removeItem(`share-title:${userId}`);}catch{}if(!request?.source&&resolvePortalRoute(window.location.hash).place==='home'&&result.share_id){window.dispatchEvent(new CustomEvent('freedom-share-published',{detail:{shareId:result.share_id,url:result.url,title:result.title,kind:result.kind}}));}else if(result.url&&!request?.source){if(result.url.startsWith('/events/'))window.location.assign(result.url);else window.location.hash=result.url.replace(/^\/+#/,'#');}}}
-  return <><button ref={trigger} className="btn btn-secondary" disabled={disabled} aria-label="分享或提交" aria-haspopup="dialog" aria-expanded={request!==null} onClick={()=>void openShareComposer()}>＋分享</button>
+  return <><button ref={trigger} className={primary?'btn btn-primary':'btn btn-secondary'} disabled={disabled} aria-label="分享或提交" aria-haspopup="dialog" aria-expanded={request!==null} onClick={()=>void openShareComposer()}>＋分享</button>
     {interrupted&&<span role="status">還有一筆分享待確認，請先從「分享或提交」接續，再分享新的成果。</span>}
     {request&&<ShareBox pending={operation} publishInFlight={publishInFlight} retainedImage={retainedImage} retainedMode={retainedMode} initialLinkType={retainedLinkType} onLinkTypeChange={retainLinkType} client={client} request={request} value={draft} manualTitle={manualTitle} onTitleChange={v=>{setManualTitle(v);try{sessionStorage.setItem(`share-title:${userId}`,v);}catch{}}} onChange={v=>{setDraft(v);setManualTitle('');try{sessionStorage.setItem(`share-draft:${userId}`,v);sessionStorage.removeItem(`share-title:${userId}`);}catch{/* Memory draft remains. */}}} onDone={done} onChoose={onChoose} storesEnabled={storesEnabled}/>}
   </>;

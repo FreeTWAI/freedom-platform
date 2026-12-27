@@ -363,7 +363,7 @@ export const interfaceMessages = {
   'nav.ar':['AR 圖案互動','AR experiences','AR 図案体験','AR 이미지 체험','Experiencias AR'],
   'nav.social': ['社群分享', 'Community feed', 'コミュニティ投稿', '커뮤니티 피드', 'Publicaciones'],
   'nav.services': ['社員服務', 'Member services', 'メンバーのサービス', '회원 서비스', 'Servicios de miembros'],
-  'nav.promotion': ['推廣排行榜', 'Promotion rankings', '紹介ランキング', '홍보 순위', 'Clasificación de difusión'],
+  'nav.promotion': ['我的貢獻', 'My contributions', '自分の貢献', '내 기여', 'Mis contribuciones'],
   'nav.highlights': ['活動集錦', 'Event highlights', 'イベントの記録', '행사 모음', 'Momentos de eventos'],
   'nav.tester-map': ['測試員地圖', 'Tester map', 'テスターマップ', '테스터 지도', 'Mapa de pruebas'],
   'nav.community-search': ['搜尋社群內容', 'Search community', 'コミュニティ内を検索', '커뮤니티 검색', 'Buscar en la comunidad'],

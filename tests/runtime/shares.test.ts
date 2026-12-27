@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 import { migrate } from '../../scripts/database.js';
 import { seedLocal,DEMO_USERS,DEMO_COMMUNITY,DEMO_PASSWORD } from '../../packages/testing/seed.js';
 import type { Actor } from '../../modules/identity-membership/service.js';
-import { createShare,reportShare,retractShare,shareLink,myCredit } from '../../modules/shares/service.js';
+import { createShare,reportShare,retractShare,shareLink,myCredit,myCreditSummary } from '../../modules/shares/service.js';
 import { appendCredit,reverseCredit } from '../../modules/shares/credit.js';
 import { transaction } from '../../packages/db/index.js';
 import { fetchShareLink } from '../../modules/shares/adapters/link.js';
@@ -1092,4 +1092,77 @@ test('preview and create on a catalog copy URL share the original, and a second 
 
   await Promise.all(deferred);
   assert.equal(requestedPaths.includes('/repos/FreeTWAI/claude-skill-social-post'), false);
+});
+
+test('member summary nets all readable objects in one query without exposing the ledger or accepting selectors',async()=>{
+  const {createApp}=await import('../../apps/platform-api/src/app.js');
+  const origin='http://127.0.0.1:18651';
+  const app=createApp(pool,origin,'local');
+  const user_id=randomUUID(),email=`credit-${user_id}@example.com`;
+  await pool.query(`INSERT INTO users(user_id,community_id,email,display_name,password_hash,profession_membership_ref,active,onboarding_required)
+    SELECT $1,community_id,$2,'Credit member',password_hash,$3,true,false FROM users WHERE user_id=$4`,
+    [user_id,email,randomUUID(),actors[0].user_id]);
+  const login=await app.request(origin+'/api/v1/auth/login',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},
+    body:JSON.stringify({email,password:DEMO_PASSWORD})});
+  assert.equal(login.status,200);
+  const url=origin+'/api/v1/me/credit';
+  const headers={Cookie:login.headers.get('set-cookie')!.split(';')[0]};
+  const get=(query='view=summary')=>app.request(url+'?'+query,{headers});
+  assert.equal((await app.request(url+'?view=summary')).status,401);
+  assert.deepEqual(await (await get()).json(),{credits:[]});
+  for(const query of ['view=','view=member','view=summary&view=summary','view=summary&view=','view=summary&offset=0',
+    'view=summary&user_id='+user_id,'view=summary&community_id='+DEMO_COMMUNITY,'view=summary&extra=1']){
+    const bad=await get(query);
+    assert.equal(bad.status,422,query);
+    assert.equal((await bad.json()).code,'validation_failed');
+  }
+
+  const pairs=[['created','sharer'],['shared_again','co_sharer'],['claim_verified','organizer'],['claim_verified','original_author'],
+    ['qualified_click_day','spreader'],['star_confirmed','sharer'],['star_confirmed','spreader'],['registration','sharer'],['registration','spreader']] as const;
+  const foreign=randomUUID();
+  await pool.query("INSERT INTO communities VALUES($1,'Other community')",[foreign]);
+  const {rows}=await pool.query<{share_id:string;first_sharer_user_id:string}>(`
+    INSERT INTO shares(community_id,kind,canonical_key,canonical_url,title,first_sharer_user_id)
+    SELECT $1,'link','summary-'||i,'https://example.com/'||i,'Private title',
+      CASE i WHEN 52 THEN $3::uuid ELSE $2::uuid END
+    FROM generate_series(1,52) i RETURNING share_id,first_sharer_user_id`,[DEMO_COMMUNITY,user_id,actors[1].user_id]);
+  const own=rows.filter(row=>row.first_sharer_user_id===user_id);
+  const other=rows.find(row=>row.first_sharer_user_id!==user_id)!;
+  const share_id=own[0].share_id;
+  const actor={user_id,community_id:DEMO_COMMUNITY} as Actor;
+  const expected={credits:pairs.map(([basis,role])=>({basis,role,count:basis==='created'?51:1}))
+    .sort((a,b)=>a.basis.localeCompare(b.basis)||a.role.localeCompare(b.role))};
+  await transaction(pool,async q=>{
+    await q.query('INSERT INTO share_endorsements(share_id,user_id) SELECT unnest($1::uuid[]),$2',[rows.map(row=>row.share_id),user_id]);
+    const fact={share_id,user_id,community_id:DEMO_COMMUNITY,role:'sharer',basis:'created'} as const;
+    for(const row of own)assert.ok(await appendCredit(q,{...fact,share_id:row.share_id,source_ref:randomUUID()}));
+    for(const [basis,role] of pairs.slice(1)){
+      assert.ok(await appendCredit(q,{...fact,basis,role,share_id:basis==='shared_again'?other.share_id:share_id,
+        actor_user_id:actors[1].user_id,source_ref:randomUUID()}));
+    }
+    const reversed=await appendCredit(q,{...fact,basis:'registration',source_ref:randomUUID()});
+    assert.ok(reversed);
+    await reverseCredit(q,reversed);
+    assert.ok(await appendCredit(q,{...fact,basis:'claim_verified',role:'organizer',user_id:actors[1].user_id,source_ref:randomUUID()}));
+    await q.query("UPDATE shares SET state='hidden' WHERE share_id=$1",[share_id]);
+    await q.query("UPDATE shares SET state='retracted' WHERE share_id=$1",[own[1].share_id]);
+    const stopped=await q.query(`INSERT INTO shares(community_id,kind,canonical_key,canonical_url,title,ref_table,ref_id)
+      VALUES($1,'work','stopped','https://example.com/work','Unreadable','showcases',$2) RETURNING share_id`,[DEMO_COMMUNITY,randomUUID()]);
+    assert.ok(await appendCredit(q,{...fact,role:'spreader',basis:'qualified_click_day',share_id:stopped.rows[0].share_id,source_ref:randomUUID()}));
+    assert.deepEqual(await myCreditSummary(q,{...actor,community_id:foreign},{view:['summary']}),{credits:[]});
+    let queries=0;
+    const counted={query:(sql:string,params:unknown[])=>{queries++;return q.query(sql,params);}} as typeof q;
+    assert.deepEqual(await myCreditSummary(counted,actor,{view:['summary']}),expected);
+    assert.equal(queries,1);
+  });
+  const result=await get();
+  assert.equal(result.status,200);
+  assert.match(result.headers.get('cache-control')??'',/no-store/);
+  assert.deepEqual(await result.json(),expected);
+  const originalPage=await (await get('')).json();
+  assert.equal(originalPage.items.length,50);
+  assert.equal(originalPage.next_offset,50);
+  assert.equal(originalPage.credits,undefined);
+  const second=await (await get('offset=50')).json();
+  assert.ok([...originalPage.items,...second.items].some(row=>row.title==='已停止分享'&&row.count===0));
 });

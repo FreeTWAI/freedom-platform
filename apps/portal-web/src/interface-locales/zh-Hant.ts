@@ -358,7 +358,7 @@ const table:Readonly<Record<InterfaceMessage,string>>={
   "nav.ar":"AR 圖案互動",
   "nav.social":"社群分享",
   "nav.services":"社員服務",
-  "nav.promotion":"推廣排行榜",
+  "nav.promotion":"我的貢獻",
   "nav.highlights":"活動集錦",
   "nav.tester-map":"測試員地圖",
   "nav.community-search":"搜尋社群內容",

@@ -358,7 +358,7 @@ const table:Readonly<Record<InterfaceMessage,string>>={
   "nav.ar":"Experiencias AR",
   "nav.social":"Publicaciones",
   "nav.services":"Servicios de miembros",
-  "nav.promotion":"Clasificación de difusión",
+  "nav.promotion":"Mis contribuciones",
   "nav.highlights":"Momentos de eventos",
   "nav.tester-map":"Mapa de pruebas",
   "nav.community-search":"Buscar en la comunidad",

@@ -111,7 +111,7 @@ function loadLauncher() {
     './EventComposer': { EventComposer: () => null },
   });
 
-  const render = (disabled = false) => {
+  const render = (disabled = false, primary = false) => {
     stateIndex = 0;
     refIndex = 0;
     effectIndex = 0;
@@ -119,7 +119,7 @@ function loadLauncher() {
       client: new PortalClient(),
       userId: 'user-1',
       onChoose() {},
-      disabled,
+      disabled, primary,
       storesEnabled: false,
     });
     if (!mounted) {
@@ -155,6 +155,10 @@ test('ShareBoxLauncher renders top bar ＋分享 trigger as secondary button and
   assert.equal(trigger.props['aria-expanded'], false);
   assert.equal(Boolean(trigger.props.disabled), false);
 
+  const home = collectNodes(render(false,true)).filter(n => n.type === 'button' && n.props['aria-label'] === '分享或提交');
+  assert.equal(home.length,1);
+  assert.equal(home[0].props.className,'btn btn-primary');
+  assert.equal(nodeText(home[0]),'＋分享');
   const disabledTree = render(true);
   const disabledTrigger = collectNodes(disabledTree).find(n => n.type === 'button' && n.props['aria-label'] === '分享或提交')!;
   assert.equal(Boolean(disabledTrigger.props.disabled), true);

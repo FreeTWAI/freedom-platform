@@ -447,6 +447,8 @@ test('shares: read/share scopes stay separate, report/claim/star and unknown rou
  assert.equal((await req('/api/v1/me/credit',{token:write.access_token})).status,403);
  assert.equal((await req('/api/v1/shares',{token:read.access_token})).status,200);
  assert.equal((await req('/api/v1/me/credit',{token:read.access_token})).status,200);
+ assert.equal((await req('/api/v1/me/credit?view=summary',{token:read.access_token})).status,422);
+ assert.equal((await req('/api/v1/me/credit?view=summary',{token:write.access_token})).status,403);
  const full=await issue(session),id=randomUUID();
  for(const suffix of ['report','claim','star','delete','anything'])assert.equal((await req(`/api/v1/shares/${id}/${suffix}`,{token:full.access_token,body:{reason:'synthetic'}})).status,403,suffix);
  assert.equal((await req(`/s/${id}`,{token:full.access_token})).status,403);

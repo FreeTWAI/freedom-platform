@@ -41,8 +41,8 @@ const groups = {
   quick: ['tasks','post','messages','skills'],
   projects: ['workbench','guilds','squads','cocreation','engagement','positioning','newbie-village','tester-map','guild-workspace'],
   create: ['work','opensource','collaborate','cocreate'],
-  connect: ['home','friends','members','community-search','showcase','events','highlights','services','community','community-hub'],
-  personal: ['profile','saved','account','publicPage','avatar','socialLinks','cardSharing','recognition','todos','business','promotion'],
+  connect: ['home','promotion','friends','members','community-search','showcase','events','highlights','services','community','community-hub'],
+  personal: ['profile','saved','account','publicPage','avatar','socialLinks','cardSharing','recognition','todos','business'],
   accountTools: ['privacy','security','loginEmail','twoFactor','linkAccounts','notifications'],
   businessTools: ['reservations','stores','commerceSupply','supplier','retail','marketing','virtual-commerce','product-start','product','product-store','product-supply'],
   automationTools: ['agent','private-ai','devices','models','connections','ar','arcade'],
@@ -52,7 +52,7 @@ export type Destination = {id: Id; label: string; terms: string; group: Group} &
 
 const pickerViews: Partial<Record<PortalPlace, ReadonlyArray<[ViewId, string]>>> = {
   explore: [['community-search','搜尋'], ['members','夥伴'], ['skills','資源'], ['showcase','作品'], ['events','活動'], ['highlights','成果'], ['services','服務']],
-  me: [['profile','個人頁'], ['saved','書籤與追蹤'], ['account','設定'], ['todos','入門'], ['messages','訊息'], ['friends','聯絡人'], ['squads','小隊'], ['business','工作區'], ['reservations','訂單'], ['promotion','我的貢獻']],
+  me: [['profile','個人頁'], ['promotion','我的貢獻'], ['saved','書籤與追蹤'], ['account','設定'], ['todos','入門'], ['messages','訊息'], ['friends','聯絡人'], ['squads','小隊'], ['business','工作區'], ['reservations','訂單']],
   automation: [['agent','我的 Agent'], ['private-ai','私人工作'], ['devices','裝置連線'], ['models','模型設定'], ['connections','工具連線']],
 };
 
@@ -98,7 +98,7 @@ const keywords: Partial<Record<Id, string>> = {
   reservations:'預留 訂單 查詢 取消', stores:'商店 開店 店鋪 商品 上架 發布',
   'tester-map':'測試 測試週 回報 問題 社群測試', commerceSupply:'供應商 供貨 商品庫',
   post:'貼文 寫動態 分享近況', home:'動態', arcade:'小遊戲', positioning:'測驗',
-  linkAccounts:'連結帳號 綁定', saved:'收藏', promotion:'我的貢獻', todos:'新手',
+  linkAccounts:'連結帳號 綁定', saved:'收藏', promotion:'推廣排行榜 Promotion rankings 紹介ランキング 홍보 순위 Clasificación de difusión', todos:'新手',
 };
 const labels: Partial<Record<Id, InterfaceMessage>> = {
   reservations:'nav.commerceOrders', supplier:'nav.commerceSupplier', retail:'nav.commerceRetail',

@@ -40,7 +40,7 @@ The importer never uploads or enables a release. It emits an OFF code pin. Retai
 | 運動 | 小隊集合 |
 | 科學 | 一起開發 |
 | 健康 | 社員服務 |
-| 財經 | 推廣排行榜 |
+| 財經 | 我的貢獻 |
 | 職場 | 我的工作 |
 | 法律 | 合作紀錄 |
 | 美食 | 我有東西要賣 |

@@ -122,14 +122,16 @@ const cache = new Map<string, any>();
 const {MyCredit} = compile('apps/portal-web/src/share/MyCredit.tsx', cache);
 const {installShareComposer} = compile('apps/portal-web/src/share/share-port.ts', cache);
 
-async function mountCredit(t: TestContext, items: any[], next_offset: number | null = null) {
+async function mountCredit(t: TestContext, items: any[], next_offset: number | null = null,
+  summary: (signal:AbortSignal)=>Promise<unknown> = async()=>({credits:[]})) {
   const container = document.createElement('div');
   document.body.appendChild(container);
   const root = createRoot(container as any);
   t.after(() => {flush(() => root.unmount()); container.remove();});
   const client: any = {
     sessionGeneration: 1,
-    get: async () => ({items, next_offset}),
+    get: async (path:string,options:{signal:AbortSignal}) => path==='/me/credit?view=summary'
+      ? summary(options.signal) : {items, next_offset},
   };
   await React.act(async () => {
     flushSync(() => root.render(React.createElement(MyCredit, {client})));
@@ -138,7 +140,7 @@ async function mountCredit(t: TestContext, items: any[], next_offset: number | n
     await Promise.resolve();
     await Promise.resolve();
   });
-  return {container};
+  return {container,client,render:()=>flushSync(()=>root.render(React.createElement(MyCredit,{client})))};
 }
 
 function makeItem(i: number) {
@@ -217,4 +219,40 @@ test('UX-G-08: share.css keeps 再分享 compact on mobile and sets 44px tap tar
   assert.equal(/\.share-result-row\s*>\s*\.skill-share[\s\S]*width:\s*auto/.test(css), true);
   assert.equal(/a\.share-result-title[\s\S]*min-height:\s*44px/.test(css), true);
   assert.equal(/\.legacy-promotion\s*>\s*summary[\s\S]*min-height:\s*44px/.test(css), true);
+});
+
+test('credit list separates all nine categories from raw clicks, including when no cards remain',async t=>{
+  const credits=[
+    ['created','sharer'],['shared_again','co_sharer'],['claim_verified','original_author'],['claim_verified','organizer'],
+    ['qualified_click_day','spreader'],['star_confirmed','sharer'],['star_confirmed','spreader'],['registration','sharer'],['registration','spreader'],
+  ].map(([basis,role],i)=>({basis,role,count:i+1}));
+  for(const items of [[],[makeItem(11)]]){
+    const {container}=await mountCredit(t,items,null,async()=>({credits}));
+    const lines=descendants(container).filter(n=>n.tagName==='LI').map(n=>n.textContent);
+    assert.deepEqual(lines,['首次分享 1','再分享 2','原作者認領 3','主辦人認領 4','有效點閱天數（每項分享分開計） 5',
+      '確認加星（分享者） 6','確認加星（推廣者） 7','帶來報名（分享者） 8','帶來報名（推廣者） 9']);
+    if(items.length)assert.match(container.textContent,/點閱 11/);
+    else assert.match(container.textContent,/目前沒有可列出的分享成果/);
+  }
+});
+
+test('summary failure and retry are independent of cards and stale replies cannot replace a new session',async t=>{
+  let calls=0,finish!:(value:unknown)=>void,old!:AbortSignal;
+  const {container,client,render}=await mountCredit(t,[makeItem(4)],null,async signal=>{
+    calls++;
+    if(calls===1)throw Error('offline');
+    if(calls===2){old=signal;return new Promise(resolve=>{finish=resolve;});}
+    return {credits:[]};
+  });
+  assert.match(container.textContent,/無法載入貢獻統計/);
+  assert.match(container.textContent,/點閱 4/);
+  assert.doesNotMatch(container.textContent,/首次分享/);
+  const retry=descendants(container).find(n=>n.tagName==='BUTTON'&&n.textContent==='重試貢獻統計')!;
+  await React.act(async()=>{propsOf(retry).onClick();});
+  assert.match(container.textContent,/載入貢獻統計中/);
+  await React.act(async()=>{client.sessionGeneration++;render();});
+  assert.equal(old.aborted,true);
+  await React.act(async()=>{finish({credits:[{basis:'created',role:'sharer',count:8}]});});
+  assert.match(container.textContent,/首次分享 0/);
+  assert.doesNotMatch(container.textContent,/首次分享 8/);
 });
