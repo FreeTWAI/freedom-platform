@@ -368,3 +368,24 @@ for (const width of [320, 1280]) test(`management shortcuts reach every enabled 
   await page.goBack();
   await expect(page.getByLabel('系統項目')).toHaveValue('errors');
 });
+
+test('changing only manage replaces a held event load and restores refresh', async ({page}) => {
+  await fixture(page);
+  let loads = 0;
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/admin/api/events?limit=100&*', async route => {
+    loads++;
+    await held;
+    await route.fallback();
+  });
+  await page.goto('/admin?view=events&manage=0');
+  await expect(page.locator('.admin-place-list')).toContainText('活動物件');
+  await expect.poll(() => loads).toBe(1);
+  await adminNavigate(page, 'events');
+  release();
+  await expect(page.locator('.admin-content')).toContainText('活動物件');
+  await expect(page.locator('.admin-content')).toHaveAttribute('aria-busy', 'false');
+  await expect(page.getByRole('button', {name:'更新', exact:true})).toBeEnabled();
+  expect(loads).toBe(2);
+});
