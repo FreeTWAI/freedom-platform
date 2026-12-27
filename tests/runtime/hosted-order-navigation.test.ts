@@ -9,7 +9,7 @@ import {readFileSync as readPlace} from 'node:fs';
 const placeUrl=new URL('../../apps/portal-web/src/features/PlaceView.tsx',import.meta.url);
 const placeRequire=createRequire(placeUrl),placeModule={exports:{} as any};
 runPlace(transformPlace(readPlace(placeUrl,'utf8'),{loader:'tsx',format:'cjs',jsx:'automatic'}).code,{
- module:placeModule,exports:placeModule.exports,require:(id:string)=>id==='../frame-tools/RegisteredTools'?{RegisteredTools:()=>null}:placeRequire(id),
+ URLSearchParams,module:placeModule,exports:placeModule.exports,require:(id:string)=>id==='../frame-tools/RegisteredTools'?{RegisteredTools:()=>null}:placeRequire(id),
 });
 const PlaceView=placeModule.exports.PlaceView;
 import type {PortalFeatureContext} from '../../apps/portal-web/src/features/types.js';
@@ -30,7 +30,7 @@ test('buyer order navigation uses the order-list label in every supported langua
     ['我的訂單', 'My orders', '注文履歴', '내 주문', 'Mis pedidos']);
   assert.equal(interfaceText('zh-Hant', 'nav.reservations'), TAB_TITLES.reservations);
   const markup = renderToStaticMarkup(createElement(Navigation, {current: 'reservations', onSelect() {},
-    canManageGuild: false, guildLaunchpadEnabled: false, communitySearchEnabled: false, personalContentEnabled: false, mobileOpen: true}));
+    mobileOpen: true}));
   assert.match(markup, /aria-current="page">我的<\/button>/);
   const context={locationHash:'#me/orders',site:null,selectTab(){}} as unknown as PortalFeatureContext;
   const orders=renderToStaticMarkup(createElement(PlaceView,{context,defaultTab:'reservations',render:(tab:string)=>{assert.equal(tab,'reservations');return null;}}));

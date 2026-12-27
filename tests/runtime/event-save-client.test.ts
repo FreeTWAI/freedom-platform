@@ -1,3 +1,4 @@
+import * as EventTime from '../../packages/shared/event-time.js';
 import * as prizePhotoRules from '../../apps/portal-web/src/modules/event-prize-photo-client.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -47,8 +48,8 @@ function harness(options:{deferPassiveCleanup?:boolean;deferPrepare?:boolean;pre
   const jsx=(type:any,props:any,key?:string)=>({type,props,key});const module={exports:{} as any},mutation={exports:{} as any};
   runInNewContext(shared,{module:mutation,exports:mutation.exports,crypto:webcrypto,Error,require:(name:string)=>name==='react'?react:name==='../api'?{ApiError}:{}});
   const require=(name:string)=>{
-    if(name==='../portal-route')return {currentLegacyHash:()=>'#events'};if(name==='./AgentHandoff')return {AgentHandoff:()=>null};if(name==='react')return react;if(name==='react/jsx-runtime')return {jsx,jsxs:jsx};if(name==='../api')return {ApiError};if(name==='./shared')return mutation.exports;
-    if(name==='../format')return {formatIsoLocal:(v:string)=>v,hoursFromNowLocalInput:(n:number)=>n===24?'2030-01-01T12:00':'2030-01-01T13:00',localInputToIso:(v:string)=>new Date(v).toISOString()};
+    if(name==='../portal-route')return {currentLegacyHash:()=>'#events'};if(name==='../language')return {useLanguage:()=>({t:(key:string)=>key})};if(name==='./AgentHandoff')return {AgentHandoff:()=>null};if(name==='react')return react;if(name==='react/jsx-runtime')return {jsx,jsxs:jsx};if(name==='../api')return {ApiError};if(name==='./shared')return mutation.exports;
+    if(name==='../../../../packages/shared/event-time')return EventTime;if(name==='../format')return {formatIsoLocal:(v:string)=>v,hoursFromNowLocalInput:(n:number)=>n===24?'2030-01-01T12:00':'2030-01-01T13:00',localInputToIso:(v:string)=>new Date(v).toISOString()};
     if(name==='./member-inbox')return {announceInboxChange:()=>notices.push('inbox')};if(name==='./social-image')return {prepareSocialImage:async(file:any)=>file};
     if(name==='./event-banner-client')return {prepareEventMedia:async(c:any,value:any,file:any,kind:string)=>{const command:any={eventId:value.event_id,version:value.aggregate_version,file,kind,key:webcrypto.randomUUID(),generation:c.sessionGeneration,csrfToken:c.csrfToken};preparations.push(command);if(options.prepareFailure)throw options.prepareFailure;if(options.deferPrepare)return new Promise(resolve=>{command.resolve=()=>resolve(command);});return command;},sendEventMedia:(c:any,command:any)=>new Promise((resolve,reject)=>media.push({client:c,command,resolve,reject})),readEventMedia:(c:any,command:any)=>c.get(`/events/${command.eventId}`),currentMediaEvent:(a:any,b:any)=>a.aggregate_version>b.aggregate_version?a:b};
     if(name==='./EventPrizeFields')return prizeFields.exports;if(name==='./EventPrizePhoto')return {EventPrizePhotoEditor:()=>null};if(name==='./event-prize-photo-client')return prizePhotoRules;if(name==='./EventPrizeDetails')return {EventPrizeDetails:()=>null};if(name.includes('modules/community/event-prize-details'))return prizeRules;

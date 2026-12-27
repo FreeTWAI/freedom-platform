@@ -178,20 +178,20 @@ test('preference release flag fails closed and does not authorize outbound Email
 
 test('new squad interactions follow squad modes and post interactions obey quiet hours while essential notices remain',async()=>{
   const owner=await member(0),ids=new Set<string>();
-  for(const kind of ['squad_join_requested','squad_join_accepted','social_post_commented','social_post_liked','guild_expert_revoked'])
+  for(const kind of ['squad_join_requested','squad_join_accepted','social_post_commented','social_post_liked','share_forum_topic_created','share_forum_replied','guild_expert_revoked'])
     for(const id of await notices(0,kind,1,'2026-10-08T03:00:00Z'))ids.add(id);
   const value=body(await preferences(owner));value.categories.squads='off';value.quiet_hours.enabled=false;await save(owner,value);
   const kinds=async()=>{
     const page=await (await owner.request(endpoint+'/reminders')).json() as {items:{notification_id:string;kind:string}[]};
     return page.items.filter(item=>ids.has(item.notification_id)).map(item=>item.kind).sort();
   };
-  assert.deepEqual(await kinds(),['guild_expert_revoked','social_post_commented','social_post_liked']);
+  assert.deepEqual(await kinds(),['guild_expert_revoked','share_forum_replied','share_forum_topic_created','social_post_commented','social_post_liked']);
   value.quiet_hours={enabled:true,time_zone:'Asia/Taipei',start:'11:00',end:'13:00'};await save(owner,value);
   assert.deepEqual(await kinds(),['guild_expert_revoked']);
   value.categories.squads='summary';await save(owner,value);
   const summary=await (await owner.request(endpoint+'/summary')).json() as {items:{id:string;title:string}[]};
   assert.equal(summary.items.filter(item=>ids.has(item.id)).length,2);
-  assert.equal((await pool.query('SELECT count(*)::int AS n FROM member_notifications WHERE notification_id=ANY($1::uuid[]) AND read_at IS NULL',[[...ids]])).rows[0].n,5);
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM member_notifications WHERE notification_id=ANY($1::uuid[]) AND read_at IS NULL',[[...ids]])).rows[0].n,7);
 });
 
 test('order transactions survive social suppression and the OFF switch filters pages, reminders and read commands before replay',async()=>{

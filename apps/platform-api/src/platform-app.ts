@@ -1,8 +1,12 @@
+import { createPublicIndexRoutes } from './routes/public-index.js';
+import { publicObjectWall } from '../../../modules/shares/public-wall.js';
+import {openMemberCardCase,deliverMemberCardCases} from '../../../modules/identity-membership/member-card-cases.js';
 import {lineAvailable} from '../../../modules/line-channel/identity.js';
 import {LINE_SDK_SCRIPT_ORIGIN,LINE_SDK_CONNECT_ORIGINS,isLineApiPath,isLineWebhookPath} from '../../../modules/line-channel/constants.js';
 import {registerLinePublicRoutes,registerLineMemberRoutes} from './routes/line.js';
-import {agentMcp} from './agent-mcp.js';
-import {createEventPageRoutes} from './routes/event-pages.js';
+import {agentMcp,operationEnabled} from './agent-mcp.js';
+import {createPolicyPageRoutes} from './routes/policy-pages.js';
+import {createEventPageRoutes,eventPageViewer} from './routes/event-pages.js';
 import {createGuildToolRoutes,createPublicGuildToolRoutes,isGuildToolStatusPath} from './routes/guild-tools.js';
 import {frameOrigins} from '../../../modules/guild-tools/service.js';
 import {safeFrameOrigins} from '../../../modules/guild-tools/validation.js';
@@ -57,7 +61,7 @@ import { Problem, requireCondition } from '../../../packages/shared/problem.js';
 import { AssetStorageError } from '../../../packages/asset-storage/index.js';
 import { DependencySelectionRequired, InstanceSelectionRequired, QuotaExceeded } from '../../../modules/module-registry/problems.js';
 import { allowedBrowserOrigins, type FreedomEnv } from './env.js';
-import type { PlatformRuntime } from './runtime.js';
+import { registrationEnabled,type PlatformRuntime } from './runtime.js';
 import { configureBookStarGate } from '../../../modules/positioning/onboarding.js';
 import { PUBLIC_REVALIDATION_SCRIPT } from '../../../packages/shared/public-revalidation.js';
 import { createPositioningRoutes } from './routes/positioning.js';
@@ -137,7 +141,20 @@ const JSON_UTF8_DECODER=new TextDecoder('utf-8',{fatal:true});
 // Unicode mode treats a valid UTF-16 pair as one code point, outside this range.
 const UNPAIRED_JSON_SURROGATE=/[\uD800-\uDFFF]/u;
 
+// Only called after member-cookie authentication and CSRF. Agents have an independent gate.
+const objectId='[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
+const sharePath=`/api/v1/shares/${objectId}`,eventPath=`/api/v1/events/${objectId}`;
+const deferredRead=new RegExp(`^(?:${sharePath}(?:/community|/group/members|/forum/topics(?:/${objectId})?)?|${eventPath})$`);
+const deferredWrite=new RegExp(`^(?:${sharePath}/(?:group/(?:join|leave)|forum/topics(?:/${objectId}/replies)?|forum/posts/${objectId}/remove)|${eventPath}/rsvp)$`);
+const participationRead=new RegExp(`^${eventPath}/(?:participation|calendar)$`);
+const participationWrite=new RegExp(`^${eventPath}/waitlist$`);
+function deferredAllowed(path:string,method:string,events:boolean) {
+  if(method==='GET')return deferredRead.test(path)||events&&participationRead.test(path);
+  if(method==='POST')return deferredWrite.test(path)||events&&participationWrite.test(path);
+  return false;
+}
 function onboardingAllowed(path:string,method:string,checkoutEnabled=false) {
+  if(['GET','HEAD','POST'].includes(method)&&/^\/api\/v1\/shares\/[0-9a-f-]{36}\/listing$/i.test(path))return true;
   if(checkoutEnabled&&path==='/api/v1/me/orders'&&method==='GET')return true;
   if(path==='/api/v1/me/client-errors'&&method==='POST')return true;
   if(path==='/api/v1/me/totp'||path==='/api/v1/me/totp/enable'||path==='/api/v1/me/totp/disable')return true;
@@ -146,7 +163,7 @@ function onboardingAllowed(path:string,method:string,checkoutEnabled=false) {
   if(method==='POST'&&/^\/api\/v1\/events\/[0-9a-f-]{36}\/video$/.test(path))return true;
   if(path==='/api/v1/me/notifications'&&method==='GET')return true;
   if(method==='POST'&&/^\/api\/v1\/me\/notifications\/[0-9a-f-]+\/read$/.test(path))return true;
-  if(path==='/api/v1/session'||path==='/api/v1/auth/logout'||path==='/api/v1/me/account'||path==='/api/v1/me/account/deactivate')return true;
+  if(path==='/api/v1/session'||path==='/api/v1/session/optional'||path==='/api/v1/auth/logout'||path==='/api/v1/me/account'||path==='/api/v1/me/account/deactivate')return true;
   if(path==='/api/v1/me/account/email-verification/request'&&method==='POST')return true;
   if(path==='/api/v1/me/github'&&method==='GET')return true;
   if(path==='/api/v1/me/line'&&method==='GET'||['/api/v1/me/line/link','/api/v1/me/line/unlink'].includes(path)&&method==='POST')return true;
@@ -226,8 +243,14 @@ export function createPlatformApp(pool:Pool,origin:string,freedomEnv:FreedomEnv,
   const publicSocial=new GitHubSocial(pool,undefined,options.githubSocial?.fetcher??fetch,runtime.githubMetricsToken());
   const pageGitHub=new PageGitHubReader(pool);
   const pageGitHubEvents=new PageGitHubEventReader(pool);
+  const agentObjectCommunityEnabled=runtime.agentObjectCommunityEnabled===true;
   const featureContext = {pool, origin, freedomEnv, runtime, authNetwork};
   const app=new Hono<{Variables:{actor:Actor}}>();
+  function logRoute(c:Context){
+    // Use the responding handler's pattern, not later host asset middleware.
+    const pattern=routePath(c);
+    return pattern&&pattern!=='*'&&pattern!=='/*'?pattern:'unmatched';
+  }
   app.onError((err,c)=>{
     if(err instanceof z.ZodError) return c.json({type:'about:blank',title:'Validation failed',status:422,code:'validation_failed',detail:err.issues.map(i=>{const p=i.path.join('.');return p==='ends_at'?(i.message.startsWith('結束時間')?i.message:/[\u4e00-\u9fff]/.test(i.message)?`結束時間：${i.message}`:'結束時間格式不正確。'):`${p}: ${i.message}`;}).join('; ')},422);
     if(err instanceof InstanceSelectionRequired) return c.json({type:'about:blank',title:err.code,status:err.status,code:err.code,detail:err.message,candidates:err.candidates},409);
@@ -235,9 +258,17 @@ export function createPlatformApp(pool:Pool,origin:string,freedomEnv:FreedomEnv,
     if(err instanceof QuotaExceeded) return c.json({type:'about:blank',title:err.code,status:err.status,code:err.code,detail:err.message,dimension:err.dimension},429);
     if(err instanceof AssetStorageError && err.code==='object_unavailable') return c.json({type:'about:blank',title:'object_unavailable',status:503,code:'object_unavailable',detail:'內容儲存目前無法使用。'},503);
     if(err instanceof Problem) {
+      if(c.req.method==='GET'&&c.req.path==='/api/v1/session/optional'&&err.status===401&&['login_required','session_expired'].includes(err.code)){
+        c.header('Cache-Control','private, no-store');c.header('Vary','Cookie');
+        return c.body(null,204);
+      }
       const retry=err.retryAfterSeconds;
       if(typeof retry==='number'&&Number.isFinite(retry)&&retry>=0&&retry<=86400)c.header('Retry-After',String(Math.ceil(retry)));
       return c.json({type:'about:blank',title:err.code,status:err.status,code:err.code,detail:err.message},err.status as 400);
+    }
+    if(c.req.raw.signal?.aborted){
+      console.info(JSON.stringify({event:'client_disconnected',method:c.req.method,route:logRoute(c)}));
+      return new Response(null,{status:499});
     }
     // Never echo SQL, request bodies, credentials, raw errors, or stack traces.
     console.error('request_failed', err instanceof Error ? err.name : 'unknown');
@@ -248,15 +279,14 @@ export function createPlatformApp(pool:Pool,origin:string,freedomEnv:FreedomEnv,
     registered:op=>app.routes.some(route=>route.method===op.method&&route.path===op.route),
     dispatch:async request=>app.request(request),
   }));
-  app.use('*',agentBoundary(pool,path=>platformResponseHeaders(path,brokerFormOrigin,paymentFormOrigin,runtime.shortVideosEnabled===true)));
+  app.use('*',agentBoundary(pool,path=>platformResponseHeaders(path,brokerFormOrigin,paymentFormOrigin,runtime.shortVideosEnabled===true),agentObjectCommunityEnabled));
   // Outermost: Hono resolves downstream onError responses before next() returns.
   app.use('*',async(c,next)=>{
     const started=performance.now();
     await next();
     const duration_ms=performance.now()-started,status=c.res.status;
-    if(duration_ms<SLOW_REQUEST_THRESHOLD_MS&&status<500)return;
-    // Use the responding handler's pattern, not later host asset middleware.
-    const pattern=routePath(c),route=pattern&&pattern!=='*'&&pattern!=='/*'?pattern:'unmatched';
+    if(status===499||(duration_ms<SLOW_REQUEST_THRESHOLD_MS&&status<500))return;
+    const route=logRoute(c);
     console.warn(JSON.stringify({event:status>=500?'server_error':'slow_request',method:c.req.method,route,status,duration_ms}));
   });
   app.use('/guild-tool/v2/client.js',async(c,next)=>{c.header('Access-Control-Allow-Origin','*');await next();});
@@ -267,6 +297,17 @@ export function createPlatformApp(pool:Pool,origin:string,freedomEnv:FreedomEnv,
     for(const [name,value] of Object.entries(headers))if(name!=='Content-Security-Policy')c.header(name,value);
     const host=new URL(c.req.url).hostname;
     requireCondition(allowedHosts.has(host),403,'host_rejected',freedomEnv==='local'?'此版本只提供本機使用。':'請從自由工坊網站操作。');
+    if(c.req.path==='/api/v1/public/community-discovery/wall'){
+      c.header('Cache-Control','no-store');
+      c.header('X-Robots-Tag','noindex,nofollow');
+      requireCondition(runtime.communityDiscoveryEnabled===true,404,'not_found','找不到公開內容。');
+    }
+    if(c.req.path==='/api/v1/me/share-listing'||/^\/api\/v1\/shares\/[^/]+\/listing$/.test(c.req.path)){
+      c.header('Cache-Control','private, no-store');
+      c.header('Vary','Cookie');
+      requireCondition(runtime.communityDiscoveryEnabled===true,404,'not_found','找不到分享。');
+      requireCondition(!new URL(c.req.url).search,422,'validation_failed','不接受查詢參數。');
+    }
     if(isLineApiPath(c.req.path))requireCondition(lineAvailable(runtime.line)&&(!isLineWebhookPath(c.req.method,c.req.path)||runtime.line.channelSecret),404,'not_found','找不到這個頁面。');
     // PostgreSQL text cannot hold NUL; a decoded %00 in any API path segment or query value would reach SQL as a 500.
     if(c.req.path.startsWith('/api/v1/'))requireCondition(!c.req.url.includes('%00'),422,'validation_failed','請求網址含有不允許的空字元。');
@@ -406,8 +447,14 @@ export function createPlatformApp(pool:Pool,origin:string,freedomEnv:FreedomEnv,
       if(brokerFormOrigin)headers['Referrer-Policy']='strict-origin';
       return c.html(publicNotFoundHtml(),404,headers);
     };
+    // Discovery limits anonymous reads to public content. On an event page, the ?app=1 entry serves only the app
+    // shell, and a signed-in member's page applies that member's own event access in the event page route.
+    let memberEventPage:Promise<boolean>|undefined;
+    const discoveryAllowed=async()=>await discoveryReadAllowed(pool,c.req.path,runtime.registrationCommunityId())
+      ||(/^\/events\/[0-9a-f-]{36}\/?$/i.test(c.req.path)&&(c.req.query('app')==='1'
+        ||await (memberEventPage??=eventPageViewer(pool,origin,c.req.header('Cookie')).then(Boolean))));
     if(runtime.communityDiscoveryEnabled===true&&['GET','HEAD'].includes(c.req.method)){
-      if(!(await discoveryReadAllowed(pool,c.req.path,runtime.registrationCommunityId()))){
+      if(!(await discoveryAllowed())){
         if(htmlEventPageRequest())return eventNotFoundHtmlResponse();
         throw new Problem(404,'not_found','找不到公開內容。');
       }
@@ -418,7 +465,7 @@ export function createPlatformApp(pool:Pool,origin:string,freedomEnv:FreedomEnv,
       if(runtime.communityDiscoveryEnabled===true&&['GET','HEAD'].includes(c.req.method)){
         if(/^\/(?:services|highlights|api\/v1\/public\/(?:events|event-highlights|member-services))(?:\/|$)/.test(c.req.path))c.header('Cache-Control','no-store');
         if(/^\/events\/[0-9a-f-]{36}\/?$/.test(c.req.path)&&c.req.query('ref'))c.header('X-Robots-Tag','noindex, nofollow');
-        if(!(await discoveryReadAllowed(pool,c.req.path,runtime.registrationCommunityId()))){
+        if(!(await discoveryAllowed())){
           if(htmlEventPageRequest()){c.res=eventNotFoundHtmlResponse();return;}
           throw new Problem(404,'not_found','找不到公開內容。');
         }
@@ -449,13 +496,32 @@ export function createPlatformApp(pool:Pool,origin:string,freedomEnv:FreedomEnv,
   };
   const communityWithOriginalCache=async()=>({...communityCatalog,skill_books:await catalogWithOriginalCache()});
   app.route('/',createPublicGuildToolRoutes(pool,origin,runtime.guildToolSigner));
-  app.route('/',createPublicShareRoutes(pool,runtime.publicOrigin,{fetcher:options.githubSocial?.fetcher,previewFetch:runtime.linkPreviewFetch,get token(){return runtime.githubMetricsToken();}},runtime.afterResponse));
+  app.route('/',createPublicIndexRoutes(pool,origin,freedomEnv,runtime,authNetwork));
+  app.route('/',createPublicShareRoutes(pool,origin,{communityDiscoveryEnabled:runtime.communityDiscoveryEnabled,get publicCommunity(){return runtime.registrationCommunityId();},fetcher:options.githubSocial?.fetcher,previewFetch:runtime.linkPreviewFetch,get token(){return runtime.githubMetricsToken();}},runtime.afterResponse));
   app.route('/',createPublishedSkillRoutes(pool,runtime.publicOrigin,runtime.skillImageAssetStore,runtime.communityDiscoveryEnabled===true,skillEventBacklinks));
-  app.route('/',createDevelopmentRoutes(id=>publicSocial.cachedMetrics(id),id=>readSkillEditorial(pool,id),async id=>(await skillDiscovery(pool)).books.find(book=>book.book_id===id),runtime.publicOrigin,id=>publicAuthorClaimForBook(pool,id),runtime.communityDiscoveryEnabled===true,skillEventBacklinks,id=>{const book=communityCatalog.skill_books.find(item=>item.id===id);return book?readBookOriginalCache(pool,toCacheInput(book)):Promise.resolve(undefined);}));
+  app.route('/',createDevelopmentRoutes(id=>publicSocial.cachedMetrics(id),id=>readSkillEditorial(pool,id),async id=>(await skillDiscovery(pool)).books.find(book=>book.book_id===id),runtime.publicOrigin,id=>publicAuthorClaimForBook(pool,id),runtime.communityDiscoveryEnabled===true,skillEventBacklinks,id=>{const book=communityCatalog.skill_books.find(item=>item.id===id);return book?readBookOriginalCache(pool,toCacheInput(book)):Promise.resolve(undefined);},op=>operationEnabled(op,runtime)));
   app.route('/',createSkillInstallRoutes(options.githubSocial?.fetcher??globalThis.fetch,runtime.githubMetricsToken));
+  app.post('/api/v1/public/member-cards/:token/cases',async c=>{
+    c.header('Cache-Control','private, no-store');
+    const body=await c.req.json();
+    const result=await openMemberCardCase(pool,c.req.param('token'),body,Boolean(runtime.eventEmailSender),authNetwork(c));
+    if(runtime.eventEmailSender&&runtime.afterResponse){
+      const send=runtime.eventEmailSender;
+      runtime.afterResponse(async()=>{await deliverMemberCardCases(pool,send,origin,1);});
+    }
+    return c.json(result,201);
+  });
   app.get('/api/v1/health',c=>c.json({status:'ok',mode:freedomEnv,version:packageMetadata.version,money_movement_enabled:false,official:false,...runtime.health,shop_key_policy:shopHost.policy??'unconfigured',shop_key_issuer_profile:shopHost.policy?'freedom.shop-service-key/v1':null}));
   app.get('/api/v1/protocol',c=>c.json(protocolMetadata));
-  app.get('/api/v1/site',async c=>c.json({brand:'自由工坊',line_enabled:lineAvailable(runtime.line),private_ai_enabled:Boolean(runtime.privateAiProduct),social_achievements_enabled:runtime.socialAchievementsEnabled===true,community_certification_enabled:runtime.communityCertificationEnabled===true,commerce_drop_ship_enabled:runtime.commerceDropShipEnabled===true&&runtime.commerceSelfShipEnabled===true&&runtime.supplierConsoleEnabled===true&&runtime.commerceSettings?.consoleEnabled===true&&runtime.guildLaunchpadEnabled===true&&runtime.commerceSettings?.quarantine!==true,commerce_self_ship_enabled:runtime.commerceSelfShipEnabled===true&&runtime.commerceSettings?.consoleEnabled===true&&runtime.guildLaunchpadEnabled===true&&runtime.commerceSettings?.quarantine!==true,commerce_checkout_enabled:runtime.commerceSettings?.checkoutEnabled===true&&runtime.commerceSettings?.quarantine!==true,commerce_console_enabled:runtime.commerceSettings?.consoleEnabled===true&&runtime.guildLaunchpadEnabled===true,public_mode:freedomEnv==='public',registration_enabled:freedomEnv==='local'||Boolean(runtime.registrationCommunityId()),password_recovery_enabled:Boolean(runtime.passwordEmailSender),demo_accounts_enabled:freedomEnv!=='public',community:await communityWithOriginalCache(),guild_launchpad_enabled:runtime.guildLaunchpadEnabled===true,community_discovery_enabled:runtime.communityDiscoveryEnabled===true,member_blocking_enabled:runtime.memberBlockingEnabled===true,member_reporting_enabled:runtime.memberReportingEnabled===true,community_search_enabled:runtime.communitySearchEnabled===true,unified_sharing_enabled:runtime.unifiedSharingEnabled===true,community_relations_enabled:runtime.communitySearchEnabled===true&&runtime.communityRelationsEnabled===true,personal_content_enabled:runtime.personalContentEnabled===true,ar_enabled:runtime.arEnabled===true&&!!runtime.arAssetStore,short_videos_enabled:runtime.shortVideosEnabled===true,skill_book_star_gate_enabled:runtime.skillBookStarGateEnabled===true,message_images_enabled:messageImagesInstalled(runtime),event_participation_enabled:runtime.eventParticipationEnabled===true,notification_preferences_enabled:runtime.notificationPreferencesEnabled===true,first_participation_enabled:runtime.firstParticipationEnabled===true,squad_outcomes_enabled:runtime.squadOutcomesEnabled===true,event_outcomes_enabled:runtime.eventOutcomesEnabled===true,hosted_store_photos_enabled:runtime.guildLaunchpadEnabled===true&&storePhotosInstalled(runtime),hosted_store_photo_uploads_enabled:runtime.guildLaunchpadEnabled===true&&storePhotoUploadsInstalled(runtime),distribution_photos_enabled:distributionPhotosInstalled(runtime),supply_offer_photos_enabled:supplyOfferPhotosInstalled(runtime),store_appearance_enabled:storeAppearanceInstalled(runtime),store_policies_enabled:storePoliciesInstalled(runtime),store_variants_enabled:storeVariantsInstalled(runtime),store_categories_enabled:storeCategoriesInstalled(runtime),store_gallery_enabled:storeGalleryInstalled(runtime),supply_material_media_enabled:runtime.guildLaunchpadEnabled===true&&runtime.supplierConsoleEnabled===true&&supplyMaterialMediaInstalled(runtime),supply_material_uploads_enabled:runtime.guildLaunchpadEnabled===true&&runtime.supplierConsoleEnabled===true&&supplyMaterialUploadsInstalled(runtime),supplier_console_enabled:runtime.guildLaunchpadEnabled===true&&runtime.supplierConsoleEnabled===true}));
+  app.get('/api/v1/site',async c=>c.json({brand:'自由工坊',agent_object_community_enabled:agentObjectCommunityEnabled,line_enabled:lineAvailable(runtime.line),private_ai_enabled:Boolean(runtime.privateAiProduct),social_achievements_enabled:runtime.socialAchievementsEnabled===true,community_certification_enabled:runtime.communityCertificationEnabled===true,commerce_drop_ship_enabled:runtime.commerceDropShipEnabled===true&&runtime.commerceSelfShipEnabled===true&&runtime.supplierConsoleEnabled===true&&runtime.commerceSettings?.consoleEnabled===true&&runtime.guildLaunchpadEnabled===true&&runtime.commerceSettings?.quarantine!==true,commerce_self_ship_enabled:runtime.commerceSelfShipEnabled===true&&runtime.commerceSettings?.consoleEnabled===true&&runtime.guildLaunchpadEnabled===true&&runtime.commerceSettings?.quarantine!==true,commerce_checkout_enabled:runtime.commerceSettings?.checkoutEnabled===true&&runtime.commerceSettings?.quarantine!==true,commerce_console_enabled:runtime.commerceSettings?.consoleEnabled===true&&runtime.guildLaunchpadEnabled===true,public_mode:freedomEnv==='public',registration_enabled:registrationEnabled(runtime,freedomEnv),email_code_login_enabled:Boolean(runtime.emailCodeLogin),password_recovery_enabled:Boolean(runtime.passwordEmailSender),demo_accounts_enabled:freedomEnv!=='public',community:await communityWithOriginalCache(),guild_launchpad_enabled:runtime.guildLaunchpadEnabled===true,community_discovery_enabled:runtime.communityDiscoveryEnabled===true,member_blocking_enabled:runtime.memberBlockingEnabled===true,member_reporting_enabled:runtime.memberReportingEnabled===true,community_search_enabled:runtime.communitySearchEnabled===true,community_relations_enabled:runtime.communitySearchEnabled===true&&runtime.communityRelationsEnabled===true,personal_content_enabled:runtime.personalContentEnabled===true,ar_enabled:runtime.arEnabled===true&&!!runtime.arAssetStore,short_videos_enabled:runtime.shortVideosEnabled===true,skill_book_star_gate_enabled:runtime.skillBookStarGateEnabled===true,message_images_enabled:messageImagesInstalled(runtime),event_participation_enabled:runtime.eventParticipationEnabled===true,notification_preferences_enabled:runtime.notificationPreferencesEnabled===true,first_participation_enabled:runtime.firstParticipationEnabled===true,squad_outcomes_enabled:runtime.squadOutcomesEnabled===true,event_outcomes_enabled:runtime.eventOutcomesEnabled===true,hosted_store_photos_enabled:runtime.guildLaunchpadEnabled===true&&storePhotosInstalled(runtime),hosted_store_photo_uploads_enabled:runtime.guildLaunchpadEnabled===true&&storePhotoUploadsInstalled(runtime),distribution_photos_enabled:distributionPhotosInstalled(runtime),supply_offer_photos_enabled:supplyOfferPhotosInstalled(runtime),store_appearance_enabled:storeAppearanceInstalled(runtime),store_policies_enabled:storePoliciesInstalled(runtime),store_variants_enabled:storeVariantsInstalled(runtime),store_categories_enabled:storeCategoriesInstalled(runtime),store_gallery_enabled:storeGalleryInstalled(runtime),supply_material_media_enabled:runtime.guildLaunchpadEnabled===true&&runtime.supplierConsoleEnabled===true&&supplyMaterialMediaInstalled(runtime),supply_material_uploads_enabled:runtime.guildLaunchpadEnabled===true&&runtime.supplierConsoleEnabled===true&&supplyMaterialUploadsInstalled(runtime),supplier_console_enabled:runtime.guildLaunchpadEnabled===true&&runtime.supplierConsoleEnabled===true}));
+  app.get('/api/v1/public/community-discovery/wall',async c=>{
+    try{await authRateLimit(pool,'public-wall-network',authNetwork(c),300,60);}
+    catch(error){
+      if(error instanceof Problem && error.status===429)error.retryAfterSeconds=60;
+      throw error;
+    }
+    return c.json(await publicObjectWall(pool,runtime.registrationCommunityId(),origin,new URL(c.req.url).searchParams));
+  });
   app.get('/api/v1/public/community-discovery',async c=>{
     requireCondition(runtime.communityDiscoveryEnabled===true,404,'not_found','找不到公開內容。');
     return c.json(await publicDiscovery(pool,runtime.registrationCommunityId()));
@@ -553,7 +619,9 @@ export function createPlatformApp(pool:Pool,origin:string,freedomEnv:FreedomEnv,
   registerPublicMemberProfiles(app, featureContext);
   app.route('/api/v1',createPublicProfileCoverRoutes(pool,runtime.avatarAssetStore));
   app.route('/api/v1',createPublicEventPrizePhotoRoutes(pool,runtime.eventPrizePhotoAssetStore));
-  app.route('/',createEventPageRoutes(pool,origin,runtime.eventParticipationEnabled===true,Boolean(runtime.eventEmailSender)));
+  const policyFeatures={wall:runtime.communityDiscoveryEnabled===true,emailCode:Boolean(runtime.emailCodeLogin),agentForum:agentObjectCommunityEnabled};
+  app.route('/',createPolicyPageRoutes(origin,policyFeatures));
+  app.route('/',createEventPageRoutes(pool,origin,runtime.eventParticipationEnabled===true,Boolean(runtime.eventEmailSender),runtime.communityDiscoveryEnabled===true));
   registerPublicEventMediaRoutes(app, featureContext);
   registerPublicPromotion(app,pool,runtime,origin);
   registerPublicSocialPosts(app,pool,runtime);
@@ -603,7 +671,9 @@ export function createPlatformApp(pool:Pool,origin:string,freedomEnv:FreedomEnv,
   app.route('/',createHostedPaymentRoutes(pool,runtime,freedomEnv,origin));
   if(runtime.commerceSettings?.checkoutEnabled===true)app.use('/api/v1/me/orders',async(c,next)=>{try{await next();}finally{hostedOrderPrivateCache(c);}});
   app.route('/api/v1',createPublicTesterMapRoutes(pool,origin,runtime.registrationCommunityId));
-  app.use('/api/v1/*',memberBoundary(pool,origin,(path,method)=>onboardingAllowed(path,method,runtime.commerceSettings?.checkoutEnabled===true)));
+  app.use('/api/v1/*',memberBoundary(pool,origin,(path,method)=>
+    onboardingAllowed(path,method,runtime.commerceSettings?.checkoutEnabled===true)||
+    Boolean(runtime.emailCodeLogin)&&deferredAllowed(path,method,runtime.eventParticipationEnabled===true)));
   // EC-SPEC-10 §8.3 covers setup and catalog writes as well as order actions.
   // Keep this at composition: fulfilment must not depend on operations settings,
   // and every storefront route (including future sibling settings) shares it.
@@ -667,7 +737,7 @@ export function createPlatformApp(pool:Pool,origin:string,freedomEnv:FreedomEnv,
   app.route('/api/v1',createCommerceRoutes(pool));
   app.route('/api/v1',createAgentCommerceRoutes(pool,origin,shopHost));
   app.route('/api/v1',createGuildToolRoutes(pool,origin,runtime.guildToolFetch,runtime.guildToolSigner));
-  app.route('/api/v1',createShareRoutes(pool,{fetcher:options.githubSocial?.fetcher,previewFetch:runtime.linkPreviewFetch,get token(){return runtime.githubMetricsToken();},get publicCommunity(){return runtime.registrationCommunityId();}},loadSocial,runtime.afterResponse));
+  app.route('/api/v1',createShareRoutes(pool,{origin,communityDiscoveryEnabled:runtime.communityDiscoveryEnabled,fetcher:options.githubSocial?.fetcher,previewFetch:runtime.linkPreviewFetch,get token(){return runtime.githubMetricsToken();},get publicCommunity(){return runtime.registrationCommunityId();}},loadSocial,runtime.afterResponse));
   app.route('/api/v1', createOpenSourceRoutes(pool,runtime.githubMetricsToken,loadSocial));
   app.route('/api/v1',createCoCreationRoutes(pool,options.coCreationGitHub));
   app.route('/api/v1',createBenefitRoutes(pool));

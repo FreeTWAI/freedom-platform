@@ -1,8 +1,8 @@
-# 個人空間訪客投影：整合候選與歷史設計
+# 個人空間訪客投影與歷史設計
 
-## 目前整合狀態（2026-10-27，PR #1147 head `6d0e89d6`）
+## 部署狀態（2026-12-27 核對）
 
-[Draft PR #1147](https://github.com/FreeTWAI/freedom-platform/pull/1147) 已在 `6d0e89d6744220924e65f8adc632ce68e39483e5` 整合 main `bdcbb74209db4017fd87375d5f5ad79816b21d85` 的 Google 登入與 `190_google_identity.sql`；主頁、封面佈置、社群認證與社群稱號依序暫編 **191–194**。Google190 與所有已發布歷史 SQL 位元組不變，沒有更改 `known_gaps` 或正式環境已套用版本。這是已推送供審查的 Draft，不是已合併、已部署或已啟用；6d 的 hosted runtime 分組已通過，但原生 UI 仍有一項失敗；不能把局部通過當成完整驗收。
+正式環境已部署個人主頁與封面佈置程式。主頁、封面佈置、社群認證與社群稱號依序使用 migrations **191–194**，均已套用於 staging 與正式環境。社群認證（`FREEDOM_COMMUNITY_CERTIFICATION_ENABLED`）與稱號（`FREEDOM_SOCIAL_ACHIEVEMENTS_ENABLED`）預設關閉，正式環境仍關閉。2026-10-27 的 [Draft PR #1147](https://github.com/FreeTWAI/freedom-platform/pull/1147) 在 `6d0e89d6744220924e65f8adc632ce68e39483e5` 整合 main `bdcbb74209db4017fd87375d5f5ad79816b21d85` 的 Google 登入與 `190_google_identity.sql`。當時 hosted runtime 分組通過，原生 UI 仍有一項失敗。
 
 下列第一／第二階段內容是 #1135 的歷史設計紀錄，不是目前整合狀態清單；其文字-only DTO、未含認證欄位等限制描述歷史版本。目前佈置與隱藏區塊界線見本文後半，認證與稱號另遵守各模組契約與本人獨立同意。
 
@@ -40,16 +40,16 @@ Pure policy/schema 與 synthetic HTTP 檢查不等於 PostgreSQL ACL／並行交
 
 - **本地**：6d 候選跑過純測試、TypeScript、portal Vite compile 與瀏覽器測試列舉；本地 PostgreSQL／原生瀏覽器仍為 `not_run`。不重試已知 Chromium/socket 限制、不啟動本地 DB、不安裝套件。
 - **較早 head 的 hosted CI**：見下方精確來源紀錄；不是「所有 hosted CI 都未執行」，也不是目前 6d 或正式環境的驗收證明。
-- **目前 6d**：hosted runtime 8 個分組通過；原生 UI 為 1,703 通過、58 跳過、1 失敗，詳見下方精確來源。正式環境限制角色 grants、封面儲存／decoder／policy 啟用與更廣泛競態的缺口，不能由有限測試計數推論已關閉。
+- **當時 6d**：hosted runtime 8 個分組通過；原生 UI 為 1,703 通過、58 跳過、1 失敗，詳見下方精確來源。正式環境限制角色 grants、封面儲存／decoder／policy 啟用與更廣泛競態的缺口，不能由有限測試計數推論已關閉。
 
-### 目前 6d hosted 結果（2026-10-27）
+### 6d hosted 結果（2026-10-27）
 
 `6d0e89d6744220924e65f8adc632ce68e39483e5` 的 [run 40587917162](https://github.com/FreeTWAI/freedom-platform/actions/runs/40587917162)：
 
 - [runtime aggregate job 122503792041](https://github.com/FreeTWAI/freedom-platform/actions/runs/40587917162/job/122503792041)：8 個 runtime 分組通過。
 - [原生 UI job 122487202144](https://github.com/FreeTWAI/freedom-platform/actions/runs/40587917162/job/122487202144)：1,703 通過、58 跳過、1 失敗。主題欄位已越過；失敗出現在 `getByLabel('關於我',{exact:true})` 同時匹配文字欄位與區塊顯示 checkbox。該失敗案例後續的取消／重設／封面相關斷言尚不能宣稱通過。
 
-本次後續修正候選以明確 textbox role 限定編輯欄位；上述數字只屬於修正前 6d，不能移作後續 commit 的驗收結果。原生 UI 尚未全綠，也不是正式環境驗收。
+當時的後續修正候選以明確 textbox role 限定編輯欄位；上述數字只屬於修正前 6d，不能移作後續 commit 的驗收結果。原生 UI 尚未全綠，也不是正式環境驗收。
 
 ### 已核對的較早 hosted 結果（不是 6d 驗收）
 
@@ -65,11 +65,11 @@ Pure policy/schema 與 synthetic HTTP 檢查不等於 PostgreSQL ACL／並行交
 ## 跨功能文字／認證界線
 
 顯示名稱、自介、連結皆為本人提供的內容，不是平台或管理員背書。控制字元在 trim 前拒絕，遵守既有名片單行文字規則；HTTPS連結禁止帳密並限制原始與URL解析後長度，僅渲染外連，不由伺服器抓取。React以文字節點顯示，不解讀HTML。
-未來社群認證屬帳號層級的人工審核、可撤銷標記，不代表每段自介、名稱或外連已經審核。整合前必須明確決定改名／版本變更政策與對外帳號層級說明，並遵守本人展示同意與此投影ACL；不能直接把目前文字或連結視為已認證。此候選沒有任何認證欄位。
+社群認證屬帳號層級的人工審核、可撤銷標記，不代表每段自介、名稱或外連已經審核。啟用前必須明確決定改名／版本變更政策與對外帳號層級說明，並遵守本人展示同意與此投影ACL；不能直接把目前文字或連結視為已認證。第一階段的歷史版本沒有認證欄位。
 
-## Local customization candidate (not deployed)
+## Profile customization
 
-The separate candidate extends the explicit publication, never the private `/me/content`
+Customization extends the explicit publication, never the private `/me/content`
 workspace or legacy directory/e-card. Layout is a strict bounded object: four themes,
 five accent presets, four CSS-only cover patterns, plain-text about, at most six manually
 entered HTTPS featured links, and the complete ordered/visible four-block list. There is
@@ -77,7 +77,7 @@ no arbitrary HTML/CSS/font/remote-image input and no automatic Work or private i
 projection. Preview/cancel/reset are local; saving persists the whole publication via its
 existing CSRF/idempotency/CAS protocol. Resetting appearance does not change visibility or
 identity text. Recognition slots do not award anything: social titles/community certification
-remain independently consented authenticated projections from their separate candidates.
+remain independently consented authenticated projections with separate feature flags.
 Community certification is account-level, not review of every user-written bio or link.
 
 Own covers use a separate `member.profile-cover` Asset purpose and existing generic
@@ -89,7 +89,7 @@ version are saved with publication settings. Cancel leaves private staged images
 for explicit removal. At most three unselected drafts may admit another upload; deselecting
 an existing cover can expose a fourth retained draft, all discoverable. Selected versions
 cannot be retired until the publication stops selecting them. Retired bytes remain charged;
-this candidate does not activate physical GC or claim deletion from backups.
+retirement does not activate physical GC or establish deletion from backups.
 
 Publication text and bytes share the same canonical SQL ACL. Member bytes repeat active
 session/community/readiness/block checks; public bytes always use anonymous authority,
@@ -104,11 +104,11 @@ columns and the closed Asset domain after profile migration191. Google190 and al
 earlier historical SQL bytes remain unchanged. The new policy row defaults unavailable: storage binding,
 quota, retention, and production policy activation are operator decisions outside this
 code grant. UI displays real availability instead of a fake successful upload. Routes are
-unconditionally mounted, so eventual deployment requires the integrated schema first.
+unconditionally mounted and require the integrated schema.
 Local pure/SSR/mock-HTTP checks are not a DB/privacy proof. Native browser and PostgreSQL
 remain `not_run` **locally**; this does not erase separately recorded hosted results on older
 heads. Older ab8 text-only evidence and the 44d58e integration evidence above must not be
-attributed to current 6d. Production restricted-role grants, storage/decoder/policy activation
+attributed to 6d. Production restricted-role grants, storage/decoder/policy activation
 and broader cover/concurrency gaps remain separate, unproven acceptance obligations.
 
 
@@ -124,4 +124,4 @@ The owner-only settings endpoint retains the full saved content for editing and 
 local draft preview never publishes it. Display name, short bio and explicitly selected
 cover are outside these four blocks and continue to follow the overall publication ACL.
 This does not retract previously received copies, change legacy directory/e-card visibility,
-or establish whole-platform privacy, deployment, actual PostgreSQL or native-browser evidence.
+or establish whole-platform privacy, actual PostgreSQL or native-browser evidence.

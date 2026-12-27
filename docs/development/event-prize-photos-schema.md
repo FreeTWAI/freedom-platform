@@ -1,7 +1,7 @@
 # Event prize photo persistence contract
 
-Migration 201 is an authored source candidate. It is not a migration execution,
-policy activation, deployment or PostgreSQL acceptance receipt. Migration 199's
+Migration 201 has been applied in staging and production. Policy activation
+and PostgreSQL acceptance require separate evidence. Migration 199's
 strict seven-field `prize_details` JSON stays unchanged. Photos are separate
 server-owned records, not client-supplied URLs or Asset identifiers.
 

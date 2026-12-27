@@ -20,7 +20,9 @@
 .freedom-home .home-member-skills { display: flex; flex-wrap: nowrap; gap: 6px; min-width: 0; overflow-x: auto; }
 .freedom-home .home-member-skills > span { padding: .25rem .5rem; border: 1px solid #3a414d; border-radius: 6px; color: #d0d6df; font-size: .875rem; background: #14161bd9; white-space: nowrap; }
 .freedom-home .home-member-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; min-width: 0; }
-.freedom-home .home-member-actions .btn { min-height: 44px; font-size: .875rem; padding: .5rem .8rem; background: #14161be6; }
+.freedom-home .home-member-actions .btn,
+.freedom-home .home-discovery-links > .skill-share > .btn-small { min-height: 44px; font-size: .875rem; padding: .5rem .8rem; }
+.freedom-home .home-member-actions .btn { background: #14161be6; }
 .freedom-home .home-member-actions > .btn,
 .freedom-home .home-member-actions > .skill-share > .btn { width: fit-content; max-width: 100%; border-radius: 10px; }
 .freedom-home .home-member-actions > .skill-share { width: fit-content; max-width: 100%; }
@@ -202,3 +204,4 @@
 .freedom-home .home-published-share:focus { outline: 2px solid var(--focus); outline-offset: 2px; }
 .freedom-home .home-published-share-title { margin: 0; font-size: 1rem; line-height: 1.5; overflow-wrap: anywhere; }
 .freedom-home .home-published-share .btn-small { min-height: 44px; display: inline-flex; align-items: center; }
+.freedom-home .home-credit-line { display: flex; align-items: center; min-height: 44px; max-width: 100%; font-size: .875rem; overflow-wrap: anywhere; }

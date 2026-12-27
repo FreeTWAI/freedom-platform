@@ -1,5 +1,7 @@
 # 分享連結與推廣排行榜
 
+從[我的貢獻](https://freetwai.com/#me/credit)可展開「查看推廣排行榜」。個人摘要按分享計算有效點閱天數，成果卡另列實際追蹤的點閱次數。
+
 社員可以建立個人分享連結。別人點開會記一筆點擊；排行榜分數來自分享帳本（`share_credit_events`），只顯示在七塊排行榜上：「全部」，加上開源專案、連結、活動、作品、貼文、服務各一塊（`modules/community/promotion.ts` 的 `promotionLeaderboards`），用來比較誰幫忙把內容帶出去。分數不是經驗、獎勵、貢獻或驗收。
 
 下列六種都可以建立個人連結；點擊透過對應的分享記入帳本，計入那份分享所屬種類的榜。
@@ -202,15 +204,15 @@ JavaScript Date 毫秒值重建（#728）。貼文依 `(created_at,post_id)` 降
 
 ## 資料與部署
 
-2026-10-07 社群互動候選增加 `kind=link/note` 與 likes／comments，沿用同一張 posts 表、會員 session／CSRF／Origin／command receipt 及圖片管線。原生貼文沒有外部網址，`note` 保存純文字，`title` 由第一行產生，不取得公開 promotion link。創建 receipt 的重播也須當前貼文／留言有效；隱藏或刪除後不返回原文字。原生與外部發布共用交易內每日 budget lock，並行請求不能超額。
+社群互動已支援 `kind=link/note` 與 likes／comments，沿用同一張 posts 表、會員 session／CSRF／Origin／command receipt 及圖片管線。原生貼文沒有外部網址，`note` 保存純文字，`title` 由第一行產生，不取得公開 promotion link。創建 receipt 的重播也須當前貼文／留言有效；隱藏或刪除後不返回原文字。原生與外部發布共用交易內每日 budget lock，並行請求不能超額。
 
-此整合候選使用 `132_social_feed_interactions.sql`；原 #193 曾順延為 125，現在同步至 main `59cfe68c`（已占用至 131）後暫重編為 132，並同步 manifest、frontier、名稱登錄與 inventory。發布前須再核對當時編號，並非預占。不能改舊 migration 的 bytes。只實作會員 HTTP 路由，沒有擴充固定 preview SDK。詳見 [本輪盤點](social-platform-audit-2026-10-07.md)。
+社群互動需要 `132_social_feed_interactions.sql`，已套用於 staging 與正式環境。只實作會員 HTTP 路由，沒有擴充固定 preview SDK。詳見 [本輪盤點](social-platform-audit-2026-10-07.md)。
 
 2026-10-10 發文附圖（#387）使用 `145_social_note_image_creation.sql`，只放寬 `community_social_thumbnail_asset_targets.create_source` 接受 `upload`，不改任何舊 bytes。legacy 模式在同一交易寫入貼文與 640×360 WebP；Asset 模式沿用自動預覽的 reservation→上傳→finalize 流程（`create_source='upload'`），物件上傳失敗時不會留下貼文。貼文發布後不再提供「加入圖片／換圖片」，刪除改用站內對話框確認。
 
 資料表在 `migrations/066_share_promotion.sql`：`promotion_links`、`promotion_clicks`、`promotion_click_salts`、`community_social_posts`、`community_social_post_thumbnails`。有效連結以部分唯一索引保證一人一種目標一條；有效貼文的網址同樣唯一。`promotion_links_target` 索引 `(kind, target_key)`，給貼文列表的點擊合計、活動推薦報表，以及之後的服務列表用。
 
-部署時先套用 migration 066，再套用 067，然後換 Worker。Worker 經可信 namespace wrapper 呼叫未綁定的 `globalThis.fetch`；不得以一般 fetch fallback 繞過 preview egress policy。
+需要 migrations 066、067，均已套用於 staging 與正式環境。Worker 經可信 namespace wrapper 呼叫未綁定的 `globalThis.fetch`；不得以一般 fetch fallback 繞過 preview egress policy。
 
 程式入口：`modules/community/promotion.ts`、`modules/community/social-posts.ts`、`modules/community/member-services.ts`、`modules/community/link-preview.ts`、`packages/shared/share-url.ts`、`packages/shared/promotion-bots.ts`、`packages/shared/member-service.ts`、`apps/platform-api/src/routes/promotion.ts`、`apps/platform-api/src/routes/member-services.ts`。介面是「社群分享」、「社員服務」與「推廣排行榜」，技能書架、活動與會員首頁接同一套分享對話框。
 
@@ -294,7 +296,7 @@ JavaScript Date 毫秒值重建（#728）。貼文依 `(created_at,post_id)` 降
 
 首頁直接呈現社群動態；在首頁或社群分享按「建立貼文」可寫原生貼文。關閉發文視窗保留草稿，確認發布後回到動態；長文可用「顯示全文」展開。網址可直接貼在同一正文發布，沿用原生貼文的 2,000 字、照片原子寫入、主題、標籤、標註與打卡。可選的「加入連結預覽」在同一發文視窗內沿用既有外部連結 API；只在明確發布時取得預覽，正文限 500 字且不支援自訂主題、標籤、標註或打卡，有不相容內容時提示關閉預覽，不截短或清除草稿。切換選項保留同一張照片；預覽照片沿既有公開縮圖規則另行上傳，畫面事先說明非原子性。貼文已建立但縮圖未確認時，只用原 key 重試同一張縮圖，不重新發文。一般網址可點擊的正文呈現依賴配套的安全連結渲染變更（#1032）；不自動開放免登入閱讀或建立對外分享。
 
-本文件描述功能與維護方式；實跑結果另記於交接，不以文件存在代表已發布。
+正式環境已部署會員服務，實跑結果另記於交接。
 
 ## 名片
 
@@ -372,18 +374,16 @@ HTML、JSON、圖片均 `no-store`；公開頁 `noindex,nofollow`，撤回使用
 若尚未公開，通用頁提供 `/?social-post=<uuid>#account` 會員登入，登入後仍以
 原精確 lookup 開啟同一篇，避免在公開 404 與登入之間循環。
 
-此候選新增 `184_public_social_posts.sql`，換入 source 前須先套用；部署相容性清單
-同步登記 184，不更動舊 migration bytes 或正式旗標，也不執行部署。
+公開貼文需要 `184_public_social_posts.sql`，已套用於 staging 與正式環境。
 公開入口沿既有 `registrationCommunityId`／`resolvePublicCommunity` 選定單一社群；
-多社群卻沒有有效的公開社群設定時，公開讀面回 404，作者也不能開放。部署前須核對
+多社群卻沒有有效的公開社群設定時，公開讀面回 404，作者也不能開放。須核對
 既有公開社群設定，明確同意不能讓貼文跨社群公開。
-號碼須在合併前再次核對最新 main。
 測試入口是 `public-social-posts.test.ts`、`public-social-post-page.test.ts` 與
 `public-social-posts.spec.ts`，並保留既有 `social-wall.spec.ts` 舊連結／系統分享回歸。
-實跑結果以該次 PR 為準，文件本身不代表已部署。
+正式環境已部署公開貼文功能，實跑結果以該次 PR 為準。
 
 新增會員路由：`POST /social-posts/:id/comment-images`、`GET /social-posts/:id/comments/:commentId/image`、`POST /social-posts/:id/comments/:commentId/like`。寫入沿用 session／CSRF／Origin 與 Idempotency-Key。上傳圖片綁定本人與目標貼文，只能附加至一則留言；斷線後沿用原上傳與留言 key。HTTP 二進位上限512 KiB，瀏覽器先縮圖；伺服器完整解碼並正規化為最長1920px、最多1 MiB WebP。格式限定靜態 PNG／JPEG／WebP。
 
 留言圖片採 `community.comment-image` Asset purpose，不新增資料庫圖片 bytes。prepare／write／finalize／receipt replay 每步鎖住目前有效貼文；讀取在 ObjectStore IO 前後重驗有效貼文、留言與 session，回 `private, no-store`。舊版附圖貼文省略新 metadata 時保留原 command digest 與 `create_draft` 格式。
 
-部署須使用新 migration 並安裝既有 MEDIA／IMAGES 圖片 runtime（Worker 沿用 `FREEDOM_SOCIAL_THUMBNAIL_ENABLED`）。啟用／寫入後必須將 `media.comment-image.asset.v1` 納入 release compatibility 的 shape 與保留讀取能力，舊 binary 缺少此能力不得回退接管；shape 本身不授予 persistence。新 purpose 的 `domain_media_storage_policy` 預設 `legacy`（OFF），由 operator 另行核定 `bridge`／`r2_only`、policy revision、persistence 與 retained quota 後才可上傳；不以 legacy bytes 偷渡。共享備份收集器包含所有未 fence 的資產，profile registry 已含本 purpose，物件備份／來源遺失後還原有本機測試。正式 DB＋R2 還原演練及 purpose 啟用由 main session 部署驗收；GC 未擴權。Playwright 每輪只在隔離測試 schema 以 FakeObjectStore 啟用此 purpose，無需另增 CI pass 或繼承環境旗標。
+留言圖片需要 migration 148，已套用於 staging 與正式環境。圖片 runtime 需要 MEDIA／IMAGES，Worker 沿用 `FREEDOM_SOCIAL_THUMBNAIL_ENABLED`，正式環境已開啟（2026-12-27 核對）。啟用／寫入後必須將 `media.comment-image.asset.v1` 納入 release compatibility 的 shape 與保留讀取能力，舊 binary 缺少此能力不得回退接管；shape 本身不授予 persistence。新 purpose 的 `domain_media_storage_policy` 預設 `legacy`（OFF），由 operator 另行核定 `bridge`／`r2_only`、policy revision、persistence 與 retained quota 後才可上傳；不以 legacy bytes 偷渡。共享備份收集器包含所有未 fence 的資產，profile registry 已含本 purpose，物件備份／來源遺失後還原有本機測試。正式 DB＋R2 還原演練及 purpose 啟用由 main session 部署驗收；GC 未擴權。Playwright 每輪只在隔離測試 schema 以 FakeObjectStore 啟用此 purpose，無需另增 CI pass 或繼承環境旗標。

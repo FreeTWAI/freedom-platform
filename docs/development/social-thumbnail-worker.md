@@ -4,7 +4,8 @@
 thumbnail lifecycle on the main Worker using the existing private MEDIA bucket
 and IMAGES. Only absent, `false` and `true` flags are accepted. Explicit activation
 without required native bindings refuses requests before SQL or route effects.
-Defaults and actual deployment profiles remain inactive.
+The flag defaults to off and is enabled in staging and production
+(verified 2026-12-27).
 
 The service uses `resolveSocialThumbnailUploadPolicy` on the current transaction:
 nonlegacy storage mode requires independent community thumbnail DB persistence
@@ -15,9 +16,9 @@ original current community membership and active-post ACLs and public 300-second
 cache behavior. Asset sources fail closed when the object store is unavailable.
 Replacement and deletion retire assets; neither physically deletes R2 objects.
 
-Automatic preview creation remains the original legacy writer. This increment
-installs only manual uploads, and canonical SQL still refuses R2-only activation.
-It does not claim automatic previews or backfill are migrated.
+Migration 102 covered manual uploads only. Migration 106 added automatic preview
+creation. Both have been applied in staging and production. The flag alone
+does not establish the storage mode or completion of backfill.
 
 The native test loads the ordinary main Worker bundle against restricted-role
 PostgreSQL, Hyperdrive and native R2. It verifies default legacy HTTP upload,
@@ -28,4 +29,4 @@ SQL fixtures so no preview or provider network calls occur. IMAGES uses the loca
 Miniflare emulator. Remote bindings, actual cloud processing, deployed policy,
 restore, backfill and staging acceptance remain unverified.
 
-The106 automatic preview writer uses the same installation flag and Asset profile as manual upload. Any trusted activation observation for this flag must include both `media.social-thumbnail.asset.v1` and `media.social-preview-create.v1`; a102 manual-only binary does not possess the latter capability. This statement is a mapping requirement, not a remote readback or gate installation.
+The migration 106 automatic preview writer uses the same installation flag and Asset profile as manual upload. Any trusted activation observation for this flag must include both `media.social-thumbnail.asset.v1` and `media.social-preview-create.v1`; a migration 102 manual-only binary does not possess the latter capability. This statement is a mapping requirement, not a remote readback or gate installation.

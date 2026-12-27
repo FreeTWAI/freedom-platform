@@ -15,7 +15,7 @@ function optionalReadFailed(reader:'original_cache'|'metrics'|'discovery'|'autho
  console.error('development_optional_read_failed',reader);
  return undefined;
 }
-export function createDevelopmentRoutes(readMetrics?:(id:string)=>Promise<GitHubMetrics>,readEditorial?:(id:string)=>Promise<SkillEditorial|null>,readDiscovery?:(id:string)=>Promise<SkillDiscoveryBook|undefined>,publicOrigin=LIVE_SITE_ORIGIN,readAuthorClaim?:(id:string)=>Promise<PublicAuthorClaim>,discoveryEnabled=false,readEventBacklinks?:(id:string,c:Context)=>Promise<string>,readOriginalCache?:(id:string)=>Promise<BookOriginalCache|undefined>){
+export function createDevelopmentRoutes(readMetrics?:(id:string)=>Promise<GitHubMetrics>,readEditorial?:(id:string)=>Promise<SkillEditorial|null>,readDiscovery?:(id:string)=>Promise<SkillDiscoveryBook|undefined>,publicOrigin=LIVE_SITE_ORIGIN,readAuthorClaim?:(id:string)=>Promise<PublicAuthorClaim>,discoveryEnabled=false,readEventBacklinks?:(id:string,c:Context)=>Promise<string>,readOriginalCache?:(id:string)=>Promise<BookOriginalCache|undefined>,enabled?:Parameters<typeof agentGuide>[1]){
  const app=new Hono();
  app.get('/api/v1/skills/:id/share-content',c=>{
    const content=getSkillShareContent(c.req.param('id'));
@@ -32,7 +32,7 @@ export function createDevelopmentRoutes(readMetrics?:(id:string)=>Promise<GitHub
    return c.json(originalCache?{...data,original_cache:originalCache}:data);
  });
  app.get('/guild-tool.md',c=>{c.header('Content-Type','text/markdown; charset=utf-8');return c.body(guildToolGuide(new URL(c.req.url).origin));});
- app.get('/agent.md',c=>{c.header('Content-Type','text/markdown; charset=utf-8');return c.body(agentGuide(new URL(c.req.url).origin));});
+ app.get('/agent.md',c=>{c.header('Content-Type','text/markdown; charset=utf-8');return c.body(agentGuide(new URL(c.req.url).origin,enabled));});
  app.get('/agent/openapi.json',c=>c.json({...agentContract,servers:[{url:new URL(c.req.url).origin+'/api/v1'}]}));
  app.get('/llms.txt',c=>c.text(llmsIndex()));
  app.get('/development.css',c=>{c.header('Content-Type','text/css; charset=utf-8');return c.body(developmentCss+collaborationCss+skillPageCss+githubSocialCss);});

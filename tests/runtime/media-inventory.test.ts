@@ -1,3 +1,4 @@
+import {setFixtureRolePasswords} from './fixture-role-password.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -20,6 +21,7 @@ async function fixture(full=false){
   const admin=new Pool({connectionString:source,max:1});const owner=new Pool({connectionString:source,options:`-c search_path=${schema}`,max:1});
   const url=new URL(source!);url.username=role;url.password='';const reader=new Pool({connectionString:url.toString(),max:1});
   await admin.query(`CREATE SCHEMA ${schema};CREATE ROLE ${role} LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT`);
+  await setFixtureRolePasswords(admin,[role]);
   const target:InventoryTarget={environment:'local',database,schema,role,releaseSha};
   async function grants(){await admin.query(`GRANT USAGE ON SCHEMA ${schema} TO ${role};GRANT SELECT ON ALL TABLES IN SCHEMA ${schema} TO ${role}`);}
   async function minimal(){

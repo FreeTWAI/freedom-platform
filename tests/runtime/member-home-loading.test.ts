@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {PortalClient} from '../../apps/portal-web/src/api.js';
+import {loadHomeLabels} from '../../apps/portal-web/src/modules/member-labels.js';
 import {
   createHomeReadCycle, observeHomeReturns, loadHomeNextSteps, resolveHomeJournalUrl, requestHomeJournalOpen,
   type HomeReadClient, type HomeTaskAction,
@@ -375,4 +376,23 @@ test('automatic suggestion failures still reach PortalClient error reporting', a
   assert.equal(fetcher.mock.callCount(), 4);
   assert.deepEqual(reported.mock.calls.map(call => call.arguments),
     paths.map(path => [`GET ${path}`, 'http_503', 503]));
+});
+
+test('home labels share pending and successful reads only within one client login and retry failed reads', async t => {
+  const client = new PortalClient(), other = new PortalClient();
+  const definition = {capability_categories: [{options: [{id: 'one', label: '能力'}]}], equipment_categories: []};
+  const reads = t.mock.method(client, 'get', async () => definition);
+  const separate = t.mock.method(other, 'get', async () => definition);
+  const first = loadHomeLabels(client);
+  assert.equal(loadHomeLabels(client), first);
+  assert.deepEqual(await first, {one: '能力'});
+  assert.equal(loadHomeLabels(client), first);
+  assert.deepEqual(await loadHomeLabels(other), {one: '能力'});
+  assert.equal(separate.mock.callCount(), 1);
+  assert.equal(reads.mock.callCount(), 1);
+  client.csrfToken = 'new-login';
+  reads.mock.mockImplementationOnce(async () => { throw new Error('retry'); });
+  await assert.rejects(loadHomeLabels(client), /retry/);
+  assert.deepEqual(await loadHomeLabels(client), {one: '能力'});
+  assert.equal(reads.mock.callCount(), 3);
 });

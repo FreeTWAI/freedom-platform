@@ -42,6 +42,7 @@ async function loadPlaceView() {
   const code = transformSync(readFileSync(placeUrl, 'utf8'), { loader: 'tsx', format: 'cjs', jsx: 'automatic' })
     .code.replace(/\bimport\(/g, '__import(');
   runInNewContext(code, {
+    URLSearchParams,
     module: placeModule,
     exports: placeModule.exports,
     __import: (specifier: string) => Promise.resolve(stubs[specifier]),
@@ -74,18 +75,21 @@ test('GET /api/v1/site reports private_ai_enabled without exposing provider name
   const offApp = createPlatformApp(pool, origin, 'local', nodeRuntime('local', origin));
   const offRes = await offApp.request(origin + '/api/v1/site');
   assert.equal(offRes.status, 200);
-  const offSite = await offRes.json() as Record<string, unknown>;
+  const offSite = await offRes.json() as SiteConfig;
+  assert.equal(offSite.agent_object_community_enabled, false);
   assert.equal(offSite.private_ai_enabled, false);
 
   const onRuntime = {
     ...nodeRuntime('local', origin),
+    agentObjectCommunityEnabled: true,
     privateAiProduct: async () => new Response('unused'),
     privateAiSetupOrigin: () => 'https://provider-broker.invalid',
   };
   const onApp = createPlatformApp(pool, origin, 'local', onRuntime);
   const onRes = await onApp.request(origin + '/api/v1/site');
   assert.equal(onRes.status, 200);
-  const onSite = await onRes.json() as Record<string, unknown>;
+  const onSite = await onRes.json() as SiteConfig;
+  assert.equal(onSite.agent_object_community_enabled, true);
   assert.equal(onSite.private_ai_enabled, true);
   assert.deepEqual(Object.keys(onSite).sort(), Object.keys(offSite).sort());
   assert.deepEqual(Object.keys(onSite).filter(k => /private_ai|provider|secret|api_key/i.test(k)), ['private_ai_enabled']);

@@ -7,6 +7,10 @@ export interface AgentOperation {
   screen: 'events' | 'credit' | 'shares' | 'notifications' | 'guilds' | 'posts' | 'services' | 'works' | 'profile';
   example?: Record<string, unknown>; publicItem?: boolean; granted?: false; ifMatch?: boolean; featureFlag?: string;
 }
+export const AGENT_OBJECT_COMMUNITY_FLAG = 'FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED';
+export function isAgentObjectCommunity(op: AgentOperation) {
+  return op.featureFlag === AGENT_OBJECT_COMMUNITY_FLAG;
+}
 const skillUploadExample: Record<string, unknown> = {
   repository_url: 'https://github.com/example/project',
   title: '技能書名稱',
@@ -92,6 +96,13 @@ export const agentOperations: readonly AgentOperation[] = [
   {id:'shares.create',method:'POST',route:'/api/v1/shares',scope:'share',title:'發布分享',screen:'shares',publicItem:true,example:{kind:'repository',url:'https://github.com/example/project'}},
   {id:'shares.list',method:'GET',route:'/api/v1/shares',scope:'read',title:'查看自己的分享',screen:'shares'},
   {id:'shares.read',method:'GET',route:'/api/v1/shares/:share_id',scope:'read',title:'查看自己的分享內容',screen:'shares'},
+  {id:'shares.community',method:'GET',route:'/api/v1/shares/:share_id/community',scope:'read',title:'查看物件社群',screen:'shares',featureFlag:AGENT_OBJECT_COMMUNITY_FLAG},
+  {id:'shares.forum.topics',method:'GET',route:'/api/v1/shares/:share_id/forum/topics',scope:'read',title:'查看討論主題',screen:'shares',featureFlag:AGENT_OBJECT_COMMUNITY_FLAG},
+  {id:'shares.forum.read',method:'GET',route:'/api/v1/shares/:share_id/forum/topics/:topic_id',scope:'read',title:'閱讀主題與回覆',screen:'shares',featureFlag:AGENT_OBJECT_COMMUNITY_FLAG},
+  {id:'shares.group.join',method:'POST',route:'/api/v1/shares/:share_id/group/join',scope:'react',title:'加入物件群組',screen:'shares',featureFlag:AGENT_OBJECT_COMMUNITY_FLAG,example:{}},
+  {id:'shares.group.leave',method:'POST',route:'/api/v1/shares/:share_id/group/leave',scope:'react',title:'退出物件群組',screen:'shares',featureFlag:AGENT_OBJECT_COMMUNITY_FLAG,example:{}},
+  {id:'shares.forum.create',method:'POST',route:'/api/v1/shares/:share_id/forum/topics',scope:'share',title:'發表討論主題',screen:'shares',featureFlag:AGENT_OBJECT_COMMUNITY_FLAG,publicItem:true,example:{title:'一起試用',body:'有人想一起測試嗎？'}},
+  {id:'shares.forum.reply',method:'POST',route:'/api/v1/shares/:share_id/forum/topics/:topic_id/replies',scope:'share',title:'回覆討論主題',screen:'shares',featureFlag:AGENT_OBJECT_COMMUNITY_FLAG,publicItem:true,example:{body:'我可以協助測試。'}},
   {id:'shares.retract',method:'POST',route:'/api/v1/shares/:share_id/retract',scope:'share',title:'撤回自己的分享',screen:'shares',example:{}},
   {id:'shares.report',method:'POST',route:'/api/v1/shares/:share_id/report',scope:'share',title:'檢舉分享（限本人）',screen:'shares',granted:false,example:{reason:'內容不適當'}},
   {id:'shares.links',method:'POST',route:'/api/v1/shares/:share_id/links',scope:'share',title:'建立自己的分享連結',screen:'shares',example:{}},
@@ -154,7 +165,7 @@ export const agentOperations: readonly AgentOperation[] = [
   {id:'supplier.requests',method:'GET',route:'/api/v1/supplier/requests',scope:'read',title:'查看供貨請求',screen:'services'},
   {id:'profile.read',method:'GET',route:'/api/v1/me/positioning',scope:'read',title:'查看我的定位卡',screen:'profile'},
 ];
-// Report, claim, star, skill-submission publish/grant/revoke/upgrade/illustration/keys, development consent/activate/keys/revoke, and journal publish/discard/withdraw/keys are person-only; react covers likes and comments.
+// Report, claim, star, skill-submission publish/grant/revoke/upgrade/illustration/keys, development consent/activate/keys/revoke, and journal publish/discard/withdraw/keys are person-only; react covers likes, comments and joining or leaving object groups.
 export function agentOperation(method:string,registeredPattern:string,operations:readonly AgentOperation[]=agentOperations) {
   return operations.find(op=>op.granted!==false&&op.method===method&&op.route===registeredPattern);
 }

@@ -36,7 +36,7 @@ export function matchTotp(secret: string, code: string, nowMilliseconds: number,
   return null;
 }
 
-function keyBytes(value: string | undefined): Buffer {
+export function keyBytes(value: string | undefined): Buffer {
   const key = Buffer.from(value ?? '', 'base64');
   requireCondition(key.length === 32 && key.toString('base64') === value,503,'totp_unavailable','兩步驟驗證服務尚未設定完成。');
   return key;

@@ -18,12 +18,14 @@ export default function ObjectList({ client, type, guild_key, filters = false }:
 }) {
   const generation = client.sessionGeneration;
   const [selectedType, setType] = useState(''), [selectedGuild, setGuild] = useState(''), [offset, setOffset] = useState(0);
-  const [guilds, setGuilds] = useState<ObjectGuild[] | null>(null), [page, setPage] = useState<(Page & { key: string }) | null>(null);
+  const [guildCatalog, setGuildCatalog] = useState<{ client: PortalClient; generation: number; items: ObjectGuild[] } | null>(null);
+  const [page, setPage] = useState<(Page & { key: string; client: PortalClient }) | null>(null);
+  const guilds = guildCatalog?.client === client && guildCatalog.generation === generation ? guildCatalog.items : null;
   const [loading, setLoading] = useState(false), [error, setError] = useState(''), [retry, setRetry] = useState(0);
   const sequence = useRef(0);
   const objectType = type ?? (filters ? selectedType : ''), guildKey = guild_key ?? (filters ? selectedGuild : '');
   const key = JSON.stringify([generation, objectType, guildKey]);
-  const visible = page?.key === key ? page : null;
+  const visible = page?.client === client && page.key === key ? page : null;
   useEffect(() => {
     const controller = new AbortController();
     const ticket = ++sequence.current;
@@ -31,19 +33,23 @@ export default function ObjectList({ client, type, guild_key, filters = false }:
     const query = new URLSearchParams({ offset: String(offset) });
     if (objectType) query.set('type', objectType);
     if (guildKey) query.set('guild_key', guildKey);
-    void Promise.all([
-      client.get<Page>('/shares?' + query, { signal: controller.signal }),
-      objectGuilds(client).catch(() => null),
-    ]).then(([result, catalog]) => {
-      if (controller.signal.aborted || ticket !== sequence.current || generation !== client.sessionGeneration) return;
+    const current = () => !controller.signal.aborted && ticket === sequence.current && generation === client.sessionGeneration;
+    void client.get<Page>('/shares?' + query, { signal: controller.signal }).then(result => {
+      if (!current()) return;
       if (!validPage(result)) throw new Error('暫時無法載入分享。');
-      setGuilds(catalog);
-      setPage(previous => ({ ...result, key, items: offset > 0 && previous?.key === key
+      setPage(previous => ({ ...result, client, key, items: offset > 0 && previous?.client === client && previous.key === key
         ? [...previous.items, ...result.items.filter(item => !previous.items.some(old => old.share_id === item.share_id))] : result.items }));
     }).catch(cause => {
-      if (!controller.signal.aborted && ticket === sequence.current && generation === client.sessionGeneration) setError(cause instanceof Error ? cause.message : '暫時無法載入分享。');
+      if (current()) setError(cause instanceof Error ? cause.message : '暫時無法載入分享。');
     }).finally(() => {
-      if (!controller.signal.aborted && ticket === sequence.current && generation === client.sessionGeneration) setLoading(false);
+      if (current()) setLoading(false);
+    });
+    // Guild labels are optional presentation metadata, not a prerequisite for
+    // the authorized share page. The cache still shares one read per generation.
+    void objectGuilds(client).then(items => {
+      if (current()) setGuildCatalog({ client, generation, items });
+    }).catch(() => {
+      if (current()) setGuildCatalog(null);
     });
     return () => { controller.abort(); };
   }, [client, generation, objectType, guildKey, key, offset, retry]);

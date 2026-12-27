@@ -10,4 +10,4 @@ Manifest 的 id、start_url 與 scope 都是同源 `/`，使用 standalone 模�
 
 `tests/e2e/mobile-install.spec.ts` 的七個 Chromium 回歸案例涵蓋原生 manifest／installability 與 HTTP 圖示、320px 五語說明／焦點、瀏覽器離線與重新連線、一次顯式 API 發文，以及聊天 Back／Forward、深連結與鍵盤邊界。安裝資格案例使用獨立的非無痕暫存設定檔，沿用專案瀏覽器啟動選項，結束時關閉瀏覽器並移除該設定檔；manifest 與安裝資格錯誤仍必須為空。公會深連結以合成頻道回應驗證導覽；native prompt、standalone、safe-area 與固定 layout viewport 下的 visualViewport 鍵盤變化是明示模擬。實際 iPhone／Android 安裝、系統鍵盤與登入儲存仍待真人驗收。
 
-[2026-10-07 歷史效能紀錄](social-platform-performance-2026-10-07.md)保留當時版本、環境與六個安裝案例的結果；這裡列出的七個回歸入口不代表新候選已通過測試、部署或實機驗收。
+[2026-10-07 歷史效能紀錄](social-platform-performance-2026-10-07.md)保留當時版本、環境與六個安裝案例的結果；正式環境已提供「加入主畫面」入口。這裡列出的七個回歸入口不代表已通過測試或實機驗收。

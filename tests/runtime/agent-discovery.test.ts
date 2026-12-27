@@ -132,6 +132,12 @@ test('GET /.well-known/freedom-agent.json returns 200 JSON discovery metadata fo
   } as unknown as Pool;
   const app = createApp(pool, reqOrigin);
 
+  const enabled = createApp(pool, reqOrigin, 'local', { agentObjectCommunityEnabled: true });
+  for (const host of [app, enabled, app]) {
+    const catalog = await (await host.request(`${reqOrigin}/.well-known/freedom-agent.json`)).json() as ReturnType<typeof agentDiscovery>;
+    assert.equal(catalog.operation_count, 68);
+    assert.deepEqual(catalog.scopes.map(s => [s.scope, s.operations]), [['react', 4], ['read', 33], ['rsvp', 3], ['share', 28]]);
+  }
   const response = await app.request(`${reqOrigin}/.well-known/freedom-agent.json`);
   assert.equal(response.status, 200);
   assert.match(response.headers.get('content-type') ?? '', /application\/json/);

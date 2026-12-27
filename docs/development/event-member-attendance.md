@@ -38,11 +38,11 @@ client在第一個await前保留原path/member/body/key/version，阻擋same-tic
 
 ## Migration 與回退
 
-候選200只新增獨立表及RSVP複合唯一鍵，零資料回填。新增身份UPDATE guard不攔DELETE；event/subject/RSVP合法父資料清理可cascade，不新增不可清除的參加者保留鎖。recorder/editor同community FK沿既有journal actor保留邊界，不自訂天數或帳號抹除政策。一般撤回不走父資料清理。
+migration 200 已套用於 staging 與正式環境，只新增獨立表及RSVP複合唯一鍵，零資料回填。新增身份UPDATE guard不攔DELETE；event/subject/RSVP合法父資料清理可cascade，不新增不可清除的參加者保留鎖。recorder/editor同community FK沿既有journal actor保留邊界，不自訂天數或帳號抹除政策。一般撤回不走父資料清理。
 
 原 main `fb4d100c1aef3853a18f97d554f615f88517693f` 的 RSVP取消只更新state與原row版本，活動取消只更新event，不會引用或覆寫新attendance表，原rsvp_id保留。既有父資料清理沿原語義，不把刪除活動誤稱撤回。本片未因加表就增加全平台runtime capability floor；精確schema ledger、既有能力與durable schema floor守門全部保留。這是來源與pure模型證據，真PostgreSQL升級/並行/rollback仍需實跑。
 
-退回舊UI不提供新紀錄讀取/更正功能，不能宣稱完整可用；一旦已有紀錄，不可DROP表或改寫歷史SQL當回退。release owner仍需核當下精確來源、schema approval與真相容證據。此PR不merge、不部署、不migrate、不改旗標或既有release pins。
+退回舊UI不提供新紀錄讀取/更正功能，不能宣稱完整可用；一旦已有紀錄，不可DROP表或改寫歷史SQL當回退。release owner仍需核當下精確來源、schema approval與真相容證據。
 
 ## 驗證界線
 

@@ -1,3 +1,6 @@
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 // The Node host entry (apps/platform-api/src/server.ts) stopped by a signal, as a real process on a real socket:
 // a request that is still arriving when the signal comes gets its normal answer, then the process exits 0.
 import { test, before, after } from 'node:test';
@@ -45,13 +48,14 @@ after(async () => {
   await admin.end();
 });
 
-test('SIGTERM, even repeated, lets a request that is still arriving finish with its normal answer, then the host exits 0', async () => {
+async function startHost(env:NodeJS.ProcessEnv={}) {
+  output='';
   const port = await freePort(), origin = `http://127.0.0.1:${port}`;
-  const database = new URL(url);
+  const database = new URL(url!);
   database.searchParams.set('options', `-c search_path=${schema}`);
   child = spawn(process.execPath, ['--import', 'tsx', 'apps/platform-api/src/server.ts'], {
     cwd: fileURLToPath(new URL('../..', import.meta.url)),
-    env: { ...process.env, FREEDOM_ENV: 'local', PORT: String(port), APP_ORIGIN: origin, DATABASE_URL: database.href },
+    env: { ...process.env, ...env, FREEDOM_ENV: 'local', PORT: String(port), APP_ORIGIN: origin, DATABASE_URL: database.href },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   child.stdout!.on('data', chunk => { output += chunk; });
@@ -62,6 +66,27 @@ test('SIGTERM, even repeated, lets a request that is still arriving finish with 
     try { return (await fetch(`${origin}/api/v1/health`)).ok; } catch { return false; }
   });
 
+  return {origin,port,exited};
+}
+
+test('local mail enables the Node password recovery endpoint',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'host-mail-'));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  const {origin,exited}=await startHost({FREEDOM_LOCAL_MAIL_DIR:dir,FREEDOM_PASSWORD_RESET_EMAIL_ENABLED:'true',FREEDOM_MESSAGE_IMAGE_ENABLED:'true'});
+  try {
+    const response=await fetch(origin+'/api/v1/auth/reset/request',{
+      method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},
+      body:JSON.stringify({email:'nobody@example.test'}),
+    });
+    assert.equal(response.status,200);
+    assert.equal((await response.json()).requested,true);
+    assert.match(output,/effective_features_off: .*message_image\(no_object_store\)/);
+    assert.doesNotMatch(output,/password_reset_email|nobody@example/);
+  } finally {child!.kill('SIGTERM');await exited;}
+});
+
+test('SIGTERM, even repeated, lets a request that is still arriving finish with its normal answer, then the host exits 0', async () => {
+  const {origin,port,exited}=await startHost();
   // An unknown address is refused by the normal sign-in path, which reads the database after the body arrived.
   const body = JSON.stringify({ email: `nobody-${randomUUID()}@example.com`, password: 'synthetic-password-not-a-secret' });
   const control = await fetch(`${origin}/api/v1/auth/login`, { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body });
@@ -78,9 +103,9 @@ test('SIGTERM, even repeated, lets a request that is still arriving finish with 
       + `Content-Length: ${Buffer.byteLength(body)}\r\nExpect: 100-continue\r\n\r\n`);
     // The interim answer proves the host has taken the request; its body has not been sent yet.
     await until('the host has taken the request', () => received.includes('HTTP/1.1 100 Continue'));
-    child.kill('SIGTERM');
+    child!.kill('SIGTERM');
     await until('the stopping host refuses new connections', () => refusesConnections(port));
-    child.kill('SIGTERM'); // a second signal joins the stop under way instead of starting another cleanup
+    child!.kill('SIGTERM'); // a second signal joins the stop under way instead of starting another cleanup
     socket.write(body);
     const answered = /HTTP\/1\.1 100 Continue\r\n\r\nHTTP\/1\.1 (\d{3}) /;
     await until('the request is answered', () => answered.test(received) || socket.destroyed);

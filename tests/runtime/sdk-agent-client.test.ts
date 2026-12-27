@@ -36,7 +36,7 @@ before(async () => {
   const address = server.address();
   assert.ok(address && typeof address !== 'string');
   origin = `http://127.0.0.1:${address.port}`;
-  app = createApp(pool, origin, 'local');
+  app = createApp(pool, origin, 'local', { agentObjectCommunityEnabled: true });
   await admin.query(`CREATE SCHEMA ${schema}`);
   await migrate(pool);
 });
@@ -71,6 +71,7 @@ test('generated sdk agent-operations table matches granted allowlist operations'
     assert.equal(typeof op.if_match, 'boolean');
     const source = granted.find((g) => g.id === op.id);
     assert.ok(source, op.id);
+    assert.equal(op.featureFlag, source.featureFlag);
     assert.equal(op.if_match, Boolean(source.ifMatch));
   }
 });
@@ -216,10 +217,10 @@ test('real fw_agent_ token works against platform-api over createAgentClient', a
       'X-CSRF-Token': loginData.csrf_token,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ name: 'SDK Test Agent', scopes: ['read'] }),
+    body: JSON.stringify({ name: 'SDK Test Agent', scopes: ['read', 'share'] }),
   });
   assert.equal(issuedRes.status, 201);
-  const issued = (await issuedRes.json()) as { access_token: string };
+  const issued = (await issuedRes.json()) as { access_token: string; connection_id: string };
   assert.match(issued.access_token, /^fw_agent_[A-Za-z0-9_-]{43}$/);
 
   const client = createAgentClient({
@@ -231,6 +232,24 @@ test('real fw_agent_ token works against platform-api over createAgentClient', a
   assert.equal(Array.isArray(guilds.items), true);
   assert.ok(guilds.items.length > 0);
   assert.equal(typeof guilds.items[0].guild_key, 'string');
+
+  const headers = { Origin: origin, Cookie: cookie, 'X-CSRF-Token': loginData.csrf_token, 'Content-Type': 'application/json' };
+  const memberPost = (path: string, body: unknown) => fetch(origin + '/api/v1' + path, {
+    method: 'POST', headers: { ...headers, 'Idempotency-Key': newIdempotencyKey() }, body: JSON.stringify(body),
+  });
+  const share = await memberPost('/shares', { kind: 'link', url: 'https://example.com/sdk', manual_title: '測試' });
+  assert.equal(share.status, 200);
+  const { share_id } = await share.json() as { share_id: string };
+  const intent = { params: { share_id }, body: { title: 'SDK', body: '測試' }, idempotencyKey: newIdempotencyKey() };
+  const publish = () => client.call('shares.forum.create', intent);
+  assert.equal((await publish() as { code: string }).code, 'pending_member');
+  const pending = await pool.query('SELECT request_sha256 FROM agent_pending_publications WHERE connection_id=$1', [issued.connection_id]);
+  const confirmation = await memberPost(`/me/agent-tokens/${issued.connection_id}/confirm`, pending.rows[0]);
+  assert.equal(confirmation.status, 200);
+  const topic = await publish() as { post_id: string };
+  assert.deepEqual(await publish(), topic);
+  const detail = await client.call('shares.forum.read', { params: { share_id, topic_id: topic.post_id }, query: { limit: 1, offset: 0 } });
+  assert.equal((detail as { title: string }).title, 'SDK');
 
   const feed = (await client.events()) as { items: unknown[]; next_cursor: string };
   assert.equal(Array.isArray(feed.items), true);

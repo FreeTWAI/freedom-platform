@@ -2,7 +2,7 @@
 
 這份文件寫下邀請前要先講清楚的任務、同意與資料範圍。對象是少數自願會員，加上兩位核心團隊以外的公會作者。範圍由維護者劃定，不是對整個社群開放，也不是把 [收尾紀錄](../platform-plan/execution/unified-foundation/closeout.md) 裡尚未邀請的真人驗收當成已經做完。
 
-本文件不邀請任何人、不寄信、不建立帳號，也不改產品。還沒有真人結果。邀請前再對一次正式站與 [現行旗標快照](../platform-plan/execution/unified-foundation/current-state.json)。工程收尾（R20–R24 的供貨、商店、作品、活動，含活動草稿離開保護）以該收尾紀錄為準，這裡只寫參加者要走的畫面。
+本文件不邀請任何人、不寄信、不建立帳號，也不改產品。還沒有真人結果。邀請前再核對正式站設定，另見 [歷史旗標快照](../platform-plan/execution/unified-foundation/current-state.json)。工程收尾（R20–R24 的供貨、商店、作品、活動，含活動草稿離開保護）以該收尾紀錄為準，這裡只寫參加者要走的畫面。
 
 付款成功的賣家案例用 [第一筆真實案例包](./first-real-case-pack.md)，不要把這次的未付款預留填進那份案例範本。介面語氣沿用 [簡約會員體驗](./calm-member-experience.md)。公會怎麼分組見 [公會圖書館版面](./guild-library-layout.md)；該頁若仍寫 `npm run verify:inventory`，那是舊門檻，這次作者不必跑。
 
@@ -10,24 +10,24 @@
 
 會員從 <https://freetwai.com> 用自己的正式帳號操作。還沒有帳號時，走站上既有的 Email 與密碼註冊。四條會員任務各自獨立，做完自己那一條即可。
 
-下列限制必須在開始前告訴參加者。旗標記錄於 R23 快照 `2bd62c256185f209dd936a8d811dc3c5d3b0d051`（2026-10-12）。R24 `dcb39351` 沒有改功能旗標、migration 或會員權限。
+下列限制必須在開始前告訴參加者。正式環境開關於 2026-12-27 核對。早期旗標記錄於 R23 快照 `2bd62c256185f209dd936a8d811dc3c5d3b0d051`（2026-10-12）。R24 `dcb39351` 沒有改功能旗標、migration 或會員權限。
 
-必須先講、而且這次任務不會打開的能力：
+試用前須說明的功能與限制如下。
 
 - 沒有真實付款、結帳、退款或出貨。預留是未付款的 30 分鐘保留。
-- 參加者看得到的活動日曆，是頁內「活動行事曆」列出的已公開活動。下載行事曆、候補與提醒在 `FREEDOM_EVENT_PARTICIPATION_ENABLED` 後面，這次看不到「下載行事曆 .ics」，也不要答應日曆會自動同步或 Email 一定送到。
+- 參加者看得到的活動日曆，是頁內「活動行事曆」列出的已公開活動。下載行事曆、候補與提醒需要 `FREEDOM_EVENT_PARTICIPATION_ENABLED=true`，0.16.0 起 staging 與正式環境均已開啟（2026-12-27 核對）。關閉時看不到「下載行事曆 .ics」。不要答應日曆會自動同步或 Email 一定送到。
 - 通知偏好頁面本身開著。其中「Email 摘要」區塊是停用的，核取方塊文字是「未啟用／預設未訂閱」。站內預覽不會寄出 Email。
 - 商店公開頁有 `<meta name="robots" content="noindex">`。商店 API 另送 `X-Robots-Tag: noindex`（部分路由為 `noindex, nofollow`）。分享網址給人可以，搜尋引擎收錄不在這次範圍。
-- `release_flags.off`：`FREEDOM_COMMUNITY_DISCOVERY_ENABLED`、`FREEDOM_UNIFIED_SHARING_ENABLED`。右上角「＋分享」（無障礙名稱「分享或提交」）仍會打開「發文」「分享作品」「刊登商品」「分享開源資源」「我的內容」。「找人合作」「發起共創邀請」以及各選項的可見範圍說明，要等統一分享引導打開才出現。公開活動頁不會走出社群發現的加入流程。
-- `remaining_default_off` 對應的環境變數都維持關閉：`FREEDOM_FIRST_PARTICIPATION_ENABLED`、`FREEDOM_PARTICIPATION_METRICS_ENABLED`、`FREEDOM_MEMBER_REPORTING_ENABLED`、`FREEDOM_SKILL_BOOK_STAR_GATE_ENABLED`、`FREEDOM_EVENT_PARTICIPATION_ENABLED`、`FREEDOM_SQUAD_OUTCOMES_ENABLED`、`FREEDOM_EVENT_OUTCOMES_ENABLED`。任務卡不使用首次參與、參與度量、會員檢舉、技能書星等門檻、小隊成果或活動成果。
-- 私人 AI（`FREEDOM_PRIVATE_AI_ENABLED`）在快照裡 `last_operator_enabled` 為 false。
-- 媒體回收在最近備份證據為關閉，自動保留未啟用。不要答應照片會被自動清掉。
+- `FREEDOM_COMMUNITY_DISCOVERY_ENABLED` 預設關閉，0.16.0 起 staging 與正式環境均已開啟（2026-12-27 核對）。工具列「＋分享」（無障礙名稱「分享或提交」）可在「網址」「貼文」「活動」編輯並發布。「更多」可前往作品、服務、上傳商品、準備商品、開源投稿、找人合作與共創邀請，開啟公會啟動台時也能選「刊登商品」「供貨」。開啟捷徑不會自動送出。
+- `remaining_default_off` 的開關預設關閉。`FREEDOM_FIRST_PARTICIPATION_ENABLED`、`FREEDOM_EVENT_PARTICIPATION_ENABLED`、`FREEDOM_SQUAD_OUTCOMES_ENABLED`、`FREEDOM_EVENT_OUTCOMES_ENABLED` 0.16.0 起 staging 與正式環境均已開啟（2026-12-27 核對）。`FREEDOM_PARTICIPATION_METRICS_ENABLED`、`FREEDOM_MEMBER_REPORTING_ENABLED`、`FREEDOM_SKILL_BOOK_STAR_GATE_ENABLED` 在正式環境仍關閉。任務卡不使用首次參與、參與度量、會員檢舉、技能書星等門檻、小隊成果或活動成果。
+- 私人 AI（`FREEDOM_PRIVATE_AI_ENABLED`）在正式環境仍關閉。
+- 早期備份紀錄顯示媒體回收關閉，當時未啟用自動保留。不要答應照片會被自動清掉。
 - `payment_and_fulfilment` 為 false。`retail_conversion_ui` 為 false：沒有「把供貨商品庫轉成零售店」的畫面。
-- 兩環境都沒有 `tenant_authority_policies` 列。轉移或恢復擁有權會得到 403 `policy_unconfigured`。這次不要做換擁有者。
+- 早期紀錄顯示兩環境當時都沒有 `tenant_authority_policies` 列。未設定時，轉移或恢復擁有權會得到 403 `policy_unconfigured`。這次不要做換擁有者。
 
-正式環境這波已經開著、任務會用到的：社群搜尋、會員封鎖、訊息圖片、通知偏好、供貨／商店預留（平台開關開著，仍要擁有者自己打開）、我的內容、公會啟動台。商店照片與照片上傳在歷史啟用紀錄裡是開的；照片不是任何一張任務卡的必要步驟。
+正式環境這波已經開著、任務會用到的：社群搜尋、會員封鎖、訊息圖片、通知偏好、供貨／商店預留（平台開關開著，仍要擁有者自己打開）、我的內容、公會啟動台。商店照片與照片上傳在正式環境均已開啟，照片不是任何一張任務卡的必要步驟。
 
-`FREEDOM_COMMUNITY_RELATIONS_ENABLED` 不在這份快照的關閉清單，也不在 R23 正式環境的開啟清單。這次試用不用它。
+`FREEDOM_COMMUNITY_RELATIONS_ENABLED` 在正式環境已開啟。這次試用不用它。
 
 ## 同意與資料範圍
 
@@ -112,7 +112,7 @@
 1. 表單標題「投稿你的開源工具」。欄位「GitHub 專案網址」（公開可讀的 GitHub 專案）、「作品名稱」、「一句話介紹」、「我與作品的關係」（原作者／維護者／貢獻者／推薦／整理者；這是自行聲明，不是身分驗證）。
 2. 「預覽投稿」不會公開。預覽標題「確認這樣分享，好嗎？」。勾選「我同意公開這份作品介紹與來源關係」，再按「確認並公開」。若是已存草稿重試，按鈕文字是「重試公開投稿」。
 3. 成功後有「複製作品連結」與「管理這份作品」（`#opensource?project={id}`）。
-4. 回來可走「我的內容」（`#my-content`；`FREEDOM_PERSONAL_CONTENT_ENABLED` 在這份快照是開的）。種類顯示「技能投稿」，動作「管理作品」。
+4. 回來可走「我的內容」（`#my-content`；`FREEDOM_PERSONAL_CONTENT_ENABLED` 在正式環境已開啟）。種類顯示「技能投稿」，動作「管理作品」。
 5. 作品卡狀態會是「已登錄作品」「已公開社群技能書」或「已撤下分享・僅本人可見」。「編輯作品介紹」的欄位是「作品名稱」「這個作品可以做什麼」「如何開始使用」「展示網址（選填）」，送出「儲存作品介紹」。
 6. 「撤下作品分享」後要勾「我了解這件作品的所有分享版本都會撤下」，再按「確認撤下作品分享」，或按「保留分享」。說明會寫公開頁、圖片、技能書架、會員目錄與舊連結會關；GitHub 儲存庫、別人已保存的副本，以及另行收錄的公會技能書不受影響；內容留在作者帳號。通知：「已撤下分享；介紹與歷史內容仍保留在你的帳號。」
 7. 撤下後主按鈕變成「重新預覽並公開」。要再預覽並重新同意。編輯撤下中的作品時，提示是「修改僅本人可見；重新預覽並公開前，不會恢復分享。」分享中則是「儲存會更新目前分享中的介紹。若要先保留私人修改，請先撤下分享。」

@@ -418,6 +418,26 @@ PG18／TLS 核對後，已分別寫入上述三個 Database URL secrets（共六
 確認屬於個人帳號；它沒有被複製到共用 secrets。當時團隊 Cloudflare token、Access
 service token、image 與 config 尚未安裝，發布未啟用。
 
+## Enable LINE or Google login
+
+先在兩站安裝支援 `--login-bindings-v1` 的已審查 operator image。確認 repository 與
+organization 都沒有使用 [範本](.env.example) 中的六個 secret 名稱，並保留給
+GitHub Environments 專用，避免缺值時繼承其他層級的設定。每站各用一份放在 repo 外的
+0600 私有檔，只填要設定的項目，刪除其餘行後執行一次。
+
+```sh
+gh secret set -f <private 0600 file> --env <staging-next|next> -R FreeTWAI/freedom-platform
+```
+
+- LINE 需要 Login channel ID 與 LIFF ID。Webhook 驗簽另需 Messaging channel secret，回覆另需 access token。
+- Google 需要 OAuth client ID 與 secret，並須核准 `FREEDOM_PASSWORD_RESET_EMAIL_ENABLED="true"`。`EMAIL` 也須允許從 `no-reply@mail.freetwai.com` 寄信。
+
+以 PR 審查 [flag-decisions.json](flag-decisions.json)，在目標環境明確設定
+`FREEDOM_LINE_ENABLED` 或 `FREEDOM_GOOGLE_LOGIN_ENABLED` 為 `"true"`。
+照常發布合併後通過 CI 的 main SHA，先 `staging-next`，成功後才 `next`。
+每次 deploy 都在同一版上傳非空值為 `secret_text`，輪替時重新供值再發布。
+移除 GitHub secret 或留空會保留 Worker binding。關閉登入須明確決議 `"false"`。
+
 ## 首次安裝與備份接手
 
 1. 原始碼通過必要審查、合併及相同 main 版本 CI 後，由四人之一執行
@@ -578,7 +598,7 @@ socket 或家目錄。整次發布只有一個 operator process，以維持資�
 記錄各 target 的布林字串值、決策人、日期及本倉 GitHub 決策網址；再正常發布合併後的
 精確 main SHA，先 `staging-next`、成功後才 `next`。本次記錄 Ted 於 2026-10-27
 決定兩環境的 `FREEDOM_COMMUNITY_RELATIONS_ENABLED="true"`；既有搜尋旗標維持原值。
-移除 entry **不會關閉**旗標；關閉須明確設定 `"false"`。缺少整個檔案時完全保留舊行為。
+移除 entry **不會關閉**旗標；關閉須明確設定 `"false"`。缺少整個檔案時保留所有既有旗標。
 
 決策僅從准入 SHA 的 Git blob 讀取，不讀 workflow input、Environment config 或網路。
 只允許 `FREEDOM_*_ENABLED` 的 plain-text 布林旗標，名稱總長最多 64 字元、決策網址最多
@@ -623,7 +643,7 @@ socket 或家目錄。整次發布只有一個 operator process，以維持資�
   核對來源未變與輸出 digest；建置程序不繼承部署憑證。已實跑 `0ec26d5c` 的本機
   npm 安裝、build、Wrangler dry-run，這不是 image／hosted runner 的驗收。
 - `deploy.mjs`：讀回 active version、bindings、route、crons、workers.dev、Tokyo placement
-  與 Hyperdrive cache；套用本 SHA 的 owner 決策，保留其他旗標、秘密與綁定，只呼叫一次 Wrangler。Provider 清單延遲或
+  與 Hyperdrive cache；套用本 SHA 的 owner 決策並安裝所提供的登入設定，保留其他旗標、秘密與綁定，只呼叫一次 Wrangler。Provider 清單延遲或
   GET 失敗會留下觀察紀錄並有界重讀，不再次發布。兩環境已完成實際唯讀核對；
   provider mutation 的實際驗收結果另見本頁開頭的發布收據；本機合成驗證不等於發布。
   另讀取 service metadata 核對 Workers Logs，明確保留目前的停用狀態；若已啟用

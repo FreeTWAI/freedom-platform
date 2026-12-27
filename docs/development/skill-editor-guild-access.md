@@ -65,7 +65,7 @@
 
 ### 前端行為（`apps/portal-web/src/modules/GuildWorkspace.tsx`）
 
-已在程式實作，本輪尚未部署；E2E 由 coordinator 統一 build 後執行。
+正式環境已部署技能書編輯的公會資格檢查。E2E 由 coordinator 統一 build 後執行。
 
 - `Workspace` 型別的 `skill_editor_access` 是選填欄位，舊的 mock／回應沒有這個欄位時照舊以 `managed_books` 判斷。
 - `requires_development_guild === true`：公會管理頁顯示「已被任命維護 N 本技能書，加入「AI 導入與驗證公會」或「AI 開發公會」即可編輯。」（名稱取自 `required_guilds`），附「前往職業公會」連結（`#guilds`）與「重新核對管理權限」按鈕。不會顯示「目前沒有公會或技能書的管理職務」，也不會自動送出任何加入公會的請求。同一位會員的公會公告與公會長議事區照常可用，提示放在分頁上方。

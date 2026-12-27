@@ -12,7 +12,7 @@ const origin='http://127.0.0.1:46451',url=process.env.TEST_DATABASE_URL!;
 assert.ok(url?.includes('/fp_'),'explicit isolated database required');
 const schema=`fp_sec_agent_${process.pid}_${Date.now()}`,admin=createPool(url);
 const pool=new Pool({connectionString:url,options:`-c search_path=${schema}`,max:16});
-const app=createApp(pool,origin,'local',{linkPreviewFetch:async()=>new Response('<title>Synthetic fixture</title>',{headers:{'Content-Type':'text/html'}})});
+const app=createApp(pool,origin,'local',{agentObjectCommunityEnabled:true,linkPreviewFetch:async()=>new Response('<title>Synthetic fixture</title>',{headers:{'Content-Type':'text/html'}})});
 before(async()=>{await admin.query(`CREATE SCHEMA ${schema}`);await migrate(pool);});
 after(async()=>{await pool.end();await admin.query(`DROP SCHEMA ${schema} CASCADE`);await admin.end();});
 beforeEach(async()=>{await pool.query('TRUNCATE communities,login_attempts,auth_rate_limits CASCADE');await seedLocal(pool);});
@@ -185,4 +185,48 @@ test('agent REST refuses a CSRF header on both read and write',async()=>{
   }
  }
  assert.equal((await req('/api/v1/me/credit',{token})).status,200);
+});
+
+test('only the exact object scopes work and untrusted input is rejected before staging',async()=>{
+ const owner=await ready(),session=await ready(1);
+ const share=await req('/api/v1/shares',{session:owner,body:{url:'https://example.com/known'}});
+ const base='/api/v1/shares/'+share.data.share_id,topics=base+'/forum/topics',body={title:'討論',body:'正文'};
+ const root=(await req(topics,{session:owner,body})).data.post_id,detail=topics+'/'+root;
+ const calls=[
+  ['read',base+'/community',undefined,200],['read',topics,undefined,200],['read',detail,undefined,200],
+  ['react',base+'/group/join',{},200],['react',base+'/group/leave',{},200],
+  ['share',topics,body,202],['share',detail+'/replies',{body:'回覆'},202],
+ ] as const;
+ for(const scope of ['read','react','share','rsvp']){
+  const {access_token:token}=await issue(session,[scope]);
+  for(const [required,path,data,success] of calls){
+   const answer=await req(path,{token,body:data});
+   assert.equal(answer.status,scope===required?success:403);
+   if(scope!==required)assert.equal(answer.data.code,'scope_required');
+  }
+ }
+ const issued=await issue(session,['read','share','react']),token=issued.access_token;
+ for(const field of ['user_id','author_user_id','actor','guild_key','parent_post_id','visibility']){
+  assert.equal((await req(topics,{token,body:{...body,[field]:owner.user.user_id}})).status,422);
+ }
+ await resetFailures(issued.connection_id);
+ assert.equal((await req(topics,{token,body,key:'bad'})).data.code,'idempotency_required');
+ assert.equal((await req(topics,{token,method:'POST'})).data.code,'idempotency_required');
+ assert.equal((await req(topics,{token,method:'PUT',body})).data.code,'scope_required');
+ assert.equal((await req(topics,{token,body,headers:{'X-CSRF-Token':session.csrf}})).data.code,'ambiguous_credentials');
+ assert.equal((await req(topics,{token,body,session})).data.code,'ambiguous_credentials');
+ assert.equal((await req(topics,{token,body,headers:{Origin:'https://example.com'}})).data.code,'origin_rejected');
+ const badHost=await app.request('https://example.com'+topics,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json','Idempotency-Key':randomUUID()},body:JSON.stringify(body)});
+ assert.equal(badHost.status,403);assert.equal((await badHost.json()).code,'host_rejected');
+ assert.equal((await pool.query('SELECT 1 FROM agent_pending_publications WHERE connection_id=$1',[issued.connection_id])).rowCount,0);
+ await pool.query('UPDATE users SET onboarding_required=true,onboarding_completed_at=NULL WHERE user_id=$1',[session.user.user_id]);
+ assert.equal((await req(topics,{token})).data.code,'onboarding_required');
+ for(const state of ['expired','suspended','revoked','inactive']){
+  await pool.query(`UPDATE agent_token_connections SET
+    expires_at=now()+CASE WHEN $2='expired' THEN interval '-1 day' ELSE interval '1 day' END,
+    suspended_at=CASE WHEN $2='suspended' THEN now() END, revoked_at=CASE WHEN $2='revoked' THEN now() END
+    WHERE connection_id=$1`,[issued.connection_id,state]);
+  if(state==='inactive')await pool.query('UPDATE users SET active=false WHERE user_id=$1',[session.user.user_id]);
+  assert.equal((await req(topics,{token})).status,401,state);
+ }
 });

@@ -1,15 +1,5 @@
 import {test,expect,type Page} from './fixtures';
-import {enablePrivateAiViews,navigate,openHomeGuide,openFeatureSearch,setHomeViewport} from './navigation';
-async function login(page:Page){
-  await page.goto('/');
-  await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');
-  await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');
-  const response=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/v1/auth/login'&&r.request().method()==='POST',{timeout:25_000});
-  await page.getByRole('button',{name:'登入',exact:true}).click();
-  expect((await response).status()).toBe(200);
-  await expect(page.locator('.home-timeline')).toBeVisible();
-}
-
+import {loginToHome as login,enablePrivateAiViews,navigate,openHomeGuide,openFeatureSearch,setHomeViewport} from './navigation';
 test('home and global navigation reach the same supply catalog and preserve history on a phone',async({page})=>{
   await page.setViewportSize({width:390,height:844});await login(page);
   await openHomeGuide(page);

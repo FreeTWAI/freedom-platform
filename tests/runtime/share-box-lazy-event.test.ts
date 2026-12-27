@@ -294,6 +294,7 @@ function loadShareBox(harness: ReturnType<typeof createLazyHarness>) {
   const shareBoxMod = compile(shareBoxPath, id => {
     if (id === 'react') return harness.reactStub;
     if (id === 'react/jsx-runtime') return harness.jsxRuntime;
+    if (id === '../modules/CommunityBrand') return {PolicyLinks:()=>null};
     if (id === './share.css') return {};
     if (id === './share-port') return sharePortMod;
     if (id === './EventComposer') {

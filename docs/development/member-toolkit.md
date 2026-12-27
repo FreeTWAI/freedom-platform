@@ -15,7 +15,7 @@
 ## 部署與復原
 
 1. 備份既有資料庫，安裝 lockfile 依賴（含 Sharp），build。
-2. 套用 migration016（頭像）及017（管理員版本／同步）。兩者皆為追加結構，不刪除會員或既有定位資料。
+2. 需要 migrations 016（頭像）及 017（管理員版本／同步），均已套用於 staging 與正式環境。兩者皆為追加結構，不刪除會員或既有定位資料。
 3. Web server 仍使用既有 Access issuer、audience、CSRF secret；不加入 Cloudflare API token。
 4. 獨立 worker 以私有環境執行 `node --import tsx scripts/sync-admin-access.ts`，每15秒重試。設定 DATABASE_URL、CF_ACCOUNT_ID、CF_API_TOKEN、FREEDOM_ADMIN_SYNC_APP_ID、FREEDOM_ADMIN_SYNC_POLICY_ID、FREEDOM_ADMIN_SYNC_DOMAIN（例如受保護的host/admin）。以最小 Access application policy 編輯權限供應操作憑證。
 5. 初次以 `--force` 讀回整份名單；之後有未同步版本才呼叫提供者，另每15分鐘用 `--force` 檢查偏移。正式與staging使用各自 DB、app/policy ID，不混用。

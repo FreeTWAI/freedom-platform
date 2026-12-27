@@ -1,3 +1,4 @@
+import {requireDisposableDatabase} from '../../packages/testing/e2e-origin.js';
 import {TENANT_CURSOR_TEST_KEY} from '../runtime/tenant-cursor-fixture.js';
 import {randomUUID} from 'node:crypto';
 import {serve} from '@hono/node-server';
@@ -13,8 +14,7 @@ import {InstallationViewSchema, LaunchPlanSchema, RegistryOperationSchema} from 
 import {StoreViewSchema, ProductViewSchema} from '../../contracts/guild-launchpad/v1/storefront.js';
 
 export async function ownedSchema(db: Pool) {
-  const url = new URL(process.env.TEST_DATABASE_URL ?? 'invalid:');
-  if (!['127.0.0.1', 'localhost'].includes(url.hostname) || url.port === '54339' || !/^\/fp_[a-z0-9_]+$/.test(url.pathname)) throw Error('Explicit owned disposable loopback database required.');
+  requireDisposableDatabase(process.env.TEST_DATABASE_URL);
   const schema = e2eSchema(process.env.FREEDOM_E2E_SCHEMA);
   expect((await db.query('SELECT current_schema() AS schema')).rows[0].schema).toBe(schema);
 }

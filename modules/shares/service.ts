@@ -1,3 +1,4 @@
+import { initialListing } from './listing.js';
 import {requireSharePublicationQuota} from './publication-quota.js';
 import {createEvent} from '../community/events.js';
 import { createHash, randomUUID } from 'node:crypto';
@@ -21,19 +22,20 @@ import { readPublicWork } from '../opportunity-project-work/public-sharing.js';
 import { SHARE_KINDS, SHARE_LINK_TYPES, SHARE_OBJECT_TYPES } from './types.js';
 import type { AdapterContext, PreparedShare, RepositoryFacts, ShareRow } from './types.js';
 export const shareInput=z.object({kind:z.enum(SHARE_KINDS).optional(),link_type:z.enum(SHARE_LINK_TYPES).optional(),url:z.string().trim().max(2048).optional(),ref_id:z.uuid().optional(),text:z.string().trim().max(500).optional(),guild_key:z.string().max(100).optional(),event:z.record(z.string(),z.unknown()).optional(),source:z.object({tool_id:z.string().regex(/^[a-z][a-z0-9-]{0,47}$/),guild_key:z.string().regex(/^guild_[a-zA-Z0-9_]+$/),ref:z.string().max(200).optional()}).strict().optional()}).strict();
-const shareCreateInput=shareInput.extend({manual_title:z.string().trim().min(1).max(120).optional()}).strict();
+const shareCreateInput=shareInput.extend({public_listed:z.boolean().optional(),manual_title:z.string().trim().min(1).max(120).optional()}).strict();
 type ShareCommandBody=z.infer<typeof shareCreateInput>;
 async function lockEventSource(q:PoolClient,actor:Actor,id:string){
  await q.query(`SELECT e.event_id FROM community_events e JOIN shares s ON s.ref_id=e.event_id AND s.kind='event' WHERE s.share_id=$1 AND s.community_id=$2 FOR UPDATE OF e`,[id,actor.community_id]);
 }
-export async function readShare(q:PoolClient,actor:Actor,id:string,lock=false):Promise<ShareRow> {
-  const s=(await q.query<ShareRow>(`SELECT * FROM shares WHERE share_id=$1 AND community_id=$2 AND ($3::uuid IS NULL OR EXISTS(SELECT 1 FROM share_endorsements e WHERE e.share_id=shares.share_id AND e.user_id=$3)) ${lock?'FOR UPDATE':''}`,[id,actor.community_id,actor.agent?actor.user_id:null])).rows[0];
+type ShareAudience = 'default' | 'object-community';
+export async function readShare(q:PoolClient,actor:Actor,id:string,lock=false,audience:ShareAudience='default'):Promise<ShareRow> {
+  const s=(await q.query<ShareRow>(`SELECT * FROM shares WHERE share_id=$1 AND community_id=$2 AND ($3::uuid IS NULL OR EXISTS(SELECT 1 FROM share_endorsements e WHERE e.share_id=shares.share_id AND e.user_id=$3)) ${lock?'FOR UPDATE':''}`,[id,actor.community_id,actor.agent&&audience==='default'?actor.user_id:null])).rows[0];
   requireCondition(s,404,'not_found','找不到分享。');
   if(s.ref_id)requireCondition(await existingTitle(q,actor,s.kind,s.ref_id),404,'not_found','找不到分享。');
   return s;
 }
-export async function visibleShare(q:PoolClient,actor:Actor,id:string,lock=false) {
-  const s=await readShare(q,actor,id,lock);requireCondition(s.state==='published',404,'not_found','分享已停止公開。');return s;
+export async function visibleShare(q:PoolClient,actor:Actor,id:string,lock=false,audience:ShareAudience='default') {
+  const s=await readShare(q,actor,id,lock,audience);requireCondition(s.state==='published',404,'not_found','分享已停止公開。');return s;
 }
 const cachedRepositoryMetrics=z.object({
   stargazers_count:z.number().int().nonnegative().safe(),
@@ -143,8 +145,9 @@ export async function createShare(pool:Pool,input:Command,context:AdapterContext
     if(!s){
       await requireSharePublicationQuota(q,input.actor.user_id);
       const repoId=await saveRepository(q,p);
-      s=(await q.query<ShareRow>(`INSERT INTO shares(community_id,kind,canonical_key,canonical_url,repo_id,ref_table,ref_id,title,first_sharer_user_id,guild_key,editor_notes,link_type)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,[input.actor.community_id,p.kind,p.canonical_key,p.canonical_url,repoId,p.ref_table??null,p.ref_id??null,p.title,input.actor.user_id,body.guild_key??null,JSON.stringify(body.text?{intro:body.text}:{}),body.link_type??null])).rows[0];
+      const listing=initialListing(input.actor,context.communityDiscoveryEnabled,p.kind,body.public_listed);
+      s=(await q.query<ShareRow>(`INSERT INTO shares(community_id,kind,canonical_key,canonical_url,repo_id,ref_table,ref_id,title,first_sharer_user_id,guild_key,editor_notes,link_type,public_listed_at,listing_prompt_eligible)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,CASE WHEN $13::boolean THEN now() END,$14) RETURNING *`,[input.actor.community_id,p.kind,p.canonical_key,p.canonical_url,repoId,p.ref_table??null,p.ref_id??null,p.title,input.actor.user_id,body.guild_key??null,JSON.stringify(body.text?{intro:body.text}:{}),body.link_type??null,listing.list,listing.prompt])).rows[0];
     }
     requireCondition(s.state!=='hidden',409,'share_unavailable','這份分享已停止公開。');
     if(!created&&p.repository){
@@ -179,8 +182,10 @@ export async function retractShare(pool:Pool,input:Command,id:string) {
       WHERE share_id=$1 AND user_id=$2 AND role IN ('sharer','co_sharer') AND units=1 ON CONFLICT DO NOTHING`,[id,input.actor.user_id]);
     // A moderation hold survives even the last endorsement being withdrawn.
     const s=(await q.query(`UPDATE shares SET state=CASE WHEN state='published' AND NOT EXISTS(
-      SELECT 1 FROM share_endorsements WHERE share_id=$1 AND withdrawn_at IS NULL) THEN 'retracted' ELSE state END
-      WHERE share_id=$1 RETURNING state`,[id])).rows[0];
+      SELECT 1 FROM share_endorsements WHERE share_id=$1 AND withdrawn_at IS NULL) THEN 'retracted' ELSE state END,
+      public_listed_at=CASE WHEN first_sharer_user_id=$2 AND $3 THEN NULL ELSE public_listed_at END,
+      listing_prompt_eligible=CASE WHEN first_sharer_user_id=$2 AND $3 THEN false ELSE listing_prompt_eligible END
+      WHERE share_id=$1 RETURNING state`,[id,input.actor.user_id,Boolean(withdrawn.rowCount)])).rows[0];
     if(withdrawn.rowCount)await journal(q,input.actor,'share_endorsement',withdrawn.rows[0].endorsement_id,1,'retract',{share_id:id});
     return {share_id:id,state:s.state};
   });
@@ -239,14 +244,28 @@ export async function sharePage(q:PoolClient,actor:Actor,id:string) {
     UNION ALL SELECT u.display_name,e.role FROM share_credit_events e JOIN users u USING(user_id)
     WHERE e.share_id=$1 AND e.basis='claim_verified' AND e.units=1 AND NOT EXISTS(SELECT 1 FROM share_credit_events r WHERE r.reverses_event_id=e.event_id)
     LIMIT 50`,[s.share_id,s.first_sharer_user_id])).rows;
-  const {editor_notes:archivedNotes,...publicFields}=s;
-  return {...publicFields,object_type:s.link_type??s.kind,sharers,repository:s.repo_id?await repositoryPage(q,s.repo_id):null};
+  const {share_id,community_id,kind,canonical_key,canonical_url,repo_id,ref_table,ref_id,title,first_sharer_user_id,
+    state,guild_key,created_at,link_type,legacy_ref,reports_confirmed_at}=s;
+  return {share_id,community_id,kind,canonical_key,canonical_url,repo_id,ref_table,ref_id,title,first_sharer_user_id,
+    state,guild_key,created_at,link_type,legacy_ref,reports_confirmed_at,object_type:s.link_type??s.kind,sharers,repository:s.repo_id?await repositoryPage(q,s.repo_id):null};
 }
-export async function myCredit(q:PoolClient,actor:Actor,raw:unknown={}) {
-  const query=z.object({offset:z.coerce.number().int().min(0).max(10000).default(0)}).strict().parse(raw);
-  const rows=(await q.query(`SELECT s.share_id,s.title,s.kind,s.state,s.ref_id,e.role,e.basis,sum(e.units)::int AS count,
+const perObjectCreditSql=`SELECT s.share_id,s.title,s.kind,s.state,s.ref_id,e.role,e.basis,sum(e.units)::int AS count,
     (${existingReadableSql('s','$2')} OR ${hiddenEventReadableSql('s','$2')}) AS readable
     FROM share_credit_events e JOIN shares s USING(share_id,community_id)
-    WHERE e.community_id=$1 AND e.user_id=$2 GROUP BY s.share_id,e.role,e.basis ORDER BY s.share_id,e.role,e.basis LIMIT 50 OFFSET $3`,[actor.community_id,actor.user_id,query.offset])).rows;
+    WHERE e.community_id=$1 AND e.user_id=$2 GROUP BY s.share_id,e.role,e.basis`;
+
+export async function myCreditSummary(q:PoolClient,actor:Actor,queries:unknown){
+  requireCondition(!actor.agent,403,'forbidden','僅限會員本人查看。');
+  z.object({view:z.tuple([z.literal('summary')])}).strict().parse(queries);
+  const {rows}=await q.query<{basis:string;role:string;count:string}>(`
+    WITH per_object AS (${perObjectCreditSql})
+    SELECT basis,role,sum(CASE WHEN readable THEN count ELSE 0 END)::bigint AS count
+    FROM per_object GROUP BY basis,role ORDER BY basis,role`,[actor.community_id,actor.user_id]);
+  return {credits:rows.map(({basis,role,count})=>({basis,role,count:z.coerce.number().int().parse(count)}))};
+}
+
+export async function myCredit(q:PoolClient,actor:Actor,raw:unknown={}) {
+  const query=z.object({offset:z.coerce.number().int().min(0).max(10000).default(0)}).strict().parse(raw);
+  const rows=(await q.query(`${perObjectCreditSql} ORDER BY s.share_id,e.role,e.basis LIMIT 50 OFFSET $3`,[actor.community_id,actor.user_id,query.offset])).rows;
   return {items:rows.map(({ref_id:_,readable,...row})=>readable?row:{...row,title:'已停止分享',count:0}),next_offset:rows.length===50?query.offset+50:null};
 }

@@ -1,3 +1,7 @@
+import type {PortalClient} from '../api';
+import {portalHash} from '../portal-route';
+import {readCreditSummary,homeCreditText} from '../share/credit-summary';
+import {ShareListingPrompt} from '../share/ShareListingControl';
 import {RecentEvents} from '../share/RecentEvents';
 import {useLanguage} from '../language';
 import {FirstParticipation} from './FirstParticipation';
@@ -5,7 +9,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { ModulePanelProps } from './shared';
 import type { TabId } from '../types';
 import type { MemberCardData } from './Membership';
-import {loadLabels} from './member-labels';
+import {loadHomeLabels} from './member-labels';
 import { MemberAvatar } from './MemberAvatar';
 import { promotionLink, ShareButton } from '../share/ShareButton';
 import { logConsoleEvent } from '../game-console-core';
@@ -69,7 +73,40 @@ type HomeMember = HomeValue<MemberCardData> & {reason: HomeRefreshReason};
 type HomeGuildScope = {scope: HomeScope; guildKey: string | null};
 type HomeGuildValue<T> = {guildScope: HomeGuildScope; value: T};
 
-export function MemberHome({ client, session, onNavigate, openHomeJournal, firstParticipationEnabled=false, shortVideos=false, bookmarksEnabled=false, focusPost }: ModulePanelProps&{openHomeJournal:()=>boolean; firstParticipationEnabled?:boolean; shortVideos?:boolean; bookmarksEnabled?:boolean;focusPost?:{id:string;sequence:number}}) {
+function HomeCreditLine({client}:{client:PortalClient}){
+  const [text,setText]=useState<string|null>(null);
+  useEffect(()=>{
+    const cycle=createHomeReadCycle(()=>client.sessionGeneration);
+    function refresh(reason:HomeRefreshReason){
+      const ticket=cycle.begin(reason);
+      if(!ticket)return;
+      setText(null);
+      void readCreditSummary(client,ticket.signal).then(rows=>{
+        if(!ticket.isCurrent())return;
+        setText(homeCreditText(rows));
+        ticket.complete(true);
+      }).catch(()=>ticket.complete(false));
+    }
+    function published(){
+      cycle.cancel();
+      refresh('manual');
+    }
+    refresh('initial');
+    const stop=observeHomeReturns({page:document,window,
+      visible:()=>document.visibilityState==='visible',
+      online:()=>navigator.onLine!==false,
+    },()=>refresh('automatic'));
+    window.addEventListener('freedom-share-published',published);
+    return ()=>{
+      cycle.cancel();
+      stop();
+      window.removeEventListener('freedom-share-published',published);
+    };
+  },[client]);
+  return <a className="home-credit-line" href={portalHash('promotion')}>{text??'查看我的貢獻'}</a>;
+}
+
+export function MemberHome({ listingEnabled=false, client, session, onNavigate, openHomeJournal, firstParticipationEnabled=false, shortVideos=false, bookmarksEnabled=false, focusPost }: ModulePanelProps&{listingEnabled?:boolean;openHomeJournal:()=>boolean; firstParticipationEnabled?:boolean; shortVideos?:boolean; bookmarksEnabled?:boolean;focusPost?:{id:string;sequence:number}}) {
   const {t} = useLanguage();
   const sessionGeneration = client.sessionGeneration;
   const participationSession = `${session.user.user_id}:${sessionGeneration}`;
@@ -81,7 +118,7 @@ export function MemberHome({ client, session, onNavigate, openHomeJournal, first
   // A new session never inherits the previous recommendation or its retained state.
   // If a replacement client keeps an already open disclosure, load only the new scope.
   useEffect(()=>{if(personalDetails.current?.open)setOpenedRecommendationScope(scope);},[scope]);
-  const [labelValue, setLabelValue] = useState<HomeValue<Record<string, string>> | null>(null);
+  const [labelValue, setLabelValue] = useState<HomeValue<Record<string, string> | null> | null>(null);
   const [onboardingValue, setOnboardingValue] = useState<HomeValue<HomeOnboarding | null> | null>(null);
   const [loadState, setLoadState] = useState<{scope: HomeScope; loading: boolean; error: string | null} | null>(null);
   const [bookValue, setBookValue] = useState<HomeGuildValue<IntroBook | null> | null>(null);
@@ -90,7 +127,8 @@ export function MemberHome({ client, session, onNavigate, openHomeJournal, first
   // Hide the old session's view synchronously, before effect cleanup can run.
   const currentMember = memberValue?.scope === scope ? memberValue : null;
   const member = currentMember?.value ?? null;
-  const labels = labelValue?.scope === scope ? labelValue.value : null;
+  // Undefined while pending, null after failure (show the ID until a card refresh retries).
+  const labels = labelValue?.scope === scope ? labelValue.value : undefined;
   const onboarding = onboardingValue?.scope === scope ? onboardingValue.value : null;
   const loading = loadState?.scope === scope ? loadState.loading : true;
   const loadError = loadState?.scope === scope ? loadState.error : null;
@@ -134,9 +172,11 @@ export function MemberHome({ client, session, onNavigate, openHomeJournal, first
     publishedRef.current?.focus();
   }, [publishedShare]);
 
-  const load = useCallback((withLabels: boolean, reason: HomeRefreshReason = 'manual') => {
+  const load = useCallback((reason: HomeRefreshReason = 'manual') => {
     const ticket = scope.begin(reason);
     if (!ticket) return;
+    // A valid card refresh can retry absent labels, without making a label read part of the card's authority.
+    setLabelValue(previous => previous?.value === null ? null : previous);
     if (focusFrame.current !== null) cancelAnimationFrame(focusFrame.current);
     focusFrame.current = null;
     setLoadState(previous => ({scope, loading: true, error: previous?.scope === scope ? previous.error : null}));
@@ -167,10 +207,6 @@ export function MemberHome({ client, session, onNavigate, openHomeJournal, first
         error: reason === 'automatic' ? (previous?.scope === scope ? previous.error : null)
           : `名片暫時無法載入。${error instanceof Error ? error.message : ''}`}));
     });
-    // Shared label metadata has no cancellation API; fence its late replies instead.
-    if (withLabels) void loadLabels(client).then(data => {
-      if (ticket.isCurrent()) setLabelValue({scope, value: data});
-    }).catch(() => {});
     void client.get<HomeOnboarding>('/me/onboarding', options).then(data => {
       if (ticket.isCurrent()) setOnboardingValue({scope, value: data});
     }).catch(() => {
@@ -181,7 +217,7 @@ export function MemberHome({ client, session, onNavigate, openHomeJournal, first
   useEffect(() => {
     setMemberValue(null); setLabelValue(null); setOnboardingValue(null);
     setBookValue(null); setTaskValue(null);
-    load(true, 'initial');
+    load('initial');
     return () => {
       scope.cancel();
       if (focusFrame.current !== null) cancelAnimationFrame(focusFrame.current);
@@ -193,14 +229,29 @@ export function MemberHome({ client, session, onNavigate, openHomeJournal, first
   useEffect(() => observeHomeReturns({page: document, window,
     visible: () => document.visibilityState === 'visible',
     online: () => navigator.onLine !== false,
-  }, () => load(labels === null, 'automatic')), [load, labels]);
+  }, () => load('automatic')), [load]);
 
-  const retry = () => { if (!loading) load(labels === null, 'manual'); };
+  const retry = () => { if (!loading) load('manual'); };
 
   const showAssessment = onboarding?.entry_mode === 'quick' && onboarding.assessment_completed !== true;
   const nickname = member?.nickname ?? session.user.display_name;
   const featured = (member?.featured_capabilities ?? member?.capabilities.slice(0, 3) ?? []).slice(0, 3);
-  const skillLabel = (id: string) => id.startsWith('custom:') ? id.slice(7) : labels?.[id] ?? id;
+  // The definition is only needed for built-in labels in the personal disclosure.
+  // Keep this read independent from the card and never apply an earlier login's reply.
+  const needsLabels = featured.some(id => !id.startsWith('custom:'));
+  useEffect(() => {
+    if (openedRecommendationScope !== scope || !needsLabels || labels !== undefined) return;
+    let active = true;
+    const settle = (value: Record<string, string> | null) => {
+      if (active && client.sessionGeneration === sessionGeneration) setLabelValue({scope, value});
+    };
+    void loadHomeLabels(client).then(settle, () => settle(null));
+    return () => { active = false; };
+  }, [client, scope, sessionGeneration, openedRecommendationScope, needsLabels, labels]);
+  function skillLabel(id: string) {
+    if (id.startsWith('custom:')) return id.slice(7);
+    return labels === undefined ? '正在載入能力名稱…' : labels?.[id] ?? id;
+  }
   const primaryGuild = member?.primary_guild ?? null;
   const internPrimary = Boolean(primaryGuild && member?.member_tiers?.some(tier => tier.guild_key === primaryGuild.guild_key && tier.member_tier === 'intern'));
   useEffect(() => {
@@ -267,11 +318,14 @@ export function MemberHome({ client, session, onNavigate, openHomeJournal, first
     </div>
     </details>
     <div className="home-discovery-links">
-      <ShareButton title="自由工坊" fallbackUrl="/" makeLink={promotionLink(client, 'platform', 'workshop')} text="自由工坊：加入公會、領取 Repo 技能書，和夥伴一起供貨、開店與做開源作品。" label="分享自由工坊" buttonClassName="btn btn-primary"/>
+      <ShareButton title="自由工坊" fallbackUrl="/" makeLink={promotionLink(client, 'platform', 'workshop')} text="自由工坊：加入公會、領取 Repo 技能書，和夥伴一起供貨、開店與做開源作品。" label="分享自由工坊" buttonClassName="btn btn-secondary btn-small"/>
       <nav aria-label="共創誌">
         <HomeJournal onOpen={openHomeJournal}/>
       </nav>
+      <a className="btn btn-secondary btn-small" href={portalHash('community-search', '', 'view=shares')}>探索大家的分享</a>
+      <HomeCreditLine key={participationSession} client={client}/>
     </div>
+    {listingEnabled&&<ShareListingPrompt client={client} key={participationSession}/>}
     <RecentEvents client={client}/><section className="home-timeline" aria-label="首頁社群動態">{publishedShare && <article ref={publishedRef} tabIndex={-1} className="card home-published-share"><span className="pill">{publishedShare.kind === 'repository' ? '開源專案' : publishedShare.kind === 'post' ? '貼文' : publishedShare.kind === 'event' ? '活動' : '網址'}</span><h2 className="home-published-share-title">{publishedShare.title}</h2><a className="btn btn-secondary btn-small" href={publishedShare.url}>看分享頁</a></article>}<SocialZone focusPost={focusPost} client={client} bookmarksEnabled={bookmarksEnabled} shortVideos={shortVideos} viewer={{name: nickname, avatarUrl: member?.avatar_url}}/></section>
     </div>
     <details key={participationSession} ref={personalDetails} className="home-personal home-disclosure" onToggle={event=>{if(event.currentTarget.open)setOpenedRecommendationScope(scope);}}>

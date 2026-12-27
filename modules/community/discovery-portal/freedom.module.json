@@ -14,6 +14,8 @@
     "apps/portal-web/src/modules/SkillsPanel.tsx",
     "apps/portal-web/src/modules/skill-book-commerce-references.ts",
     "tests/runtime/skill-share-client.test.ts",
+    "tests/runtime/entry-resource-boundary.test.ts",
+    "tests/e2e/entry-resource-boundary.spec.ts",
     "tests/e2e/skill-share-recovery.spec.ts"
   ],
   "public_exports": [

@@ -25,7 +25,7 @@ test('AR-UI-01 real compile and editor publication recover a lost response witho
   await expect(page.getByRole('img',{name:'待辨識的完整圖案'})).toBeVisible();await page.getByRole('button',{name:'編譯圖案',exact:true}).click();
   await expect(page.getByRole('button',{name:'用相機試掃',exact:true})).toBeEnabled({timeout:60000});
   await page.getByLabel('自訂文字、特效、圖片或影片').check();await page.getByLabel('要顯示的文字').fill('這是一件會說話的衣服！');await page.getByRole('button',{name:'用相機試掃',exact:true}).click();
-  await expect(page.getByRole('button',{name:'開啟相機',exact:true})).toBeEnabled();await page.screenshot({path:'.rd/ar/local-trial.png',fullPage:true});
+  await expect(page.getByRole('button',{name:'開啟相機',exact:true})).toBeEnabled();await page.screenshot({path:test.info().outputPath('ar/local-trial.png'),fullPage:true});
   await page.getByRole('button',{name:'返回',exact:true}).click();await page.getByLabel('圖案名稱',{exact:true}).fill('Synthetic compiled editor');
   await expect(page.getByLabel('要顯示的文字')).toHaveValue('這是一件會說話的衣服！');
   let dropped=false;await page.route('**/api/v1/ar/targets/*/publish',async route=>{if(!dropped){dropped=true;const result=await route.fetch();expect(result.status()).toBe(200);await route.abort('failed');}else await route.continue();});
@@ -73,7 +73,7 @@ test('AR-UI-04 narrow/mobile/desktop editor keeps controls reachable with all ex
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
     const modes=page.locator('.ar-modes button');for(const button of await modes.all())expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await page.getByRole('button',{name:'特效',exact:true}).click();await page.getByLabel('選擇特效').selectOption('confetti');await expect(page.getByLabel('選擇特效')).toHaveValue('confetti');
-    await page.screenshot({path:`.rd/ar/editor-${theme}-${width}.png`,fullPage:true});
+    await page.screenshot({path:test.info().outputPath(`ar/editor-${theme}-${width}.png`),fullPage:true});
   }
   await page.getByRole('button',{name:'圖片',exact:true}).click();await page.getByLabel('綁定圖片',{exact:true}).setInputFiles('tests/fixtures/community-ar/card.png');
   await page.locator('.ar-media-preview img').waitFor();
@@ -111,7 +111,7 @@ test('AR-UI-05 actual replay camera renders a tracked overlay, captures a photo 
   await expect(page.getByRole('button',{name:'繼續掃描',exact:true})).toBeEnabled();
   await expect.poll(()=>page.evaluate(()=>(window as any).arTestStream.getTracks().every((track:MediaStreamTrack)=>track.readyState==='ended'))).toBe(true);
   await expect(page.locator('.ar-spatial-layer')).toHaveAttribute('data-renderer','stopped');
-  await page.screenshot({path:'.rd/ar/capture-platforms.png',fullPage:true});
+  await page.screenshot({path:test.info().outputPath('ar/capture-platforms.png'),fullPage:true});
 });
 
 test('AR-UI-06 selecting an image preserves delayed initial targets, events and scene loads',async({page,e2eAuthPool})=>{
@@ -135,7 +135,7 @@ test('AR-UI-06 selecting an image preserves delayed initial targets, events and 
     release();await Promise.all(responses);
     await page.getByRole('button',{name:'掃描圖案',exact:true}).click();
     for(const width of [390,768,1440]){
-      await page.setViewportSize({width,height:900});await page.screenshot({path:`.rd/ar-review/initial-load-${width}.png`,fullPage:true});
+      await page.setViewportSize({width,height:900});await page.screenshot({path:test.info().outputPath(`ar-review/initial-load-${width}.png`),fullPage:true});
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     }
     await expect(page.getByText('正在找圖案…',{exact:true})).toHaveCount(0);

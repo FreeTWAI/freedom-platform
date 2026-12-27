@@ -1,37 +1,13 @@
 import {randomUUID} from 'node:crypto';
-import {test as base,expect,type Page} from './fixtures.js';
+import {test} from './discovery-fixture.js';
+import {expect,type Page} from './fixtures.js';
 import {serve} from '@hono/node-server';
 import {serveStatic} from '@hono/node-server/serve-static';
 import type {Pool} from 'pg';
 import {createApp} from '../../apps/platform-api/src/app.js';
-import {createLocalGuideCatalog} from '../../packages/public-guide-assets/node.js';
 import {DEMO_COMMUNITY,DEMO_USERS} from '../../packages/testing/seed.js';
-import {TENANT_CURSOR_TEST_KEY} from '../runtime/tenant-cursor-fixture.js';
 import {setupCartFixtureStore} from './storefront-cart-fixture.js';
 import {quickJoin} from './quick-join.js';
-
-// Per-test real discovery host: runs in the ordinary pinned default pass too.
-const test=base.extend<{discoveryOn:boolean}>({
-  discoveryOn:[false,{option:true}],
-  baseURL:async({baseURL,e2eAuthPool,discoveryOn},use)=>{
-    if(!discoveryOn){await use(baseURL);return;}
-    let app:ReturnType<typeof createApp>|undefined;
-    const server=serve({hostname:'127.0.0.1',port:0,fetch:request=>app?app.fetch(request):new Response(null,{status:503})});
-    try{
-      if(!server.listening)await new Promise<void>((resolve,reject)=>{server.once('listening',resolve);server.once('error',reject);});
-      const address=server.address();if(!address||typeof address==='string')throw Error('Discovery listener unavailable');
-      const origin=`http://127.0.0.1:${address.port}`;
-      app=createApp(e2eAuthPool,origin,'local',{communityDiscoveryEnabled:true,registrationCommunityId:DEMO_COMMUNITY,
-        publicGuideAssets:await createLocalGuideCatalog('local'),tenantCursorSigningKey:TENANT_CURSOR_TEST_KEY});
-      app.use('/*',serveStatic({root:'./apps/portal-web/dist'}));
-      app.get('*',serveStatic({path:'./apps/portal-web/dist/index.html'}));
-      await use(origin);
-    }finally{
-      if('closeAllConnections' in server)server.closeAllConnections();
-      await new Promise<void>((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
-    }
-  },
-});
 
 const path='/development/skills/social-post';
 const account=(register=true)=>`/?${register?'join=1&':''}skill_acquisition=1&return_to=${encodeURIComponent(path)}&skill_intro=7`;
@@ -146,7 +122,7 @@ test.describe('discovery ON Star entries',()=>{
   test.use({discoveryOn:true});
   for(const authenticated of [false,true])test(`Star preserves the member destination for ${authenticated?'an authenticated':'an anonymous'} reader`,async({page})=>{
     expect((await (await page.request.get('/api/v1/site')).json()).community_discovery_enabled).toBe(true);
-    if(authenticated){await page.goto('/');await signIn(page);await expect(page.getByRole('heading',{name:'動態',exact:true})).toBeVisible();}
+    if(authenticated){await page.goto('/');await page.locator('.wall-auth').getByRole('button',{name:'登入',exact:true}).click();await signIn(page);await expect(page.getByRole('heading',{name:'動態',exact:true})).toBeVisible();}
     await page.goto(path);
     await page.locator('#skill-usage-notes > summary').click();
     const star=page.getByRole('link',{name:'登入工坊 Star',exact:true});
@@ -233,10 +209,10 @@ test.describe('discovery ON event return',()=>{
     try{
       await page.goto('/?join=1&return_to='+encodeURIComponent(destination));await signUp(page);
       await expect(page).toHaveURL(new URL(destination,page.url()).href);
-      // The public return now lands on SSR; its visible member entry resumes the same event.
+      // Until guild joining is complete, the public event page shows the signed-out entry.
       await expect(page.getByRole('heading',{name:title,exact:true})).toBeVisible();expect(registrationWrites).toBe(0);
-      const memberDestination=`/#explore/events/${id}`;
-      const memberEntry=page.getByRole('link',{name:'參與設定',exact:true});
+      const memberDestination=`${destination}?app=1`;
+      const memberEntry=page.getByRole('link',{name:'登入報名',exact:true});
       await expect(memberEntry).toHaveAttribute('href',memberDestination);await memberEntry.click();
       await expect(page).toHaveURL(new URL(memberDestination,page.url()).href);
       await expect(page.getByText('完成加入公會後會返回這場活動，完整定位可稍後補做。返回後仍需自行確認報名，不會自動參加。',{exact:true})).toBeVisible();

@@ -1,10 +1,11 @@
-# Private AI Worker binding candidate
+# Private AI Worker bindings
 
-This increment adds request-scoped composition to the real platform Worker and
+The platform Worker includes request-scoped composition and
 native service-binding transport for [the existing authenticated broker
-contract](../../contracts/execution/v2/model-broker-bridge.ts). It does not deploy
-a broker, establish provider/capture readiness, or configure staging/public.
-The normal Wrangler configuration remains explicitly disabled.
+contract](../../contracts/execution/v2/model-broker-bridge.ts). Broker deployment and
+provider/capture readiness require separate verification.
+The normal Wrangler configuration defaults to disabled.
+`FREEDOM_PRIVATE_AI_ENABLED` is off in staging and production (verified 2026-12-27).
 
 `workerPrivateAiPorts` captures this request's main Hyperdrive pool, the existing
 `MEDIA` private asset bucket, server trust profile and native service bindings.

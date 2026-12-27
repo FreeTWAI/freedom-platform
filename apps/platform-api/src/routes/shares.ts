@@ -1,3 +1,5 @@
+import { robotsPolicy } from '../../../../packages/shared/html.js';
+import { readListing, setListing, readListingPrompt, decideListingPrompt } from '../../../../modules/shares/listing.js';
 import { categorizeObject,objectCommunity,joinObjectGroup,leaveObjectGroup,objectGroupMembers } from '../../../../modules/shares/object-community.js';
 import { objectForumTopics,createObjectTopic,objectForumTopic,replyObjectTopic,removeObjectPost } from '../../../../modules/shares/object-forum.js';
 import { publicSharePage,publicNotFoundHtml,sharePageCss } from '../../../../modules/shares/public-page.js';
@@ -7,7 +9,7 @@ import type { Pool } from 'pg';
 import { Problem } from '../../../../packages/shared/problem.js';
 import { readWithMemberSession } from '../../../../packages/db/member-session.js';
 import { moduleCommand, type PlatformEnv } from '../module-context.js';
-import { createShare, previewShare, sharePage, listShares, myCredit, retractShare, reportShare, shareLink } from '../../../../modules/shares/service.js';
+import { createShare, previewShare, sharePage, listShares, myCredit, myCreditSummary, retractShare, reportShare, shareLink } from '../../../../modules/shares/service.js';
 import { refreshRepository } from '../../../../modules/shares/repository-cache.js';
 import { starShare,claimShareAuthor } from '../../../../modules/shares/repository-actions.js';
 import { attachMemberRepositoryShare } from '../../../../modules/shares/repository-sources.js';
@@ -16,6 +18,12 @@ import type { AdapterContext,RepositoryFacts } from '../../../../modules/shares/
 export function createShareRoutes(pool:Pool,context:AdapterContext={},loadSocial?:ReturnType<typeof socialLoader>,afterResponse?:(work:()=>Promise<void>)=>void) {
   const app=new Hono<PlatformEnv>();
   app.use('*',async(c,next)=>{c.header('Cache-Control','private, no-store');await next();});
+  app.get('/shares/:share_id/listing',async c=>c.json(await readWithMemberSession(pool,c.get('actor'),
+    q=>readListing(q,c.get('actor'),z.uuid().parse(c.req.param('share_id')),context))));
+  app.post('/shares/:share_id/listing',async c=>c.json(await setListing(pool,await moduleCommand(c),z.uuid().parse(c.req.param('share_id')),context)));
+  app.get('/me/share-listing',async c=>c.json(await readWithMemberSession(pool,c.get('actor'),
+    q=>readListingPrompt(q,c.get('actor'),context))));
+  app.post('/me/share-listing',async c=>c.json(await decideListingPrompt(pool,await moduleCommand(c),context)));
   app.post('/shares/preview',async c=>c.json(await previewShare(pool,await moduleCommand(c),context)));
   app.post('/shares',async c=>{
     let preparedFacts:RepositoryFacts|undefined;
@@ -37,7 +45,13 @@ export function createShareRoutes(pool:Pool,context:AdapterContext={},loadSocial
     app.post('/shares/:share_id/star',async c=>c.json(await starShare(pool,await moduleCommand(c),z.uuid().parse(c.req.param('share_id')),await loadSocial())));
     app.post('/shares/:share_id/claim',async c=>c.json(await claimShareAuthor(pool,await moduleCommand(c),z.uuid().parse(c.req.param('share_id')),await loadSocial())));
   }
-  app.get('/me/credit',async c=>c.json(await readWithMemberSession(pool,c.get('actor'),q=>myCredit(q,c.get('actor'),c.req.query()))));
+  app.get('/me/credit',async c=>{
+    const actor=c.get('actor');
+    if(!actor.agent&&c.req.query('view')!==undefined){
+      return c.json(await readWithMemberSession(pool,actor,q=>myCreditSummary(q,actor,c.req.queries())));
+    }
+    return c.json(await readWithMemberSession(pool,actor,q=>myCredit(q,actor,c.req.query())));
+  });
   app.post('/shares/:share_id/category',async c=>c.json(await categorizeObject(pool,await moduleCommand(c),z.uuid().parse(c.req.param('share_id')))));
   app.get('/shares/:share_id/community',async c=>c.json(await readWithMemberSession(pool,c.get('actor'),q=>objectCommunity(q,c.get('actor'),z.uuid().parse(c.req.param('share_id')),c.req.query()))));
   app.post('/shares/:share_id/group/join',async c=>c.json(await joinObjectGroup(pool,await moduleCommand(c),z.uuid().parse(c.req.param('share_id')))));
@@ -93,6 +107,7 @@ export function createPublicShareRoutes(pool:Pool,origin:string,context:AdapterC
  app.get('/share-page.css',c=>{c.header('Content-Type','text/css; charset=utf-8');return c.body(sharePageCss);});
  app.get('/s/:share_id',async c=>{
   c.header('Cache-Control','no-store');
+  c.header('X-Robots-Tag',robotsPolicy(false));
   const htmlRequest=acceptsHtml(c.req.header('Accept'));
   const parsed=z.uuid().safeParse(c.req.param('share_id'));
   if(!parsed.success){
@@ -100,9 +115,13 @@ export function createPublicShareRoutes(pool:Pool,origin:string,context:AdapterC
    throw parsed.error;
   }
   let page;
-  try{page=await publicSharePage(pool,parsed.data,origin,c.req.query('via'));}
-  catch(err){if(htmlRequest&&err instanceof Problem&&(err.status===404||err.status===400))return c.html(publicNotFoundHtml(),404);throw err;}
+  try{page=await publicSharePage(pool,parsed.data,origin,c.req.query('via'),context);}
+  catch(err){if(htmlRequest&&err instanceof Problem&&(err.status===404||err.status===400))return c.html(publicNotFoundHtml(),404);
+   if(err instanceof Problem)throw err;
+   throw new Problem(503,'unavailable','分享暫時無法讀取。',60);
+  }
   if(page.repo_id&&page.stale){const refresh=()=>refreshRepository(pool,page.repo_id,context);if(afterResponse)afterResponse(refresh);else void refresh().catch(()=>{});}
+  c.header('X-Robots-Tag',robotsPolicy(page.indexable));
   return c.html(page.html);
  });
  return app;

@@ -248,7 +248,7 @@ export async function publicMemberCard(pool:Pool,token:string){
   const row=await sharedRow(pool,token);
   const links=storedLinks(row.links);
   const prefs=storedPrefs(row.profile_link_prefs);
-  return {nickname:row.display_name,primary_guild:row.primary_guild??null,capabilities:featuredLabels(row.published_profile),
+  return {contact_cases_available:true,nickname:row.display_name,primary_guild:row.primary_guild??null,capabilities:featuredLabels(row.published_profile),
     avatar_url:row.include_avatar&&row.has_avatar?`/api/v1/public/member-cards/${token}/avatar`:null,
     design:row.design,headline:row.headline??null,links,
     profile_links:presentProfileLinks(profileItemsFrom(row,prefs),Boolean(row.show_profile_links),links)};

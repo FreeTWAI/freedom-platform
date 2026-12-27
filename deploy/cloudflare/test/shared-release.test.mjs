@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
 import childProcess from 'node:child_process';
+import fsPromises from 'node:fs/promises';
 import { syncBuiltinESMExports } from 'node:module';
 import { acquireReleaseLease } from '../../shared-release/portable/lease.mjs';
 import { runPortableMigration, preparePortableMigration, sourceMigrationProfile } from '../../shared-release/portable/migration.mjs';
@@ -21,14 +22,15 @@ import { createServer } from 'node:http';
 import { REPOSITORY, REPOSITORY_ID, OPERATORS, PHASES, requestFromEnvironment, admitRelease,
   admitInstallation, requireStaging, requireLegacyPredecessor, githubClient, releaseFailureCode, isReleaseFailureCode,
   RELEASE_RECONCILE_CRON, automaticReleaseEvent, sameAutomaticRelease } from '../../shared-release/admission.mjs';
-import { validateOperatorResult, validateBackupOperatorResult, operatorProgress, publicControlReadFailure, publicLeaseLoss, operatorCommand, runOperator, pullOperatorImage, quietCommand } from '../../shared-release/operator.mjs';
+import { entryLoginSupport, validateOperatorResult, validateBackupOperatorResult, operatorProgress, publicControlReadFailure, publicLeaseLoss, operatorCommand, runOperator, pullOperatorImage, quietCommand } from '../../shared-release/operator.mjs';
 import { remotePostgresEnvironment, runPostgresProcess, writeSnapshotDump } from '../../shared-release/portable/postgres.mjs';
 import { decodeReceiptArchive, artifactReader } from '../../shared-release/artifacts.mjs';
 import { boundedResponseBytes, createCloudflareRecoveryTransport, waitForPublicRelease } from '../../shared-release/portable/cloudflare.mjs';
 import { backupObjectStore, backupTar, bytesStream, newBackupDirectories } from '../../shared-release/portable/backup-storage.mjs';
 import { openCapturePolicy } from '../../shared-release/portable/capture-policy.mjs';
 import { createWorkerDeployer, renderWorkerConfig, assertReleasePredecessor } from '../../shared-release/portable/deploy.mjs';
-import { readFlagDecisions, validateFlagDecisions, applyFlagDecisions, plannedFlagChanges, publicFlagChanges } from '../../shared-release/portable/flag-decisions.mjs';
+import { readFlagDecisions, validateFlagDecisions, applyFlagDecisions, planReleaseBindings, plannedFlagChanges, publicFlagChanges } from '../../shared-release/portable/flag-decisions.mjs';
+import { loginDecisions, operatorLoginInputs, planLoginBindings, readLoginInputs, validateLoginInputs } from '../../shared-release/portable/login-bindings.mjs';
 import { backupExpectation } from '../../shared-release/portable/backup-expectation.mjs';
 import { parseJsonc } from '../lib/wrangler.mjs';
 import { buildApplication, directoryDigest } from '../../shared-release/portable/build.mjs';
@@ -1462,7 +1464,7 @@ test('capture policy refuses a new enable after ownership is lost during intent 
   }
 });
 
-async function deployFixture(t, decisions, liveFlags = {}) {
+async function deployFixture(t, decisions, liveFlags = {}, { retainedSecrets = [], sameSource = false, target = 'staging-next' } = {}) {
   const workRoot = await diskFixture(t, 'fp-deploy-'), controller = new AbortController();
   const oldVersion = '11111111-1111-4111-8111-111111111111', newVersion = '22222222-2222-4222-8222-222222222222';
   const sourceRoot = join(workRoot, 'source'); await mkdir(sourceRoot);
@@ -1472,13 +1474,16 @@ async function deployFixture(t, decisions, liveFlags = {}) {
   } else await writeFile(join(sourceRoot, 'fixture.txt'), 'Synthetic release');
   fixtureGit(sourceRoot, ['init', '-q', '-b', 'main']); fixtureGit(sourceRoot, ['add', '.']);
   fixtureGit(sourceRoot, ['commit', '-qm', 'Synthetic flag source']);
-  const sourceSha = fixtureGit(sourceRoot, ['rev-parse', 'HEAD']), previous = 'b'.repeat(40), worker = 'freedom-platform-staging-next';
+  const sourceSha = fixtureGit(sourceRoot, ['rev-parse', 'HEAD']), previous = sameSource ? sourceSha : 'b'.repeat(40);
+  const worker = 'freedom-platform-' + target, staging = target === 'staging-next';
+  const host = staging ? 'staging.freetwai.com' : 'freetwai.com';
   let published = false, polls = 0, cacheEnabled = false, failPoll = false, logs;
-  let deployedFlags, dropFlagsAfterMatch = false;
-  const bindings = source => {
+  let deployedFlags, deployedSecrets = [], dropFlagsAfterMatch = false;
+  const bindings = activeVersion => {
+    const source = activeVersion ? sourceSha : previous;
     const values = [
-    ...Object.entries({ APP_ORIGIN: 'https://staging.freetwai.com', FREEDOM_ENV: 'staging',
-      FREEDOM_DATABASE_NAME: 'freedom_staging_next', FREEDOM_TRUST_CF_CONNECTING_IP: 'true',
+    ...Object.entries({ APP_ORIGIN: 'https://' + host, FREEDOM_ENV: staging ? 'staging' : 'public',
+      FREEDOM_DATABASE_NAME: staging ? 'freedom_staging_next' : 'freedom_next', FREEDOM_TRUST_CF_CONNECTING_IP: 'true',
       FREEDOM_RELEASE_SHA: source, FREEDOM_COMMERCE_CHECKOUT_ENABLED: 'false', ...liveFlags }).map(([name, text]) => ({ name, text, type: 'plain_text' })),
     { name: 'ASSETS', type: 'assets' }, { name: 'IMAGES', type: 'images' },
     { name: 'HYPERDRIVE', type: 'hyperdrive', id: 'c'.repeat(32) },
@@ -1486,8 +1491,10 @@ async function deployFixture(t, decisions, liveFlags = {}) {
     { name: 'MEDIA', type: 'r2_bucket', bucket_name: 'fixture-media' },
     { name: 'GUIDE_STATIC', type: 'r2_bucket', bucket_name: 'fixture-guide' },
     { name: 'TOTP_ENCRYPTION_KEY', type: 'secret_text' },
+    ...retainedSecrets.map(name => ({ name, type: 'secret_text' })),
     ];
-    if (source === sourceSha && deployedFlags && !(dropFlagsAfterMatch && polls >= 3)) {
+    if (activeVersion) values.push(...deployedSecrets.filter(row => !retainedSecrets.includes(row.name)));
+    if (activeVersion && deployedFlags && !(dropFlagsAfterMatch && polls >= 3)) {
       for (const [name, text] of Object.entries(deployedFlags)) {
         const binding = values.find(row => row.name === name);
         if (binding) binding.text = text;
@@ -1507,20 +1514,20 @@ async function deployFixture(t, decisions, liveFlags = {}) {
       if (published && failPoll) { failPoll = false; throw Error('synthetic provider GET failure'); }
       result = { deployments: [{ versions: [{ version_id: published && polls > 1 ? newVersion : oldVersion, percentage: 100 }] }] };
     } else if (url.pathname.includes('/versions/')) {
-      result = { resources: { bindings: bindings(url.pathname.endsWith(newVersion) ? sourceSha : previous),
+      result = { resources: { bindings: bindings(url.pathname.endsWith(newVersion)),
         script_runtime: runtime, script: { placement: { mode: 'targeted', target: [{ id: 12, region: 'aws:ap-northeast-1', type: 'region' }] } } } };
-    } else if (url.pathname.endsWith('/settings')) result = { bindings: bindings(published && polls > 1 ? sourceSha : previous), logpush: false, tail_consumers: [] };
+    } else if (url.pathname.endsWith('/settings')) result = { bindings: bindings(published && polls > 1), logpush: false, tail_consumers: [] };
     else if (url.pathname.endsWith('/schedules')) result = { schedules: [{ cron: '*/10 * * * *' }] };
     else if (url.pathname.endsWith('/subdomain')) result = { enabled: false, previews_enabled: false };
     else if (url.pathname.endsWith('/domains')) result = [];
-    else if (url.pathname.endsWith('/routes')) result = [{ id: 'fixture-route', pattern: 'staging.freetwai.com/*', script: worker }];
+    else if (url.pathname.endsWith('/routes')) result = [{ id: 'fixture-route', pattern: host + '/*', script: worker }];
     else if (url.pathname.includes('/hyperdrive/configs/')) result = { caching: { disabled: !cacheEnabled } };
     else if (url.pathname.endsWith('/environments/production')) result = { script: { logpush: false, tail_consumers: null,
       compatibility_date: runtime.compatibility_date, compatibility_flags: runtime.compatibility_flags, observability: logs } };
     else throw Error('unexpected provider path');
     return new Response(JSON.stringify({ success: true, result }));
   };
-  const deployer = createWorkerDeployer({ accountId: 'a'.repeat(32), zoneId: 'b'.repeat(32), target: 'staging-next',
+  const deployer = createWorkerDeployer({ accountId: 'a'.repeat(32), zoneId: 'b'.repeat(32), target,
     token: 'synthetic-deploy-token', signal: controller.signal, fetchImpl });
   const before = await deployer.inspect();
   const source = parseJsonc(await readFile(new URL('../../../wrangler.jsonc', import.meta.url), 'utf8'));
@@ -1528,7 +1535,8 @@ async function deployFixture(t, decisions, liveFlags = {}) {
     args: { sourceSha, before, source, sourceRoot, workRoot,
       async retainIntent(value) { assert.equal(value.sourceSha, sourceSha); assert.equal(value.automaticRetry, false); },
       lease: { signal: controller.signal, assertHeld() { controller.signal.throwIfAborted(); } } },
-    publish(flags) { published = true; deployedFlags = flags; }, failNextPoll() { failPoll = true; }, enableCache() { cacheEnabled = true; },
+    publish(flags, secrets = []) { published = true; deployedFlags = flags; deployedSecrets = secrets; },
+    failNextPoll() { failPoll = true; }, enableCache() { cacheEnabled = true; },
     dropFlagsAfterMatch() { dropFlagsAfterMatch = true; },
     setLogs(value) { logs = value; } };
 }
@@ -1605,10 +1613,14 @@ test('application build copies only the selected commit, binds outputs and rejec
       await writeFile(join(dist, 'index.html'), '<!doctype html><title>Synthetic</title>'); return;
     }
     assert.equal(program, process.execPath); assert(args.includes('--dry-run'));
+    assert(!args.includes('--secrets-file'));
+    assert(!(await readFile(args[args.indexOf('--config') + 1], 'utf8')).includes('LINE_LIFF_ID'));
     const out = args[args.indexOf('--outdir') + 1]; await mkdir(out); await writeFile(join(out, 'worker.js'), 'export default {};\n');
   };
   const built = await buildApplication({ sourceRoot, sourceSha, sourceTree, workRoot: root,
-    target: 'staging-next', before: f.before, signal: f.controller.signal, execute });
+    target: 'staging-next', before: f.before, signal: f.controller.signal, execute, suppliedNames: ['LINE_LIFF_ID'] });
+  assert.deepEqual(built.uploadNames, ['LINE_LIFF_ID']);
+  assert.notEqual(built.bindingsSha256, f.before.bindingsSha256);
   assert.equal(built.sourceSha, sourceSha); assert.notEqual(built.root, sourceRoot);
   assert.equal(built.providerMutation, false); assert.equal(calls.length, 6);
   await built.assertUnchanged();
@@ -2175,11 +2187,11 @@ test('abandoned backup keeps history and floor; archive, release and unverified 
   assert.equal(f.chain[2].record.data.kind, 'intent');
 });
 
-async function environmentCheckFixture(t, decisions, liveFlags) {
-  const f = await deployFixture(t, decisions, liveFlags), calls = [];
-  const value = { format: 'freedom.shared-release-config/v1', target: 'staging-next', accountId: 'a'.repeat(32), zoneId: 'b'.repeat(32),
+async function environmentCheckFixture(t, decisions, liveFlags, target = 'staging-next') {
+  const f = await deployFixture(t, decisions, liveFlags, { target }), calls = [];
+  const value = { format: 'freedom.shared-release-config/v1', target, accountId: 'a'.repeat(32), zoneId: 'b'.repeat(32),
     mediaBucket: 'fixture-media', backupBucket: 'fixture-backups',
-    database: { name: 'freedom_staging_next', host: 'fixture.pg.psdb.cloud', port: '5432', loginSuffix: 'fixture' },
+    database: { name: target === 'next' ? 'freedom_next' : 'freedom_staging_next', host: 'fixture.pg.psdb.cloud', port: '5432', loginSuffix: 'fixture' },
     floor: { epoch: '11111111-1111-4111-8111-111111111111', seedSha256: 'c'.repeat(64) },
     migrationProfile: { format: 'freedom.migrations/legacy-v1', first: 1, last: 189, known_gaps: [22] } };
   const config = JSON.stringify(value), env = { RELEASE_CONFIG_JSON: config, RELEASE_CONFIG_SHA256: hash(config),
@@ -2715,6 +2727,412 @@ const flagDecision = (value = 'true') => ({ value, decidedBy: 'Ted', decidedAt: 
 const flagFile = (staging = { [flagName]: flagDecision() }, next = {}) => ({
   format: 'freedom.shared-release.flag-decisions/v1', targets: { 'staging-next': staging, next },
 });
+const lineIds = ['LINE_LOGIN_CHANNEL_ID', 'LINE_LIFF_ID'];
+const messaging = ['LINE_MESSAGING_CHANNEL_SECRET', 'LINE_MESSAGING_CHANNEL_ACCESS_TOKEN'];
+const googlePair = ['GOOGLE_LOGIN_CLIENT_ID', 'GOOGLE_LOGIN_CLIENT_SECRET'];
+const loginNames = [...lineIds, ...messaging, ...googlePair];
+const lineFlag = 'FREEDOM_LINE_ENABLED', googleFlag = 'FREEDOM_GOOGLE_LOGIN_ENABLED';
+const recoveryFlag = 'FREEDOM_PASSWORD_RESET_EMAIL_ENABLED';
+const sender = { name: 'EMAIL', type: 'send_email', allowed_sender_addresses: ['no-reply@mail.freetwai.com'] };
+const secretRow = name => ({ name, type: 'secret_text' });
+const plainRow = (name, text = 'true') => ({ name, type: 'plain_text', text });
+const loginValues = tag => Object.fromEntries(loginNames.map((name, i) => [name, `synthetic-${tag}-${i}+"\\/=%`]));
+const loginEnv = values => Object.fromEntries(Object.entries(values).map(([name, value]) => ['RELEASE_INSTALL_' + name, value]));
+
+test('login secrets are scoped to the two guarded operator step maps only', async () => {
+  const workflow = name => readFile(new URL(`../../../.github/workflows/${name}.yml`, import.meta.url), 'utf8');
+  const release = await workflow('shared-release');
+  const guard = "(needs.admission.outputs.mode == 'deploy' || needs.admission.outputs.mode == 'deploy-pair' || needs.admission.outputs.mode == 'check')";
+  const expected = loginNames.map(name => ['RELEASE_INSTALL_' + name, '${{ ' + guard + ' && secrets.' + name + " || '' }}"]);
+  const remaining = [await workflow('shared-backup'), await workflow('release-operator-image')];
+  const jobs = [];
+  remaining.push(release.replace(/^  (deploy|production):\n((?:    .*\n|\n)*)/gm, (_, job, body) => {
+    jobs.push(job);
+    const target = job === 'production' ? 'next' : '${{ needs.admission.outputs.target }}';
+    assert(body.includes('    environment:\n      name: ' + target + '\n'));
+    const maps = [...body.matchAll(/^      - name: Execute the installed environment operator\n        env:\n((?:          .*\n)+)        run: node controller\/deploy\/shared-release\/cli.mjs$/gm)];
+    assert.equal(maps.length, 1);
+    const entries = [...maps[0][1].matchAll(/^          (RELEASE_INSTALL_\w+): (.+)$/gm)];
+    assert.deepEqual(entries.map(([, key, value]) => [key, value]).sort(), [...expected].sort());
+    return body.replace(maps[0][1], maps[0][1].replace(/^          RELEASE_INSTALL_.*$/gm, ''));
+  }));
+  assert.deepEqual(jobs, ['deploy', 'production']);
+  for (const text of remaining) for (const name of ['RELEASE_INSTALL_', ...loginNames]) assert(!text.includes(name));
+});
+
+test('login input maps are bounded, literal, allowlisted and immutable at both boundaries', () => {
+  const values = loginValues('validation');
+  const inputs = readLoginInputs({ ...loginEnv(values), RELEASE_INSTALL_OTHER: 'ignored' });
+  assert(Object.isFrozen(inputs) && loginNames.every(name => inputs[name] === values[name]));
+  assert.deepEqual(Object.keys(readLoginInputs({ RELEASE_INSTALL_LINE_LIFF_ID: '', LINE_LOGIN_CHANNEL_ID: 'ignored' })), []);
+  assert.deepEqual(readLoginInputs(Object.create({ RELEASE_INSTALL_LINE_LIFF_ID: 'inherited' })), {});
+  assert.equal(readLoginInputs({ RELEASE_INSTALL_LINE_LIFF_ID: 'false' }).LINE_LIFF_ID, 'false');
+  const invalid = { code: 'release_login_input_invalid' };
+  for (const name of loginNames) {
+    const limit = name.endsWith('_ID') ? 512 : 4096;
+    assert.equal(validateLoginInputs({ [name]: 'x'.repeat(limit) })[name].length, limit);
+    for (const value of [null, true, 1, {}, ['x'], ' ', ' x', 'x y', 'x\n', 'x\r', '\0', '\t', '\x1f', '\x7f', 'é', 'x'.repeat(limit + 1)]) {
+      assert.throws(() => validateLoginInputs({ [name]: value }), invalid);
+      assert.throws(() => readLoginInputs(loginEnv({ [name]: value })), invalid);
+    }
+  }
+  for (const raw of [null, undefined, [], 'x', Object.create({ LINE_LIFF_ID: 'x' }),
+    { LINE_LIFF_ID: '' }, { LINE_LIFF_ID: undefined }, { TOTP_ENCRYPTION_KEY: 'x' },
+    { ...values, [lineFlag]: 'true' }, { [Symbol()]: 'x' }, { get LINE_LIFF_ID() { assert.fail(); } }]) {
+    assert.throws(() => validateLoginInputs(raw), invalid);
+  }
+});
+
+test('login plans preserve existing types and enforce effective decisions without implicit activation', () => {
+  const plan = (selected, bindings, suppliedNames) => planReleaseBindings({
+    target: 'staging-next', decisions: flagFile(selected, { [googleFlag]: flagDecision() }), bindings, suppliedNames,
+  });
+  for (const names of [[], [lineIds[0]], [messaging[0]], [messaging[1]], messaging, googlePair, loginNames]) {
+    const result = plan({}, [], names);
+    assert.deepEqual(result.flagChanges, []);
+    assert.deepEqual(result.uploadNames, [...names].sort());
+    assert.deepEqual(result.bindings, result.uploadNames.map(secretRow));
+  }
+  const both = { [lineFlag]: flagDecision(), [googleFlag]: flagDecision(), [recoveryFlag]: flagDecision() };
+  const live = [sender, plainRow(lineFlag), plainRow(googleFlag), plainRow(recoveryFlag)];
+  const full = plan(both, [sender], loginNames);
+  assert.equal(full.flagChanges.length, 3);
+  assert.deepEqual(plan(both, full.bindings, loginNames).bindings, full.bindings);
+  assert.deepEqual(plan({}, full.bindings, []).uploadNames, []);
+  assert.deepEqual(plan(both, [...live, plainRow(lineIds[0], 'existing'), secretRow(googlePair[0])],
+    [googlePair[1], lineIds[1]]).flagChanges, []);
+  assert.equal(live.length, 4);
+  const disabled = plan({ [lineFlag]: flagDecision('false'), [googleFlag]: flagDecision('false') }, live, []);
+  assert.deepEqual(disabled.flagChanges.map(row => row.to), ['false', 'false']);
+  for (const name of [...lineIds, ...googlePair]) {
+    const names = loginNames.filter(item => item !== name);
+    const code = lineIds.includes(name) ? 'release_line_bindings_missing' : 'release_google_login_bindings_missing';
+    for (const selected of [both, {}]) assert.throws(() => plan(selected, live, names), { code });
+  }
+  for (const rows of [[sender], [sender, plainRow(recoveryFlag, 'false')], [plainRow(recoveryFlag)],
+    [plainRow(recoveryFlag), secretRow('EMAIL')], [plainRow(recoveryFlag), { ...sender, allowed_sender_addresses: ['other'] }],
+    [plainRow(recoveryFlag), { ...sender, allowed_sender_addresses: sender.allowed_sender_addresses[0] }]]) {
+    assert.throws(() => plan({ [googleFlag]: flagDecision() }, rows, googlePair), { code: 'release_google_login_recovery_missing' });
+  }
+  for (const rows of [[plainRow(lineFlag, '1')], [secretRow(googleFlag)], [plainRow(googleFlag), sender, plainRow(recoveryFlag, 'TRUE')]]) {
+    assert.throws(() => plan({}, rows, loginNames), { code: 'release_flag_live_binding_invalid' });
+  }
+  for (const [bindings, suppliedNames] of [
+    [[], ['TOTP_ENCRYPTION_KEY']], [[], Array(1)], [[], [lineFlag]], [[], [...lineIds, lineIds[0]]],
+    [[secretRow(lineIds[0]), secretRow(lineIds[0])], []], [[plainRow(lineIds[1], '')], []],
+    [[plainRow(lineIds[0], 'existing')], lineIds], [[plainRow(googlePair[1])], []],
+    [[{ name: lineIds[1], type: 'images' }], lineIds],
+  ]) assert.throws(() => planLoginBindings({ bindings, suppliedNames }), { code: 'release_login_binding_conflict' });
+  const rows = Array.from({ length: 255 }, (_, i) => secretRow('SECRET_' + i));
+  assert.equal(plan({}, rows, [messaging[0]]).bindings.length, 256);
+  assert.throws(() => plan({}, rows, lineIds), { code: 'release_deploy_bindings_invalid' });
+  assert.throws(() => plan({ [lineIds[0]]: flagDecision() }, [], []), { code: 'release_flag_decisions_invalid' });
+  for (const name of [lineFlag, googleFlag, recoveryFlag]) {
+    for (const value of ['true', 'false']) assert.deepEqual(loginDecisions({ [name]: flagDecision(value) }),
+      { checkLive: true, requireLoginSupport: value === 'true' && name !== recoveryFlag });
+  }
+});
+
+test('login capability preserves legacy argv and rejects private input without a deploy capability', async t => {
+  const legacy = ['--request', '/release/input/request.json', '--config', '/release/input/config.json',
+    '--credentials', '/release/input/credentials.json', '--result', '/release/output/result.json'];
+  const marker = '--login-bindings-v1', inputs = loginValues('argv');
+  // The pre-capability entry compares the entire array before loading any files.
+  const oldEntry = args => {
+    if (JSON.stringify(args) !== JSON.stringify(legacy)) throw Error('release_entry_arguments_invalid');
+  };
+  for (const [values, enable] of [[false, false], [true, false], [false, true], [true, true]]) {
+    const f = await operatorFixture(t);
+    if (values) f.options.credentials.loginBindings = inputs;
+    await runOperator({ ...f.options, admission: { ...request(), mode: 'deploy' }, requireLoginSupport: enable });
+    const command = f.calls.find(([, action]) => action === 'run');
+    const args = command.slice(command.indexOf(installation.image) + 1);
+    assert.deepEqual(args, values || enable ? [...legacy, marker] : legacy);
+    assert.equal(entryLoginSupport(args), values || enable);
+    if (values || enable) assert.throws(() => oldEntry(args), /release_entry_arguments_invalid/);
+    else oldEntry(args);
+    assert(!JSON.stringify(f.calls).includes('synthetic-argv'));
+    await assert.rejects(stat(join(f.temporaryRoot, 'input')), { code: 'ENOENT' });
+  }
+  for (const args of [[...legacy, marker, marker], [marker, ...legacy], [...legacy, '--other'], legacy.slice(1)]) {
+    assert.throws(() => entryLoginSupport(args), { code: 'release_entry_arguments_invalid' });
+  }
+  const invalid = { code: 'release_login_input_invalid' };
+  for (const mode of ['backup', 'handoff', 'plan', 'check']) {
+    for (const credentials of [{}, { loginBindings: inputs }]) {
+      assert.throws(() => operatorLoginInputs(credentials, mode, true), invalid);
+      const f = await operatorFixture(t);
+      await assert.rejects(runOperator({ ...f.options, admission: { ...request(), mode },
+        credentials: { ...f.options.credentials, ...credentials }, requireLoginSupport: !credentials.loginBindings }), invalid);
+      assert.equal(f.calls.length, 0);
+    }
+  }
+  assert.throws(() => operatorLoginInputs({ loginBindings: inputs }, 'deploy', false), invalid);
+  for (const loginBindings of [{}, null, { LINE_LIFF_ID: ' ' }, { OTHER: 'x' }]) {
+    assert.throws(() => operatorLoginInputs({ loginBindings }, 'deploy', true), invalid);
+  }
+  const f = await operatorFixture(t);
+  await assert.rejects(runOperator({ ...f.options, admission: { ...request(), mode: 'deploy' },
+    credentials: { ...f.options.credentials, cloudflareApiToken: 'x'.repeat(60_000),
+      loginBindings: { GOOGLE_LOGIN_CLIENT_SECRET: '\\'.repeat(4096) } } }), invalid);
+  assert.equal(f.calls.length, 0);
+});
+
+function loginPublish(f, loginInputs) {
+  const plan = renderWorkerConfig({ ...f.args, target: 'staging-next', suppliedNames: Object.keys(loginInputs) });
+  return { ...f.args, loginInputs, expectedUploadNames: plan.uploadNames, expectedBindingsSha256: plan.bindingsSha256,
+    sleep: async () => {} };
+}
+
+async function verifyLoginFile(path, values) {
+  assert.equal((await stat(path)).mode & 0o777, 0o600);
+  assert.equal((await stat(dirname(path))).mode & 0o777, 0o700);
+  const actual = JSON.parse(await readFile(path));
+  assert.deepEqual(Object.keys(actual).sort(), Object.keys(values).sort());
+  assert(Object.keys(values).every(name => actual[name] === values[name]));
+}
+
+test('login uploads require exact build names and digest even when replacing write-only values', async t => {
+  const f = await deployFixture(t, undefined, {}, { retainedSecrets: lineIds });
+  const args = loginPublish(f, { LINE_LIFF_ID: 'synthetic' });
+  assert.equal(args.expectedBindingsSha256, f.before.bindingsSha256);
+  let writes = 0;
+  for (const patch of [{ expectedUploadNames: [] }, { expectedUploadNames: [lineIds[0]] },
+    { expectedBindingsSha256: 'a'.repeat(64) }, { loginInputs: {} }]) {
+    await assert.rejects(f.deployer.publish({ ...args, ...patch,
+      async retainIntent() { writes++; }, async execute() { writes++; },
+    }), { code: 'release_login_plan_changed' });
+  }
+  assert.equal(writes, 0);
+  assert.deepEqual(await readdir(f.args.workRoot), ['source']);
+});
+
+test('login rotation changes no binding metadata and new names agree across render, version and recovery', async t => {
+  const hashes = [];
+  for (const [tag, retained] of [['first', []], ['rotated', loginNames]]) {
+    const f = await deployFixture(t, undefined, {}, { retainedSecrets: retained, sameSource: true });
+    const args = loginPublish(f, loginValues(tag));
+    const path = join(args.workRoot, 'login-secrets.json');
+    let calls = 0;
+    const result = await f.deployer.publish({ ...args,
+      async retainIntent() { await verifyLoginFile(path, args.loginInputs); },
+      async execute(input) {
+        calls++;
+        assert.equal(input.secretsPath, path);
+        await verifyLoginFile(path, args.loginInputs);
+        f.publish({}, loginNames.map(secretRow));
+        return { versionId: f.newVersion };
+      },
+    });
+    assert.equal(calls, 1);
+    await assert.rejects(stat(path), { code: 'ENOENT' });
+    const live = await f.deployer.inspect();
+    const recovery = createCloudflareRecoveryTransport({ ...cfConfig, fetchImpl: async (url, options) => {
+      assert.equal(options.method, 'GET'); assert(url.endsWith('/settings'));
+      return cfJson({ bindings: [...live.bindings].reverse() });
+    } });
+    assert.equal(result.bindingsSha256, args.expectedBindingsSha256);
+    assert.equal(live.bindingsSha256, result.bindingsSha256);
+    assert.equal((await recovery.readWorkerState()).bindingsSha256, live.bindingsSha256);
+    assert.equal(live.bindingsSha256 === f.before.bindingsSha256, retained.length > 0);
+    hashes.push(live.bindingsSha256);
+    const next = renderWorkerConfig({ ...f.args, target: 'staging-next', before: live });
+    assert.equal(next.bindingsSha256, live.bindingsSha256); assert.deepEqual(next.uploadNames, []);
+  }
+  assert.equal(hashes[0], hashes[1]);
+  assert.equal(hashes[0], '53a8da2c1608bd92c50b2548308af25e58a8b0bf35e0be48097d94133b6aaf10');
+});
+
+test('login file cleanup covers abort, lost lease, failed intent, stale receipt and uncertain CLI exit', async t => {
+  for (const [failure, reason] of [['abort', /aborted/], ['lease', /lease lost/], ['intent', /intent refused/],
+    ['stale', /release_deploy_provider_receipt_missing/], ['cli', /release_deploy_outcome_unknown/],
+    ['cleanup', /release_login_file_failed/], ['both', /release_deploy_outcome_unknown/],
+    ['missing', /release_deploy_bindings_changed/], ['type', /release_deploy_bindings_changed/],
+    ['extra', /release_deploy_bindings_changed/]]) {
+    const f = await deployFixture(t, undefined, {}, { sameSource: true });
+    const args = loginPublish(f, { LINE_LIFF_ID: 'synthetic' });
+    const path = join(args.workRoot, 'login-secrets.json');
+    let calls = 0, intents = 0;
+    await assert.rejects(f.deployer.publish({ ...args, async retainIntent() {
+      intents++;
+      await verifyLoginFile(path, args.loginInputs);
+      if (failure === 'abort') f.controller.abort();
+      if (failure === 'lease') args.lease.assertHeld = () => { throw Error('lease lost'); };
+      if (failure === 'intent') throw Error('intent refused');
+    }, async execute() {
+      calls++;
+      if (failure === 'cleanup' || failure === 'both') await rm(path);
+      if (failure === 'cli' || failure === 'both') throw Error('release_deploy_outcome_unknown');
+      f.publish({}, failure === 'type' ? [plainRow('LINE_LIFF_ID')] : failure === 'extra' ? lineIds.map(secretRow) : []);
+      return { versionId: failure === 'stale' ? f.oldVersion : f.newVersion };
+    } }), reason);
+    assert.equal(intents, 1);
+    assert.equal(calls, ['abort', 'lease', 'intent'].includes(failure) ? 0 : 1);
+    await assert.rejects(stat(path), { code: 'ENOENT' });
+  }
+});
+
+test('login file creation cleans partial writes and leaves an existing symlink untouched', async t => {
+  for (const collision of [true, false]) {
+    const f = await deployFixture(t), args = loginPublish(f, { LINE_LIFF_ID: 'synthetic' });
+    const path = join(args.workRoot, 'login-secrets.json'), target = join(args.sourceRoot, 'fixture.txt');
+    if (collision) await symlink(target, path);
+    else {
+      const original = fsPromises.open;
+      t.mock.method(fsPromises, 'open', async (name, ...options) => {
+        const file = await original(name, ...options);
+        if (name === path) file.writeFile = async () => { await file.write('partial'); throw Error('partial write'); };
+        return file;
+      });
+      syncBuiltinESMExports();
+      t.after(() => { t.mock.restoreAll(); syncBuiltinESMExports(); });
+    }
+    let writes = 0;
+    await assert.rejects(f.deployer.publish({ ...args, async retainIntent() { writes++; }, async execute() { writes++; } }),
+      { code: 'release_login_file_failed' });
+    assert.equal(writes, 0);
+    if (collision) {
+      assert.equal(await realpath(path), target);
+      assert.equal(await readFile(path, 'utf8'), 'Synthetic release');
+    } else await assert.rejects(stat(path), { code: 'ENOENT' });
+  }
+});
+
+// Scan the actual outputs before any Actions masking. Fail with a boolean so
+// the assertion itself cannot echo the diagnostic or credential that escaped.
+async function loginSinks(t, values) {
+  // Let node:test finish reporting the previous case before capturing writes.
+  await new Promise(resolve => setImmediate(resolve));
+  const forbidden = Object.values(values).flatMap(value => [value, JSON.stringify(value).slice(1, -1),
+    encodeURIComponent(value), Buffer.from(value).toString('base64'), hash(value)]);
+  const captured = [];
+  const capture = (...items) => {
+    for (const item of items) captured.push(typeof item === 'string' || Buffer.isBuffer(item) ? String(item) : JSON.stringify(item));
+    return true;
+  };
+  for (const stream of [process.stdout, process.stderr]) t.mock.method(stream, 'write', data => capture(data));
+  for (const method of ['log', 'warn', 'error', 'info', 'debug']) t.mock.method(console, method, capture);
+  t.mock.method(globalThis, 'fetch', () => assert.fail('unexpected network'));
+  const verify = () => {
+    assert(!captured.some(text => forbidden.some(part => text?.includes(part))), 'login data reached a public or non-credential sink');
+  };
+  t.after(verify);
+  return { capture, diagnostic: forbidden.join('|'), verify };
+}
+
+function stubWrangler(t, sinks, onDeploy, exitCode = 0) {
+  const stub = t.mock.method(childProcess, 'spawn', (program, args, options) => {
+    sinks.capture(program, args, options);
+    assert.equal(program, process.execPath);
+    assert.equal(args[1], 'deploy');
+    assert.deepEqual(args.slice(4, 6), ['--strict', '--keep-vars']);
+    assert.deepEqual(options.stdio, ['ignore', 'pipe', 'ignore']);
+    const version = onDeploy(args, options);
+    const child = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter() });
+    queueMicrotask(() => {
+      child.stdout.emit('data', Buffer.from(sinks.diagnostic + '\nCurrent Version ID: ' + version + '\n'));
+      child.stderr.emit('data', Buffer.from(sinks.diagnostic));
+      child.emit('close', exitCode, null);
+    });
+    return child;
+  });
+  syncBuiltinESMExports();
+  t.after(() => { stub.mock.restore(); syncBuiltinESMExports(); });
+  return stub;
+}
+
+test('login-free deploy uses the old Wrangler argv, with no secrets file or diagnostics', async t => {
+  const f = await deployFixture(t), sinks = await loginSinks(t, loginValues('no-upload'));
+  const stub = stubWrangler(t, sinks, args => {
+    assert.deepEqual(args.slice(1), ['deploy', '--config', join(f.args.workRoot, 'wrangler.publish.json'),
+      '--strict', '--keep-vars', '--message', 'freedom release ' + f.sourceSha]);
+    f.publish(); return f.newVersion;
+  });
+  sinks.capture(await f.deployer.publish({ ...f.args, async retainIntent(intent) {
+    sinks.capture(intent); await assert.rejects(stat(join(f.args.workRoot, 'login-secrets.json')), { code: 'ENOENT' });
+  }, sleep: async () => {} }));
+  assert.equal(stub.mock.callCount(), 1);
+});
+
+test('login prechecks are read-only and stop a one-decision deploy before GitHub writes or operator execution', async t => {
+  const values = loginValues('checks'), sinks = await loginSinks(t, values);
+  const decisions = flagFile({ [lineFlag]: flagDecision() });
+  const report = await environmentCheckFixture(t, decisions), f = report.f;
+  const oldExit = process.exitCode;
+  t.after(() => { process.exitCode = oldExit; });
+  const read = fixtureApi();
+  let writes = 0, operators = 0;
+  const api = async (path, options) => {
+    if (options?.method === 'POST') { writes++; sinks.capture(options.body); }
+    const value = await read(path);
+    if (path.includes('/commits/')) value.sha = f.sourceSha;
+    if (/\/actions\/runs\/\d+$/.test(path)) value.head_sha = f.sourceSha;
+    return value;
+  };
+  for (const scenario of ['plan', 'missing', 'check', 'provider', 'transport']) {
+    const output = join(f.args.workRoot, scenario), summary = join(output, 'summary'), job = join(output, 'job');
+    const mode = scenario === 'plan' ? 'plan' : scenario === 'missing' ? 'deploy' : 'check';
+    const fetchImpl = async (url, options) => {
+      sinks.capture(url, options);
+      assert.equal(options.method, 'GET');
+      if (url.endsWith('/tokens/verify')) {
+        if (scenario === 'provider') return Response.json({ success: false, errors: [sinks.diagnostic] });
+        if (scenario === 'transport') throw Object.assign(Error(sinks.diagnostic), { code: sinks.diagnostic, cause: values });
+      }
+      return report.fetchImpl(url, options);
+    };
+    process.exitCode = oldExit;
+    await releaseMain({ ...environment(), ...report.env, ...loginEnv(values),
+      RELEASE_INSTALL_LINE_LIFF_ID: scenario === 'missing' ? '' : scenario === 'plan' ? 'invalid value' : values.LINE_LIFF_ID,
+      RELEASE_MODE: mode, RELEASE_SHA: f.sourceSha, RELEASE_COMMAND: mode === 'plan' ? 'admit' : 'execute',
+      RELEASE_SOURCE_DIRECTORY: f.args.sourceRoot, PUBLIC_RECEIPT_DIRECTORY: output, GITHUB_STEP_SUMMARY: summary,
+      GITHUB_OUTPUT: job, RELEASE_ENABLED: 'true', RELEASE_OPERATOR_IMAGE: installation.image,
+    }, { api, controllerRoot: f.args.sourceRoot, fetchImpl, executeOperator: () => { operators++; assert.fail(); } });
+    const receipt = JSON.parse(await readFile(join(output, 'receipt.json')));
+    for (const file of await readdir(output)) sinks.capture(await readFile(join(output, file)));
+    if (scenario === 'plan') {
+      assert.equal(report.calls.length, 0); assert.equal(receipt.environmentReadiness, 'not_checked');
+    } else if (scenario === 'missing') {
+      assert.equal(receipt.error, 'release_line_bindings_missing');
+    } else {
+      assert.equal(receipt.status, scenario === 'check' ? 'checks_passed' : 'checks_failed');
+      assert.equal(receipt.providerOutcome, 'no_mutations');
+    }
+  }
+  assert.equal(writes, 0); assert.equal(operators, 0);
+  assert(report.calls.length > 0 && report.calls.every(call => call.options.method === 'GET'));
+});
+
+test('login CLI failure and hostile operator diagnostics stay out of failed progress and receipts', async t => {
+  const values = loginValues('failed'), sinks = await loginSinks(t, values);
+  const f = await deployFixture(t), op = await operatorFixture(t), admission = { ...request(), mode: 'deploy' };
+  const stub = stubWrangler(t, sinks, () => f.newVersion, 1);
+  const args = loginPublish(f, values);
+  const progress = [];
+  await assert.rejects(runOperator({ ...op.options, admission, credentials: { ...op.options.credentials, loginBindings: values },
+    onProgress: async phases => { progress.push(phases); sinks.capture(phases); },
+    async run(command, argv, timeout, options) {
+      sinks.capture(command, argv, options);
+      if (argv[0] !== 'run') return;
+      const requestBytes = await readFile(join(op.temporaryRoot, 'input/request.json'));
+      sinks.capture(requestBytes);
+      await assert.rejects(f.deployer.publish({ ...args, retainIntent: async intent => { sinks.capture(intent); } }),
+        { code: 'release_deploy_outcome_unknown' });
+      const value = resultFixture(admission, hash(requestBytes));
+      value.phases = [{ ...value.phases[0], status: 'failed', failureCode: sinks.diagnostic,
+        controlReadFailure: { operation: 'list', private: values }, diagnostics: { body: sinks.diagnostic } }];
+      await writeFile(join(op.temporaryRoot, 'output/result.json'), JSON.stringify(value));
+      throw Object.assign(Error(sinks.diagnostic), { code: sinks.diagnostic, cause: { response: values } });
+    },
+  }), error => {
+    sinks.capture(error.message, error.code, error.operatorProgress, error.cause);
+    return error.code === 'release_operator_failed';
+  });
+  assert.equal(stub.mock.callCount(), 1);
+  assert.deepEqual(progress, [[{ name: 'preflight', reportedStatus: 'failed', controlReadFailure: { operation: 'list' } }]]);
+  await assert.rejects(stat(join(args.workRoot, 'login-secrets.json')), { code: 'ENOENT' });
+});
+
 const maximalFlagDecisions = count => Object.fromEntries(Array.from({ length: count }, (_, index) => [
   `FREEDOM_${String(index).padStart(2, '0')}_`.padEnd(56, 'X') + '_ENABLED',
   { ...flagDecision(), record: (flagRecord + '#').padEnd(160, '\\') },
@@ -2775,16 +3193,26 @@ test('16 maximal flag changes fit operator and public receipts through staging p
   }
   const liveFlags = Object.fromEntries(Object.keys(decisions).map((name, index) => [name, index < 16 ? 'false' : 'true']));
   const report = await environmentCheckFixture(t, flagFile(decisions), liveFlags), f = report.f;
-  const expected = renderWorkerConfig({ ...f.args, target: 'staging-next' });
+  const values = loginValues('release'), sinks = await loginSinks(t, values);
+  const expected = renderWorkerConfig({ ...f.args, target: 'staging-next', suppliedNames: loginNames });
+  const path = join(f.args.workRoot, 'login-secrets.json');
+  let publishes = 0;
+  const stub = stubWrangler(t, sinks, args => {
+    assert.deepEqual(args.slice(8), ['--secrets-file', path]);
+    publishes++;
+    f.publish(Object.fromEntries(Object.keys(decisions).map(name => [name, 'true'])), loginNames.map(secretRow));
+    return f.newVersion;
+  });
   assert.equal(expected.flagChanges.length, 16);
   const sourceTree = fixtureGit(f.args.sourceRoot, ['rev-parse', 'HEAD^{tree}']);
   const runner = join(f.args.workRoot, 'runner'), output = join(runner, 'public'); await mkdir(runner);
-  const start = new Date().toISOString(); let deployment, operatorBytes, publishes = 0;
+  const start = new Date().toISOString(); let deployment, operatorBytes;
   const order = [];
   const read = fixtureApi(path => path.includes('/deployments?') ? []
     : path.includes('/commits/') ? { sha: f.sourceSha, commit: { tree: { sha: sourceTree } } } : undefined);
   const api = async (path, options) => {
     if (options?.method === 'POST') {
+      sinks.capture(options.body);
       if (path.endsWith('/deployments')) {
         order.push('deployment'); return deployment = { ...options.body, id: 1, sha: options.body.ref };
       }
@@ -2796,27 +3224,38 @@ test('16 maximal flag changes fit operator and public receipts through staging p
     return value;
   };
   const previousExitCode = process.exitCode;
-  t.mock.method(globalThis, 'fetch', report.fetchImpl);
+  const summary = join(runner, 'summary');
   try {
-    await releaseMain({ ...environment(), ...report.env, PATH: process.env.PATH, RELEASE_SHA: f.sourceSha,
+    await releaseMain({ ...environment(), ...report.env, ...loginEnv(values), GITHUB_STEP_SUMMARY: summary, PATH: process.env.PATH, RELEASE_SHA: f.sourceSha,
       RELEASE_MODE: 'deploy', RELEASE_COMMAND: 'execute', GITHUB_RUN_ID: '33',
       RUNNER_TEMP: runner, RELEASE_SOURCE_DIRECTORY: f.args.sourceRoot, PUBLIC_RECEIPT_DIRECTORY: output,
       RELEASE_ENABLED: 'true', RELEASE_OPERATOR_IMAGE: installation.image,
-    }, { api, executeOperator: options => {
+    }, { api, fetchImpl: report.fetchImpl, executeOperator: options => {
       assert.equal(options.admission.legacyPredecessor, undefined);
       assert.deepEqual(order, ['deployment', 'in_progress']); order.push('operator');
       return runOperator({ ...options,
       registry: { username: 'teddashh', token: 'synthetic-registry' },
-      credentials: { cloudflareApiToken: 'synthetic-provider', migrationDatabaseUrl: 'synthetic-migrator',
+      credentials: { ...options.credentials, cloudflareApiToken: 'synthetic-provider', migrationDatabaseUrl: 'synthetic-migrator',
         runtimeDatabaseUrl: 'synthetic-runtime', stagingAccessClientId: 'synthetic-id', stagingAccessClientSecret: 'synthetic-access' },
-      async run(command, args) {
+      async run(command, args, timeout, inputOptions) {
+        sinks.capture(command, args, inputOptions);
         assert.equal(command, 'docker'); // Transport stub: never execute Docker or a provider tool.
         if (args[0] !== 'run') return;
-        const deployed = await f.deployer.publish({ ...f.args, async execute() {
-          publishes++; f.publish(Object.fromEntries(Object.keys(decisions).map(name => [name, 'true'])));
-          return { versionId: f.newVersion };
-        }, sleep: async () => {} });
+        assert.equal(args.at(-1), '--login-bindings-v1');
+        const privateRoot = join(options.temporaryRoot, 'input');
+        const credentials = JSON.parse(await readFile(join(privateRoot, 'credentials.json')));
+        const loginInputs = operatorLoginInputs(credentials, options.admission.mode, true);
+        const deployed = await f.deployer.publish({ ...f.args, loginInputs, expectedUploadNames: expected.uploadNames,
+          expectedBindingsSha256: expected.bindingsSha256, async retainIntent(intent) {
+            await verifyLoginFile(path, values); sinks.capture(intent);
+          }, sleep: async () => {} });
+        await assert.rejects(stat(path), { code: 'ENOENT' });
+        sinks.capture(deployed, await readFile(join(privateRoot, 'config.json')));
+        for (const file of await readdir(f.args.workRoot)) {
+          if (file.endsWith('.json')) sinks.capture(await readFile(join(f.args.workRoot, file)));
+        }
         const input = await readFile(join(options.temporaryRoot, 'input/request.json'));
+        sinks.capture(input);
         const value = codeResult().value;
         Object.assign(value, { sourceSha: options.admission.sourceSha, runId: options.admission.runId,
           runAttempt: options.admission.runAttempt, requestSha256: hash(input), configSha256: options.installation.configSha256 });
@@ -2826,7 +3265,9 @@ test('16 maximal flag changes fit operator and public receipts through staging p
         for (const phase of value.phases) phase.startedAt = phase.completedAt = new Date().toISOString();
         const bytes = JSON.stringify(value) + '\n'; operatorBytes = Buffer.byteLength(bytes);
         assert(operatorBytes <= 49_152, `operator result: ${operatorBytes} bytes`);
-        await writeFile(join(options.temporaryRoot, 'output/result.json'), bytes);
+        sinks.capture(bytes);
+        value.phases[2].private = { body: sinks.diagnostic };
+        await writeFile(join(options.temporaryRoot, 'output/result.json'), JSON.stringify(value));
         // Include the fullest progress snapshot even when a fast run beats the periodic reader.
         await options.onProgress(operatorProgress(value, options.admission, options.installation, hash(input)));
       },
@@ -2852,6 +3293,9 @@ test('16 maximal flag changes fit operator and public receipts through staging p
     const admitted = await requireStaging(staging.api, { ...staging.admission, sourceSha: f.sourceSha,
       sourceTree, releaseKind: 'independent' }, installation);
     assert.equal(admitted.deploymentId, deployment.id);
+    assert.equal(stub.mock.callCount(), 1);
+    sinks.capture(admitted, text, decoded, decoded.operatorProgress, await readFile(summary), report.calls);
+    sinks.verify();
     t.diagnostic(`maximal flag metadata: operator=${operatorBytes} bytes; decoded receipt=${receiptBytes} bytes`);
   } finally { process.exitCode = previousExitCode; }
 });
@@ -2866,7 +3310,7 @@ test('17 changes refuse deploy before begin or any provider mutation, and refuse
     retainIntent: async () => { floorWrites++; }, execute: async () => { mutations++; },
   }), { code: 'release_flag_changes_too_many' });
   const entry = await readFile(new URL('../../shared-release/portable/entry.mjs', import.meta.url), 'utf8');
-  const earlyGuard = entry.indexOf('if (!isBackup) applyFlagDecisions(');
+  const earlyGuard = entry.indexOf('planReleaseBindings({ target: config.target, bindings: live.bindings');
   assert(earlyGuard > 0);
   for (const operation of ['recovery = await reconcileFailedBackup(', 'await adoptLegacyPredecessor(', 'await floor.begin(', 'floor.beginIndependent('])
     assert(earlyGuard < entry.indexOf(operation), operation);
@@ -3079,9 +3523,10 @@ function beginFlagRelease(f, kind, bindingsSha256) {
 }
 
 test('flag releases advance bindings only after verified deploy and the next predecessor and backup use the new floor', async t => {
-  const deployed = await deployFixture(t, flagFile()), expected = renderWorkerConfig({ ...deployed.args, target: 'staging-next' });
-  await deployed.deployer.publish({ ...deployed.args, async execute() {
-    deployed.publish({ [flagName]: 'true' }); return { versionId: deployed.newVersion };
+  const deployed = await deployFixture(t, flagFile());
+  const args = loginPublish(deployed, loginValues('floor'));
+  const expected = await deployed.deployer.publish({ ...args, async execute() {
+    deployed.publish({ [flagName]: 'true' }, loginNames.map(secretRow)); return { versionId: deployed.newVersion };
   }, sleep: async () => {} });
   const live = await deployed.deployer.inspect(), released = deployed.sourceSha;
   for (const kind of ['begin', 'release-begin-v2']) {
@@ -5165,6 +5610,7 @@ test('image checkout requires the admitted commit/tree and tracked regular imple
   fixtureGit(root, ['init', '-q']);
   const paths = ['package.json', 'package-lock.json', 'deploy/shared-release/image/Dockerfile',
     'deploy/shared-release/image/freedom-release', 'deploy/shared-release/portable/entry.mjs',
+    'deploy/shared-release/portable/login-bindings.mjs',
     ...['image-native', 'backup-integration', 'migration-integration', 'smoke-integration'].map(name => `deploy/shared-release/test/${name}.mjs`)];
   for (const path of paths) {
     await mkdir(join(root, path, '..'), { recursive: true });
@@ -5183,10 +5629,15 @@ test('image checkout requires the admitted commit/tree and tracked regular imple
   await writeFile(join(root, 'package.json'), 'modified');
   assert.throws(() => verifyImageCheckout(admitted), /release_checkout_identity_invalid/);
   fixtureGit(root, ['checkout', '--', 'package.json']);
-  await rm(join(root, 'deploy/shared-release/image/Dockerfile'));
-  assert.throws(() => verifyImageCheckout(commit()), /release_image_implementation_missing/);
-  await symlink('../../../package.json', join(root, 'deploy/shared-release/image/Dockerfile'));
-  assert.throws(() => verifyImageCheckout(commit()), /release_image_implementation_missing/);
+  for (const name of ['portable/login-bindings.mjs', 'image/Dockerfile']) {
+    const path = join(root, 'deploy/shared-release', name);
+    await rm(path);
+    assert.throws(() => verifyImageCheckout(commit()), /release_image_implementation_missing/);
+    await symlink('../../../package.json', path);
+    assert.throws(() => verifyImageCheckout(commit()), /release_image_implementation_missing/);
+    await rm(path);
+    await writeFile(path, 'synthetic tracked source\n');
+  }
 });
 
 test('image workflow keeps main controller separate from admitted source and pins the build context', async () => {
@@ -5749,6 +6200,7 @@ test('paired terminal recovery rejects ambiguous artifact names and incomplete l
 test('paired CLI publishes staging then production receipts while preserving the installed operator protocol', async t => {
   const root = await mkdtemp(join(tmpdir(), 'fp-pair-chain-'));
   t.after(() => rm(root, { recursive: true, force: true }));
+  const reports = { 'staging-next': await environmentCheckFixture(t), next: await environmentCheckFixture(t, undefined, {}, 'next') };
   const oldExit = process.exitCode, realExec = childProcess.execFileSync;
   t.after(() => { process.exitCode = oldExit; t.mock.restoreAll(); syncBuiltinESMExports(); });
   // The checkout boundary is synthetic here; existing checkout tests exercise Git.
@@ -5765,7 +6217,8 @@ test('paired CLI publishes staging then production receipts while preserving the
   const deployments = Object.fromEntries(['next', 'staging-next'].map((target, i) => [target, {
     id: 50 + i, environment: target, sha: 'e'.repeat(40), payload: { format: 'freedom.shared-release/v1' } }]));
   const states = new Map([[50, 'success'], [51, 'success']]);
-  const posts = [], operators = [], configByTarget = { 'staging-next': installation.configSha256, next: '9'.repeat(64) };
+  const posts = [], operators = [];
+  const configByTarget = Object.fromEntries(Object.entries(reports).map(([target, report]) => [target, report.env.RELEASE_CONFIG_SHA256]));
   let nextId = 1000, archive, artifact, stagedReceipt, completed;
   const api = Object.assign(async (path, options) => {
     if (options?.method === 'POST') {
@@ -5791,12 +6244,15 @@ test('paired CLI publishes staging then production receipts while preserving the
   }, { readArtifact: artifactReader(REPOSITORY, 'synthetic-job-token', async url => new URL(String(url)).hostname === 'api.github.com'
     ? new Response(null, { status: 302, headers: { location: 'https://fixture.blob.core.windows.net/receipt' } })
     : new Response(archive)) });
-  const executeOperator = async ({ admission, installation: installed, recoveryEvidence, handoffRecoveryEvidence, migrationRecoveryEvidence }) => {
+  const executeOperator = async ({ admission, credentials, installation: installed, recoveryEvidence, handoffRecoveryEvidence, migrationRecoveryEvidence }) => {
     assert.equal(admission.mode, 'deploy'); assert.equal(admission.event, 'workflow_dispatch');
     assert.equal(admission.authorization, undefined); assert.equal(admission.automatic, undefined);
     assert.equal(admission.sourceSha, sha); assert.equal(admission.controllerSha, main);
     assert.equal(installed.configSha256, configByTarget[admission.target]);
     assert.equal(recoveryEvidence, undefined); assert.equal(handoffRecoveryEvidence, undefined); assert.equal(migrationRecoveryEvidence, undefined);
+    const values = loginValues(admission.target);
+    assert(loginNames.every(name => credentials.loginBindings[name] === values[name]));
+    assert(!JSON.stringify(admission).includes('synthetic-'));
     operators.push(admission.target);
     const now = new Date().toISOString();
     return ['preflight', 'migration', 'deploy', 'health', 'handoff'].map(name => ({ name, status: 'passed', startedAt: now, completedAt: now }));
@@ -5810,11 +6266,12 @@ test('paired CLI publishes staging then production receipts while preserving the
     const runner = join(root, target); await mkdir(runner);
     const output = join(runner, 'public');
     const beforeReads = f.api.calls.filter(path => path.endsWith('/actions/runs/100')).length;
-    await releaseMain({ ...f.env, RELEASE_COMMAND: 'execute', RELEASE_TARGET: target, RELEASE_ENABLED: 'true',
+    await releaseMain({ ...f.env, ...reports[target].env, ...loginEnv(loginValues(target)), RELEASE_COMMAND: 'execute', RELEASE_TARGET: target, RELEASE_ENABLED: 'true',
       RELEASE_OPERATOR_IMAGE: installation.image, RELEASE_CONFIG_SHA256: configByTarget[target],
       RUNNER_TEMP: runner, RELEASE_SOURCE_DIRECTORY: join(root, 'source'), PUBLIC_RECEIPT_DIRECTORY: output,
-    }, { api, executeOperator });
+    }, { api, executeOperator, fetchImpl: reports[target].fetchImpl });
     const receipt = JSON.parse(await readFile(join(output, 'receipt.json')));
+    assert(!JSON.stringify([receipt, posts]).includes('synthetic-'));
     assert.equal(receipt.status, 'passed', receipt.error);
     assert.deepEqual(receipt.authorization, f.request.authorization);
     assert.equal(receipt.original.login, 'teddashh'); assert.equal(receipt.triggeredBy.login, 'arumwu');

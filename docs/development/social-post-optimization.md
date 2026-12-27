@@ -27,7 +27,7 @@
 
 沒有新增金鑰輸入表單、供應商代理、付款或憑證資料表。本人 API Key 仍使用既有獨立保管流程；CLI 登入與模型實際可用性仍由既有 host／adapter 驗證。選擇紀錄本身不表示模型可執行。
 
-現有 source 有 Codex／Claude 訂閱 adapter 及 OpenAI／Anthropic／OpenRouter BYOK adapter。OpenRouter 的具名模型必須由既有政策明確允許；Grok／其他 LLM 不能僅因出現在手動交接選單就宣稱正式自動執行可用。這個 PR 不啟用 staging／正式站的 host、broker、供應商憑證或政策，也不代替真實帳號驗收。
+現有 source 有 Codex／Claude 訂閱 adapter 及 OpenAI／Anthropic／OpenRouter BYOK adapter。OpenRouter 的具名模型必須由既有政策明確允許；Grok／其他 LLM 不能僅因出現在手動交接選單就宣稱正式自動執行可用。私人 AI（`FREEDOM_PRIVATE_AI_ENABLED`）預設關閉，staging 與正式環境仍關閉（2026-12-27 核對）。host、broker、供應商憑證與政策需另行設定，真實帳號仍須驗收。
 
 ## 恢復與資料範圍
 

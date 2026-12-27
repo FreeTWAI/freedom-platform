@@ -248,7 +248,7 @@ async function waitFor(check: () => boolean) {
   }
 }
 
-test('relations on: 我的檢視 offers 書籤與追蹤 after 個人頁 and #me/saved renders the three-tab panel', async () => {
+test('relations on: 我的檢視 offers 書籤與追蹤 after 個人頁 and 我的貢獻 and #me/saved renders the three-tab panel', async () => {
   const {doc} = installDom('#me/saved');
   const container = doc.createElement('div');
   doc.body.appendChild(container);
@@ -274,9 +274,9 @@ test('relations on: 我的檢視 offers 書籤與追蹤 after 個人頁 and #me/
   const picker = findAll(container, n => n.nodeName === 'SELECT' && n.getAttribute('aria-label') === '我的檢視')[0];
   assert.equal(Boolean(picker), true);
   const optionTitles = picker.options.map(o => o.textContent);
-  assert.equal(optionTitles[0], '個人頁');
-  assert.equal(optionTitles[1], '書籤與追蹤');
-  assert.equal(picker.options[1].value || picker.options[1].attributes.value, '#me/saved');
+  // 我的貢獻 is deliberately second (0.16.0 credit display); 書籤與追蹤 follows it.
+  assert.deepEqual(optionTitles.slice(0, 3), ['個人頁', '我的貢獻', '書籤與追蹤']);
+  assert.equal(picker.options[2].value || picker.options[2].attributes.value, '#me/saved');
 
   const panel = findAll(container, n => n.getAttribute('aria-label') === '我的私人書籤與追蹤')[0];
   assert.equal(Boolean(panel), true);

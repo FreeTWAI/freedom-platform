@@ -20,16 +20,24 @@ export async function assertInteractionMember(q:Pick<PoolClient,'query'>,actor:A
   requireCondition(row?.ready,403,'onboarding_required','請先選擇主要公會，完成加入後即可使用會員功能。');
 }
 /** One unordered pair lock, acquired in authorization before receipt SELECT/replay.
- * Actor/session SHARE locks precede it; peer SHARE locks cannot upgrade them. */
-export async function lockInteractionPair(q:PoolClient,actor:Actor,id:string){
+ * Actor/session SHARE locks precede it; peer SHARE locks cannot upgrade them.
+ * Serializes with block changes only; callers keep their own eligibility rules. */
+export async function lockMemberPair(q:PoolClient,actor:Actor,id:string){
   const [low,high]=[actor.user_id.toLowerCase(),id.toLowerCase()].sort();
   await q.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`friend/${actor.community_id}/${low}/${high}`]);
-  await assertCurrentSessionClock(q,actor);await assertInteractionMember(q,actor);
+  await assertCurrentSessionClock(q,actor);
 }
-export async function assertCanContact(q:PoolClient,actor:Actor,id:string){
+/** The pair lock for member-to-member contact, which needs a member who has chosen a primary guild. */
+export async function lockInteractionPair(q:PoolClient,actor:Actor,id:string){
+  await lockMemberPair(q,actor,id);await assertInteractionMember(q,actor);
+}
+export async function interactionBlocked(q:PoolClient,actor:Actor,id:string){
   const blocked=(await q.query(`SELECT 1 FROM member_interaction_blocks WHERE community_id=$1 AND state='active'
     AND ((owner_ref=$2 AND target_ref=$3) OR (owner_ref=$3 AND target_ref=$2)) LIMIT 1`,[actor.community_id,actor.user_id,id])).rowCount;
-  requireCondition(!blocked,409,'recipient_unavailable','目前無法與這位會員聯絡。');
+  return Boolean(blocked);
+}
+export async function assertCanContact(q:PoolClient,actor:Actor,id:string){
+  requireCondition(!await interactionBlocked(q,actor,id),409,'recipient_unavailable','目前無法與這位會員聯絡。');
 }
 async function ownState(q:PoolClient,actor:Actor,id:string):Promise<BlockState>{
   const row=(await q.query(`SELECT u.user_id,

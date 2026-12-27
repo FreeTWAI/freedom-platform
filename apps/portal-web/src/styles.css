@@ -818,3 +818,58 @@ input,textarea,select{background:#0c1017;border-color:#404959;color:var(--ink)}i
 .work-public-sharing .btn-small:hover:not(:disabled), .work-public-sharing .btn-small:focus-visible { border-color: var(--focus); }
 .tool-registration summary { min-height: 44px; padding: 10px 0; box-sizing: border-box; cursor: pointer; }
 .tool-registration fieldset label { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 44px; margin-right: 0.75rem; }
+
+.guest-wall {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  max-width: 1200px;
+  margin-inline: auto;
+  padding: 24px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.wall-header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.wall-header .login-entry-logo { margin: 0 auto 0 0; width: 132px; height: auto; }
+.wall-header .login-entry-tools { min-width: 0; }
+.wall-auth, .guest-wall .wall-footer nav { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.guest-wall h1 { font-size: clamp(1.1rem, 2vw, 1.6rem); margin: 0; }
+.guest-wall #wall-login { width: min(100%, 480px); justify-self: center; }
+.guest-wall #wall-login > button { display: block; margin: 0 0 8px auto; }
+.guest-wall .login-form-area { width: 100%; min-width: 0; }
+.wall-section h2 { margin: 0 0 12px; font-size: 1.15rem; }
+.wall-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
+.wall-item {
+  display: flex; flex-direction: column; gap: 4px; align-items: flex-start;
+  min-width: 0; padding: 14px 16px; background: var(--bg-elev); border: 1px solid var(--line);
+  border-radius: var(--radius); color: var(--muted); font-size: .875rem;
+}
+.wall-item h3 { margin: 0; font-size: 1rem; color: var(--ink); }
+.wall-item h3 a { display: inline-block; color: inherit; text-decoration: none; padding-block: 4px; }
+.wall-item h3 a:is(:hover,:focus-visible) { text-decoration: underline; text-underline-offset: .2em; }
+.wall-item .btn { margin-top: auto; }
+.guest-wall .btn, .guest-wall .wall-footer nav a { min-height: 44px; }
+.guest-wall .wall-footer nav a { display: inline-flex; align-items: center; }
+.guest-wall .wall-expand { display: none; }
+.guest-wall .wall-section + button { margin-top: 12px; }
+.guest-wall .login-more { order: initial; }
+@media(max-width:860px) {
+  .wall-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .wall-header .login-entry-tools { width: 100%; }
+  .guest-wall { gap: 18px; padding: 16px; }
+}
+@media(max-width:420px) {
+  .wall-header, .wall-auth { gap: 6px; }
+  .wall-header .login-entry-logo { width: 96px; }
+  .wall-auth .btn { padding-inline: 12px; }
+  .guest-wall h1 { font-size: 1.0625rem; }
+  .wall-grid { grid-template-columns: minmax(0,1fr); gap: 8px; }
+  .wall-item { padding: 10px 12px; gap: 2px; }
+  .wall-item h3 a { display: flex; align-items: center; min-height: 44px; }
+  .wall-compact > :nth-child(n+3) { display: none; }
+  .guest-wall .wall-expand { display: inline-flex; margin-top: 8px; }
+}
+.listing-toggle label { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 600; }
+.listing-toggle input[type=checkbox] { flex: none; width: 20px; height: 20px; margin: 0; }
+.listing-toggle p, .listing-prompt p { margin: 0 0 10px; line-height: 1.6; }
+.listing-prompt h2 { margin: 0 0 6px; font-size: 1rem; }

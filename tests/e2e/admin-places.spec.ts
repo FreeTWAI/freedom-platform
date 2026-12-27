@@ -1,3 +1,4 @@
+import {adminNavigate, openAdminNavigation} from './admin-navigation.js';
 import {randomUUID} from 'node:crypto';
 import {test,expect,type Page} from './fixtures.js';
 const labels={'guild-applications':'公會申請','community-certifications':'社群認證審核','author-claims':'作者認領審核','organizer-claims':'主辦認領','held-shares':'檢舉處理','store-admissions':'商店准入','tool-reports':'工具檢舉',events:'公開活動審核','review-center':'PR 審核'};
@@ -98,6 +99,10 @@ test('organizer rejection uses the same reason and version protected API',async(
 });
 test('capabilities and absent endpoints hide unavailable kinds and GitHub setup',async({page})=>{
  await fixture(page,true);await page.route('**/admin/api/author-claims?*',route=>route.fulfill({status:404,json:{detail:'not found'}}));await page.goto('/admin');await expect(page.locator('.admin-place-list button')).toHaveCount(5);
+ const jump = page.getByLabel('直接開啟管理功能');
+ for(const kind of ['store-admissions','community-certifications','tool-reports','author-claims','github','member-reports','social-achievements']){
+  await expect(jump.locator(`option[value="${kind}"]`)).toHaveCount(0);
+ }
  for(const kind of ['store-admissions','community-certifications','tool-reports','author-claims'])await expect(page.getByLabel('種類',{exact:true}).locator(`option[value="${kind}"]`)).toHaveCount(0);
  await page.getByRole('button',{name:'系統',exact:true}).click();await expect(page.getByLabel('系統項目').locator('option[value="github"]')).toHaveCount(0);await expect(page.locator('.admin-summary-strip')).toHaveCount(0);
 });
@@ -335,4 +340,125 @@ test('UX-G-15: mobile admin navigation dialog traps Tab/Shift+Tab focus cleanly 
  await page.keyboard.press('Escape');
  await expect(dialog).toBeHidden();
  await expect(trigger).toBeFocused();
+});
+
+const readyText = {
+  'guild-applications':'申請物件', 'community-certifications':'目前沒有這個狀態的申請。',
+  'author-claims':'目前沒有待審核的認領。', 'organizer-claims':'主辦物件的合成來源說明。',
+  'held-shares':'檢舉物件', 'store-admissions':'下載範圍收據', 'tool-reports':'停用工具',
+  events:'活動物件', 'review-center':'這個佇列目前沒有拉取請求。',
+  'member-reports':'目前沒有檢舉案件。', 'social-achievements':'讀取待處理名單',
+  members:'搜尋', admins:'更新登入狀態', guilds:'重讀公會', 'guild-workspace':'重讀維護職務',
+  github:'建立 GitHub App', audit:'目前沒有管理操作紀錄。', errors:'目前沒有系統錯誤紀錄。', credentials:'尚無狀態',
+};
+
+for (const width of [320, 1280]) test(`management shortcuts reach every enabled workspace in three steps at ${width}px`, async ({page}) => {
+  await fixture(page);
+  await moderationSession(page);
+  await page.route('**/api/v1/admin/reports?*', route => route.fulfill({json:{items:[],next_cursor:null}}));
+  // Management endpoints use richer schemas than the inbox's compact rows.
+  await page.route('**/admin/api/community-certifications?*limit=25', route => route.fulfill({json:{items:[],next_offset:null}}));
+  await page.route('**/admin/api/author-claims?queue=review', route => route.fulfill({json:{queue:'review',items:[],identity_changes:[]}}));
+  await page.route('**/admin/api/commerce/store-readiness?limit=25&*', route => route.fulfill({json:{
+    environment:'sandbox',checked_at:'2026-02-01T00:00:00.000Z',release_sha:'abc1234',
+    platform:{checkout_enabled:true,quarantine:false,provider_profiles:['ecpay.aio.credit.v1']},
+    summary:{stores:0,active_admissions:0,accepting_orders:0},items:[],next_offset:null,
+  }}));
+  await page.route('**/admin/api/review-center/pulls?*limit=25&*', route => route.fulfill({json:{items:[],next_offset:null}}));
+  await page.route('**/admin/api/review-center/summary', route => route.fulfill({json:{counts:{},repositories:[],viewer:{status:'no_member'}}}));
+  await page.route('**/admin/api/review-center/reviewers', route => route.fulfill({json:{
+    admins:[],guilds:[],open_repositories:[],admin_only_repositories:[],guild_choices:[],
+  }}));
+  await page.setViewportSize({width, height: 740});
+  await page.goto('/admin');
+  await expect(page.locator('.admin-place-list button').first()).toBeVisible();
+  const menu = await openAdminNavigation(page);
+  const jump = menu.getByRole('combobox', {name: '直接開啟管理功能'});
+  await expect(jump.locator('option[value="github"]')).toHaveCount(1);
+  expect(await jump.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+  await expect(jump.locator('option:not([disabled])')).toHaveCount(Object.keys(readyText).length);
+  for (const [key, ready] of Object.entries(readyText)) {
+    await test.step(key, async () => {
+      await adminNavigate(page, key);
+      await expect.poll(() => new URL(page.url()).searchParams.get('view')).toBe(key);
+      const systemPage = ['github', 'audit', 'errors', 'credentials'].includes(key);
+      expect(new URL(page.url()).searchParams.get('manage')).toBe(systemPage ? '0' : '1');
+      const content = page.locator('.admin-content');
+      await expect(content).toBeFocused();
+      await expect(content).toHaveAttribute('aria-busy','false');
+      await expect(content.getByText(ready,{exact:true}).filter({visible:true}).first()).toBeVisible();
+      await expect(page.getByRole('dialog', {name:'切換管理功能'})).toBeHidden();
+    });
+  }
+  // Choosing the current workspace again should close the menu without adding history.
+  await adminNavigate(page, 'credentials');
+  await expect(page.locator('.admin-content')).toBeFocused();
+  await expect(page.getByRole('dialog', {name:'切換管理功能'})).toBeHidden();
+  await page.goBack();
+  await expect(page.getByLabel('系統項目')).toHaveValue('errors');
+});
+
+for (const [view, request, refresh] of [
+  ['events','events?limit=100&*','更新'],
+  ['guild-applications','guild-applications?state=pending&limit=25&*','更新申請'],
+  ['held-shares','shares/held?limit=100&*',null],
+] as const) test(`changing only manage replaces a held ${view} load and restores controls`, async ({page}) => {
+  await fixture(page);
+  let loads = 0;
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route(`**/admin/api/${request}`, async route => {
+    loads++;
+    await held;
+    await route.fallback();
+  });
+  await page.goto(`/admin?view=${view}&manage=0`);
+  await expect(page.locator('.admin-place-list')).toContainText(readyText[view]);
+  await expect.poll(() => loads).toBe(1);
+  await adminNavigate(page, view);
+  release();
+  await expect(page.locator('.admin-content')).toContainText(readyText[view]);
+  await expect(page.locator('.admin-content')).toHaveAttribute('aria-busy', 'false');
+  if (refresh) await expect(page.getByRole('button', {name:refresh, exact:true})).toBeEnabled();
+  else await expect(page.getByRole('combobox', {name:'決定', exact:true})).toBeEnabled();
+  expect(loads).toBe(2);
+});
+
+async function moderationSession(page:Page) {
+  await page.route('**/api/v1/session', route => route.fulfill({json:{user:{user_id:'00000000-0000-4000-8000-000000000001'},csrf_token:'member-csrf'}}));
+  await page.route('**/api/v1/me/social-achievements',route=>route.fulfill({json:{can_moderate:true}}));
+  await page.route('**/api/v1/admin/social-achievements',route=>route.fulfill({json:{items:[],next_after:null}}));
+}
+
+test('unknown and unavailable queues stay out of shortcuts even before visiting inbox', async ({page}) => {
+  await fixture(page);
+  await moderationSession(page);
+  await page.route('**/api/v1/admin/reports?*', route => route.fulfill({status:403,json:{code:'admin_required'}}));
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/admin/api/author-claims?*', async route => {
+    await held;
+    await route.fulfill({status:404,json:{detail:'not found'}});
+  });
+  await page.goto('/admin?view=people');
+  const jump = page.getByLabel('直接開啟管理功能');
+  await expect(jump).toBeVisible();
+  await expect(jump.locator('option[value="author-claims"]')).toHaveCount(0);
+  release();
+  await expect(jump.locator('option[value="events"]')).toHaveCount(1);
+  await expect(jump.locator('option[value="author-claims"],option[value="member-reports"]')).toHaveCount(0);
+});
+
+test('reports shortcut expands a mounted empty queue on each selection', async ({page}) => {
+  await fixture(page);
+  await moderationSession(page);
+  await page.route('**/api/v1/admin/reports?*', route => route.fulfill({json:{items:[],next_cursor:null}}));
+  await page.goto('/admin');
+  const toggle = page.getByRole('button',{name:'平台檢舉案件',exact:true});
+  await expect(toggle).toHaveAttribute('aria-expanded','false');
+  await adminNavigate(page, 'member-reports');
+  await expect(page.getByLabel('案件狀態')).toBeVisible();
+  await toggle.click();
+  await adminNavigate(page, 'member-reports');
+  await expect(page.getByLabel('案件狀態')).toBeVisible();
 });

@@ -1,14 +1,17 @@
+import {loginToHome} from './navigation';
 import {test,expect} from './fixtures';
 test('five places preserve aliases, browser history and the existing share composer',async({page})=>{
- await page.goto('/');
- await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');
- await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');
- await page.getByRole('button',{name:'登入',exact:true}).click();
- await expect(page.locator('.home-timeline')).toBeVisible();
+ await loginToHome(page);
  await expect(page.locator('.nav-primary button')).toHaveText(['動態','探索','公會','自動化','我的']);
+ const launcher=page.getByRole('button',{name:'分享或提交',exact:true});
+ await expect(launcher).toHaveText('＋分享');
+ await expect(launcher).toHaveClass(/btn-primary/);
+ await expect(page.locator('button.btn-primary:visible')).toHaveCount(1);
+ await expect(page.getByRole('button',{name:'分享自由工坊',exact:true})).toHaveClass('btn btn-secondary btn-small');
  await expect(page.locator('.nav-more')).toHaveCount(0);
  await page.getByRole('navigation',{name:'主要工作區'}).getByRole('button',{name:'探索',exact:true}).click();
  await expect(page).toHaveURL(/#explore$/);
+ await expect(launcher).toHaveClass(/btn-secondary/);
  await page.getByLabel('探索檢視',{exact:true}).selectOption('#explore/resources');
  await expect(page).toHaveURL(/#explore\/resources$/);
  await page.goBack();await expect(page).toHaveURL(/#explore$/);
@@ -49,11 +52,7 @@ test('legacy credit and private-work links retain queries and the selected objec
  });
  await page.route('**/api/v1/site',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),private_ai_enabled:true}});});
  await page.route('**/api/v1/me/model-step-overview',route=>route.fulfill({json:{persistenceAvailable:true,configuration:'unavailable',runs:[],models:[],connections:[],grants:[],approvals:[],steps:[],allowedSelections:[]}}));
- await page.goto('/');
- await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');
- await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');
- await page.getByRole('button',{name:'登入',exact:true}).click();
- await expect(page.locator('.shell')).toBeVisible();
+ await loginToHome(page);
  await page.evaluate(hash=>{window.location.hash=hash;},`#private-ai/${ids[0]}?source=a%2Bb`);
  await expect.poll(()=>new URL(page.url()).hash).toBe(`#automation/work/${ids[0]}?source=a%2Bb`);
  await expect(page.getByLabel('自動化檢視')).toHaveValue('#automation/work');

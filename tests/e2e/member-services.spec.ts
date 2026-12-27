@@ -650,7 +650,7 @@ test('another member shares it and a signed-out visitor lands on the public page
 test('the click shows on the business board for the sharer', async ({ page }) => {
   test.setTimeout(90_000);
   await login(page, 'reviewer@local.test');
-  await navigate(page, '推廣排行榜');
+  await navigate(page, '我的貢獻');
   await page.locator('.legacy-promotion > summary').click();
   await page.locator('.promotion-rankings > summary').click();
   const business = page.getByRole('article', { name: '服務', exact: true });

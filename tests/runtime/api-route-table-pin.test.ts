@@ -10,17 +10,17 @@ import { createApp } from '../../apps/platform-api/src/app.js';
 
 type Options = NonNullable<Parameters<typeof createApp>[3]>;
 const FLAGS = [
-  'arEnabled', 'commerceDropShipEnabled', 'commerceOrderNotificationsEnabled', 'commerceSelfShipEnabled',
+  'agentObjectCommunityEnabled', 'arEnabled', 'commerceDropShipEnabled', 'commerceOrderNotificationsEnabled', 'commerceSelfShipEnabled',
   'communityCertificationEnabled', 'communityDiscoveryEnabled', 'communityRelationsEnabled', 'communitySearchEnabled',
-  'distributionPhotosEnabled', 'eventOutcomesEnabled', 'eventParticipationEnabled', 'firstParticipationEnabled',
+  'distributionPhotosEnabled', 'emailCodeLoginEnabled', 'eventOutcomesEnabled', 'eventParticipationEnabled', 'firstParticipationEnabled',
   'guildLaunchpadEnabled', 'hostedReservationsEnabled', 'lineEnabled', 'memberBlockingEnabled', 'memberReportingEnabled',
   'notificationPreferencesEnabled', 'participationMetricsEnabled', 'personalContentEnabled', 'shortVideosEnabled',
   'skillBookStarGateEnabled', 'socialAchievementsEnabled', 'squadOutcomesEnabled', 'storeAppearanceEnabled',
   'storeCategoriesEnabled', 'storeGalleryEnabled', 'storePhotoUploadsEnabled', 'storePoliciesEnabled',
   'storeVariantsEnabled', 'supplierConsoleEnabled', 'supplyMaterialUploadsEnabled', 'supplyOfferPhotosEnabled',
-  'unifiedSharingEnabled',
 ] as const satisfies readonly (keyof Options)[];
 const everyFlag: Options = {
+  emailCodeSender:async()=>{},totpEncryptionKey:Buffer.alloc(32).toString('base64'),
   line:{channelId:'route-table-channel',liffId:'route-table-liff',channelSecret:'route-table-secret'},
   ...Object.fromEntries(FLAGS.map(flag => [flag, true])),
   commerceSettings: { checkoutEnabled: true, quarantine: false, providerProfiles: [] },

@@ -4,8 +4,8 @@ import {communityCatalog} from './catalog.js';
 import {resolvePublicCommunity} from './member-services.js';
 import {listPublishedSkillSubmissions,PUBLISHED} from '../skill-submissions/public.js';
 
-export const discoveryAuthorSql = `u.community_id=e.community_id AND u.active AND (NOT u.onboarding_required OR u.onboarding_completed_at IS NOT NULL) AND NOT is_verification_test_account(u.user_id)`;
-export const discoveryEventSql = `e.state='published' AND e.visibility='open' AND ${discoveryAuthorSql}`;
+import {discoveryAuthorSql,discoveryEventSql} from './discovery-visibility.js';
+export {discoveryAuthorSql,discoveryEventSql};
 async function section(kind:PublicDiscoverySection['kind'],read:()=>Promise<PublicDiscoveryCard[]>):Promise<PublicDiscoverySection>{
   try{return {kind,state:'ready',items:(await read()).slice(0,3)};}catch{return {kind,state:'unavailable',items:[]};}
 }

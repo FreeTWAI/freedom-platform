@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import type {PortalClient} from '../api';
 import type {ShareKind} from '../../../../modules/shares/types';
 import {useLocalAction} from '../useLocalAction';
@@ -35,9 +35,18 @@ function periodNote(period: Period, since: string | null): string {
 }
 const WORKSHOP_TEXT = '自由工坊：加入公會、領取 Repo 技能書，和夥伴一起供貨、開店與做開源作品。';
 
-export function PromotionBoards({client,resultsOnly=false,boardsOnly=false}: {client: PortalClient;resultsOnly?:boolean;boardsOnly?:boolean}) {
+export function PromotionBoards({client,resultsOnly=false,boardsOnly=false,rankingsSelection}: {client: PortalClient;resultsOnly?:boolean;boardsOnly?:boolean;rankingsSelection?:number}) {
   const [period, setPeriod] = useState<Period>('week');
   const [boards, setBoards] = useState<Board[] | null>(null);
+  const standings = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (rankingsSelection === undefined || !standings.current) return;
+    const inner = standings.current.closest('details');
+    const outer = inner?.parentElement?.closest('details');
+    if (outer) outer.open = true;
+    if (inner) inner.open = true;
+    standings.current.focus();
+  }, [rankingsSelection]);
   const [range, setRange] = useState<{period: Period; since: string | null}>({period: 'week', since: null});
   const [mine, setMine] = useState<Mine['items']>([]);
   const [expanded, setExpanded] = useState(false);
@@ -99,11 +108,11 @@ export function PromotionBoards({client,resultsOnly=false,boardsOnly=false}: {cl
       </ul>}
       {mine.length > 10 && <button type="button" className="btn btn-ghost" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? '收合' : '顯示全部'}</button>}
     </section>}
-    <details className="promotion-rankings">
+    <details className="promotion-rankings" open={rankingsSelection !== undefined}>
       <summary>查看推廣排行榜</summary>
       <p className="promotion-howto">感謝每一次出於需要的分享。點擊不代表閱讀完成、採用或成交，也不衡量一個人的貢獻。</p>
-    {boards && <div className="promotion-boards">
-      {boards.map(board => <article className="card promotion-board" key={board.kind} aria-label={BOARD_COPY[board.kind].title}>
+    <div className="promotion-boards" role="group" aria-label="推廣排行榜" tabIndex={-1} ref={standings}>
+      {boards?.map(board => <article className="card promotion-board" key={board.kind} aria-label={BOARD_COPY[board.kind].title}>
         <h2>{BOARD_COPY[board.kind].title}</h2>
         <p className="promotion-howto">{BOARD_COPY[board.kind].how}</p>
         {board.items.length === 0 ? <p className="promotion-empty">這段期間還沒有計入的分數。</p> : <ol>
@@ -111,7 +120,7 @@ export function PromotionBoards({client,resultsOnly=false,boardsOnly=false}: {cl
         </ol>}
         <p className="promotion-me">{board.me ? `我的名次：第 ${board.me.rank} 名・${board.me.points} 分` : '你在這個排行榜還沒有分數。'}</p>
       </article>)}
-    </div>}
+    </div>
     </details>
     <details className="promotion-rules">
       <summary>計分規則</summary>

@@ -4,7 +4,7 @@ import {randomUUID} from 'node:crypto';
 import {Pool} from 'pg';
 import {createPool,LOCAL_DATABASE_URL} from '../../packages/db/index.js';
 import {migrate} from '../../scripts/database.js';
-import {seedLocal,DEMO_USERS,DEMO_COMMUNITY} from '../../packages/testing/seed.js';
+import {seedLocal,DEMO_USERS,DEMO_COMMUNITY,DEMO_PASSWORD} from '../../packages/testing/seed.js';
 import {createApp} from '../../apps/platform-api/src/app.js';
 import {z} from 'zod';
 import {PUBLIC_REVALIDATION_MARKUP} from '../../packages/shared/public-revalidation.js';
@@ -32,6 +32,11 @@ async function service(title:string,state='active'){
   const id=randomUUID();
   await pool.query(`INSERT INTO member_services(service_id,community_id,owner_user_id,title,category,summary,service_mode,contacts,state) VALUES($1,$2,$3,$4,'other',$5,'online','[{"label":"公開網站","url":"https://example.com/service"}]',$6)`,[id,DEMO_COMMUNITY,owner,title,`${title} summary`,state]);
   return id;
+}
+async function memberCookie(index:number){
+  const response=await app.request(origin+'/api/v1/auth/login',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json','Idempotency-Key':randomUUID()},body:JSON.stringify({email:DEMO_USERS[index].email,password:DEMO_PASSWORD})});
+  assert.equal(response.status,200);
+  return response.headers.get('set-cookie')!.split(';')[0];
 }
 async function discovery(){const response=await app.request(origin+'/api/v1/public/community-discovery');assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'no-store');return discoverySchema.parse(await response.json());}
 
@@ -171,7 +176,31 @@ test('unknown event pages return HTML 404 with private no-store for browsers and
     assert.match(jsonRes.headers.get('content-type')??'',/^application\/json\b/i,`${label} json content-type`);
     assert.equal((await jsonRes.json() as {code?:string}).code,'not_found',`${label} json code`);
   }
+  // The ?app=1 entry is left to the app shell, which the Worker serves after the API; this test app has no shell.
   const appParamRes=await app.request(`${origin}/events/${unknownId}?app=1`,{headers:{Accept:'text/html'}});
   assert.equal(appParamRes.status,404);
-  assert.match(appParamRes.headers.get('content-type')??'',/^application\/json\b/i);
+  assert.equal((await appParamRes.text()).includes('找不到公開內容'),false);
+});
+
+test('members-only event pages open for signed-in members and the app shell with discovery on and stay hidden from guests',async()=>{
+  const id=await event('members-workshop','workshop');
+  const html={Accept:'text/html,application/xhtml+xml'};
+  const guest=await app.request(`${origin}/events/${id}`,{headers:html});
+  assert.equal(guest.status,404);
+  assert.equal((await guest.text()).includes('members-workshop'),false);
+  assert.equal((await app.request(`${origin}/events/${id}`,{headers:{Accept:'application/json'}})).status,404);
+  assert.equal((await app.request(`${origin}/api/v1/public/events/${id}`)).status,404);
+  const organizer=await memberCookie(0);
+  assert.equal((await app.request(`${origin}/events/${id}`,{headers:{...html,Cookie:organizer.split('=')[0]+'=not-a-session'}})).status,404);
+  for(const cookie of [organizer,await memberCookie(1)]){
+    const response=await app.request(`${origin}/events/${id}`,{headers:{...html,Cookie:cookie}});
+    assert.equal(response.status,200);
+    assert.equal(response.headers.get('cache-control'),'private, no-store');
+    assert.equal(response.headers.get('x-robots-tag'),'noindex, nofollow');
+    assert.match(await response.text(),/members-workshop/);
+  }
+  const shell=await app.request(`${origin}/events/${id}?app=1`,{headers:html});
+  assert.equal((await shell.text()).includes('找不到公開內容'),false);
+  await pool.query("UPDATE users SET onboarding_required=true,onboarding_completed_at=NULL WHERE user_id=$1",[DEMO_USERS[1].user_id]);
+  assert.equal((await app.request(`${origin}/events/${id}`,{headers:{...html,Cookie:await memberCookie(1)}})).status,404);
 });

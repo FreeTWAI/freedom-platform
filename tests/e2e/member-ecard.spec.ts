@@ -230,7 +230,7 @@ test('sharing a member card from 我的名片 scores one guest click',async({pag
     await expect(guest.getByRole('heading',{name:'名片推廣作者的工坊名片'})).toBeVisible();
     await expect(guest.getByRole('button',{name:'加入自由工坊／登入'})).toBeVisible();
   }finally{await context.close();}
-  await navigate(page,'推廣排行榜');
+  await navigate(page,'我的貢獻');
   await page.locator('.legacy-promotion > summary').click();
   await page.locator('.promotion-rankings > summary').click();
   await expect(page.getByRole('button',{name:'本週',exact:true})).toHaveAttribute('aria-pressed','true');

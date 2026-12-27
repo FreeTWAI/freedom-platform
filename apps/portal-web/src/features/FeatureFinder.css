@@ -1,0 +1,117 @@
+.community-account-tools .finder-trigger,
+.feature-finder button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  font: inherit;
+  font-size: .9375rem;
+  color: var(--ink);
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.community-account-tools .finder-trigger {
+  justify-content: center;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.finder-trigger kbd {
+  padding: 2px 5px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: var(--muted);
+  font: 500 .75rem/1.25 system-ui, sans-serif;
+}
+.community-account-tools .finder-trigger:hover, .feature-finder button:is(:hover,:focus-visible) {
+  border-color: var(--green);
+  background: var(--green-soft);
+}
+body:has(.feature-finder[open]) {overflow: hidden}
+.feature-finder {
+  margin: max(16px, 50dvh - 22rem) auto auto;
+  width: min(46rem, 100% - 24px);
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  color: var(--ink);
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.feature-finder::backdrop {background: rgb(12 22 34 / 48%)}
+.finder-panel {
+  display: flex;
+  flex-direction: column;
+  max-height: min(44rem, var(--finder-height, 100dvh) - 32px);
+  padding: 12px 24px 0;
+}
+.finder-heading, .finder-input, .finder-results h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.finder-heading {justify-content: space-between; margin-bottom: 10px}
+.finder-heading h2 {font-size: 1.25rem; margin: 0}
+.finder-heading button {justify-content: center; width: 44px; padding: 0; border-color: transparent}
+.finder-input {position: relative; color: var(--muted)}
+.finder-input svg {position: absolute; left: 14px; pointer-events: none}
+.finder-input input {width: 100%; min-height: 48px; padding-inline: 42px 12px; font-size: 1rem; border-radius: 10px}
+.finder-results {
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: 12px -6px 0;
+  padding: 6px 6px 24px;
+  scroll-padding: 6px;
+}
+.finder-results section + section {margin-top: 22px}
+.finder-results h3, .finder-results p {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: .875rem;
+  line-height: 1.4;
+}
+.finder-options {display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px}
+.feature-finder .finder-option {text-align: start; overflow-wrap: anywhere; line-height: 1.4}
+.finder-matches {display: grid; gap: 4px}
+.finder-matches .finder-option {justify-content: space-between; border-color: transparent}
+.finder-matches .finder-option:first-child {background: var(--green-soft)}
+.finder-matches:focus-within .finder-option:not(:focus,:hover) {background: var(--bg-elev)}
+.finder-context {font-size: .8125rem; color: var(--muted); text-align: end; max-width: 44%}
+@media(max-width: 1100px) {
+  .finder-trigger kbd {display: none}
+}
+@media(max-width: 550px), (min-width: 861px) and (max-width: 960px) {
+  .community-account-tools .finder-trigger {width: 44px; padding: 0}
+  .finder-trigger span {display: none}
+}
+@media(max-width: 600px) {
+  .feature-finder {margin-top: 12px}
+  .finder-panel {padding: 6px 14px 0}
+  .finder-heading {margin-bottom: 4px}
+  .finder-options {grid-template-columns: repeat(2,minmax(0,1fr))}
+  .feature-finder .finder-option {padding: 8px}
+}
+/* Keep the original 132px wordmark and four 44px controls on one row at 320px. */
+@media(max-width: 364px) {
+  .app-frame.social-layout .shell .community-header {padding-inline: 4px; gap: 1px}
+  .app-frame.social-layout .shell :is(.sidebar-heading,.community-account-tools) {gap: 1px}
+}
+.finder-results h3 svg {color: var(--ink)}
+.finder-quick .finder-option {
+  background: var(--green-soft);
+  border-color: transparent;
+  font-weight: 650;
+  justify-content: center;
+}
+@media(min-width: 601px) {
+  .finder-quick .finder-options {grid-template-columns: repeat(4,minmax(0,1fr))}
+}
+@media(min-width: 390px) and (max-width: 550px) {
+  .community-account-tools .finder-trigger:lang(zh) {width: auto; padding-inline: 8px}
+  .finder-trigger:lang(zh) span {display: inline}
+  .finder-trigger:lang(zh) svg {display: none}
+}

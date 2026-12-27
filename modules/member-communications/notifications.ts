@@ -16,6 +16,7 @@ const action=z.discriminatedUnion('tab',[
   z.object({tab:z.literal('guild-workspace'),resource_id:guildKey.nullable()}).strict(),
   z.object({tab:z.literal('events'),resource_id:uuid.nullable()}).strict(),
   z.object({tab:z.literal('social'),resource_id:uuid}).strict(),
+  z.object({tab:z.literal('shares'),resource_id:uuid}).strict(),
   z.object({tab:z.literal('stores'),resource_id:z.string().refine(resource_id=>isOrderNotificationAction({tab:'stores',resource_id}))}).strict(),
   z.object({tab:z.literal('reservations'),resource_id:z.string().refine(resource_id=>isOrderNotificationAction({tab:'reservations',resource_id}))}).strict(),
 ]);

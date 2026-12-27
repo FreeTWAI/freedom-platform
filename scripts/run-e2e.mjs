@@ -1,15 +1,7 @@
-// Local `npm run test:e2e` without extra arguments runs the ordinary Playwright
-// suite first. Required CI uses its independently pinned runner instead.
-// Dedicated passes then run the private-AI spec with
-// FREEDOM_E2E_PRIVATE_AI_FIXTURE=1, then the shared-asset avatar spec with
-// FREEDOM_E2E_AVATAR_ASSET_FIXTURE=1, then the direct-message image spec with
-// FREEDOM_E2E_MESSAGE_IMAGE_FIXTURE=1, then hosted-store photos with
-// FREEDOM_E2E_STORE_PHOTO_FIXTURE=1, then notification preferences, then LINE LIFF.
-// First/event participation select both modes through per-test member feature
-// hosts in the ordinary pass; they need no duplicate server/schema pass.
-// Each extra pass is a new process and
-// schema. Explicit test filters and an already requested fixture stay one
-// Playwright invocation. The fixture flags are never set on the same pass.
+// Local runs share the reviewed pass list with CI. CI runs its own pinned copy.
+// A file filter or explicit fixture runs once. --parallel shards only the full default pass.
+import {E2E_DEFAULT_SHARDS, E2E_PLAN} from '../packages/contribution-tools/pinned-e2e.mjs';
+import {e2ePort, requireDisposableDatabase} from '../packages/testing/e2e-origin.ts';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
@@ -76,34 +68,51 @@ function terminalFlag(argv) {
   return argv.some(token => token === '--help' || token === '-h' || token === '--version' || token === '-V');
 }
 
+const fixtureFlags = E2E_PLAN.flatMap(pass => Object.keys(pass.env));
+
 export function planE2e(argv, env = {}) {
   const args = [...argv];
-  if (env.FREEDOM_E2E_LINE_FIXTURE === '1' && !terminalFlag(args)) {
-    return [{ args: explicitFileArgs(args).length ? args : [...args, LINE_SPEC], env }];
+  const single = [{args, env}];
+  if (terminalFlag(args) || explicitFileArgs(args).length) return single;
+  if (env.FREEDOM_E2E_LINE_FIXTURE === '1') return [{args: [...args, LINE_SPEC], env}];
+  if (env.FREEDOM_E2E_EVENT_PARTICIPATION === '1') return [{args: [...args, EVENT_PARTICIPATION_SPEC], env}];
+  if (env.FREEDOM_E2E_FIRST_PARTICIPATION === '1' || fixtureFlags.some(key => env[key] === '1')) return single;
+  return E2E_PLAN.map(pass => pass.id === 'default' ? single[0] : {
+    args: [...args, ...pass.files], env: {...env, ...pass.env},
+  });
+}
+
+// Local opt-in only. Playwright creates a different random schema in every process.
+// Keep one worker per server and never allow a later pass to erase an earlier trace.
+function parallelBatches(env) {
+  const plan = planE2e([], env);
+  if (plan.length === 1 || env.FREEDOM_E2E_SCHEMA !== undefined) {
+    throw Error('--parallel needs the full suite with automatic schemas and no fixture overrides.');
   }
-  // An explicit opt-in runs only this feature's pass, in its own schema.
-  if (env.FREEDOM_E2E_EVENT_PARTICIPATION === '1' && !terminalFlag(args)) {
-    return [{ args: explicitFileArgs(args).length ? args : [...args, EVENT_PARTICIPATION_SPEC], env }];
-  }
-  if (env.FREEDOM_E2E_FIRST_PARTICIPATION === '1' || env.FREEDOM_E2E_PRIVATE_AI_FIXTURE === '1' || env.FREEDOM_E2E_AVATAR_ASSET_FIXTURE === '1' || env.FREEDOM_E2E_MESSAGE_IMAGE_FIXTURE === '1' || env.FREEDOM_E2E_STORE_PHOTO_FIXTURE === '1' || env.FREEDOM_E2E_NOTIFICATION_PREFERENCES === '1' || explicitFileArgs(args).length > 0 || terminalFlag(args)) return [{ args, env }];
-  return [
-    { args, env },
-    { args: [...args, PRIVATE_AI_SPEC], env: { ...env, FREEDOM_E2E_PRIVATE_AI_FIXTURE: '1' } },
-    { args: [...args, AVATAR_ASSET_SPEC], env: { ...env, FREEDOM_E2E_AVATAR_ASSET_FIXTURE: '1' } },
-    { args: [...args, MESSAGE_IMAGE_SPEC], env: { ...env, FREEDOM_E2E_MESSAGE_IMAGE_FIXTURE: '1' } },
-    { args: [...args, STORE_PHOTO_SPEC], env: { ...env, FREEDOM_E2E_STORE_PHOTO_FIXTURE: '1' } },
-    { args: [...args, NOTIFICATION_PREFERENCES_SPEC], env: { ...env, FREEDOM_E2E_NOTIFICATION_PREFERENCES: '1' } },
-    { args: [...args, LINE_SPEC], env: { ...env, FREEDOM_E2E_LINE_FIXTURE: '1' } },
-  ];
+  requireDisposableDatabase(env.TEST_DATABASE_URL);
+  const firstPort = e2ePort(env.FREEDOM_E2E_PORT ?? String(E2E_DEFAULT_SHARDS[0].port));
+  const shards = E2E_DEFAULT_SHARDS.map(({current, total}) => ({
+    args: [`--shard=${current}/${total}`, `--output=test-results/shard-${current}`],
+    env: {...env, FREEDOM_E2E_PORT: String(e2ePort(String(firstPort + current - 1)))},
+  }));
+  const fixtures = plan.slice(1).map(({args, env}, index) => [{
+    args: [...args, `--output=test-results/${E2E_PLAN[index + 1].id}`],
+    env: {...env, FREEDOM_E2E_PORT: String(firstPort)},
+  }]);
+  return [shards, ...fixtures];
 }
 
 export async function runE2e(argv, env, spawnPlaywright) {
-  let result = { code: 0, signal: null };
-  for (const step of planE2e(argv, env)) {
-    result = await spawnPlaywright(step.args, step.env);
-    if (result?.signal || result?.code !== 0) return result ?? { code: 1, signal: null };
+  const parallel = argv.includes('--parallel');
+  if (parallel && argv.length !== 1) throw Error('Use --parallel alone for a full local run.');
+  const batches = parallel ? parallelBatches(env) : planE2e(argv, env).map(step => [step]);
+  for (const batch of batches) {
+    const results = await Promise.all(batch.map(({args, env}) => spawnPlaywright(args, env)));
+    for (const result of results) {
+      if (result?.signal || result?.code !== 0) return result ?? { code: 1, signal: null };
+    }
   }
-  return result;
+  return {code: 0, signal: null};
 }
 
 const root = fileURLToPath(new URL('..', import.meta.url));

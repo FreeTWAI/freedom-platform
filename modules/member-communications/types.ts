@@ -17,15 +17,15 @@ export const NOTIFICATION_KINDS=[
   'event_submitted','event_review_needed','event_approved','event_rejected',
   'event_waitlist_invited','event_schedule_changed','event_cancelled','event_start_reminder','event_announcement',
   'squad_member_removed',
-  'social_post_commented','social_post_liked','squad_join_requested','squad_join_accepted',
+  'social_post_commented','social_post_liked','share_forum_topic_created','share_forum_replied','squad_join_requested','squad_join_accepted',
   ...ORDER_NOTIFICATION_KINDS,
 ] as const;
 export type NotificationKind=typeof NOTIFICATION_KINDS[number];
 
-export const NOTIFICATION_ACTION_TABS=['members','squads','guilds','guild-workspace','messages','events','social','stores','reservations'] as const;
+export const NOTIFICATION_ACTION_TABS=['members','squads','guilds','guild-workspace','messages','events','social','shares','stores','reservations'] as const;
 export type NotificationActionTab=typeof NOTIFICATION_ACTION_TABS[number];
 
-// members/messages/squads carry a member or squad UUID, social a post UUID; guilds/guild-workspace
+// members/messages/squads carry a member or squad UUID, social a post UUID, shares a share UUID; guilds/guild-workspace
 // carry a canonical guild key. Legacy resource_id null opens the tab itself.
 // Order actions require an exact locator, decoded only into an existing order route.
 export type OrderNotificationAction=
@@ -53,6 +53,7 @@ export type NotificationAction=
   |{tab:'guild-workspace';resource_id:string|null}
   |{tab:'events';resource_id:string|null}
   |{tab:'social';resource_id:string}
+  |{tab:'shares';resource_id:string}
   |OrderNotificationAction;
 
 export type Notification={

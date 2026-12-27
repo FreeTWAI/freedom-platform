@@ -332,6 +332,7 @@ function loadShareModules(harness: ReturnType<typeof createHookHarness>) {
   const shareBoxMod = compileModule(shareBoxPath, {
     react: harness.reactStub,
     'react/jsx-runtime': harness.jsxRuntime,
+    '../modules/CommunityBrand': { PolicyLinks: () => null },
     './share.css': {},
     './share-port': sharePortMod,
     './EventComposer': eventComposerMod,

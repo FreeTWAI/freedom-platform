@@ -159,6 +159,12 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
           RUNTIME_DATABASE_URL: ${{ secrets.RUNTIME_DATABASE_URL }}
+          RELEASE_INSTALL_LINE_LOGIN_CHANNEL_ID: ${{ (needs.admission.outputs.mode == 'deploy' || needs.admission.outputs.mode == 'deploy-pair' || needs.admission.outputs.mode == 'check') && secrets.LINE_LOGIN_CHANNEL_ID || '' }}
+          RELEASE_INSTALL_LINE_LIFF_ID: ${{ (needs.admission.outputs.mode == 'deploy' || needs.admission.outputs.mode == 'deploy-pair' || needs.admission.outputs.mode == 'check') && secrets.LINE_LIFF_ID || '' }}
+          RELEASE_INSTALL_LINE_MESSAGING_CHANNEL_SECRET: ${{ (needs.admission.outputs.mode == 'deploy' || needs.admission.outputs.mode == 'deploy-pair' || needs.admission.outputs.mode == 'check') && secrets.LINE_MESSAGING_CHANNEL_SECRET || '' }}
+          RELEASE_INSTALL_LINE_MESSAGING_CHANNEL_ACCESS_TOKEN: ${{ (needs.admission.outputs.mode == 'deploy' || needs.admission.outputs.mode == 'deploy-pair' || needs.admission.outputs.mode == 'check') && secrets.LINE_MESSAGING_CHANNEL_ACCESS_TOKEN || '' }}
+          RELEASE_INSTALL_GOOGLE_LOGIN_CLIENT_ID: ${{ (needs.admission.outputs.mode == 'deploy' || needs.admission.outputs.mode == 'deploy-pair' || needs.admission.outputs.mode == 'check') && secrets.GOOGLE_LOGIN_CLIENT_ID || '' }}
+          RELEASE_INSTALL_GOOGLE_LOGIN_CLIENT_SECRET: ${{ (needs.admission.outputs.mode == 'deploy' || needs.admission.outputs.mode == 'deploy-pair' || needs.admission.outputs.mode == 'check') && secrets.GOOGLE_LOGIN_CLIENT_SECRET || '' }}
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
         run: node controller/deploy/shared-release/cli.mjs
@@ -233,6 +239,12 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
           RUNTIME_DATABASE_URL: ${{ secrets.RUNTIME_DATABASE_URL }}
+          RELEASE_INSTALL_LINE_LOGIN_CHANNEL_ID: ${{ (needs.admission.outputs.mode == 'deploy' || needs.admission.outputs.mode == 'deploy-pair' || needs.admission.outputs.mode == 'check') && secrets.LINE_LOGIN_CHANNEL_ID || '' }}
+          RELEASE_INSTALL_LINE_LIFF_ID: ${{ (needs.admission.outputs.mode == 'deploy' || needs.admission.outputs.mode == 'deploy-pair' || needs.admission.outputs.mode == 'check') && secrets.LINE_LIFF_ID || '' }}
+          RELEASE_INSTALL_LINE_MESSAGING_CHANNEL_SECRET: ${{ (needs.admission.outputs.mode == 'deploy' || needs.admission.outputs.mode == 'deploy-pair' || needs.admission.outputs.mode == 'check') && secrets.LINE_MESSAGING_CHANNEL_SECRET || '' }}
+          RELEASE_INSTALL_LINE_MESSAGING_CHANNEL_ACCESS_TOKEN: ${{ (needs.admission.outputs.mode == 'deploy' || needs.admission.outputs.mode == 'deploy-pair' || needs.admission.outputs.mode == 'check') && secrets.LINE_MESSAGING_CHANNEL_ACCESS_TOKEN || '' }}
+          RELEASE_INSTALL_GOOGLE_LOGIN_CLIENT_ID: ${{ (needs.admission.outputs.mode == 'deploy' || needs.admission.outputs.mode == 'deploy-pair' || needs.admission.outputs.mode == 'check') && secrets.GOOGLE_LOGIN_CLIENT_ID || '' }}
+          RELEASE_INSTALL_GOOGLE_LOGIN_CLIENT_SECRET: ${{ (needs.admission.outputs.mode == 'deploy' || needs.admission.outputs.mode == 'deploy-pair' || needs.admission.outputs.mode == 'check') && secrets.GOOGLE_LOGIN_CLIENT_SECRET || '' }}
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
         run: node controller/deploy/shared-release/cli.mjs
