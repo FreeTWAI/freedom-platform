@@ -49,6 +49,7 @@ function fixture(file: string, edit: (code: string) => string = code => code) {
     if (name === 'react') return hooks;
     if (name === 'react/jsx-runtime') return {jsx, jsxs: jsx};
     if (name === './member-home-loading') return reads;
+    if (name === '../share/ShareListingControl') return {ShareListingPrompt: () => {throw Error('listing is disabled');}};
     if (name === '../share/RecentEvents') return compile(source('../share/RecentEvents.tsx'), dependency => {
       if (dependency === 'react') return hooks;
       if (dependency === 'react/jsx-runtime') return {jsx, jsxs: jsx};

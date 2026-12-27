@@ -20,6 +20,7 @@
     "tests/runtime/shares-sanitizer.test.ts",
     "tests/runtime/shares-backfill.test.ts",
     "tests/e2e/shares.spec.ts",
+    "tests/e2e/share-listing.spec.ts",
     "scripts/backfill-shares.ts",
     "tests/runtime/event-import.test.ts",
     "tests/runtime/event-share-security.test.ts",

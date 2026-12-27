@@ -68,14 +68,8 @@ export function PublicDiscovery({ onJoin, registrationEnabled }: { onJoin: () =>
       .catch(() => { if (!controller.signal.aborted) setError(true); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
   }, []);
-  useEffect(() => {
-    refresh();
-    const visible = () => { if (document.visibilityState === 'visible') refresh(); };
-    window.addEventListener('focus', refresh);
-    window.addEventListener('pageshow', refresh);
-    document.addEventListener('visibilitychange', visible);
-    return () => { request.current?.abort(); window.removeEventListener('focus', refresh); window.removeEventListener('pageshow', refresh); document.removeEventListener('visibilitychange', visible); };
-  }, [refresh]);
+  const cancel = useCallback(() => request.current?.abort(), []);
+  useDiscoveryRefresh(refresh, cancel);
   return <section className="public-discovery stack" aria-labelledby="discovery-heading">
     <header className="discovery-heading"><h1 id="discovery-heading">探索自由工坊</h1><p className="muted">先看看公開資源、作品與活動，找到想參與的事。</p>
       <div className="actions"><a className="btn btn-ghost" href="#discovery-resources">探索公開內容</a>{registrationEnabled && <button className="btn btn-primary" type="button" onClick={onJoin}>加入並分享</button>}</div>
@@ -93,4 +87,15 @@ export function PublicDiscovery({ onJoin, registrationEnabled }: { onJoin: () =>
       </section>;
     })}
   </section>;
+}
+
+export function useDiscoveryRefresh(refresh:()=>void, cancel:()=>void) {
+  useEffect(() => {
+    refresh();
+    const visible = () => { if (document.visibilityState === 'visible') refresh(); };
+    window.addEventListener('focus', refresh);
+    window.addEventListener('pageshow', refresh);
+    document.addEventListener('visibilitychange', visible);
+    return () => { cancel(); window.removeEventListener('focus', refresh); window.removeEventListener('pageshow', refresh); document.removeEventListener('visibilitychange', visible); };
+  }, [refresh, cancel]);
 }
