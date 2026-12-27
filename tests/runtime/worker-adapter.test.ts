@@ -76,6 +76,20 @@ function env(overrides: Partial<WorkerEnv> = {}): WorkerEnv & { ASSETS: ReturnTy
 const stagingEnv = (o: Partial<WorkerEnv> = {}) => env({ FREEDOM_ENV: 'staging', APP_ORIGIN: 'https://staging-next.freetwai.com', FREEDOM_RELEASE_SHA: SHA_A, FREEDOM_DATABASE_NAME: 'freedom_candidate', FREEDOM_TRUST_CF_CONNECTING_IP: 'true', ...o });
 const publicEnv = (o: Partial<WorkerEnv> = {}) => env({ FREEDOM_ENV: 'public', APP_ORIGIN: 'https://next.freetwai.com', FREEDOM_RELEASE_SHA: SHA_B, FREEDOM_DATABASE_NAME: 'freedom_candidate', FREEDOM_REGISTRATION_COMMUNITY_ID: COMMUNITY, FREEDOM_TRUST_CF_CONNECTING_IP: 'true', ...o });
 
+test('agent object community is independent, defaults off and stays local to each Worker request',async()=>{
+  for(const flag of ['TRUE','1',''])assert.throws(()=>readWorkerConfig(env({FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED:flag})),{name:'ReadinessError'});
+  const handler=createWorkerHandler({createPool:()=>fakePool() as unknown as Pool});
+  for(const flag of [undefined,'true','false','true',undefined]){
+    const configuration=env({FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED:flag});
+    assert.equal(workerRuntime(configuration,readWorkerConfig(configuration)).agentObjectCommunityEnabled,flag==='true');
+    const pending:Promise<unknown>[]=[];
+    const response=await handler.fetch(new Request('http://127.0.0.1:8787/api/v1/site'),configuration,{waitUntil:work=>pending.push(work)});
+    assert.equal(response.status,200);
+    assert.equal((await response.json() as {agent_object_community:boolean}).agent_object_community,flag==='true');
+    await Promise.all(pending);
+  }
+});
+
 test('appearance flag is an exact default-OFF boolean requiring only guild launchpad, independent of media',()=>{
   for(const flag of [undefined,'false']){
     const configuration=env({FREEDOM_STORE_APPEARANCE_ENABLED:flag});

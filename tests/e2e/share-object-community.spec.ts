@@ -106,7 +106,7 @@ test('two object communities and the list share a single directory read', async 
   expect(reads).toBe(1);
 });
 
-test('shared object leader, group and forum work for two members on mobile and desktop', async ({ page, browser }) => {
+test('shared object leader, group and forum work for two members on mobile and desktop', async ({ page, browser, e2eAuthPool }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, 0);
   await page.route('**/api/v1/shares/preview', route => route.fulfill({ status: 422, contentType: 'application/problem+json', json: { type: 'about:blank', title: 'Unprocessable Entity', status: 422, code: 'share_fetch_rejected', detail: '無法讀取這個公開網址。' } }));
@@ -146,6 +146,23 @@ test('shared object leader, group and forum work for two members on mobile and d
     await community.getByLabel('回覆討論', { exact: true }).fill('公會長的合成回覆');
     await community.getByRole('button', { name: '送出回覆', exact: true }).click();
     const reply = community.getByRole('region', { name: '討論回覆', exact: true });
+    await expect(reply).toContainText('公會長的合成回覆');
+    const pair = [DEMO_USERS[0].user_id, DEMO_USERS[1].user_id];
+    await e2eAuthPool.query(`INSERT INTO member_interaction_blocks(community_id,owner_ref,target_ref,state)
+      SELECT community_id,user_id,$2,'active' FROM users WHERE user_id=$1`, pair);
+    try {
+      await page.reload();
+      await second.reload();
+      await expect(community.getByText('成員 2 人', { exact: true })).toBeVisible();
+      await expect(community.getByRole('button', { name: '一起討論這個分享', exact: true })).toHaveCount(0);
+      await forum.getByRole('button', { name: '一起討論這個分享', exact: true }).click();
+      await expect(forum.getByRole('article', { name: '討論內容' })).toBeVisible();
+      await expect(forum.getByText('公會長的合成回覆')).toHaveCount(0);
+    } finally {
+      await e2eAuthPool.query("UPDATE member_interaction_blocks SET state='removed' WHERE owner_ref=$1 AND target_ref=$2", pair);
+    }
+    await page.reload();
+    await community.getByRole('button', { name: '一起討論這個分享', exact: true }).click();
     await expect(reply).toContainText('公會長的合成回覆');
     page.once('dialog', dialog => dialog.dismiss());
     await reply.getByRole('button', { name: '移除回覆', exact: true }).click();
