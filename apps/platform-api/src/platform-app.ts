@@ -147,7 +147,7 @@ function onboardingAllowed(path:string,method:string,checkoutEnabled=false) {
   if(method==='POST'&&/^\/api\/v1\/events\/[0-9a-f-]{36}\/video$/.test(path))return true;
   if(path==='/api/v1/me/notifications'&&method==='GET')return true;
   if(method==='POST'&&/^\/api\/v1\/me\/notifications\/[0-9a-f-]+\/read$/.test(path))return true;
-  if(path==='/api/v1/session'||path==='/api/v1/auth/logout'||path==='/api/v1/me/account'||path==='/api/v1/me/account/deactivate')return true;
+  if(path==='/api/v1/session'||path==='/api/v1/session/optional'||path==='/api/v1/auth/logout'||path==='/api/v1/me/account'||path==='/api/v1/me/account/deactivate')return true;
   if(path==='/api/v1/me/account/email-verification/request'&&method==='POST')return true;
   if(path==='/api/v1/me/github'&&method==='GET')return true;
   if(path==='/api/v1/me/line'&&method==='GET'||['/api/v1/me/line/link','/api/v1/me/line/unlink'].includes(path)&&method==='POST')return true;
@@ -242,6 +242,10 @@ export function createPlatformApp(pool:Pool,origin:string,freedomEnv:FreedomEnv,
     if(err instanceof QuotaExceeded) return c.json({type:'about:blank',title:err.code,status:err.status,code:err.code,detail:err.message,dimension:err.dimension},429);
     if(err instanceof AssetStorageError && err.code==='object_unavailable') return c.json({type:'about:blank',title:'object_unavailable',status:503,code:'object_unavailable',detail:'內容儲存目前無法使用。'},503);
     if(err instanceof Problem) {
+      if(c.req.method==='GET'&&c.req.path==='/api/v1/session/optional'&&err.status===401&&['login_required','session_expired'].includes(err.code)){
+        c.header('Cache-Control','private, no-store');c.header('Vary','Cookie');
+        return c.body(null,204);
+      }
       const retry=err.retryAfterSeconds;
       if(typeof retry==='number'&&Number.isFinite(retry)&&retry>=0&&retry<=86400)c.header('Retry-After',String(Math.ceil(retry)));
       return c.json({type:'about:blank',title:err.code,status:err.status,code:err.code,detail:err.message},err.status as 400);

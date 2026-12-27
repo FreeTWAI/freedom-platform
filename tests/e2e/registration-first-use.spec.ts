@@ -227,3 +227,13 @@ for(const malformed of ['null-row','non-text-title'] as const){
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   });
 }
+
+test('anonymous startup probes the optional session without a console error',async({page})=>{
+  const errors:string[]=[],probes:number[]=[];
+  page.on('console',message=>{if(message.type()==='error'&&message.location().url.includes('/api/v1/session'))errors.push(message.text());});
+  page.on('response',response=>{if(new URL(response.url()).pathname.startsWith('/api/v1/session'))probes.push(response.status());});
+  await page.goto('/');
+  await expect(page.getByRole('button',{name:'免費加入',exact:true})).toBeVisible();
+  expect(probes).toEqual([204]);
+  expect(errors).toEqual([]);
+});
