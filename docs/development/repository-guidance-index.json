@@ -1651,6 +1651,35 @@
       "default_branch": "main",
       "kind": "author_source",
       "contribution_default_branch": "main"
+    },
+    {
+      "purpose": "用兩則示範訊息練習個資遮蔽、機密阻擋與稽核查詢。",
+      "current_scope": "自架聊天室、程式金鑰、團隊預算與內容政策，另提供模擬工作區。",
+      "future_scope": "模型供應商、正式稽核及權限設定須在自己的部署環境驗證。",
+      "upstream": null,
+      "key_paths": [
+        "README.zh-TW.md",
+        "web/demo/main.jsx",
+        "web/demo/data.mjs",
+        "docs/DEPLOY.md"
+      ],
+      "validation_commands": [
+        "git diff --check"
+      ],
+      "validation_note": "在繁中示範送出會議提醒和機密文件，對照稽核紀錄。僅限虛構資料。",
+      "guide_files": [
+        "README.zh-TW.md",
+        "web/demo/main.jsx",
+        "web/demo/data.mjs",
+        "docs/DEPLOY.md",
+        "TRADEMARKS.zh-TW.md",
+        "LICENSE"
+      ],
+      "contribution_target": "https://github.com/TED-H-com/Control-AI-Chat",
+      "repository": "TED-H-com/Control-AI-Chat",
+      "default_branch": "main",
+      "kind": "author_source",
+      "contribution_default_branch": "main"
     }
   ]
 }

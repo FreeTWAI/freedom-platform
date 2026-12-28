@@ -295,6 +295,11 @@ html.skill-page .sp-author-dialog .ecard footer{box-sizing:border-box;width:100%
 .sp-usage-notes .public-skill-cover{width:96px;max-width:none;margin:16px 0}
 html.skill-page .sp-usage-notes .public-skill-cover img{width:96px;height:64px;max-height:none;aspect-ratio:3/2;border:1px solid var(--sp-line);border-radius:12px}
 .sp-usage-notes .sp-headline,.sp-usage-notes .public-skill-purpose{margin:14px 0}
+.sp-example-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:24px;margin:20px 0}
+.sp-example-grid figure{margin:0 auto;min-width:0;max-width:340px}
+.sp-example-grid a,.sp-example-grid img{display:block;width:100%;height:auto;border-radius:12px}
+.sp-example-grid img{border:1px solid var(--sp-line)}
+.sp-example-grid figcaption{margin-top:8px;color:var(--sp-ink-soft);line-height:1.6}
 .sp-usage-notes .public-skill-introduction{margin:20px 0}
 .sp-share-panel{margin-top:16px}
 .sp-share-panel>summary{cursor:pointer;font-weight:750;min-height:44px;display:flex;align-items:center}
