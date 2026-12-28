@@ -918,51 +918,70 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
     }
   },
   "security-scanner": {
-    "format": "安全檢查桌面工具",
-    "summary": "把自己的程式碼、網站或內部系統檢查結果整理成一份有優先順序的報告。",
+    "author_name": "Ted Huang",
+    "format": "本機桌面工具與 AI 助手技能",
+    "summary": "把獲授權的檢查結果整理成一份 HTML 報告，列出優先處理的問題、檢查缺口與前後變化。",
     "audience": [
-      "維護自有網站或程式的開發者",
-      "資訊安全公會夥伴",
-      "協助企業盤點系統的人"
+      "收到客戶資安問卷的專案負責人",
+      "需要交接修正進度的開發與維運團隊",
+      "想讀懂檢查報告的資安公會夥伴"
     ],
-    "status": "收錄版本已有桌面與 Agent Skill 流程；三平台候選安裝檔仍標 HOLD，先依來源區分已發布版本與自行建置。",
+    "status": "本書依 v0.9.1 整理。9 月筆記的 HOLD 僅指當時的候選安裝檔。公開報告沿用 v0.8.1 的模擬資料，另有小型示範專案的實測對照。兩者都不能代替客戶要求的正式稽核。",
     "features": [
-      "針對資產選擇適用上游掃描器",
-      "保留完成、失敗與未執行的檢查狀態",
-      "依優先序閱讀問題、比較掃描並匯出 HTML"
+      "整合 25 個開源工具，按資產彙整結果，保留每個問題的來源與優先順序",
+      "分開列出已完成、未測試和沒有判定的項目",
+      "比較兩次報告，區分持續存在、未再出現與新增的問題",
+      "中英文 HTML 報告可在瀏覽器重開，提供遮蔽版與完整揭露版"
     ],
     "prerequisites": [
-      "只選自己管理或明確獲准的目標",
-      "從原始碼開發需 Node.js 24+、Rust 1.98 與 Tauri 平台相依"
+      "讀公開範例只需要瀏覽器，不必安裝程式或提供公司資料。",
+      "實際資料限本人管理或明確獲授權的範圍。分享前要確認收件人能看到哪些資訊。"
     ],
     "first_steps": [
-      "在自己的原始碼副本開啟 Codex 或 Claude Code，依 README 的 Agent Skill 入口要求建置，並選自己有權檢查的測試專案。",
-      "確認範圍後執行適用檢查，分開查看有結果與未執行的項目。",
-      "保存 HTML 報告，挑一個問題修正後再核對結果。"
+      "到作者網站開啟「範例報告」的遮蔽版。範例選了 11 個對象，10 個有完成紀錄，合計完成 27 項檢查。",
+      "讀「重點摘要」。54 個問題中有 3 個嚴重、19 個高風險。另列的 5 項未測與 1 項沒有判定，都要留在待確認清單。",
+      "換看「真實掃描案例」。示範專案從 13 個問題變成 8 個，原有的 7 個仍在，6 個這次沒再看到，另有 1 個新增。",
+      "比較兩種報告。遮蔽版隱去系統名稱等識別資訊，完整揭露版保留更多細節。分享前再確認網址、帳號及收件人。"
     ],
-    "first_result": "一份可重開的 HTML 安全報告；有待修問題時，再附一項修正前後比較。",
-    "contribution": "提交去識別的重現步驟、輸出解析或報告體驗問題；敏感發現依來源安全政策處理。",
+    "first_result": "一段可供團隊核對的問卷回覆，說明已完成的範圍、待確認的項目和後續進度。",
+    "contribution": "可用公開範例說明哪個欄位容易誤讀。請勿在公開討論附上公司報告、帳號或敏感資料。",
     "contribution_url": "https://github.com/TED-H-com/ai-security-scanner/issues",
-    "reading_url": "https://github.com/TED-H-com/ai-security-scanner/blob/e0e69ba01ec16367982bb28fac08c53749618250/README.zh-TW.md",
-    "source_commit": "e0e69ba01ec16367982bb28fac08c53749618250",
-    "reviewed_at": "2026-09-30",
+    "reading_url": "https://github.com/TED-H-com/ai-security-scanner/blob/e9860df923681bbfdf807a4a556503f0f3a3e458/README.zh-TW.md",
+    "source_commit": "e9860df923681bbfdf807a4a556503f0f3a3e458",
+    "reviewed_at": "2026-12-27",
     "source_evidence": [
       {
         "path": "README.zh-TW.md",
-        "url": "https://github.com/TED-H-com/ai-security-scanner/blob/e0e69ba01ec16367982bb28fac08c53749618250/README.zh-TW.md"
+        "url": "https://github.com/TED-H-com/ai-security-scanner/blob/e9860df923681bbfdf807a4a556503f0f3a3e458/README.zh-TW.md"
       },
       {
         "path": "package.json",
-        "url": "https://github.com/TED-H-com/ai-security-scanner/blob/e0e69ba01ec16367982bb28fac08c53749618250/package.json"
+        "url": "https://github.com/TED-H-com/ai-security-scanner/blob/e9860df923681bbfdf807a4a556503f0f3a3e458/package.json"
+      },
+      {
+        "path": "docs/sample-reports.html",
+        "url": "https://github.com/TED-H-com/ai-security-scanner/blob/e9860df923681bbfdf807a4a556503f0f3a3e458/docs/sample-reports.html"
+      },
+      {
+        "path": "docs/samples/v0.8.1/sample-report-redacted-zh-TW.html",
+        "url": "https://github.com/TED-H-com/ai-security-scanner/blob/e9860df923681bbfdf807a4a556503f0f3a3e458/docs/samples/v0.8.1/sample-report-redacted-zh-TW.html"
+      },
+      {
+        "path": "docs/check-fixes-demo.html",
+        "url": "https://github.com/TED-H-com/ai-security-scanner/blob/e9860df923681bbfdf807a4a556503f0f3a3e458/docs/check-fixes-demo.html"
+      },
+      {
+        "path": "LICENSE",
+        "url": "https://github.com/TED-H-com/ai-security-scanner/blob/e9860df923681bbfdf807a4a556503f0f3a3e458/LICENSE"
       }
     ],
     "beginner": {
       "category": "資訊安全",
-      "purpose": "檢查自己的網站或程式，找出應優先處理的安全問題。",
-      "for_whom": "維護自有系統的開發者與資安公會夥伴。",
-      "make": "一份能重開的安全報告。",
-      "workshop_use": "拿自己的或已獲授權的測試專案練習，再和夥伴討論修正順序。",
-      "next_step": "先讀支援範圍與安裝狀態，挑一個已獲授權的小專案開始。"
+      "purpose": "看懂資安報告，說清楚哪些項目有結果、哪些還要確認，以及修正後有哪些變化。",
+      "for_whom": "需要回覆資安問卷、整理修正進度或向同事交接的人。",
+      "make": "一段有數字、有範圍的問卷回覆，附上仍待確認的項目。",
+      "workshop_use": "兩人各讀一份示範報告，分別扮演客戶與專案負責人，對照數字練習問答。",
+      "next_step": "先看遮蔽版摘要。失敗和逾時都是零，為什麼還有六項需要確認？"
     }
   },
   "ai-sister": {

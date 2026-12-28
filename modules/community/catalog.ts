@@ -2576,12 +2576,12 @@ const communityCatalogBase = {
       "id": "security-scanner",
       "title": "AI Security Scanner",
       "repository_url": "https://github.com/TED-H-com/ai-security-scanner",
-      "description": "協助針對自己有權管理的系統進行安全檢查。",
+      "description": "把獲授權的檢查結果整理成一份 HTML 報告，列出優先處理的問題、檢查缺口與前後變化。",
       "kind": "reference",
       "fork_url": "https://github.com/TED-H-com/ai-security-scanner/fork",
       "license_status": "Apache-2.0",
       "upstream_url": "https://github.com/TED-H-com/ai-security-scanner",
-      "source_commit": "e0e69ba01ec16367982bb28fac08c53749618250",
+      "source_commit": "e9860df923681bbfdf807a4a556503f0f3a3e458",
       "introduction_url": "https://ted-h-com.github.io/ai-security-scanner/"
     },
     {
@@ -2827,12 +2827,12 @@ const communityCatalogBase = {
       "id": "security-scanner",
       "title": "AI Security Scanner",
       "repository_url": "https://github.com/TED-H-com/ai-security-scanner",
-      "description": "協助針對自己有權管理的系統進行安全檢查。",
+      "description": "把獲授權的檢查結果整理成一份 HTML 報告，列出優先處理的問題、檢查缺口與前後變化。",
       "kind": "reference",
       "fork_url": "https://github.com/TED-H-com/ai-security-scanner/fork",
       "license_status": "Apache-2.0",
       "upstream_url": "https://github.com/TED-H-com/ai-security-scanner",
-      "source_commit": "e0e69ba01ec16367982bb28fac08c53749618250",
+      "source_commit": "e9860df923681bbfdf807a4a556503f0f3a3e458",
       "introduction_url": "https://ted-h-com.github.io/ai-security-scanner/"
     },
     {
