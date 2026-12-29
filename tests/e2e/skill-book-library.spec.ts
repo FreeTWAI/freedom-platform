@@ -17,7 +17,7 @@ test.beforeEach(async({page,e2eAuthPool})=>{
   await page.route('**/api/v1/skill-submissions/published',route=>route.fulfill({json:{items:[]}}));
 });
 // Catalog books no guild designates: they sit on the 社群技能書 shelf and are not granted by joining a guild.
-const communityBookIds=['control-ai-chat','web-comfyui','training-system','anti-gambling-trader-tw','web-card-game-skill','ai-avatar-bot','ai-manga-translator','line-persona','hao-studio','ai-sister','multi-ai-desktop','multi-ai-chat','video-to-podcast-toolkit','autovtuber','coding-audit-harness','hrflow','hdsljp-api','usage','photo-border-remover','ga4-lp-analytics','sns-feedback-collect','ultracode-token-optimization','keynote-pptx-doctor','webchat-mcp','gemini-voice-lab','story-bible','human-mode','project-hub','taiwanese-english-checker'];
+const communityBookIds=['slides-helper','control-ai-chat','web-comfyui','training-system','anti-gambling-trader-tw','web-card-game-skill','ai-avatar-bot','ai-manga-translator','line-persona','hao-studio','ai-sister','multi-ai-desktop','multi-ai-chat','video-to-podcast-toolkit','autovtuber','coding-audit-harness','hrflow','hdsljp-api','usage','photo-border-remover','ga4-lp-analytics','sns-feedback-collect','ultracode-token-optimization','keynote-pptx-doctor','webchat-mcp','gemini-voice-lab','story-bible','human-mode','project-hub','taiwanese-english-checker'];
 
 async function openFilterDrawer(shelf:Locator){
   const drawer=shelf.locator('details.skill-library-filter-drawer');
@@ -133,15 +133,15 @@ test('guild skill book introduces a real first deliverable before external readi
 });
 
 
-test('the guild shelf and 社群技能書 hold all 58 books once each; guild search intersects workshop categories without granting books',async({page})=>{
+test('the guild shelf and 社群技能書 hold all 59 books once each; guild search intersects workshop categories without granting books',async({page})=>{
   const library=await openLibrary(page),cards=library.locator('article.skill-library-book');
   const community=page.locator('.community-skill-library'),communityCards=community.locator('article.skill-library-book');
   const grantedBefore=await (await page.request.get('/api/v1/me/skill-books')).json();
   await expect(library.getByRole('status')).toHaveText('顯示 29 / 29 個原作資源');
-  await expect(community.getByRole('status')).toHaveText('顯示 29 / 29 個社群原作資源');
+  await expect(community.getByRole('status')).toHaveText('顯示 30 / 30 個社群原作資源');
   await expect(communityCards).toHaveCount(20);
   await community.locator('> .actions').getByRole('button',{name:'更多',exact:true}).click();
-  await expect(communityCards).toHaveCount(29);
+  await expect(communityCards).toHaveCount(30);
   const catalog=await (await page.request.get('/api/v1/community')).json() as {skill_books:SkillBook[]};
   const shelved=async(cards:Locator)=>(await cards.evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-book-id')!))).sort();
   expect(await shelved(communityCards)).toEqual([...communityBookIds].sort());
@@ -149,12 +149,12 @@ test('the guild shelf and 社群技能書 hold all 58 books once each; guild sea
   expect([...await shelved(cards),...await shelved(communityCards)].sort()).toEqual(catalog.skill_books.map(book=>book.id).sort());
   // One badge slot: guild designations above, 社群技能書 below; never both on one book.
   await expect(cards.getByText('社群技能書',{exact:true})).toHaveCount(0);
-  await expect(communityCards.locator('.skill-badge-community')).toHaveCount(29);
+  await expect(communityCards.locator('.skill-badge-community')).toHaveCount(30);
   await expect(communityCards.locator('.skill-badge-official')).toHaveCount(0);
   const illustrations=page.locator('.skill-shelves article.skill-library-book .skill-book-illustration');
-  await expect(illustrations).toHaveCount(58);
+  await expect(illustrations).toHaveCount(59);
   const urls=await illustrations.evaluateAll(images=>images.map(image=>image.getAttribute('src')));
-  expect(new Set(urls).size).toBe(58);
+  expect(new Set(urls).size).toBe(59);
   for(const url of urls){
     expect(url).toMatch(/^\/art\/skills\/[a-z0-9-]+\.webp$/);
     const response=await page.request.get(url!);
@@ -278,7 +278,7 @@ test('book cards credit the original GitHub author and offer direct reading acti
 test('all public book pages and Markdown preserve beginner summaries, covers, original stars and source facts',async({page,request})=>{
   const response=await request.get('/api/v1/development-map');expect(response.status()).toBe(200);
   const map=await response.json() as {skill_books:(SkillBook&{guide_url:string;markdown_url:string})[]};
-  expect(map.skill_books).toHaveLength(58);
+  expect(map.skill_books).toHaveLength(59);
   for(const book of map.skill_books){
     const htmlResponse=await request.get(book.guide_url),markdownResponse=await request.get(book.markdown_url);
     expect(htmlResponse.status(),book.id).toBe(200);expect(markdownResponse.status(),book.id).toBe(200);
@@ -696,9 +696,9 @@ for(const width of [1280,390])test(`skill introductions defer unvisited content 
   const community=page.locator('.community-skill-library');
   await expect(community.locator('article.skill-library-book')).toHaveCount(20);
   await community.locator('> .actions').getByRole('button',{name:'更多',exact:true}).click();
-  await expect(community.locator('article.skill-library-book')).toHaveCount(29);
+  await expect(community.locator('article.skill-library-book')).toHaveCount(30);
   const allShells=page.locator('.community-library .skill-intro-dialog, .community-skill-library .skill-intro-dialog');
-  await expect(allShells).toHaveCount(58);
+  await expect(allShells).toHaveCount(59);
   await expect(allShells.locator(':scope > *')).toHaveCount(0);
   expect(reads).toBe(0);
   const trigger=card.getByRole('button',{name:'預覽技能書',exact:true});
@@ -852,10 +852,17 @@ test('guild book with null-full_name original_cache uses live metrics, upstream 
   await dialog.getByRole('button',{name:'關閉技能書介紹',exact:true}).click();
 });
 
-test('Ted Huang finds all three original works under the same author',async({page})=>{
+test('Ted Huang finds all four original works under the same author',async({page})=>{
   await visitSkills(page);
   const shelf=page.locator('.community-skill-library');
   const search=shelf.getByLabel('搜尋社群技能書',{exact:true});
+  const slides=shelf.locator('article[data-book-id="slides-helper"]');
+  await expect(slides).toBeVisible();
+  for(const term of ['簡報小幫手','slides-helper','PPTX','螢光筆']){
+    await search.fill(term);
+    await expect(slides).toContainText('作者：Ted Huang');
+  }
+  await search.clear();
   const chat=shelf.locator('article[data-book-id="control-ai-chat"]');
   await expect(chat).toBeVisible();
   for(const term of ['Control AI Chat','control-ai-chat','個資','稽核']){
@@ -870,6 +877,7 @@ test('Ted Huang finds all three original works under the same author',async({pag
     await expect(comfy).toContainText('作者：Ted Huang');
   }
   await expect(chat).toContainText('作者：Ted Huang');
+  await expect(slides).toContainText('作者：Ted Huang');
   await expect(shelf.locator('article[data-book-id="training-system"]')).toContainText('作者：Ted Huang');
   await comfy.getByRole('button',{name:'閱讀技能書',exact:true}).click();
   const modal=page.locator('dialog.skill-intro-dialog[data-book-id="web-comfyui"]');

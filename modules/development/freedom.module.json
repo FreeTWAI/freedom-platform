@@ -48,6 +48,7 @@
     "migrations/220_training_system_skill_book.sql",
     "migrations/221_comfyui_skill_book.sql",
     "migrations/226_control_ai_chat_skill_book.sql",
+    "migrations/227_slides_helper_skill_book.sql",
     "tests/e2e/skill-sharing.spec.ts",
     "tests/runtime/member-shared-skill-books.test.ts",
     "tests/runtime/member-shared-skill-books-2026-11-03.test.ts",
