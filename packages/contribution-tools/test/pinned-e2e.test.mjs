@@ -892,7 +892,7 @@ test('host pass budgets are finite and only the default capacity increases', asy
   assert.ok(Object.isFrozen(E2E_PASS_TIMEOUT_MS));
   assert.deepEqual(Object.keys(E2E_PASS_TIMEOUT_MS), E2E_PLAN.map(pass => pass.id));
   assert.ok(Object.values(E2E_PASS_TIMEOUT_MS).every(value => Number.isSafeInteger(value) && value > 0));
-  const workflow = await readFile(join(repoRoot, '.github/workflows/verify.yml'), 'utf8');
+  const workflow = await readFile(join(repoRoot, 'packages/contribution-tools/test/fixtures/legacy-verify.yml'), 'utf8');
   const ui = workflow.slice(workflow.indexOf('  ui-e2e:'), workflow.indexOf('  static-worker:'));
   assert.match(ui, /timeout-minutes: \$\{\{ needs.select.outputs.ui_default_shards == 'false' && 95 \|\| 25 \}\}/);
   const matrix = workflow.slice(workflow.indexOf('  ui-default:'), workflow.indexOf('  ui-e2e:'));

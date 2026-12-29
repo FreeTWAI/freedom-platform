@@ -8,7 +8,7 @@
 4. 回報完成前先跑 `npm run check:pr`。
 5. 開 PR 並貼上 `check:pr` 最後五行摘要。
 
-維持單一模組與其測試變更會走 PR 模組快速通道（CI 約快一倍）；合併到 `main` 後仍跑完整檢查。
+PR 與 main 各執行一份建置、型別、契約和重點測試，另有 CodeQL。請依變更範圍在本機執行相關測試，瀏覽器驗證可用 `npm run check:pr -- --e2e`。合併後由維護者在 Shared release 選定已驗證的 main 版本發布。
 
 ## 開工與現況入口
 
