@@ -1,6 +1,6 @@
 # Shared release Actions entry
 
-This module owns automatic/manual release and scheduled backup entries, GitHub admission,
+This module owns manual release and scheduled backup entries, GitHub admission,
 the reviewed operator image, ordered calls and public receipts. It does not replace the database migration runner,
 consistent database/object backup, isolated restore or retained rollback floor.
 
@@ -20,10 +20,10 @@ exact merged-main commit and staging-next or next. Exact-source successful main
 Verify and CodeQL runs are required. The workflow/controller comes from the
 main workflow revision, independently of the selected application revision.
 
-事故停止開關是 repository variable `AUTO_RELEASE_ENABLED`：只有精確值 `true` 才開啟
-`workflow_run`、`schedule` 與明確的 `workflow_dispatch mode=deploy-pair` 准入，未設定或任何其他值都關閉；
-既有手動 `plan`／`check`／`deploy`／`handoff` 不受此自動開關影響。
-各 Environment 的 `RELEASE_ENABLED` 仍控制發布執行，不得以自動開關繞過。
+Shared release accepts only workflow_dispatch on main. The repository variable
+AUTO_RELEASE_ENABLED must be exactly true for deploy-pair. Single-target deploy,
+plan, check and handoff retain their admission rules. Each environment also
+requires RELEASE_ENABLED. The separate backup schedule is unchanged.
 
 Operator-dispatched pairs use only `mode=deploy-pair`, initially targeting staging-next,
 with a full lowercase main SHA and no recovery inputs. Authenticate the actual active
@@ -36,26 +36,9 @@ Public receipts and Deployment payloads retain the real original/triggeredBy hum
 `authorization.kind=operator_dispatch_pair`, dispatcher ID, source SHA, run ID and attempt.
 This is controller authorization: remove it before the existing `mode=deploy` operator
 request. Do not change the image/protocol or expand the four-operator allowlist.
-Pair dispatch requires human release duty; cron remains best effort. No queue activation
-or hosted acceptance follows from this implementation.
-
-Approved main pushes automatically release after both exact-source main checks
-pass: staging-next first, then next using the same source and installed image.
-Authenticate workflow_run notifications against GitHub, not PR artifacts. Keep
-the current operator identity checks. Production requires the completed staging
-job and hashed receipt in the same run/attempt; the enclosing run is still active.
-Scheduled reconciliation selects current main in read-only admission, then fixes
-that SHA for execution. Authenticate the actual schedule run and the same four
-maintainers' current write authority; never impersonate a CI actor or authorize
-the merge-queue bot. A distinct exact cron marker binds both environment receipts.
-Scheduled runs require existing successful latest deployments in both environments;
-they never retry a failed/uncertain release or promote staging from another attempt.
-Queue releases and backups without cancelling mutations. Duplicate/older source
-notifications cannot replay or roll back deployments. Failed/uncertain latest
-deployments stop automation for explicit readback/reconciliation.
-只有最新狀態為 `failure` 且 hosted handoff 成功證據精確綁定原 run／attempt、環境與 SHA，
-才可恢復後續版本的自動發布；保留原 failure，不寫 Deployment。相同 SHA 的 staging
-對帳不能代替完整通過的 staging 發布收據；其他未知狀態仍拒絕。
+Manual dispatch is the only active release entry. Keep the old scheduled
+and automatic receipt readers for recovery. Never cancel live backups or
+migrations. Confirm uncertain deployment state before choosing a recovery mode.
 
 The installed legacy migration frontier is a minimum. After exact source/tree
 verification, derive the complete candidate frontier from approved source while
