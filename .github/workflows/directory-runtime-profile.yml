@@ -1,20 +1,6 @@
 name: Directory runtime profile tests
 on:
-  pull_request:
-    paths:
-      - 'packages/contribution-tools/**'
-      - 'tests/integration/directory-*.test.mjs'
-      - '.github/workflows/directory-runtime-profile.yml'
-      - '.github/workflows/trusted-consumer-runtime.yml'
-      - 'repositories.lock.json'
-  push:
-    branches: [main]
-    paths:
-      - 'packages/contribution-tools/**'
-      - 'tests/integration/directory-*.test.mjs'
-      - '.github/workflows/directory-runtime-profile.yml'
-      - '.github/workflows/trusted-consumer-runtime.yml'
-      - 'repositories.lock.json'
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:

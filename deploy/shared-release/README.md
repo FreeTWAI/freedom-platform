@@ -2,9 +2,16 @@
 
 ## 2026-12-29 起由維護者選版發布
 
-合併、排程和 CI 完成都不會自動部署。PR 與 main 的 Verify 各執行一個工作，包含建置、契約、型別、模組、技能書與發布檢查。CodeQL 仍獨立執行。需要完整瀏覽器與資料庫測試時，在本機使用隔離的測試資料庫。舊矩陣僅保留在選擇器測試的歷史樣本中。
+推送、PR 與合併不會啟動主站建置或部署。Verify、CodeQL 與目錄測試按需手動啟動。CodeQL 另保留每週排程。完整瀏覽器與資料庫測試可在本機使用隔離的測試資料庫執行。
 
-1. 在 main 選出 Verify 與 CodeQL 均通過的同一個完整 SHA。
+1. 在 GitHub Actions 選 main，分別啟動 [Verify](https://github.com/FreeTWAI/freedom-platform/actions/workflows/verify.yml) 和 [CodeQL](https://github.com/FreeTWAI/freedom-platform/actions/workflows/codeql.yml)。亦可在本倉執行下列命令。
+
+   ```sh
+   gh workflow run verify.yml --ref main
+   gh workflow run codeql.yml --ref main
+   ```
+
+   確認兩個工作通過且對應同一個完整 SHA。若中間有合併，請對齊版本重跑。新版本採用手動執行紀錄，既有版本仍可核對早期 push 紀錄。相同提交的同一工作以最新一次為準。排程和 PR 的執行紀錄不列入發布證據。
 2. 在 GitHub Actions 的 Shared release 選 main，填入該 SHA，使用 `target=staging-next`、`mode=deploy-pair`。這會先發布測試站，同一次執行驗證成功後才發布正式站。需要分開操作或復原時，見下方手動處理說明。
 3. 檢查兩個環境的收據、正式站 `/api/v1/health` 的 `release_sha` 和改動的公開頁面。遇到未結清的部署先讀回狀態。不可取消執行中的遷移或備份。
 
@@ -273,7 +280,7 @@ image 在 lease 內另核對 Worker、未變的 bindings、完整 SQL catalog、
    日常操作的 `recover_backup_run_id`、`recover_release_run_id`、`recover_migration_run_id` 留空，沿用已安裝的工具映像，不必每次重建。
    暫不提供會漂移的 `main`／tag／短 SHA 作為版本輸入。
 3. 在 Summary 看版本、原始發起人、此次執行者、兩個 CI run 及結果收據。
-   同一版本最新的 main push Verify、CodeQL 必須全部成功；PR 的綠燈不替代主線驗證。
+   同一版本最新的 main Verify、CodeQL 必須全部成功。
    新存憑證後，選 `check` 可先驗 Cloudflare 帳戶 token、Worker／路由／Hyperdrive
    讀取、兩個 R2 bucket 列舉及 staging Access health。先安裝正確的 config secret／hash；
    此模式不需開啟發布／備份，也不需安裝 image 或 floor，不建立 Deployment、不修改資料。

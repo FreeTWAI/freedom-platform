@@ -190,7 +190,7 @@ test('scheduled CLI selects main through GitHub and leaves pending checks withou
   const receipt = JSON.parse(await readFile(join(directory, 'receipt.json'), 'utf8'));
   assert.equal(receipt.status, 'skipped'); assert.equal(receipt.providerOutcome, 'not_started');
   assert.equal(await readFile(join(directory, 'output'), 'utf8'), 'mode=skip\n');
-  assert(f.api.calls.includes(`/repos/${REPOSITORY}/actions/workflows/1/runs?head_sha=${sha}&event=push&branch=main&per_page=100`));
+  assert(f.api.calls.includes(`/repos/${REPOSITORY}/actions/workflows/1/runs?head_sha=${sha}&branch=main&per_page=100`));
   assert(!f.api.calls.some(path => path.includes('untrusted-selection')));
 });
 
@@ -576,8 +576,8 @@ function fixtureApi(override = () => undefined) {
       const file = path.split('/').at(-1);
       return { id: file === 'verify.yml' ? 1 : 2, path: `.github/workflows/${file}`, state: 'active' };
     }
-    if (path.includes('/workflows/1/runs?')) return { total_count: 1, workflow_runs: [{ id: 11 }] };
-    if (path.includes('/workflows/2/runs?')) return { total_count: 1, workflow_runs: [{ id: 22 }] };
+    if (path.includes('/workflows/1/runs?')) return { total_count: 1, workflow_runs: [{ id: 11, event: 'push' }] };
+    if (path.includes('/workflows/2/runs?')) return { total_count: 1, workflow_runs: [{ id: 22, event: 'push' }] };
     if (/\/actions\/runs\/\d+$/.test(path)) {
       const id = Number(path.split('/').at(-1)), workflowId = id === 11 ? 1 : 2;
       return { id, workflow_id: workflowId, path: `.github/workflows/${workflowId === 1 ? 'verify' : 'codeql'}.yml`,
@@ -643,13 +643,32 @@ test('same-name/wrong-repository/PR/rerun CI evidence never counts as exact-sour
   }
 });
 
+test('release accepts main manual checks, excludes scheduled and PR results and binds the event to its run', async () => {
+  const baseline = await fixtureApi()(`/repos/${REPOSITORY}/actions/runs/11`);
+  function manualApi(events, patch = {}) {
+    return fixtureApi(path => path.includes('/workflows/1/runs?')
+      ? { total_count: events.length, workflow_runs: events.map((event, index) => ({ id: 31 + index, event })) }
+      : path.endsWith('/actions/runs/32')
+        ? { ...baseline, id: 32, event: 'workflow_dispatch', ...patch } : undefined);
+  }
+  const events = ['push', 'workflow_dispatch', 'schedule', 'pull_request'];
+  const accepted = await admitRelease(request(), manualApi(events));
+  assert.equal(accepted.verification[0].runId, 32);
+  for (const patch of [{ event: 'push' }, { head_branch: 'other' }, { head_sha: main },
+      { conclusion: 'failure' }, { status: 'in_progress', conclusion: null }]) {
+    await assert.rejects(admitRelease(request(), manualApi(events, patch)));
+  }
+  await assert.rejects(admitRelease(request(), manualApi(['schedule','pull_request'])),
+    { code: 'release_verification_unavailable' });
+});
+
 test('newer pending CI defeats an older success; absent and truncated run listings fail closed', async () => {
   const api = fixtureApi(path => path.includes('/workflows/1/runs?')
-    ? { total_count: 2, workflow_runs: [{ id: 11 }, { id: 33 }] }
+    ? { total_count: 2, workflow_runs: [{ id: 11, event: 'push' }, { id: 33, event: 'push' }] }
     : path.endsWith('/actions/runs/33') ? { id: 33, status: 'queued' } : undefined);
   await assert.rejects(admitRelease(request(), api)); assert.ok(api.calls.some(path => path.endsWith('/runs/33')));
-  for (const listing of [{ total_count: 0, workflow_runs: [] }, { total_count: 101, workflow_runs: [{ id: 11 }] },
-    { total_count: 2, workflow_runs: [{ id: 11 }] }]) {
+  for (const listing of [{ total_count: 0, workflow_runs: [] }, { total_count: 101, workflow_runs: [{ id: 11, event: 'push' }] },
+    { total_count: 2, workflow_runs: [{ id: 11, event: 'push' }] }]) {
     await assert.rejects(admitRelease(request(), fixtureApi(path => path.includes('/workflows/1/runs?') ? listing : undefined)),
       { code: 'release_verification_unavailable' });
   }
@@ -1316,8 +1335,13 @@ test('release accepts manual dispatch only on this repository main and preserves
 
 test('one read-only build verifies the source without scheduling the retired browser and runtime matrices', async () => {
   const workflow = await readFile(new URL('../../../.github/workflows/verify.yml', import.meta.url), 'utf8');
-  assert.match(workflow, /\n  pull_request:\n/);
-  assert.match(workflow, /\n  push:\n    branches: \[main\]/);
+  for (const name of ['verify', 'codeql', 'directory-runtime-profile']) {
+    const yaml = await readFile(new URL(`../../../.github/workflows/${name}.yml`, import.meta.url), 'utf8');
+    const triggers = yaml.split('\non:\n')[1].split(/\n\S/)[0];
+    assert.match(triggers, /^  workflow_dispatch:/m);
+    assert.doesNotMatch(triggers, /^  (push|pull_request|merge_group|workflow_run):/m);
+    if (name === 'codeql') assert.match(triggers, /^  schedule:/m);
+  }
   assert.deepEqual([...workflow.split('\njobs:\n')[1].matchAll(/^  ([\w-]+):/gm)].map(m => m[1]), ['verify']);
   assert.match(workflow, /permissions:\n  contents: read/);
   assert.match(workflow, /persist-credentials: false/);
@@ -5502,7 +5526,7 @@ function imageFixtureApi(override = () => undefined) {
     const replacement = override(path); if (replacement !== undefined) return replacement;
     for (const [workflowId, runId, name] of [[1, 33, 'verify'], [2, 44, 'codeql']]) {
       if (path.includes(`/workflows/${workflowId}/runs?head_sha=${main}&`))
-        return { total_count: 1, workflow_runs: [{ id: runId }] };
+        return { total_count: 1, workflow_runs: [{ id: runId, event: 'push' }] };
       if (path.endsWith(`/actions/runs/${runId}`)) return {
         id: runId, workflow_id: workflowId, path: `.github/workflows/${name}.yml`,
         head_sha: main, head_branch: 'main', event: 'push', repository: { id: REPOSITORY_ID },
@@ -5524,10 +5548,10 @@ test('image source selection defaults to controller and admits an independently 
   assert.equal(value.sourceSha, sha); assert.equal(value.controllerSha, main); assert.equal(value.sourceTree, tree);
   assert(api.calls.includes(`/repos/${REPOSITORY}/compare/${sha}...${main}`));
   assert(api.calls.includes(`/repos/${REPOSITORY}/compare/${main}...${main}`));
-  assert(api.calls.includes(`/repos/${REPOSITORY}/actions/workflows/1/runs?head_sha=${sha}&event=push&branch=main&per_page=100`));
+  assert(api.calls.includes(`/repos/${REPOSITORY}/actions/workflows/1/runs?head_sha=${sha}&branch=main&per_page=100`));
   assert.deepEqual(value.verification.map(run => run.runId), [11, 22]);
   assert.deepEqual(value.controllerVerification.map(run => run.runId), [33, 44]);
-  assert(api.calls.includes(`/repos/${REPOSITORY}/actions/workflows/2/runs?head_sha=${main}&event=push&branch=main&per_page=100`));
+  assert(api.calls.includes(`/repos/${REPOSITORY}/actions/workflows/2/runs?head_sha=${main}&branch=main&per_page=100`));
   assert(api.calls.every(path => !path.includes('conclusion=success')));
 });
 
@@ -5557,7 +5581,7 @@ test('older image source success cannot mask absent, newer failed or pending con
     for (const patch of [{ status: 'queued', conclusion: null }, { status: 'in_progress', conclusion: null },
       { conclusion: 'failure' }, { conclusion: 'cancelled' }, { conclusion: 'skipped' }]) {
       const api = imageFixtureApi(path => path.includes(`/workflows/${workflowId}/runs?head_sha=${main}&`)
-        ? { total_count: 2, workflow_runs: [{ id: goodId }, { id: latestId }] }
+        ? { total_count: 2, workflow_runs: [{ id: goodId, event: 'push' }, { id: latestId, event: 'push' }] }
         : path.endsWith(`/runs/${latestId}`) ? { ...good, id: latestId, ...patch } : undefined);
       await assert.rejects(admitImage(env, api), { code: 'release_verification_not_successful' });
       assert(api.calls.some(path => path.endsWith(`/runs/${latestId}`)));
@@ -5591,7 +5615,7 @@ test('image source input cannot bypass identity, ancestry or latest exact-source
   for (const patch of [{ status: 'queued', conclusion: null }, { conclusion: 'failure' },
     { head_sha: main }, { head_repository: { id: 2 } }, { event: 'pull_request' }]) {
     const api = fixtureApi(path => path.includes('/workflows/1/runs?')
-      ? { total_count: 2, workflow_runs: [{ id: 11 }, { id: 33 }] }
+      ? { total_count: 2, workflow_runs: [{ id: 11, event: 'push' }, { id: 33, event: 'push' }] }
       : path.endsWith('/runs/33') ? { ...good, id: 33, ...patch } : undefined);
     await assert.rejects(admitImage(env, api));
     assert(api.calls.some(path => path.endsWith('/runs/33')));
@@ -6026,12 +6050,12 @@ test('paired dispatch requires main ancestry and latest exact-SHA push Verify an
       await assert.rejects(admitPairedRelease(f.request, f.api));
     }
     const missing = pairedReleaseFixture();
-    missing.overrides[`/repos/${REPOSITORY}/actions/workflows/${workflow}/runs?head_sha=${sha}&event=push&branch=main&per_page=100`] = {
+    missing.overrides[`/repos/${REPOSITORY}/actions/workflows/${workflow}/runs?head_sha=${sha}&branch=main&per_page=100`] = {
       total_count: 0, workflow_runs: [] };
     await assert.rejects(admitPairedRelease(missing.request, missing.api), { code: 'release_verification_unavailable' });
     const newer = pairedReleaseFixture();
-    newer.overrides[`/repos/${REPOSITORY}/actions/workflows/${workflow}/runs?head_sha=${sha}&event=push&branch=main&per_page=100`] = {
-      total_count: 2, workflow_runs: [{ id: runId }, { id: 44 }] };
+    newer.overrides[`/repos/${REPOSITORY}/actions/workflows/${workflow}/runs?head_sha=${sha}&branch=main&per_page=100`] = {
+      total_count: 2, workflow_runs: [{ id: runId, event: 'push' }, { id: 44, event: 'push' }] };
     newer.overrides[`/repos/${REPOSITORY}/actions/runs/44`] = { ...await newer.api(`/repos/${REPOSITORY}/actions/runs/${runId}`),
       id: 44, status: 'in_progress', conclusion: null };
     await assert.rejects(admitPairedRelease(newer.request, newer.api), { code: 'release_verification_not_successful' });

@@ -1,17 +1,12 @@
-# 以 advanced setup 掃描 fork PR；上線時須停用 default setup，否則 code scanning 會拒絕上傳。
+# 使用手動發布檢查與每週排程。維持停用 default setup，否則 code scanning 會拒絕上傳。
 name: CodeQL advanced setup
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
-  merge_group:
-    types: [checks_requested]
+  workflow_dispatch:
   schedule:
     - cron: '23 6 * * 2'
 concurrency:
-  group: codeql-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: codeql-${{ github.event_name }}-${{ github.sha }}
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
