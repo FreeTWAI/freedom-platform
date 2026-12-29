@@ -27,10 +27,10 @@ const expected=[
   ["sns-feedback-collect", "kieiken/sns-feedback-collect", "6d9578f2773a645ac4fea9ed322e0144254202a3", "ken-kk", "author", "MIT"],
   ["ultracode-token-optimization", "kieiken/ultracode-token-optimization", "aa7b2bd43da2364602554e954deeecc02e903b7e", "ken-kk", "author", "MIT"],
   ["keynote-pptx-doctor", "kieiken/keynote-pptx-doctor", "b7d2a1299f2776e481681d8fa326095cae5053f6", "ken-kk", "author", "MIT"],
-  ["webchat-mcp", "JS-PACKAGE/WebChatMCP.js", "a9b5f77874cdb4de669c89a3b7d7fd76d2cd8a44", "星語", "author", "Apache-2.0"],
-  ["gemini-voice-lab", "Rumi-3653/gemini-voice-lab", "c8f6933127ca1d6ba65d0ce47075cfab4b5a0285", "Nico", "author", "MIT"],
+  ["webchat-mcp", "JS-PACKAGE/WebChatMCP.js", "fa0538cf189acd85263ddad7c0e3c5b5ccaf83f9", "星語", "author", "Apache-2.0"],
+  ["gemini-voice-lab", "Rumi-3653/gemini-voice-lab", "397ca85a3ecb1573d36dafcaa7969f7c076abd5f", "Nico", "author", "MIT"],
   ["story-bible", "Rumi-3653/story-bible", "d0fa28c9a2bf7f26eaf8f01a8b03c2f4508a9ef5", "Nico", "author", "MIT"],
-  ["human-mode", "madeofroc-arch/AI-Detox-Center", "b2f5bc19f2f22b18285dfe360a5d77acbda63ca1", "啪哩啪啦", "curator", "MIT"]
+  ["human-mode", "madeofroc-arch/AI-Detox-Center", "532d22e1e722cb37d419f1b14c6a7c27fe5ba772", "啪哩啪啦", "curator", "MIT"]
 ] as const;
 
 test('all twelve source accounts link to the repository owner without implying verified member identity',()=>{
@@ -98,7 +98,7 @@ test('all twelve member-shared repositories retain exact pins, community credit,
     const source=communityAuthorSources[id],book=communityCatalog.skill_books.find(book=>book.id===id)!;
     assert.ok(book,id);assert.equal(source.repo,repo);assert.equal(source.sha,sha);
     assert.equal(source.author,credit);assert.equal(source.relationship,relationship);
-    assert.equal(source.license,license);assert.equal(source.reviewed,'2026-10-20');assert.deepEqual(source.guilds,[]);
+    assert.equal(source.license,license);assert.equal(source.reviewed,(['webchat-mcp','gemini-voice-lab','human-mode'] as string[]).includes(id)?'2026-12-29':'2026-10-20');assert.deepEqual(source.guilds,[]);
     assert.equal(book.source_commit,sha);assert.equal(book.license_status,license);assert.equal(book.guide!.author_name,credit);
     assert.deepEqual(book.official_guild_keys,[]);
     for(const guild of Object.keys(guildTitles))assert.equal(skillBooksForGuild(guild).some(book=>book.id===id),false);

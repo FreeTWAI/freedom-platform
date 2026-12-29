@@ -329,5 +329,5 @@ test('joining 成長與行銷公會 grants Open SEO Advisor',async()=>{
   assert.ok(book.guild_keys.includes('guild_marketing'));
   assert.equal(book.guide.author_name,'阿軒哥哥（阿軒割割）');
   assert.equal(book.repository_url,'https://github.com/mars-tw/open-seo-advisor-skill');
-  assert.equal(book.source_commit,'f6178d797b45705b5b77f83507366a72eac34bde');
+  assert.equal(book.source_commit,'c3d1771ae1aa4cd5899b5b892c0b157caf8e5263');
 });

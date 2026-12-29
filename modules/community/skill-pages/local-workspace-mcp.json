@@ -9,7 +9,7 @@
   "mechanism": "本機 MCP 將文件搜尋、文件處理與 Python 工具接到 AI 客戶端，依選定工具模式操作允許的資料夾，並把產物留在可核對的路徑。",
   "flow": {
     "title": "聊天需求，交給本機工作區工具",
-    "lead": "alpha 階段，支援 macOS／Linux，原生 Windows 尚未支援；文件模式需 Docker，完整模式使用目前帳號權限，應限定可用工具與資料範圍。",
+    "lead": "alpha 階段，支援 macOS／Linux。Windows 可透過 WSL 使用文件模式。文件模式需 Docker，完整模式使用目前帳號權限，應限定可用工具與資料範圍。",
     "steps": [
       {
         "icon": "chat",

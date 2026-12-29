@@ -116,3 +116,13 @@ test('weekly check reads originals only and omits org copy install report sectio
   const report=formatSkillBookUpstreamReport(checks);
   assert.doesNotMatch(report,/installing from org copy|Books still installing from organization copy/);
 });
+
+test('December guide review keeps the source edition, removed tutorial and art license visible',()=>{
+  const guide=(id:string)=>communityCatalog.skill_books.find(book=>book.id===id)!.guide!;
+  assert.match(guide('editkin').status,/GPL.*0\.16\.0.*閉源/);
+  assert.match(guide('local-workspace-mcp').status,/WSL.*沒有原生 Windows/);
+  assert.equal(guide('web-card-game-skill').source_commit,'d690b88ea23333d53d9126c51127ded6b24b4927');
+  assert.ok(guide('web-card-game-skill').source_evidence.some(item=>item.path==='SKILL.md'));
+  assert.match(guide('multi-ai-desktop').status,/紀念版主題美術/);
+  assert.ok(guide('multi-ai-desktop').source_evidence.some(item=>item.path==='NOTICE.md'));
+});
