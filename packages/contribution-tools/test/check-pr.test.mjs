@@ -142,7 +142,7 @@ test('formatLaneDecision formats module lane and full check messages with estima
     reason: 'module_affected',
     files: ['tests/e2e/a.spec.ts', 'tests/e2e/b.spec.ts'],
   });
-  assert.equal(admitted.includes('這個 PR 會走模組快速通道'), true);
+  assert.equal(admitted.includes('本機加跑 --e2e'), true);
   assert.equal(admitted.includes('2'), true);
   assert.equal(admitted.includes('預估'), true);
 
@@ -150,7 +150,7 @@ test('formatLaneDecision formats module lane and full check messages with estima
     admitted: false,
     decline: 'ineligible_module',
   });
-  assert.equal(declined.includes('這個 PR 會跑完整檢查'), true);
+  assert.equal(declined.includes('本機 --e2e 預估範圍為完整檢查'), true);
   assert.equal(declined.includes(LANE_DECLINE_SENTENCES.ineligible_module), true);
   assert.equal(declined.includes('預估'), true);
 });
@@ -261,7 +261,7 @@ test('runtime test selection, e2e spec selection, and summary stay bounded and a
   const lines = summary.split('\n').filter(Boolean);
   assert.equal(lines.length >= 3 && lines.length <= 5, true);
   assert.equal(summary.includes('contracts:build'), true);
-  assert.equal(summary.includes('模組快速通道'), true);
+  assert.equal(summary.includes('本機 --e2e 預估範圍'), true);
 });
 
 test('extractStaticImportSpecifiersFallback extracts static imports and ignores comments and non-literals', () => {
