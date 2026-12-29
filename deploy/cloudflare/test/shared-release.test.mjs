@@ -1283,7 +1283,8 @@ test('workflow keeps dispatch input out of shell, secrets out of admission, and 
   for (const match of text.matchAll(/run: ([^\n]+)/g)) assert.ok(!match[1].includes('${{'));
   assert.equal([...text.matchAll(/ref: \$\{\{ job.workflow_sha \}\}/g)].length, 3);
   assert.equal([...text.matchAll(/persist-credentials: false/g)].length, 5);
-  assert.match(text, /workflows: \[Verify local milestone, CodeQL advanced setup\]/);
+  assert.doesNotMatch(text, /^  (?:workflow_run|schedule|push|pull_request):/m);
+  assert.match(text, /if: github\.event_name == 'workflow_dispatch' && needs\.admission\.outputs\.mode == 'deploy-pair' && needs\.deploy\.result == 'success'/);
   assert.match(text, /queue: max/);
   const production = text.split('\n  production:')[1];
   assert.match(production, /needs: \[admission, deploy\]/);
@@ -1293,45 +1294,38 @@ test('workflow keeps dispatch input out of shell, secrets out of admission, and 
   assert.match(production, /RELEASE_OPERATOR_IMAGE: \$\{\{ vars.RELEASE_OPERATOR_IMAGE \}\}/);
 });
 
-test('automatic incident switch leaves manual admission available and run titles preserve dispatch tooling', async () => {
+test('release accepts manual dispatch only on this repository main and preserves operator run titles', async () => {
   const text = await readFile(new URL('../../../.github/workflows/shared-release.yml', import.meta.url), 'utf8');
-  const admission = text.split('  admission:')[1].split('    runs-on:')[0];
-  const condition = admission.split('    if: >-\n')[1].trim();
-  assert.match(condition, /github.event_name == 'workflow_dispatch' \|\|\s*\(vars.AUTO_RELEASE_ENABLED == 'true' &&/);
-  for (const enabled of [undefined, '', 'false', 'true']) {
-    for (const event of ['workflow_dispatch', 'workflow_run', 'schedule']) {
-      const github = { ref: 'refs/heads/main', repository: REPOSITORY, event_name: event,
-        event: { workflow_run: { event: 'push', conclusion: 'success', head_repository: { id: REPOSITORY_ID },
-          actor: { login: 'teddashh', id: OPERATORS.teddashh } } } };
-      assert.equal(runInNewContext(condition, { github, vars: { AUTO_RELEASE_ENABLED: enabled } }),
-        event === 'workflow_dispatch' || enabled === 'true');
-      github.repository = 'someone/freedom-platform';
-      assert.equal(runInNewContext(condition, { github, vars: { AUTO_RELEASE_ENABLED: enabled } }), false);
-    }
+  const condition = text.split('  admission:')[1].split('    runs-on:')[0].split('    if: >-\n')[1].trim();
+  const github = { ref: 'refs/heads/main', repository: REPOSITORY, event_name: 'workflow_dispatch', actor: 'teddashh' };
+  assert.equal(runInNewContext(condition, { github }), true);
+  for (const patch of [{ event_name:'workflow_run' }, { event_name:'schedule' }, { event_name:'push' },
+    { repository:'someone/freedom-platform' }, { ref:'refs/heads/another' }]) {
+    assert.equal(runInNewContext(condition, { github: { ...github, ...patch } }), false);
   }
   const title = text.match(/^run-name: (.*)$/m)[1];
   const format = (template, ...values) => template.replace(/\{(\d+)\}/g, (_, index) => values[index]);
-  const github = { event_name: 'workflow_dispatch', actor: 'teddashh', event: { workflow_run: { head_sha: sha } } };
-  for (const mode of ['plan', 'check', 'deploy', 'handoff']) {
-    for (const target of ['staging-next', 'next']) {
-      assert.equal(runInNewContext(title.slice(3, -2), { github, inputs: { mode, target, release_sha: sha }, format }),
-        `${mode} ${target} at ${sha} by @teddashh`);
+  for (const mode of ['plan','check','deploy','handoff','deploy-pair']) {
+    for (const target of ['staging-next','next']) {
+      assert.equal(runInNewContext(title.slice(3,-2), { github, inputs:{ mode, target, release_sha:sha }, format }),
+        mode+' '+target+' at '+sha+' by @teddashh');
     }
   }
-  github.event_name = 'workflow_run';
-  assert.equal(runInNewContext(title.slice(3, -2), { github, inputs: {}, format }), `automatic staging → production at ${sha}`);
-  github.event_name = 'schedule';
-  assert.equal(runInNewContext(title.slice(3, -2), { github, inputs: {}, format }), 'Reconcile approved main → staging → production');
-  const queue = { ref: 'refs/heads/main', repository: REPOSITORY, event_name: 'workflow_run',
-    event: { workflow_run: { event: 'push', conclusion: 'success', head_repository: { id: REPOSITORY_ID },
-      actor: { login: 'github-merge-queue[bot]', id: 118344674 } } } };
-  assert.equal(runInNewContext(condition, { github: queue, vars: { AUTO_RELEASE_ENABLED: 'true' } }), false);
-  // A bot notification cannot alter the independently authenticated schedule.
-  queue.event_name = 'schedule';
-  assert.equal(runInNewContext(condition, { github: queue, vars: { AUTO_RELEASE_ENABLED: 'true' } }), true);
-  assert.match(text, new RegExp(`cron: '${RELEASE_RECONCILE_CRON.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}'`));
-  assert.equal((text.match(/RELEASE_SCHEDULE: \$\{\{ github.event.schedule \}\}/g) ?? []).length, 3);
   assert.equal((text.match(/AUTO_RELEASE_ENABLED: \$\{\{ vars.AUTO_RELEASE_ENABLED \}\}/g) ?? []).length, 3);
+});
+
+test('one read-only build verifies the source without scheduling the retired browser and runtime matrices', async () => {
+  const workflow = await readFile(new URL('../../../.github/workflows/verify.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /\n  pull_request:\n/);
+  assert.match(workflow, /\n  push:\n    branches: \[main\]/);
+  assert.deepEqual([...workflow.split('\njobs:\n')[1].matchAll(/^  ([\w-]+):/gm)].map(m => m[1]), ['verify']);
+  assert.match(workflow, /permissions:\n  contents: read/);
+  assert.match(workflow, /persist-credentials: false/);
+  assert.doesNotMatch(workflow, /matrix:|continue-on-error:|secrets\.|pull_request_target/);
+  for (const cmd of ['npm ci','npm run typecheck','npm run build','npm run module:check','shared-release.test.mjs']) {
+    assert.ok(workflow.includes(cmd), cmd);
+  }
+  for (const match of workflow.matchAll(/uses: ([^\n#]+)/g)) assert.match(match[1].trim(), /^[a-z0-9/-]+@[a-f0-9]{40}$/);
 });
 
 test('source migration frontier advances without changing private config and rejects gaps, privileged SQL and downgrades', async t => {
@@ -6153,7 +6147,7 @@ test('paired failed receipts retain strict manual handoff and migration recovery
   }
 });
 
-test('paired workflow intent routes both jobs and receipt names without changing existing automatic or manual selection', async () => {
+test('only an explicit pair dispatch with successful staging can start the production job', async () => {
   const text = await readFile(new URL('../../../.github/workflows/shared-release.yml', import.meta.url), 'utf8');
   assert.match(text, /options: \[plan, check, deploy, handoff, deploy-pair\]/);
   const deploy = text.split('\n  deploy:')[1].split('\n  production:')[0];
@@ -6163,7 +6157,7 @@ test('paired workflow intent routes both jobs and receipt names without changing
     for (const result of ['success', 'failure', 'skipped']) {
       const needs = { admission: { outputs: { mode } }, deploy: { result } };
       assert.equal(runInNewContext(condition, { github: { event_name: event }, needs }),
-        result === 'success' && (event === 'workflow_dispatch' ? mode === 'deploy-pair' : mode === 'deploy'));
+        result === 'success' && event === 'workflow_dispatch' && mode === 'deploy-pair');
     }
   }
   assert.match(deploy, /if: needs.admission.outputs.mode == 'deploy-pair' \|\| needs.admission.outputs.mode == 'deploy'/);

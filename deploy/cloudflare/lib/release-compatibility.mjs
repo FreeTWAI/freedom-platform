@@ -292,7 +292,8 @@ const FOUNDATION_NAMES = [
   '224_email_login_codes.sql',
   // Forum notifications for the first sharer and topic author.
   '225_share_forum_notifications.sql',
-  '226_slides_helper_skill_book.sql',
+  '226_control_ai_chat_skill_book.sql',
+  '227_slides_helper_skill_book.sql',
 ];
 // Not in SHAPES or CAPABILITIES: candidate enablement and host arrays cannot name it.
 export const INTERNAL_V2_SHAPE = Object.freeze({

@@ -2,7 +2,7 @@
   "generated_at": "2026-09-23",
   "mode": "builtin-imagegen",
   "style_anchor": "apps/portal-web/public/brand/freedom-workshop.webp",
-  "description": "58 separately generated original skill-book covers. No original logo edits; only mechanical WebP encoding for delivery.",
+  "description": "59 separately generated original skill-book covers. No original logo edits; only mechanical WebP encoding for delivery.",
   "assets": [
     {
       "id": "career-guide",
@@ -667,6 +667,20 @@
       "source_note": "以左右對照的同一座山表現指令改圖。書架專用插畫，使用 sharp 縮放及編碼。"
     },
     {
+      "id": "control-ai-chat",
+      "prompt": "Use case: stylized-concept. Original 3:2 landscape illustration for one Freedom Workshop collectible skill-book cover. A single thick closed midnight cobalt #3044ff cloth hardcover with polished chrome spine corners and visible cream page block, floating upright, tilted 12 degrees in a 3/4 view facing camera. On its face one bold raised acid lime #c4ff20 chat bubble bearing a small dark navy shield-shaped inset with a silver checkmark. Make that emblem read at tiny size. Deep ink-blue gradient studio background with a thin elliptical silver orbit passing behind and around the book and two small four-point gleams. Dramatic rim light, tactile Y2K product illustration. Center the whole book with space all around, keep the entire silhouette within the frame. No text, letters, digits, logos, extra books, people, interface, or watermark.",
+      "path": "apps/portal-web/public/art/skills/control-ai-chat.webp",
+      "width": 768,
+      "height": 512,
+      "bytes": 54898,
+      "sha256": "880f2f7a5e0bca1e726810aac512842f5de96795f64419074e0f980e188b8393",
+      "generated_at": "2026-12-28",
+      "mode": "builtin-imagegen",
+      "source_path": "generated_images/01a2b62d-09e5-75f0-a581-171d603948ed/exec-9dce4a0d-4f1f-4166-bf62-cacdfaca331a.png",
+      "attempts": 1,
+      "source_note": "站內目錄的對話盾牌書封，以 sharp 縮放及編碼。另有 Ted Huang 提供的三張操作截圖，僅供本書導讀，圖中品牌與圖示權利歸原權利人。"
+    },
+    {
       "id": "slides-helper",
       "prompt": "Use case: stylized-concept. Original collectible skill book cover for the Freedom Workshop library, landscape 3:2 image. A single closed, tactile cobalt blue #3044ff hardcover book, standing slightly tilted in midair against a deep navy blue studio backdrop with subtle electric blue rim light. A three-quarter view looking slightly down, spine at left and silver pages. On the book's cover a large raised ivory miniature slide projection screen with two bold horizontal vermilion bars of different lengths and a bright yellow highlighter stroke just under the shorter bar. Beside the screen at the lower right a small beautifully detailed chrome vintage microphone on a stand with a glowing neon lime #c4ff20 sound wave. It should feel like an elegant handcrafted toy. Simple strong silhouette, generous contrast, the entire book visible and large in frame with breathing room. No text, no numeric labels, no pseudo-lettering, no logos, no people, no watermark. High-end 3D product illustration, crisp shadows and soft reflections.",
       "path": "apps/portal-web/public/art/skills/slides-helper.webp",
@@ -681,5 +695,5 @@
       "source_note": "工坊書架插畫以橫條圖、螢光筆及麥克風呈現簡報錄製。另附的四張操作截圖由 Ted Huang 提供，限本書導讀使用，依原比例轉為 WebP，品牌與圖示權利歸原權利人。"
     }
   ],
-  "updated_at": "2026-12-27"
+  "updated_at": "2026-12-29"
 }

@@ -326,7 +326,8 @@ export function MemberHome({ listingEnabled=false, client, session, onNavigate, 
       <HomeCreditLine key={participationSession} client={client}/>
     </div>
     {listingEnabled&&<ShareListingPrompt client={client} key={participationSession}/>}
-    <RecentEvents client={client}/><section className="home-timeline" aria-label="首頁社群動態">{publishedShare && <article ref={publishedRef} tabIndex={-1} className="card home-published-share"><span className="pill">{publishedShare.kind === 'repository' ? '開源專案' : publishedShare.kind === 'post' ? '貼文' : publishedShare.kind === 'event' ? '活動' : '網址'}</span><h2 className="home-published-share-title">{publishedShare.title}</h2><a className="btn btn-secondary btn-small" href={publishedShare.url}>看分享頁</a></article>}<SocialZone focusPost={focusPost} client={client} bookmarksEnabled={bookmarksEnabled} shortVideos={shortVideos} viewer={{name: nickname, avatarUrl: member?.avatar_url}}/></section>
+    <div className="home-recent-events"><RecentEvents client={client}/></div>
+    <section className="home-timeline" aria-label="首頁社群動態">{publishedShare && <article ref={publishedRef} tabIndex={-1} className="card home-published-share"><span className="pill">{publishedShare.kind === 'repository' ? '開源專案' : publishedShare.kind === 'post' ? '貼文' : publishedShare.kind === 'event' ? '活動' : '網址'}</span><h2 className="home-published-share-title">{publishedShare.title}</h2><a className="btn btn-secondary btn-small" href={publishedShare.url}>看分享頁</a></article>}<SocialZone focusPost={focusPost} client={client} bookmarksEnabled={bookmarksEnabled} shortVideos={shortVideos} viewer={{name: nickname, avatarUrl: member?.avatar_url}}/></section>
     </div>
     <details key={participationSession} ref={personalDetails} className="home-personal home-disclosure" onToggle={event=>{if(event.currentTarget.open)setOpenedRecommendationScope(scope);}}>
     <summary>我的名片與推薦夥伴</summary>

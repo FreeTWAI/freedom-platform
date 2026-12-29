@@ -2,7 +2,7 @@
   "generated_at": "2026-09-23",
   "mode": "builtin-imagegen",
   "style_anchor": "apps/portal-web/public/brand/freedom-workshop.webp",
-  "description": "58 distinct functional workflow illustrations for skill introduction pages and social thumbnails; mechanical WebP resizing and encoding, original logo unchanged.",
+  "description": "59 distinct functional workflow illustrations for skill introduction pages and social thumbnails; mechanical WebP resizing and encoding, original logo unchanged.",
   "assets": [
     {
       "id": "local-workspace-mcp",
@@ -49,14 +49,14 @@
       "mode": "rendered-share-card"
     },
     {
-      "id": "slides-helper",
-      "path": "apps/portal-web/public/brand/skill-illustrations/slides-helper.webp",
+      "id": "control-ai-chat",
+      "path": "apps/portal-web/public/brand/skill-illustrations/control-ai-chat.webp",
       "width": 1200,
       "height": 630,
-      "bytes": 43178,
-      "sha256": "d73b284c53c499fea83d289531545ec1fba5b70875c41aaac4cb8e95fd4d6c6e",
-      "source_sha256": "32b1f9ddcc3c51f2807bf48d59b6fe6c472661885b811c9a9706e5c0b0b18923",
-      "generated_at": "2026-12-27",
+      "bytes": 49454,
+      "sha256": "49e7c752b0d958bc9433277e8c7d12c74f939e42cc3b390b8286f0fedce25e8d",
+      "source_sha256": "9cb21079651760e681bcc5bf6636fc94bc4c59bc05694dece3a9d6813e43c8c0",
+      "generated_at": "2026-12-28",
       "mode": "rendered-share-card"
     },
     {
@@ -641,7 +641,18 @@
       "source_sha256": "9977c21a6e437253a62afe7efe40f26fb3c3e3799015190e132ed1395ff84fce",
       "generated_at": "2026-11-07",
       "mode": "rendered-share-card"
+    },
+    {
+      "id": "slides-helper",
+      "path": "apps/portal-web/public/brand/skill-illustrations/slides-helper.webp",
+      "width": 1200,
+      "height": 630,
+      "bytes": 43178,
+      "sha256": "d73b284c53c499fea83d289531545ec1fba5b70875c41aaac4cb8e95fd4d6c6e",
+      "source_sha256": "32b1f9ddcc3c51f2807bf48d59b6fe6c472661885b811c9a9706e5c0b0b18923",
+      "generated_at": "2026-12-27",
+      "mode": "rendered-share-card"
     }
   ],
-  "updated_at": "2026-12-27"
+  "updated_at": "2026-12-29"
 }

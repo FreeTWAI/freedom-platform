@@ -53,7 +53,7 @@ test('guides keep working client, local demo, alpha and unimplemented service bo
   assert.match(skillBookGuides['social-post'].status,/未全面驗收/);
 });
 
-test('all 58 books expose distinct covers, original-author stars and the same beginner guidance in public formats',()=>{
+test('all 59 books expose distinct covers, original-author stars and the same beginner guidance in public formats',()=>{
   const covers=new Set<string>();
   for(const book of developmentMap().skill_books){
     const guide=book.guide!;
@@ -72,7 +72,7 @@ test('all 58 books expose distinct covers, original-author stars and the same be
     assert.ok(html.includes('href="#skill-start">開始用'),book.id);
     assert.ok(html.includes(`href="${book.upstream_url}/fork"`),book.id);
   }
-  assert.equal(covers.size,58);
+  assert.equal(covers.size,59);
   const external=communityCatalog.skill_books.find(book=>book.id==='social-post')!;
   assert.equal(external.repository_url,external.star_url);
   assert.equal(distinctCopyUrl(external.fork_url,external.star_url),null);
@@ -80,9 +80,9 @@ test('all 58 books expose distinct covers, original-author stars and the same be
   for(const book of skillBooksForGuild('guild_marketing'))assert.ok(book.cover_url&&book.star_url&&book.guide?.beginner);
 });
 
-test('all 58 books keep values checked by raw public HTML assertions unchanged by escapeHtml',()=>{
+test('all 59 books keep values checked by raw public HTML assertions unchanged by escapeHtml',()=>{
   const books=developmentMap().skill_books;
-  assert.equal(books.length,58);
+  assert.equal(books.length,59);
   for(const book of books){
     const guide=book.guide!;
     const fields={
@@ -150,6 +150,16 @@ test('distinctCopyUrl and bookRepositoryUrls order original before distinct copy
  assert.deepEqual(bookRepositoryUrls({repository_url:'https://github.com/Hao0321/claude-skill-social-post',upstream_url:'https://github.com/Hao0321/claude-skill-social-post',fork_url:'https://github.com/FreeTWAI/claude-skill-social-post/fork'}),['https://github.com/Hao0321/claude-skill-social-post','https://github.com/FreeTWAI/claude-skill-social-post']);
  assert.deepEqual(bookRepositoryUrls({repository_url:'https://github.com/FreeTWAI/freedom-agent-kit',upstream_url:'https://github.com/FreeTWAI/freedom-agent-kit',fork_url:'https://github.com/FreeTWAI/freedom-agent-kit/fork'}),['https://github.com/FreeTWAI/freedom-agent-kit']);
  assert.deepEqual(bookRepositoryUrls({repository_url:null,upstream_url:'https://github.com/Original/repo',fork_url:'https://github.com/Copy/repo/fork'}),['https://github.com/Original/repo','https://github.com/Copy/repo']);
+});
+
+test('Control AI Chat credits Ted Huang and distinguishes demo data from hosted requests',()=>{
+  const book=communityCatalog.skill_books.find(book=>book.id==='control-ai-chat')!;
+  assert.equal(book.guide?.author_name,'Ted Huang');
+  assert.equal(book.source_commit,'211447e4bfac180c2ba4e05733db9959095192af');
+  assert.equal(book.repository_url,'https://github.com/TED-H-com/Control-AI-Chat');
+  assert.deepEqual(skillBookUseMap[book.id],['文字','系統架構']);
+  assert.match(book.guide!.status,/預錄回覆.*模擬資料.*外部模型/);
+  assert.match(book.guide!.first_steps.join(' '),/會議提醒.*機密文件.*稽核紀錄/);
 });
 
 test('Slides Helper credits Ted Huang, links the original v1.5.1 and separates the two exports',()=>{

@@ -595,3 +595,28 @@ test('the home action stays compact, readable and reachable in all themes on des
     }
   }
 });
+
+for (const width of [320, 390]) test(`phone ${width}px keeps posting and all upcoming events reachable during New Year`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 });
+  await page.addInitScript(() => localStorage.setItem('freedom-seasonal-theme', 'newyear'));
+  const items = Array.from({ length: 6 }, (_, index) => ({
+    event_id: `00000000-0000-4000-8000-00000000000${index}`,
+    title: `技能書共讀活動 第 ${index + 1} 場`,
+    starts_at: '2030-01-01T06:00:00Z',
+  }));
+  await page.route(url => url.pathname === '/api/v1/events' && url.searchParams.get('view') === 'recent',
+    route => route.fulfill({ json: { view: 'recent', items } }));
+  await login(page, false);
+  const events = page.getByRole('region', { name: '近期活動', exact: true });
+  const links = events.getByRole('link');
+  await expect(links).toHaveCount(items.length);
+  const composer = page.getByRole('button', { name: '建立貼文', exact: true });
+  await page.evaluate(() => scrollTo(0, 0));
+  await expect(composer).toBeInViewport();
+  await links.first().focus();
+  for (let i = 1; i < items.length; i++) await page.keyboard.press('Tab');
+  await expect(links.last()).toBeFocused();
+  await expect(links.last()).toBeInViewport();
+  await expect(links.last()).toHaveAttribute('href', '/events/' + items.at(-1)!.event_id);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

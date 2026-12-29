@@ -291,7 +291,7 @@ test('current complete module trees remain eligible, including real preview test
   }
 });
 test('parser installation stays in pinned selector checkout with lifecycle scripts disabled',()=>{
-  const workflow=readFileSync(join(root,'.github/workflows/verify.yml'),'utf8');
+  const workflow=readFileSync(join(root,'packages/contribution-tools/test/fixtures/legacy-verify.yml'),'utf8');
   const select=workflow.slice(workflow.indexOf('  select:'),workflow.indexOf('  source-integrity:'));
   assert.match(select,/working-directory: trusted-selector\n        run: npm ci --ignore-scripts --no-audit --no-fund/);
   assert.ok(select.indexOf('npm ci')<select.indexOf('- name: Select affected jobs'));

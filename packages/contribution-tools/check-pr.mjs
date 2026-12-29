@@ -118,9 +118,9 @@ export function describeDeclineCode(code) {
 export function formatLaneDecision(lane) {
   if (lane?.admitted) {
     const count = Array.isArray(lane.files) ? lane.files.length : 0;
-    return `這個 PR 會走模組快速通道（預估；以 CI 結果為準），預計執行 ${count} 個瀏覽器測試規格。`;
+    return `本機加跑 --e2e 時，預估執行 ${count} 個瀏覽器測試規格。`;
   }
-  return `這個 PR 會跑完整檢查（預估；以 CI 結果為準）：${describeDeclineCode(lane?.decline)}`;
+  return `本機 --e2e 預估範圍為完整檢查，原因是${describeDeclineCode(lane?.decline)}`;
 }
 
 export function parseDiffNameStatus(nulOutput) {
@@ -261,8 +261,8 @@ export function formatSummaryLines({
   const line1 = `${passPart}${failPart}${skipPart}`;
 
   const line2 = lane?.admitted
-    ? `CI 預估：模組快速通道（${Array.isArray(lane.files) ? lane.files.length : 0} 個 E2E 規格；以 CI 結果為準）`
-    : `CI 預估：完整檢查（${describeDeclineCode(lane?.decline)}）`;
+    ? `本機 --e2e 預估範圍（${Array.isArray(lane.files) ? lane.files.length : 0} 個 E2E 規格）`
+    : `本機 --e2e 預估範圍為完整檢查（${describeDeclineCode(lane?.decline)}）`;
 
   let line3;
   if (failedChecks.length > 0) {

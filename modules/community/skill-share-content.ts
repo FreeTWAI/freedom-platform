@@ -14,6 +14,7 @@ import memberShared10 from './share-introductions/story-bible.json' with {type:'
 import memberShared11 from './share-introductions/human-mode.json' with {type:'json'};
 import memberShared12 from './share-introductions/project-hub.json' with {type:'json'};
 import slidesHelper from './share-introductions/slides-helper.json' with {type:'json'};
+import controlAiChat from './share-introductions/control-ai-chat.json' with {type:'json'};
 import webComfyui from './share-introductions/web-comfyui.json' with {type:'json'};
 import trainingSystem from './share-introductions/training-system.json' with {type:'json'};
 import memberShared13 from './share-introductions/taiwanese-english-checker.json' with {type:'json'};
@@ -60,7 +61,7 @@ import supplierClient from './share-introductions/supplier-client.json' with {ty
 import typoStudio from './share-introductions/typo-studio.json' with {type:'json'};
 import videoAutopilot from './share-introductions/video-autopilot.json' with {type:'json'};
 
-export const skillShareContentVersion='2026-12-27.1';
+export const skillShareContentVersion='2026-12-29.2';
 export type SkillShareContent = {introductions:string[];illustration_url:string;illustration_alt:string};
 
 const content:Record<string,string[]> = {
@@ -79,6 +80,7 @@ const content:Record<string,string[]> = {
   'project-hub':memberShared12,
   'taiwanese-english-checker':memberShared13,
   'slides-helper':slidesHelper,
+  'control-ai-chat':controlAiChat,
   'web-comfyui':webComfyui,
   'training-system':trainingSystem,
 

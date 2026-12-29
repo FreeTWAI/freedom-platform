@@ -21,7 +21,8 @@ import { verificationEnvironment } from '../../packages/contribution-tools/proce
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const selector = fileURLToPath(new URL('./select-affected-jobs.mjs', import.meta.url));
-const workflowPath = join(root, '.github/workflows/verify.yml');
+// Historical matrix fixture for the local selector. The deployed workflow has its own contract below.
+const workflowPath = join(root, 'packages/contribution-tools/test/fixtures/legacy-verify.yml');
 const PINNED_BROWSER_PARSER_INSTALL = "      - name: Install pinned browser selector dependencies\n        if: ${{ needs.select.outputs.reason == 'browser_specs_only' }}\n        working-directory: .freedom/trusted\n        run: npm ci --ignore-scripts --no-audit --no-fund\n";
 const oid = (suffix = 'a') => suffix.repeat(40).slice(0, 40);
 const narrow = () => [moduleDescriptor('example', ['modules/example/**'])];
