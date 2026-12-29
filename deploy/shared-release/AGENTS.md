@@ -17,7 +17,10 @@ operator starts; never pass it to the container or require a personal PAT.
 Only teddashh, arumwu, Hao0321 and detna-vibe-coding may request/re-run a release,
 with their current repository write authority checked again. Requests select an
 exact merged-main commit and staging-next or next. Exact-source successful main
-Verify and CodeQL runs are required. The workflow/controller comes from the
+Verify and CodeQL runs are required. Dispatch both manually on main before a
+new release. Historical push runs remain valid for their original commits.
+Ignore scheduled runs and PR checks when selecting verification evidence.
+The workflow/controller comes from the
 main workflow revision, independently of the selected application revision.
 
 Shared release accepts only workflow_dispatch on main. The repository variable

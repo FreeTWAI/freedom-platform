@@ -1,14 +1,11 @@
 name: Verify local milestone
 on:
-  pull_request:
-    branches: [main]
-  push:
-    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: verify-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: verify-${{ github.event_name }}-${{ github.sha }}
+  cancel-in-progress: false
 jobs:
   verify:
     runs-on: ubuntu-24.04

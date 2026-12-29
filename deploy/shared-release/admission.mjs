@@ -162,16 +162,21 @@ export async function verifiedRun(api, filename, sourceSha) {
   requireRelease(positiveId(workflow.id) && workflow.path === `.github/workflows/${filename}`
     && workflow.state === 'active', 'release_required_workflow_invalid');
   // Do not filter conclusion=success: a newer failed/pending run must defeat an older success.
-  const listed = await api(`/repos/${REPOSITORY}/actions/workflows/${workflow.id}/runs?head_sha=${sourceSha}&event=push&branch=main&per_page=100`);
+  const listed = await api(`/repos/${REPOSITORY}/actions/workflows/${workflow.id}/runs?head_sha=${sourceSha}&branch=main&per_page=100`);
   requireRelease(Number.isSafeInteger(listed.total_count) && listed.total_count > 0
     && listed.total_count <= 100 && Array.isArray(listed.workflow_runs)
     && listed.workflow_runs.length === listed.total_count, 'release_verification_unavailable');
-  requireRelease(listed.workflow_runs.every(run => positiveId(run.id)), 'release_verification_invalid');
-  const latest = [...listed.workflow_runs].sort((a, b) => b.id - a.id)[0];
+  requireRelease(listed.workflow_runs.every(run => positiveId(run.id) && typeof run.event === 'string'),
+    'release_verification_invalid');
+  // A scheduled analysis is independent of the operator's release checks.
+  // Keep past main-push receipts eligible for recovery, in the same time order.
+  const latest = listed.workflow_runs.filter(run => run.event === 'workflow_dispatch' || run.event === 'push')
+    .sort((a, b) => b.id - a.id)[0];
+  requireRelease(latest, 'release_verification_unavailable');
   const run = await api(`/repos/${REPOSITORY}/actions/runs/${latest.id}`);
   requireRelease(run.id === latest.id && run.workflow_id === workflow.id
     && run.path === workflow.path && run.head_sha === sourceSha && run.head_branch === 'main'
-    && run.event === 'push' && run.repository?.id === REPOSITORY_ID
+    && run.event === latest.event && run.repository?.id === REPOSITORY_ID
     && run.head_repository?.id === REPOSITORY_ID && positiveId(run.run_attempt), 'release_verification_identity_invalid');
   requireRelease(run.status === 'completed' && run.conclusion === 'success', 'release_verification_not_successful');
   return { workflow: workflow.path, runId: run.id, attempt: run.run_attempt,

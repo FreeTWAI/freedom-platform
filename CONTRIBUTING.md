@@ -8,7 +8,7 @@
 4. 執行 `npm run check:pr`。
 5. 送出 PR，並將 `check:pr` 最後五行的摘要貼進 PR 說明。
 
-PR 與 main 各執行一份建置、型別、契約和重點測試，另有 CodeQL。請依變更範圍在本機執行相關測試，瀏覽器驗證可用 `npm run check:pr -- --e2e`。合併後由維護者在 Shared release 選定已驗證的 main 版本發布。
+PR 由維護者自行合併，無最低核准人數。推送與合併不會自動建置或發布。請在本機驗證改動，瀏覽器測試可用 `npm run check:pr -- --e2e`。發版時由維護者在 main 手動執行 Verify 和 CodeQL，核對相同的提交後依[發布說明](deploy/shared-release/README.md)啟動 Shared release。
 
 要在自己的 Repo 做公會工具、遊戲或串接 Agent，先看[在自己的 Repo 基於自由工坊開發](docs/development/build-on-freedom.md)。
 

@@ -156,18 +156,10 @@ Schema ledger、repo ID、App installation reconcile、sync／history、技能�
 
 不要只回滾到使用舊 owner 的 binary：它會重新寫回舊鍵並失去新 history 的讀取。
 回退需保留 FreeTWAI 座標支援，或在停止新寫入後由 operator 依備份／ledger 處理；
-本 migration 不提供自動反向改名。Repo main-baseline ruleset25011111 已恢復基本 PR／
-verify／CodeQL 保護。Free plan 採用 CODEOWNERS＋維護者審查：CI 控制檔案與必要設定
-由 teddashh／detna-vibe-coding 負責，一位合格的非作者維護者核准即可；一般 UI 改動
-不套整倉 owner gate。2026-10-14 15:09 UTC 已讀回 `require_code_owner_review` 啟用，
-使用 base branch 的 CODEOWNERS，保留最新提交核准、獨立 review、嚴格 App-bound
-必要 checks 與無 bypass；具日期結果見現況快照的 `governance_current`。
-2026-12-23 起 repo 擁有者改為自行管理合併：ruleset 的 bypass 名單新增「組織管理員、僅限 PR」一項，
-組織管理員可不經 code owner 審查合併 PR，仍不能直接 push `main`；其餘規則與兩項必要 checks 不變，
-實際做法是 `verify` 與 `CodeQL` 通過後才合併。讀回內容見
-[目前的 CI 審查方式](../../governance/README.md#github-free-repository-ci-review)。
-普通 required check 和審查不等於舊 Enterprise 的 immutable workflow enforcement；
-candidate 程式仍在 runner 執行，也不宣稱測試不可偽造。保證範圍見
-[governance 說明](../../governance/README.md#github-free-repository-ci-review)。
+本 migration 不提供自動反向改名。2026-12-29 調整的 main-baseline 規則（25011111）仍要求透過 PR 合併並解決討論，
+核准人數為零，保留刪除與強制推送限制。CODEOWNERS 提供審查建議。
+PR、push 與合併不會啟動主站建置或部署。發版時在 main 手動啟動 Verify 與 CodeQL，
+核對兩個工作通過的提交相同，再依[發布說明](../../deploy/shared-release/README.md)選版。
+詳見[目前的審查方式](../../governance/README.md#github-free-repository-ci-review)。
 先前12份 consumer repo 保護提案是歷史紀錄；中央規則不能證明各外倉當前保護，
 需逐倉讀回，不以這次平台部署或文件更新宣告它們完成。
