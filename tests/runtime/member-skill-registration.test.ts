@@ -31,7 +31,7 @@ test('registered member books retain named original credit, original PR targets 
     assert.ok(pageHtml(book.title,md,`/development/skills/${id}.md`).includes('作者：'+name));
     assert.ok(skillAgentMarkdown(id)?.includes('預設 PR 目標：'+repo+':main'));
   }
-  assert.match(communityCatalog.skill_books.find(value=>value.id==='editkin')!.guide!.status,/無法輸出影片[\s\S]*尚無.*官方安裝包/);
+  assert.match(communityCatalog.skill_books.find(value=>value.id==='editkin')!.guide!.status,/GPL 社群原始碼.*0\.16\.0.*免費閉源版.*無法輸出影片或自動存檔/);
   assert.equal(communityCatalog.skill_books.find(value=>value.id==='freedom-party-guild-lounge')!.license_status,'NOASSERTION');
 });
 
@@ -58,7 +58,7 @@ test('community works credit their stated authors and use the actual upstream br
   const manual=['video-to-podcast-toolkit','autovtuber','coding-audit-harness'] as const;
   for(const id of manual){
     const book=communityCatalog.skill_books.find(value=>value.id===id)!;
-    assert.equal(book.guide?.reviewed_at,'2026-10-01');
+    assert.equal(book.guide?.reviewed_at,id==='video-to-podcast-toolkit'?'2026-10-01':'2026-12-29');
     assert.deepEqual(book.official_guild_keys,[]);
     for(const guild of Object.keys(guildTitles))assert.equal(skillBooksForGuild(guild).some(value=>value.id===id),false,`${guild} designates ${id}`);
   }
@@ -70,12 +70,12 @@ test('community works credit their stated authors and use the actual upstream br
   assert.match(status('coding-audit-harness'),/不是沙箱/);
   const seo=communityCatalog.skill_books.find(book=>book.id==='open-seo-advisor')!;
   assert.equal(seo.guide?.author_name,'阿軒哥哥（阿軒割割）');
-  assert.equal(seo.source_commit,'f6178d797b45705b5b77f83507366a72eac34bde');
+  assert.equal(seo.source_commit,'c3d1771ae1aa4cd5899b5b892c0b157caf8e5263');
   assert.equal(seo.repository_url,'https://github.com/mars-tw/open-seo-advisor-skill');
   assert.equal(seo.license_status,'Apache-2.0');
   assert.deepEqual(seo.official_guild_keys,['guild_marketing']);
   assert.ok(skillBooksForGuild('guild_marketing').some(book=>book.id==='open-seo-advisor'));
-  assert.equal(seo.guide?.reviewed_at,'2026-10-01');
+  assert.equal(seo.guide?.reviewed_at,'2026-12-29');
   assert.match(seo.guide!.status,/Apache-2\.0/);
   assert.match(seo.guide!.status,/離線網站骨架與技術檢查/);
   assert.match(seo.guide!.status,/agent 依品牌實作頁面、內容、功能與圖像/);

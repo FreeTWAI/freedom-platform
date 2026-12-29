@@ -48,8 +48,8 @@ async function openCatalog(page: Page, release = detail, catalog = app,
 test('original reading versions stay separate from hosted release and unavailable portable download', async ({page}) => {
   const catalog = await openCatalog(page);
   await expect(catalog).toContainText('站內應用版本：hosted-store@1.0.0');
-  await expect(catalog).toContainText('9823df79f8ee');
-  await expect(catalog.getByRole('link', {name: '閱讀《我的第一間商店》原作 ↗'})).toHaveAttribute('href', 'https://github.com/FreeTWAI/freedom-storefront/blob/9823df79f8eee86008c269437880ed2e49bdc394/README.md');
+  await expect(catalog).toContainText('282c11270971');
+  await expect(catalog.getByRole('link', {name: '閱讀《我的第一間商店》原作 ↗'})).toHaveAttribute('href', 'https://github.com/FreeTWAI/freedom-storefront/blob/282c1127097190fec97a1b08f7fcd3811bdffe8a/README.md');
   await expect(catalog.getByRole('link', {name: '閱讀《供應端工作台》原作 ↗'})).toBeVisible();
   await expect(catalog.getByRole('button', {name: '啟動應用', exact: true})).toHaveCount(0);
   await expect(catalog).toContainText('目前沒有已核對的獨立部署發行物可供下載');

@@ -17,8 +17,8 @@ import {SkillBookSourceAccount} from '../../apps/portal-web/src/modules/SkillBoo
 import {skillShareCardSource} from '../../modules/development/skill-share-card.js';
 
 const expected=[
-  ['project-hub','kieiken/project-hub','cfe3ab221f03f84d334ae7b97608dd31f3e643be','ken-kk','README.zh-TW.md'],
-  ['taiwanese-english-checker','WilsonAImaster/taiwanese-english-checker','52532373959436a875fd94209bf32df48bfe8dc9','Wilson','README.md'],
+  ['project-hub','kieiken/project-hub','f46d2f6bc593da98d65fc234622b3c103da1dd3d','ken-kk','README.zh-TW.md'],
+  ['taiwanese-english-checker','WilsonAImaster/taiwanese-english-checker','f76e9f93e59427c748c926d4b5c7531ee1b333ac','Wilson','README.md'],
 ] as const;
 const languageGuild='guild_custom_e3ab38b68bcd43058b79686477bdabf5';
 const book=(id:string)=>communityCatalog.skill_books.find(value=>value.id===id)!;
@@ -28,7 +28,7 @@ test('both books keep exact pins, MIT, self-declared author credit and no static
     const source=communityAuthorSources[id],value=book(id);
     assert.ok(value,id);assert.equal(source.repo,repo);assert.equal(source.sha,sha);
     assert.equal(source.author,credit);assert.equal(source.relationship,'author');assert.equal(source.license,'MIT');
-    assert.equal(source.reviewed,'2026-11-03');assert.deepEqual(source.guilds,[]);
+    assert.equal(source.reviewed,'2026-12-29');assert.deepEqual(source.guilds,[]);
     assert.equal(value.source_commit,sha);assert.equal(value.license_status,'MIT');assert.equal(value.guide!.author_name,credit);
     assert.equal(value.guide!.credit_role,undefined);assert.deepEqual(value.official_guild_keys,[]);
     for(const guild of Object.keys(guildTitles))assert.equal(skillBooksForGuild(guild).some(entry=>entry.id===id),false,`${guild} designates ${id}`);
@@ -49,7 +49,7 @@ test('both books keep exact pins, MIT, self-declared author credit and no static
 
 test('guides state the pinned limits members need before installing either book',async()=>{
   const hub=book('project-hub').guide!,checker=book('taiwanese-english-checker').guide!;
-  for(const pattern of [/原始碼為 4\.125\.0（hub\/package\.json）/,/繁中 README 仍寫公開 Beta v4\.117\.0/,/127\.0\.0\.1:4545/,/沒有使用者登入/,/_hub\/roles\.yaml/,/\.env/,/git add -A/,/--no-verify/,/未加密/,/Windows 11 x64 版標為限定試用/,/尚未公證/,/不代表已開放販售/,/工坊未安裝或執行/])
+  for(const pattern of [/原始碼為 4\.126\.111（hub\/package\.json）/,/Mac 4\.126\.110 與 Windows 4\.126\.98/,/127\.0\.0\.1:4545/,/沒有使用者登入/,/_hub\/roles\.yaml/,/\.env/,/git add -A/,/--no-verify/,/未加密/,/Windows 11 x64 正式版.*無發行者簽章.*繁中建置指南仍標示有限試用/,/尚未公證/,/不代表已開放販售/,/工坊未安裝或執行/])
     assert.match(hub.status,pattern);
   // Upstream works in the main folder for direct mode, non-Git folders and failed copies, so no text may promise a copy.
   assert.match(hub.features.join('\n'),/通常會替這項作業在 Work\/ 建立工作副本.*作業位置選「在主資料夾作業」、專案原本沒有 Git，或副本建立失敗時，則直接在主資料夾工作/);

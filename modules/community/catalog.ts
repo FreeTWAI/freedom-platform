@@ -2533,7 +2533,7 @@ const communityCatalogBase = {
       "fork_url": "https://github.com/Hao0321/claude-skill-social-post/fork",
       "license_status": "MIT",
       "upstream_url": "https://github.com/Hao0321/claude-skill-social-post",
-      "source_commit": "c2641ba5ac7d7f722f1cef54b03fbfe553502c7b",
+      "source_commit": "a4832ae06ed82e59d40e8859a086c21ec23512f9",
       "introduction_url": null
     },
     {
@@ -2569,7 +2569,7 @@ const communityCatalogBase = {
       "fork_url": "https://github.com/Hao0321/pos-pro/fork",
       "license_status": "MIT",
       "upstream_url": "https://github.com/Hao0321/pos-pro",
-      "source_commit": "2656945463e95d155fffca19de18014f5f0d75db",
+      "source_commit": "74627d9ee6fd56a7a6472a6947f8c951ffc9b51b",
       "introduction_url": null
     },
     {
@@ -2593,7 +2593,7 @@ const communityCatalogBase = {
       "fork_url": "https://github.com/TED-H-com/AI-Sister/fork",
       "license_status": "Apache-2.0",
       "upstream_url": "https://github.com/TED-H-com/AI-Sister",
-      "source_commit": "5e03e2bb10b2ff3f843cb029334a0e338c88cfed",
+      "source_commit": "32868e4e11743ff966bbb69639ed50f34cd68b9d",
       "introduction_url": null
     },
     {
@@ -2605,7 +2605,7 @@ const communityCatalogBase = {
       "fork_url": "https://github.com/TED-H-com/multi-ai-chat-desktop/fork",
       "license_status": "MIT",
       "upstream_url": "https://github.com/TED-H-com/multi-ai-chat-desktop",
-      "source_commit": "0f0d044daf6785d0485e8fec8d1c8c579ecd57ab",
+      "source_commit": "ed9de9f4d75b564a71a34440889fa6595a3e89d5",
       "introduction_url": "https://ted-h-com.github.io/multi-ai-chat-desktop/"
     },
     {
@@ -2617,7 +2617,7 @@ const communityCatalogBase = {
       "fork_url": "https://github.com/TED-H-com/multi-ai-chat/fork",
       "license_status": "MIT",
       "upstream_url": "https://github.com/TED-H-com/multi-ai-chat",
-      "source_commit": "3ebca72b35986a0f5c8772b12a74f826d4ddafe9",
+      "source_commit": "92bf7c2f53a23c5753bfedc762482ad8eb836209",
       "introduction_url": "https://ted-h-com.github.io/multi-ai-chat/"
     }
   ],
@@ -2640,7 +2640,7 @@ const communityCatalogBase = {
       "fork_url": "https://github.com/FreeTWAI/freedom-skill-career-guide/fork",
       "license_status": "NOASSERTION",
       "upstream_url": "https://github.com/FreeTWAI/freedom-skill-career-guide",
-      "source_commit": "4f7f7fafec4237ba8c63986ec2c07f026e4e34a8",
+      "source_commit": "8fe503c7f30c6756cbe79932a07057eeaec39a66",
       "introduction_url": null
     },
     {
@@ -2676,7 +2676,7 @@ const communityCatalogBase = {
       "fork_url": "https://github.com/FreeTWAI/freedom-skill-community-ops/fork",
       "license_status": "NOASSERTION",
       "upstream_url": "https://github.com/FreeTWAI/freedom-skill-community-ops",
-      "source_commit": "44e14e93038caa640ce4ccc4ca22e6326757c24b",
+      "source_commit": "d347090cb98ea08c42c25db9d72bc5401d6111c8",
       "introduction_url": null
     },
     {
@@ -2688,7 +2688,7 @@ const communityCatalogBase = {
       "fork_url": "https://github.com/FreeTWAI/freedom-skill-partnership/fork",
       "license_status": "NOASSERTION",
       "upstream_url": "https://github.com/FreeTWAI/freedom-skill-partnership",
-      "source_commit": "40bde2433e7779dd402797104a09aec72f112810",
+      "source_commit": "5922d735fce93c0ddf1ae77b5bd0ab4e93fe8081",
       "introduction_url": null
     },
     {
@@ -2700,7 +2700,7 @@ const communityCatalogBase = {
       "fork_url": "https://github.com/FreeTWAI/freedom-skill-reconciliation/fork",
       "license_status": "NOASSERTION",
       "upstream_url": "https://github.com/FreeTWAI/freedom-skill-reconciliation",
-      "source_commit": "0cb216a37f1ba5a00cfe467053130f31b710d9cf",
+      "source_commit": "a3060cb2d4e5c0864d30801138e53812234e024d",
       "introduction_url": null
     },
     {
@@ -2712,7 +2712,7 @@ const communityCatalogBase = {
       "fork_url": "https://github.com/FreeTWAI/freedom-skill-project-delivery/fork",
       "license_status": "NOASSERTION",
       "upstream_url": "https://github.com/FreeTWAI/freedom-skill-project-delivery",
-      "source_commit": "8fef03e153463a91e9253705becef6d3a744207e",
+      "source_commit": "e98dadf45cbb0399136569cef5cfc2458e1478b6",
       "introduction_url": null
     },
     {
@@ -2748,7 +2748,7 @@ const communityCatalogBase = {
       "fork_url": "https://github.com/Hao0321/claude-skill-social-post/fork",
       "license_status": "MIT",
       "upstream_url": "https://github.com/Hao0321/claude-skill-social-post",
-      "source_commit": "c2641ba5ac7d7f722f1cef54b03fbfe553502c7b",
+      "source_commit": "a4832ae06ed82e59d40e8859a086c21ec23512f9",
       "introduction_url": null
     },
     {
@@ -2820,7 +2820,7 @@ const communityCatalogBase = {
       "fork_url": "https://github.com/Hao0321/pos-pro/fork",
       "license_status": "MIT",
       "upstream_url": "https://github.com/Hao0321/pos-pro",
-      "source_commit": "2656945463e95d155fffca19de18014f5f0d75db",
+      "source_commit": "74627d9ee6fd56a7a6472a6947f8c951ffc9b51b",
       "introduction_url": null
     },
     {
@@ -2844,7 +2844,7 @@ const communityCatalogBase = {
       "fork_url": "https://github.com/TED-H-com/AI-Sister/fork",
       "license_status": "Apache-2.0",
       "upstream_url": "https://github.com/TED-H-com/AI-Sister",
-      "source_commit": "5e03e2bb10b2ff3f843cb029334a0e338c88cfed",
+      "source_commit": "32868e4e11743ff966bbb69639ed50f34cd68b9d",
       "introduction_url": null
     },
     {
@@ -2856,7 +2856,7 @@ const communityCatalogBase = {
       "fork_url": "https://github.com/TED-H-com/multi-ai-chat-desktop/fork",
       "license_status": "MIT",
       "upstream_url": "https://github.com/TED-H-com/multi-ai-chat-desktop",
-      "source_commit": "0f0d044daf6785d0485e8fec8d1c8c579ecd57ab",
+      "source_commit": "ed9de9f4d75b564a71a34440889fa6595a3e89d5",
       "introduction_url": "https://ted-h-com.github.io/multi-ai-chat-desktop/"
     },
     {
@@ -2868,7 +2868,7 @@ const communityCatalogBase = {
       "fork_url": "https://github.com/TED-H-com/multi-ai-chat/fork",
       "license_status": "MIT",
       "upstream_url": "https://github.com/TED-H-com/multi-ai-chat",
-      "source_commit": "3ebca72b35986a0f5c8772b12a74f826d4ddafe9",
+      "source_commit": "92bf7c2f53a23c5753bfedc762482ad8eb836209",
       "introduction_url": "https://ted-h-com.github.io/multi-ai-chat/"
     },
     {
@@ -2880,7 +2880,7 @@ const communityCatalogBase = {
       "fork_url": "https://github.com/FreeTWAI/freedom-skill-music-mv/fork",
       "license_status": "NOASSERTION",
       "upstream_url": "https://github.com/FreeTWAI/freedom-skill-music-mv",
-      "source_commit": "135560530626c13ccf5d13c299e683d7bd8f132a",
+      "source_commit": "b749a5593e0ffbb295b0089b7d083f976f71cb47",
       "introduction_url": null
     },
     {
@@ -2892,7 +2892,7 @@ const communityCatalogBase = {
       "fork_url": "https://github.com/FreeTWAI/freedom-skill-commercial-production/fork",
       "license_status": "NOASSERTION",
       "upstream_url": "https://github.com/FreeTWAI/freedom-skill-commercial-production",
-      "source_commit": "7c25e5e5db060950b846ac48bfe44bc5cf32f117",
+      "source_commit": "553b156280b645084aa829f82200becba84eba9a",
       "introduction_url": null
     },
     {
@@ -2904,7 +2904,7 @@ const communityCatalogBase = {
       "fork_url": "https://github.com/FreeTWAI/freedom-skill-event-space/fork",
       "license_status": "MIT",
       "upstream_url": "https://github.com/FreeTWAI/freedom-skill-event-space",
-      "source_commit": "574c00b651e89248876c2846484c105623076cac",
+      "source_commit": "828081be00f96d02851adbb342f74caf3ae52c4a",
       "introduction_url": null
     },
     {
@@ -2916,7 +2916,7 @@ const communityCatalogBase = {
       "fork_url": "https://github.com/FreeTWAI/freedom-skill-projection-mapping/fork",
       "license_status": "MIT",
       "upstream_url": "https://github.com/FreeTWAI/freedom-skill-projection-mapping",
-      "source_commit": "4d43669501aabbaf329989d32e4e404a80f1a539",
+      "source_commit": "a811d7d66d2b128b9f95adce91f8de5d171ad813",
       "introduction_url": null
     },
     {
@@ -2928,7 +2928,7 @@ const communityCatalogBase = {
       "fork_url": "https://github.com/FreeTWAI/freedom-skill-human-design/fork",
       "license_status": "MIT",
       "upstream_url": "https://github.com/FreeTWAI/freedom-skill-human-design",
-      "source_commit": "74f4a7fc6e6abb2bf36a75980ee72448563385d4",
+      "source_commit": "56fee987e18c8bfa87029727c21a15655be98de0",
       "introduction_url": null
     }
   ],

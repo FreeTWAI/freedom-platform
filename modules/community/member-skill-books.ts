@@ -4,9 +4,9 @@ import type {SkillBookGuide} from './skill-book-guides.js';
 // Author credits supplied by the platform owner; these do not link or verify a member account.
 // Repositories and source commits checked through GitHub on 2026-09-24.
 const sources = {
-  'local-workspace-mcp': {author:'Mini',repo:'arumwu/local-workspace-mcp',sha:'71dfd5d6c4884c218b0c2365eb68fb8dde5d7cc1',license:'MIT',title:'Local Workspace MCP 本機工作助手',reading:'README.md',evidence:['README.md','LICENSE']},
-  'editkin': {author:'Hao',repo:'Hao0321/Editkin',sha:'41163ea553f79fd58abe5d7bedea91af6a2d1c38',license:'GPL-3.0-or-later',title:'Editkin 本機影片剪輯器',reading:'README.zh-TW.md',evidence:['README.zh-TW.md','package.json','LICENSE']},
-  'positioning-companion': {author:'Jason',repo:'jason201385-commits/positioning-companion',sha:'d06da737b7ad10955b2f0d974bf4acf841492572',license:'MIT',title:'定位小書僮',reading:'README.md',evidence:['README.md','SKILL.md','LICENSE']},
+  'local-workspace-mcp': {author:'Mini',repo:'arumwu/local-workspace-mcp',sha:'7e37967dca7b829d9841c4277cc5542331b05402',license:'MIT',title:'Local Workspace MCP 本機工作助手',reading:'README.md',evidence:['README.md','LICENSE']},
+  'editkin': {author:'Hao',repo:'Hao0321/Editkin',sha:'51b1e3172142fffcf8da1d7110377caa3b42f9f4',license:'GPL-3.0-or-later',title:'Editkin 本機影片剪輯器',reading:'README.zh-TW.md',evidence:['README.zh-TW.md','package.json','LICENSE']},
+  'positioning-companion': {author:'Jason',repo:'jason201385-commits/positioning-companion',sha:'d9426fd86cfa0248208f4d4605b1f78b4115d799',license:'MIT',title:'定位小書僮',reading:'README.md',evidence:['README.md','SKILL.md','LICENSE']},
   'freedom-party-guild-lounge': {author:'David',repo:'davidni0729/freedom-party-guild-lounge',sha:'3e86cfcbf4bbd7975be77878cf1aec960f29b169',license:'NOASSERTION',title:'巫師公會交誼廳',reading:'README.md',evidence:['README.md']},
 };
 type Id=keyof typeof sources;
@@ -15,9 +15,9 @@ const details:Record<Id,Details> = {
   'local-workspace-mcp': {
     format:'本機 MCP 工具',summary:'讓 AI 對話透過私人通道處理自己的檔案、文件與 Python 工作。',
     audience:['需要整理本機文件的人','想驗證 MCP 工作流程的 AI 開發者'],
-    status:'目前為 alpha，來源支援 macOS／Linux，原生 Windows 尚不支援；實際帳號連線與使用環境需自行驗證。',
+    status:'目前為 alpha，支援 macOS 和 Linux。Windows 安裝程式使用 WSL 建立文件模式，目前沒有原生 Windows 版。帳號連線仍需自行驗證。',
     features:['本機檔案搜尋與文件產出','文件模式與完整工具模式分開選擇','透過私人 MCP 通道接入對話'],
-    prerequisites:['自己的 macOS 或 Linux 電腦及 Python／uv 環境','文件工作需 Docker；依原作說明建立自己的通道與受限金鑰','完整模式可執行目前使用者有權執行的操作；先確認所需範圍'],
+    prerequisites:['使用 macOS 或 Linux，備妥 Python 和 uv。Windows 使用者可參考原作的 WSL 文件模式說明','文件工作需 Docker；依原作說明建立自己的通道與受限金鑰','完整模式可執行目前使用者有權執行的操作；先確認所需範圍'],
     first_steps:['閱讀安裝與權限說明，選擇符合需求的模式。','依原作文件設定私人通道，只用合成檔案做第一次測試。','請 AI 把一份範例 CSV 整理成報表，核對結果與產出位置。'],
     first_result:'一份由合成 CSV 產生、經本人核對數值與位置的本機報表。',
     contribution:'向原作回報可重現的連線或文件處理問題，附環境與合成案例；保留 Mini 與第三方引擎的來源聲明。',
@@ -26,7 +26,7 @@ const details:Record<Id,Details> = {
   'editkin': {
     format:'影片剪輯器原始碼',summary:'以可編輯時間軸整理影片，透過結構化指令與 AI 協作剪輯。',
     audience:['影音製作者','想開發剪輯工具與 AI 工作流程的人'],
-    status:'社群原始碼版；瀏覽器版可匯入、預覽並編輯時間軸，但無法輸出影片，也不會自動存檔。完整桌面版另需 Rust 與平台媒體依賴。尚無通過正式發行審查的官方安裝包。',
+    status:'本書採用 GPL 社群原始碼，原作停在 0.15.0-preview.20261029。自 0.16.0 起，作者改以免費閉源版發行。社群版在瀏覽器可預覽、編輯，無法輸出影片或自動存檔。桌面版另需 Rust 與平台媒體相依套件。',
     features:['可修改的影片時間軸','共用 EditGraph 與結構化 AI 指令','合成示範素材及可重現的開發流程'],
     prerequisites:['Node.js 22.13 以上；桌面建置另需 Rust 與平台媒體依賴','使用自製、合成或已取得使用權的影片素材','閱讀 GPL-3.0-or-later、第三方聲明與 DCO 貢獻規則'],
     first_steps:['閱讀繁中說明與 BUILDING.md，確認要驗證瀏覽器版還是桌面版。','依原作步驟建置，用合成素材調整一個時間軸片段；瀏覽器版的「匯出專案」只下載 EditGraph JSON。','記錄預覽、存檔與輸出各自實際驗證的結果，再向 Hao 的原作提 PR。'],
@@ -59,7 +59,7 @@ const details:Record<Id,Details> = {
 };
 export const memberSkillBookGuides:Record<string,SkillBookGuide>=Object.fromEntries(Object.entries(sources).map(([id,source])=>[id,{
   ...details[id as Id],author_name:source.author,reading_url:`https://github.com/${source.repo}/blob/${source.sha}/${source.reading}`,
-  source_commit:source.sha,reviewed_at:id==='editkin'?'2026-09-30':'2026-09-24',contribution_url:`https://github.com/${source.repo}/issues`,
+  source_commit:source.sha,reviewed_at:id==='freedom-party-guild-lounge'?'2026-09-24':'2026-12-29',contribution_url:`https://github.com/${source.repo}/issues`,
   source_evidence:source.evidence.map(path=>({path,url:`https://github.com/${source.repo}/blob/${source.sha}/${path}`})),
 }]));
 export const memberSkillBooks:SkillBook[]=Object.entries(sources).map(([id,source])=>({

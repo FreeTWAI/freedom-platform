@@ -42,17 +42,17 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
     "first_result": "一張本人確認的方向卡，附本週小成果與回顧日期。",
     "contribution": "補充不同職業的匿名訪談例子，或讓成果模板更好填。",
     "contribution_url": "https://github.com/FreeTWAI/freedom-skill-career-guide/issues",
-    "reading_url": "https://github.com/FreeTWAI/freedom-skill-career-guide/blob/4f7f7fafec4237ba8c63986ec2c07f026e4e34a8/SKILL.md",
-    "source_commit": "4f7f7fafec4237ba8c63986ec2c07f026e4e34a8",
-    "reviewed_at": "2026-09-27",
+    "reading_url": "https://github.com/FreeTWAI/freedom-skill-career-guide/blob/8fe503c7f30c6756cbe79932a07057eeaec39a66/SKILL.md",
+    "source_commit": "8fe503c7f30c6756cbe79932a07057eeaec39a66",
+    "reviewed_at": "2026-12-29",
     "source_evidence": [
       {
         "path": "SKILL.md",
-        "url": "https://github.com/FreeTWAI/freedom-skill-career-guide/blob/4f7f7fafec4237ba8c63986ec2c07f026e4e34a8/SKILL.md"
+        "url": "https://github.com/FreeTWAI/freedom-skill-career-guide/blob/8fe503c7f30c6756cbe79932a07057eeaec39a66/SKILL.md"
       },
       {
         "path": "README.md",
-        "url": "https://github.com/FreeTWAI/freedom-skill-career-guide/blob/4f7f7fafec4237ba8c63986ec2c07f026e4e34a8/README.md"
+        "url": "https://github.com/FreeTWAI/freedom-skill-career-guide/blob/8fe503c7f30c6756cbe79932a07057eeaec39a66/README.md"
       }
     ],
     "beginner": {
@@ -90,17 +90,17 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
     "first_result": "一份歡迎流程、一份活動說明與一份可交接摘要。",
     "contribution": "提供實際可用的接待話術與去識別活動回顧。",
     "contribution_url": "https://github.com/FreeTWAI/freedom-skill-community-ops/issues",
-    "reading_url": "https://github.com/FreeTWAI/freedom-skill-community-ops/blob/44e14e93038caa640ce4ccc4ca22e6326757c24b/SKILL.md",
-    "source_commit": "44e14e93038caa640ce4ccc4ca22e6326757c24b",
-    "reviewed_at": "2026-09-27",
+    "reading_url": "https://github.com/FreeTWAI/freedom-skill-community-ops/blob/d347090cb98ea08c42c25db9d72bc5401d6111c8/SKILL.md",
+    "source_commit": "d347090cb98ea08c42c25db9d72bc5401d6111c8",
+    "reviewed_at": "2026-12-29",
     "source_evidence": [
       {
         "path": "SKILL.md",
-        "url": "https://github.com/FreeTWAI/freedom-skill-community-ops/blob/44e14e93038caa640ce4ccc4ca22e6326757c24b/SKILL.md"
+        "url": "https://github.com/FreeTWAI/freedom-skill-community-ops/blob/d347090cb98ea08c42c25db9d72bc5401d6111c8/SKILL.md"
       },
       {
         "path": "README.md",
-        "url": "https://github.com/FreeTWAI/freedom-skill-community-ops/blob/44e14e93038caa640ce4ccc4ca22e6326757c24b/README.md"
+        "url": "https://github.com/FreeTWAI/freedom-skill-community-ops/blob/d347090cb98ea08c42c25db9d72bc5401d6111c8/README.md"
       }
     ],
     "beginner": {
@@ -138,17 +138,17 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
     "first_result": "一頁合作提案，包含受益者、範圍與雙方確認的下一步。",
     "contribution": "提交匿名需求訪談範例，改善提案的範圍與驗收欄位。",
     "contribution_url": "https://github.com/FreeTWAI/freedom-skill-partnership/issues",
-    "reading_url": "https://github.com/FreeTWAI/freedom-skill-partnership/blob/40bde2433e7779dd402797104a09aec72f112810/SKILL.md",
-    "source_commit": "40bde2433e7779dd402797104a09aec72f112810",
-    "reviewed_at": "2026-09-27",
+    "reading_url": "https://github.com/FreeTWAI/freedom-skill-partnership/blob/5922d735fce93c0ddf1ae77b5bd0ab4e93fe8081/SKILL.md",
+    "source_commit": "5922d735fce93c0ddf1ae77b5bd0ab4e93fe8081",
+    "reviewed_at": "2026-12-29",
     "source_evidence": [
       {
         "path": "SKILL.md",
-        "url": "https://github.com/FreeTWAI/freedom-skill-partnership/blob/40bde2433e7779dd402797104a09aec72f112810/SKILL.md"
+        "url": "https://github.com/FreeTWAI/freedom-skill-partnership/blob/5922d735fce93c0ddf1ae77b5bd0ab4e93fe8081/SKILL.md"
       },
       {
         "path": "README.md",
-        "url": "https://github.com/FreeTWAI/freedom-skill-partnership/blob/40bde2433e7779dd402797104a09aec72f112810/README.md"
+        "url": "https://github.com/FreeTWAI/freedom-skill-partnership/blob/5922d735fce93c0ddf1ae77b5bd0ab4e93fe8081/README.md"
       }
     ],
     "beginner": {
@@ -185,17 +185,17 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
     "first_result": "三筆紀錄的對照表與差異清單，逐筆區分本人回報、雙方確認、來源核實及待核實。",
     "contribution": "用虛構交易補充重複付款、退款與幣別差異的範例。",
     "contribution_url": "https://github.com/FreeTWAI/freedom-skill-reconciliation/issues",
-    "reading_url": "https://github.com/FreeTWAI/freedom-skill-reconciliation/blob/0cb216a37f1ba5a00cfe467053130f31b710d9cf/SKILL.md",
-    "source_commit": "0cb216a37f1ba5a00cfe467053130f31b710d9cf",
-    "reviewed_at": "2026-09-27",
+    "reading_url": "https://github.com/FreeTWAI/freedom-skill-reconciliation/blob/a3060cb2d4e5c0864d30801138e53812234e024d/SKILL.md",
+    "source_commit": "a3060cb2d4e5c0864d30801138e53812234e024d",
+    "reviewed_at": "2026-12-29",
     "source_evidence": [
       {
         "path": "SKILL.md",
-        "url": "https://github.com/FreeTWAI/freedom-skill-reconciliation/blob/0cb216a37f1ba5a00cfe467053130f31b710d9cf/SKILL.md"
+        "url": "https://github.com/FreeTWAI/freedom-skill-reconciliation/blob/a3060cb2d4e5c0864d30801138e53812234e024d/SKILL.md"
       },
       {
         "path": "README.md",
-        "url": "https://github.com/FreeTWAI/freedom-skill-reconciliation/blob/0cb216a37f1ba5a00cfe467053130f31b710d9cf/README.md"
+        "url": "https://github.com/FreeTWAI/freedom-skill-reconciliation/blob/a3060cb2d4e5c0864d30801138e53812234e024d/README.md"
       }
     ],
     "beginner": {
@@ -233,17 +233,17 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
     "first_result": "一份小隊短迭代板，附實際成果、驗收回饋與下一輪待辦。",
     "contribution": "改善驗收案例與小隊容量範例，讓不同職業都能使用。",
     "contribution_url": "https://github.com/FreeTWAI/freedom-skill-project-delivery/issues",
-    "reading_url": "https://github.com/FreeTWAI/freedom-skill-project-delivery/blob/8fef03e153463a91e9253705becef6d3a744207e/SKILL.md",
-    "source_commit": "8fef03e153463a91e9253705becef6d3a744207e",
-    "reviewed_at": "2026-09-27",
+    "reading_url": "https://github.com/FreeTWAI/freedom-skill-project-delivery/blob/e98dadf45cbb0399136569cef5cfc2458e1478b6/SKILL.md",
+    "source_commit": "e98dadf45cbb0399136569cef5cfc2458e1478b6",
+    "reviewed_at": "2026-12-29",
     "source_evidence": [
       {
         "path": "SKILL.md",
-        "url": "https://github.com/FreeTWAI/freedom-skill-project-delivery/blob/8fef03e153463a91e9253705becef6d3a744207e/SKILL.md"
+        "url": "https://github.com/FreeTWAI/freedom-skill-project-delivery/blob/e98dadf45cbb0399136569cef5cfc2458e1478b6/SKILL.md"
       },
       {
         "path": "README.md",
-        "url": "https://github.com/FreeTWAI/freedom-skill-project-delivery/blob/8fef03e153463a91e9253705becef6d3a744207e/README.md"
+        "url": "https://github.com/FreeTWAI/freedom-skill-project-delivery/blob/e98dadf45cbb0399136569cef5cfc2458e1478b6/README.md"
       }
     ],
     "beginner": {
@@ -281,17 +281,17 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
     "first_result": "一份歌曲／MV 小企劃、段落分鏡與素材來源表；可選擇附上實作片段。",
     "contribution": "補充原創分鏡、聲畫節奏與不同工具的交付範例。",
     "contribution_url": "https://github.com/FreeTWAI/freedom-skill-music-mv/issues",
-    "reading_url": "https://github.com/FreeTWAI/freedom-skill-music-mv/blob/135560530626c13ccf5d13c299e683d7bd8f132a/SKILL.md",
-    "source_commit": "135560530626c13ccf5d13c299e683d7bd8f132a",
-    "reviewed_at": "2026-09-27",
+    "reading_url": "https://github.com/FreeTWAI/freedom-skill-music-mv/blob/b749a5593e0ffbb295b0089b7d083f976f71cb47/SKILL.md",
+    "source_commit": "b749a5593e0ffbb295b0089b7d083f976f71cb47",
+    "reviewed_at": "2026-12-29",
     "source_evidence": [
       {
         "path": "SKILL.md",
-        "url": "https://github.com/FreeTWAI/freedom-skill-music-mv/blob/135560530626c13ccf5d13c299e683d7bd8f132a/SKILL.md"
+        "url": "https://github.com/FreeTWAI/freedom-skill-music-mv/blob/b749a5593e0ffbb295b0089b7d083f976f71cb47/SKILL.md"
       },
       {
         "path": "README.md",
-        "url": "https://github.com/FreeTWAI/freedom-skill-music-mv/blob/135560530626c13ccf5d13c299e683d7bd8f132a/README.md"
+        "url": "https://github.com/FreeTWAI/freedom-skill-music-mv/blob/b749a5593e0ffbb295b0089b7d083f976f71cb47/README.md"
       }
     ],
     "beginner": {
@@ -329,17 +329,17 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
     "first_result": "一份經確認的商品拍攝 brief、鏡位表與交付版本表。",
     "contribution": "提供去識別的商品 brief、鏡位圖或跨渠道交付案例。",
     "contribution_url": "https://github.com/FreeTWAI/freedom-skill-commercial-production/issues",
-    "reading_url": "https://github.com/FreeTWAI/freedom-skill-commercial-production/blob/7c25e5e5db060950b846ac48bfe44bc5cf32f117/SKILL.md",
-    "source_commit": "7c25e5e5db060950b846ac48bfe44bc5cf32f117",
-    "reviewed_at": "2026-09-27",
+    "reading_url": "https://github.com/FreeTWAI/freedom-skill-commercial-production/blob/553b156280b645084aa829f82200becba84eba9a/SKILL.md",
+    "source_commit": "553b156280b645084aa829f82200becba84eba9a",
+    "reviewed_at": "2026-12-29",
     "source_evidence": [
       {
         "path": "SKILL.md",
-        "url": "https://github.com/FreeTWAI/freedom-skill-commercial-production/blob/7c25e5e5db060950b846ac48bfe44bc5cf32f117/SKILL.md"
+        "url": "https://github.com/FreeTWAI/freedom-skill-commercial-production/blob/553b156280b645084aa829f82200becba84eba9a/SKILL.md"
       },
       {
         "path": "README.md",
-        "url": "https://github.com/FreeTWAI/freedom-skill-commercial-production/blob/7c25e5e5db060950b846ac48bfe44bc5cf32f117/README.md"
+        "url": "https://github.com/FreeTWAI/freedom-skill-commercial-production/blob/553b156280b645084aa829f82200becba84eba9a/README.md"
       }
     ],
     "beginner": {
@@ -376,17 +376,17 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
     "first_result": "一份能讀回自己商品與申請的私人供應端檢視。",
     "contribution": "改善私人商品檢視與錯誤提示；保留中央資料權限與讀取範圍。",
     "contribution_url": "https://github.com/FreeTWAI/freedom-supplier-client/issues",
-    "reading_url": "https://github.com/FreeTWAI/freedom-supplier-client/blob/53fd5b0ac4a1b67ccd71a8cc4ba092ea15bb3534/README.md",
-    "source_commit": "53fd5b0ac4a1b67ccd71a8cc4ba092ea15bb3534",
-    "reviewed_at": "2026-09-27",
+    "reading_url": "https://github.com/FreeTWAI/freedom-supplier-client/blob/260dc26afb7931e3f66123ca34796825d6431aaf/README.md",
+    "source_commit": "260dc26afb7931e3f66123ca34796825d6431aaf",
+    "reviewed_at": "2026-12-29",
     "source_evidence": [
       {
         "path": "README.md",
-        "url": "https://github.com/FreeTWAI/freedom-supplier-client/blob/53fd5b0ac4a1b67ccd71a8cc4ba092ea15bb3534/README.md"
+        "url": "https://github.com/FreeTWAI/freedom-supplier-client/blob/260dc26afb7931e3f66123ca34796825d6431aaf/README.md"
       },
       {
         "path": "package.json",
-        "url": "https://github.com/FreeTWAI/freedom-supplier-client/blob/53fd5b0ac4a1b67ccd71a8cc4ba092ea15bb3534/package.json"
+        "url": "https://github.com/FreeTWAI/freedom-supplier-client/blob/260dc26afb7931e3f66123ca34796825d6431aaf/package.json"
       }
     ],
     "quickstart": {
@@ -427,17 +427,17 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
     "first_result": "一張可在本機開啟的商店／單品 HTML，清楚標示預覽而非可下單商店。",
     "contribution": "改善模板的易讀性與手機排版；公開結帳需求先在中央平台討論。",
     "contribution_url": "https://github.com/FreeTWAI/freedom-storefront/issues",
-    "reading_url": "https://github.com/FreeTWAI/freedom-storefront/blob/9823df79f8eee86008c269437880ed2e49bdc394/README.md",
-    "source_commit": "9823df79f8eee86008c269437880ed2e49bdc394",
-    "reviewed_at": "2026-09-27",
+    "reading_url": "https://github.com/FreeTWAI/freedom-storefront/blob/282c1127097190fec97a1b08f7fcd3811bdffe8a/README.md",
+    "source_commit": "282c1127097190fec97a1b08f7fcd3811bdffe8a",
+    "reviewed_at": "2026-12-29",
     "source_evidence": [
       {
         "path": "README.md",
-        "url": "https://github.com/FreeTWAI/freedom-storefront/blob/9823df79f8eee86008c269437880ed2e49bdc394/README.md"
+        "url": "https://github.com/FreeTWAI/freedom-storefront/blob/282c1127097190fec97a1b08f7fcd3811bdffe8a/README.md"
       },
       {
         "path": "package.json",
-        "url": "https://github.com/FreeTWAI/freedom-storefront/blob/9823df79f8eee86008c269437880ed2e49bdc394/package.json"
+        "url": "https://github.com/FreeTWAI/freedom-storefront/blob/282c1127097190fec97a1b08f7fcd3811bdffe8a/package.json"
       }
     ],
     "quickstart": {
@@ -478,17 +478,17 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
     "first_result": "一個通過測試的本機狀態摘要小改動，附輸入、輸出與限制。",
     "contribution": "補充不同 CLI 的讀取範例、錯誤處理或正式授權需求。",
     "contribution_url": "https://github.com/FreeTWAI/freedom-agent-kit/issues",
-    "reading_url": "https://github.com/FreeTWAI/freedom-agent-kit/blob/201fdab8017e2850bafc7b2f1e8dec7e4c0d6233/README.md",
-    "source_commit": "201fdab8017e2850bafc7b2f1e8dec7e4c0d6233",
-    "reviewed_at": "2026-09-27",
+    "reading_url": "https://github.com/FreeTWAI/freedom-agent-kit/blob/fc8a64570a89f271c3446b82a32abe5967f06899/README.md",
+    "source_commit": "fc8a64570a89f271c3446b82a32abe5967f06899",
+    "reviewed_at": "2026-12-29",
     "source_evidence": [
       {
         "path": "README.md",
-        "url": "https://github.com/FreeTWAI/freedom-agent-kit/blob/201fdab8017e2850bafc7b2f1e8dec7e4c0d6233/README.md"
+        "url": "https://github.com/FreeTWAI/freedom-agent-kit/blob/fc8a64570a89f271c3446b82a32abe5967f06899/README.md"
       },
       {
         "path": "package.json",
-        "url": "https://github.com/FreeTWAI/freedom-agent-kit/blob/201fdab8017e2850bafc7b2f1e8dec7e4c0d6233/package.json"
+        "url": "https://github.com/FreeTWAI/freedom-agent-kit/blob/fc8a64570a89f271c3446b82a32abe5967f06899/package.json"
       }
     ],
     "quickstart": {
@@ -529,21 +529,21 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
     "first_result": "一個能在自己電腦開啟、帶測試與用途說明的新專案。",
     "contribution": "改善新手初始化步驟、範例測試或首次 PR 的指引。",
     "contribution_url": "https://github.com/FreeTWAI/freedom-project-template/issues",
-    "reading_url": "https://github.com/FreeTWAI/freedom-project-template/blob/9bc7cee3f98d21da3156e5a67bfa63dc63a4615e/README.md",
-    "source_commit": "9bc7cee3f98d21da3156e5a67bfa63dc63a4615e",
-    "reviewed_at": "2026-09-27",
+    "reading_url": "https://github.com/FreeTWAI/freedom-project-template/blob/a849dd54a511b5a51c7df2e602b68cd0f8c4f1e2/README.md",
+    "source_commit": "a849dd54a511b5a51c7df2e602b68cd0f8c4f1e2",
+    "reviewed_at": "2026-12-29",
     "source_evidence": [
       {
         "path": "README.md",
-        "url": "https://github.com/FreeTWAI/freedom-project-template/blob/9bc7cee3f98d21da3156e5a67bfa63dc63a4615e/README.md"
+        "url": "https://github.com/FreeTWAI/freedom-project-template/blob/a849dd54a511b5a51c7df2e602b68cd0f8c4f1e2/README.md"
       },
       {
         "path": "package.json",
-        "url": "https://github.com/FreeTWAI/freedom-project-template/blob/9bc7cee3f98d21da3156e5a67bfa63dc63a4615e/package.json"
+        "url": "https://github.com/FreeTWAI/freedom-project-template/blob/a849dd54a511b5a51c7df2e602b68cd0f8c4f1e2/package.json"
       },
       {
         "path": "docs/initialize-project.md",
-        "url": "https://github.com/FreeTWAI/freedom-project-template/blob/9bc7cee3f98d21da3156e5a67bfa63dc63a4615e/docs/initialize-project.md"
+        "url": "https://github.com/FreeTWAI/freedom-project-template/blob/a849dd54a511b5a51c7df2e602b68cd0f8c4f1e2/docs/initialize-project.md"
       }
     ],
     "quickstart": {
@@ -567,7 +567,7 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
       "個人品牌創作者",
       "行銷公會夥伴"
     ],
-    "status": "收錄版本含內容規劃、聲線學習與貼文草稿；三平台真實自動回覆仍未全面驗收，不能當作全自動代管。",
+    "status": "收錄的 v2.6.1 含內容規劃、聲線學習與貼文草稿；三平台真實自動回覆仍未全面驗收，不能當作全自動代管。",
     "features": [
       "以授權樣本建立本機聲線",
       "內容計畫、分平台草稿與成效分析",
@@ -585,17 +585,17 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
     "first_result": "一份自己的聲線簡卡與一篇經本人修訂的貼文草稿。",
     "contribution": "提供匿名可重現案例、平台改版問題或內容品質回歸測試。",
     "contribution_url": "https://github.com/Hao0321/claude-skill-social-post/issues",
-    "reading_url": "https://github.com/Hao0321/claude-skill-social-post/blob/c2641ba5ac7d7f722f1cef54b03fbfe553502c7b/social-post/SKILL.md",
-    "source_commit": "c2641ba5ac7d7f722f1cef54b03fbfe553502c7b",
-    "reviewed_at": "2026-09-23",
+    "reading_url": "https://github.com/Hao0321/claude-skill-social-post/blob/a4832ae06ed82e59d40e8859a086c21ec23512f9/social-post/SKILL.md",
+    "source_commit": "a4832ae06ed82e59d40e8859a086c21ec23512f9",
+    "reviewed_at": "2026-12-29",
     "source_evidence": [
       {
         "path": "social-post/SKILL.md",
-        "url": "https://github.com/Hao0321/claude-skill-social-post/blob/c2641ba5ac7d7f722f1cef54b03fbfe553502c7b/social-post/SKILL.md"
+        "url": "https://github.com/Hao0321/claude-skill-social-post/blob/a4832ae06ed82e59d40e8859a086c21ec23512f9/social-post/SKILL.md"
       },
       {
         "path": "README.md",
-        "url": "https://github.com/Hao0321/claude-skill-social-post/blob/c2641ba5ac7d7f722f1cef54b03fbfe553502c7b/README.md"
+        "url": "https://github.com/Hao0321/claude-skill-social-post/blob/a4832ae06ed82e59d40e8859a086c21ec23512f9/README.md"
       }
     ],
     "beginner": {
@@ -873,7 +873,7 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
       "門市營運人員",
       "零售工具開發者"
     ],
-    "status": "收錄 v2.5.0，桌面 SQLite／瀏覽器 localStorage；Supabase 同步是選配，尚未自動連自由工坊商品與帳務。",
+    "status": "收錄 v2.16.0。桌面版使用 SQLite，瀏覽器版使用 localStorage，可選擇啟用 Supabase 同步。自由工坊的商品與帳務需另行處理。",
     "features": [
       "收銀、退貨與庫存變動",
       "會員、點數、儲值與進貨",
@@ -891,17 +891,17 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
     "first_result": "一份測試銷售與退款的操作紀錄，能說明庫存與帳務的對應。",
     "contribution": "提供去識別的門市流程案例，改善測試、收銀體驗或資料權限。",
     "contribution_url": "https://github.com/Hao0321/pos-pro/issues",
-    "reading_url": "https://github.com/Hao0321/pos-pro/blob/2656945463e95d155fffca19de18014f5f0d75db/README.md",
-    "source_commit": "2656945463e95d155fffca19de18014f5f0d75db",
-    "reviewed_at": "2026-09-23",
+    "reading_url": "https://github.com/Hao0321/pos-pro/blob/74627d9ee6fd56a7a6472a6947f8c951ffc9b51b/README.md",
+    "source_commit": "74627d9ee6fd56a7a6472a6947f8c951ffc9b51b",
+    "reviewed_at": "2026-12-29",
     "source_evidence": [
       {
         "path": "README.md",
-        "url": "https://github.com/Hao0321/pos-pro/blob/2656945463e95d155fffca19de18014f5f0d75db/README.md"
+        "url": "https://github.com/Hao0321/pos-pro/blob/74627d9ee6fd56a7a6472a6947f8c951ffc9b51b/README.md"
       },
       {
         "path": "package.json",
-        "url": "https://github.com/Hao0321/pos-pro/blob/2656945463e95d155fffca19de18014f5f0d75db/package.json"
+        "url": "https://github.com/Hao0321/pos-pro/blob/74627d9ee6fd56a7a6472a6947f8c951ffc9b51b/package.json"
       }
     ],
     "quickstart": {
@@ -948,7 +948,7 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
     "contribution_url": "https://github.com/TED-H-com/ai-security-scanner/issues",
     "reading_url": "https://github.com/TED-H-com/ai-security-scanner/blob/15c495c9c9f368679870f2d32e06d79ba8c4268f/README.zh-TW.md",
     "source_commit": "15c495c9c9f368679870f2d32e06d79ba8c4268f",
-    "reviewed_at": "2026-12-27",
+    "reviewed_at": "2026-12-29",
     "source_evidence": [
       {
         "path": "README.zh-TW.md",
@@ -992,7 +992,7 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
       "桌面助理開發者",
       "關心可追溯回答與本機隱私的人"
     ],
-    "status": "來源記錄至 alpha.168，已有記錄、OCR、記憶與可點出處的問答；各作業系統支援與發布狀態不同。",
+    "status": "收錄 v0.1.0-alpha.174，提供記錄、OCR 和附出處的問答。Windows 版是未簽署的預發版，Linux X11 版供開發者預覽。",
     "features": [
       "本機螢幕紀錄與 OCR",
       "帶來源的記憶檢索",
@@ -1010,17 +1010,17 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
     "first_result": "一份範例查詢結果與來源核對筆記；不需要上傳私人螢幕資料。",
     "contribution": "補匿名可重播的查詢案例、來源呈現或暫停狀態測試。",
     "contribution_url": "https://github.com/TED-H-com/AI-Sister/issues",
-    "reading_url": "https://github.com/TED-H-com/AI-Sister/blob/5e03e2bb10b2ff3f843cb029334a0e338c88cfed/README.md",
-    "source_commit": "5e03e2bb10b2ff3f843cb029334a0e338c88cfed",
-    "reviewed_at": "2026-09-27",
+    "reading_url": "https://github.com/TED-H-com/AI-Sister/blob/32868e4e11743ff966bbb69639ed50f34cd68b9d/README.md",
+    "source_commit": "32868e4e11743ff966bbb69639ed50f34cd68b9d",
+    "reviewed_at": "2026-12-29",
     "source_evidence": [
       {
         "path": "README.md",
-        "url": "https://github.com/TED-H-com/AI-Sister/blob/5e03e2bb10b2ff3f843cb029334a0e338c88cfed/README.md"
+        "url": "https://github.com/TED-H-com/AI-Sister/blob/32868e4e11743ff966bbb69639ed50f34cd68b9d/README.md"
       },
       {
         "path": "Cargo.toml",
-        "url": "https://github.com/TED-H-com/AI-Sister/blob/5e03e2bb10b2ff3f843cb029334a0e338c88cfed/Cargo.toml"
+        "url": "https://github.com/TED-H-com/AI-Sister/blob/32868e4e11743ff966bbb69639ed50f34cd68b9d/Cargo.toml"
       }
     ],
     "quickstart": {
@@ -1045,7 +1045,7 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
       "需要桌面工作流程的小隊",
       "Tauri 與瀏覽器整合開發者"
     ],
-    "status": "收錄 v1.9.5，核心功能已凍結維護；Meta AI 為實驗備用，各平台實機驗證程度不同。",
+    "status": "收錄 v1.9.11，核心功能已凍結維護。Meta AI 為實驗備用。程式採 MIT 授權，AI-Sister 紀念版主題美術僅授權原作使用，另行使用需取得同意。",
     "features": [
       "多種協作與辯證工作流",
       "各提供者獨立登入視窗",
@@ -1063,17 +1063,21 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
     "first_result": "一份多 AI 協作結果，附你採納與未採納的判斷。",
     "contribution": "在既有維護範圍內提供可重現的 provider 改版、登入或回覆擷取問題。",
     "contribution_url": "https://github.com/TED-H-com/multi-ai-chat-desktop/issues",
-    "reading_url": "https://github.com/TED-H-com/multi-ai-chat-desktop/blob/0f0d044daf6785d0485e8fec8d1c8c579ecd57ab/README.zh-TW.md",
-    "source_commit": "0f0d044daf6785d0485e8fec8d1c8c579ecd57ab",
-    "reviewed_at": "2026-09-27",
+    "reading_url": "https://github.com/TED-H-com/multi-ai-chat-desktop/blob/ed9de9f4d75b564a71a34440889fa6595a3e89d5/README.zh-TW.md",
+    "source_commit": "ed9de9f4d75b564a71a34440889fa6595a3e89d5",
+    "reviewed_at": "2026-12-29",
     "source_evidence": [
       {
         "path": "README.zh-TW.md",
-        "url": "https://github.com/TED-H-com/multi-ai-chat-desktop/blob/0f0d044daf6785d0485e8fec8d1c8c579ecd57ab/README.zh-TW.md"
+        "url": "https://github.com/TED-H-com/multi-ai-chat-desktop/blob/ed9de9f4d75b564a71a34440889fa6595a3e89d5/README.zh-TW.md"
       },
       {
         "path": "package.json",
-        "url": "https://github.com/TED-H-com/multi-ai-chat-desktop/blob/0f0d044daf6785d0485e8fec8d1c8c579ecd57ab/package.json"
+        "url": "https://github.com/TED-H-com/multi-ai-chat-desktop/blob/ed9de9f4d75b564a71a34440889fa6595a3e89d5/package.json"
+      },
+      {
+        "path": "NOTICE.md",
+        "url": "https://github.com/TED-H-com/multi-ai-chat-desktop/blob/ed9de9f4d75b564a71a34440889fa6595a3e89d5/NOTICE.md"
       }
     ],
     "beginner": {
@@ -1093,7 +1097,7 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
       "想減少多分頁複製貼上的人",
       "瀏覽器外掛開發者"
     ],
-    "status": "來源記錄 GitHub 與 Chrome 商店均為 v0.3.0；實驗性 Meta 備用功能預設關閉，商店更新可能逐步送達。",
+    "status": "這份指南依 GitHub v0.5.4 整理。實驗性的 Meta AI 備用功能預設關閉。Chrome 商店的更新進度請以商店頁面為準。",
     "features": [
       "自由分送、多方諮詢與辯證",
       "保存在本機的對話與後續追問",
@@ -1104,24 +1108,24 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
       "原始碼建置需 Node.js 22.18+、npm 及 Git"
     ],
     "first_steps": [
-      "本練習以 GitHub v0.3.0 為準：依來源下載 ZIP，或建置後在 chrome://extensions 載入 dist/，再開啟側欄並登入需要的 AI。",
+      "本練習使用 GitHub v0.5.4。依來源下載 ZIP，或建置後在 chrome://extensions 載入 dist/，再開啟側欄並登入需要的 AI。",
       "用一個小問題做自由分送，保留兩個回答的差異。",
       "再試多方諮詢，整理自己最後採用的結論。"
     ],
     "first_result": "一份跨 AI 的回答比較與人工選擇理由。",
     "contribution": "提供瀏覽器與 provider 版本、去識別重現步驟，改善連線與回覆可靠性。",
     "contribution_url": "https://github.com/TED-H-com/multi-ai-chat/issues",
-    "reading_url": "https://github.com/TED-H-com/multi-ai-chat/blob/3ebca72b35986a0f5c8772b12a74f826d4ddafe9/README.zh-TW.md",
-    "source_commit": "3ebca72b35986a0f5c8772b12a74f826d4ddafe9",
-    "reviewed_at": "2026-09-30",
+    "reading_url": "https://github.com/TED-H-com/multi-ai-chat/blob/92bf7c2f53a23c5753bfedc762482ad8eb836209/README.zh-TW.md",
+    "source_commit": "92bf7c2f53a23c5753bfedc762482ad8eb836209",
+    "reviewed_at": "2026-12-29",
     "source_evidence": [
       {
         "path": "README.zh-TW.md",
-        "url": "https://github.com/TED-H-com/multi-ai-chat/blob/3ebca72b35986a0f5c8772b12a74f826d4ddafe9/README.zh-TW.md"
+        "url": "https://github.com/TED-H-com/multi-ai-chat/blob/92bf7c2f53a23c5753bfedc762482ad8eb836209/README.zh-TW.md"
       },
       {
         "path": "package.json",
-        "url": "https://github.com/TED-H-com/multi-ai-chat/blob/3ebca72b35986a0f5c8772b12a74f826d4ddafe9/package.json"
+        "url": "https://github.com/TED-H-com/multi-ai-chat/blob/92bf7c2f53a23c5753bfedc762482ad8eb836209/package.json"
       }
     ],
     "quickstart": {
@@ -1166,21 +1170,21 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
   "first_result": "一份可交接的讀書會企劃：場地條件、流程、分工與備援。",
   "contribution": "從 BACKLOG.md 選一項模板或合成案例改善，以 Fork／PR 附實測結果一起完成。",
   "contribution_url": "https://github.com/FreeTWAI/freedom-skill-event-space/issues",
-  "reading_url": "https://github.com/FreeTWAI/freedom-skill-event-space/blob/574c00b651e89248876c2846484c105623076cac/SKILL.md",
-  "source_commit": "574c00b651e89248876c2846484c105623076cac",
-  "reviewed_at": "2026-09-23",
+  "reading_url": "https://github.com/FreeTWAI/freedom-skill-event-space/blob/828081be00f96d02851adbb342f74caf3ae52c4a/SKILL.md",
+  "source_commit": "828081be00f96d02851adbb342f74caf3ae52c4a",
+  "reviewed_at": "2026-12-29",
   "source_evidence": [
     {
       "path": "SKILL.md",
-      "url": "https://github.com/FreeTWAI/freedom-skill-event-space/blob/574c00b651e89248876c2846484c105623076cac/SKILL.md"
+      "url": "https://github.com/FreeTWAI/freedom-skill-event-space/blob/828081be00f96d02851adbb342f74caf3ae52c4a/SKILL.md"
     },
     {
       "path": "README.md",
-      "url": "https://github.com/FreeTWAI/freedom-skill-event-space/blob/574c00b651e89248876c2846484c105623076cac/README.md"
+      "url": "https://github.com/FreeTWAI/freedom-skill-event-space/blob/828081be00f96d02851adbb342f74caf3ae52c4a/README.md"
     },
     {
       "path": "BACKLOG.md",
-      "url": "https://github.com/FreeTWAI/freedom-skill-event-space/blob/574c00b651e89248876c2846484c105623076cac/BACKLOG.md"
+      "url": "https://github.com/FreeTWAI/freedom-skill-event-space/blob/828081be00f96d02851adbb342f74caf3ae52c4a/BACKLOG.md"
     }
   ],
   "beginner": {
@@ -1221,21 +1225,21 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
   "first_result": "一份可交接的光雕製作提案：場勘紀錄、畫面配置與播放 cue 表。",
   "contribution": "從 BACKLOG.md 選一項模板或合成案例改善，以 Fork／PR 附實測結果一起完成。",
   "contribution_url": "https://github.com/FreeTWAI/freedom-skill-projection-mapping/issues",
-  "reading_url": "https://github.com/FreeTWAI/freedom-skill-projection-mapping/blob/4d43669501aabbaf329989d32e4e404a80f1a539/SKILL.md",
-  "source_commit": "4d43669501aabbaf329989d32e4e404a80f1a539",
-  "reviewed_at": "2026-09-23",
+  "reading_url": "https://github.com/FreeTWAI/freedom-skill-projection-mapping/blob/a811d7d66d2b128b9f95adce91f8de5d171ad813/SKILL.md",
+  "source_commit": "a811d7d66d2b128b9f95adce91f8de5d171ad813",
+  "reviewed_at": "2026-12-29",
   "source_evidence": [
     {
       "path": "SKILL.md",
-      "url": "https://github.com/FreeTWAI/freedom-skill-projection-mapping/blob/4d43669501aabbaf329989d32e4e404a80f1a539/SKILL.md"
+      "url": "https://github.com/FreeTWAI/freedom-skill-projection-mapping/blob/a811d7d66d2b128b9f95adce91f8de5d171ad813/SKILL.md"
     },
     {
       "path": "README.md",
-      "url": "https://github.com/FreeTWAI/freedom-skill-projection-mapping/blob/4d43669501aabbaf329989d32e4e404a80f1a539/README.md"
+      "url": "https://github.com/FreeTWAI/freedom-skill-projection-mapping/blob/a811d7d66d2b128b9f95adce91f8de5d171ad813/README.md"
     },
     {
       "path": "BACKLOG.md",
-      "url": "https://github.com/FreeTWAI/freedom-skill-projection-mapping/blob/4d43669501aabbaf329989d32e4e404a80f1a539/BACKLOG.md"
+      "url": "https://github.com/FreeTWAI/freedom-skill-projection-mapping/blob/a811d7d66d2b128b9f95adce91f8de5d171ad813/BACKLOG.md"
     }
   ],
   "beginner": {
@@ -1276,21 +1280,21 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
   "first_result": "一份附來源、不同觀點與匿名反思提問的共讀紀錄。",
   "contribution": "從 BACKLOG.md 選一項模板或合成案例改善，以 Fork／PR 附實測結果一起完成。",
   "contribution_url": "https://github.com/FreeTWAI/freedom-skill-human-design/issues",
-  "reading_url": "https://github.com/FreeTWAI/freedom-skill-human-design/blob/74f4a7fc6e6abb2bf36a75980ee72448563385d4/SKILL.md",
-  "source_commit": "74f4a7fc6e6abb2bf36a75980ee72448563385d4",
-  "reviewed_at": "2026-09-23",
+  "reading_url": "https://github.com/FreeTWAI/freedom-skill-human-design/blob/56fee987e18c8bfa87029727c21a15655be98de0/SKILL.md",
+  "source_commit": "56fee987e18c8bfa87029727c21a15655be98de0",
+  "reviewed_at": "2026-12-29",
   "source_evidence": [
     {
       "path": "SKILL.md",
-      "url": "https://github.com/FreeTWAI/freedom-skill-human-design/blob/74f4a7fc6e6abb2bf36a75980ee72448563385d4/SKILL.md"
+      "url": "https://github.com/FreeTWAI/freedom-skill-human-design/blob/56fee987e18c8bfa87029727c21a15655be98de0/SKILL.md"
     },
     {
       "path": "README.md",
-      "url": "https://github.com/FreeTWAI/freedom-skill-human-design/blob/74f4a7fc6e6abb2bf36a75980ee72448563385d4/README.md"
+      "url": "https://github.com/FreeTWAI/freedom-skill-human-design/blob/56fee987e18c8bfa87029727c21a15655be98de0/README.md"
     },
     {
       "path": "BACKLOG.md",
-      "url": "https://github.com/FreeTWAI/freedom-skill-human-design/blob/74f4a7fc6e6abb2bf36a75980ee72448563385d4/BACKLOG.md"
+      "url": "https://github.com/FreeTWAI/freedom-skill-human-design/blob/56fee987e18c8bfa87029727c21a15655be98de0/BACKLOG.md"
     }
   ],
   "beginner": {
