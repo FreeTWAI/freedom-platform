@@ -49,7 +49,7 @@ test('integrated schema227 rejects renamed, changed, future and gapped catalogs'
  for(const name of ['207_guild_tools.sql','209_event_management.sql','210_work_public_sharing.sql','211_original_shares.sql','212_click_credit_kinds.sql','213_share_preview_facts.sql','214_guild_tool_drafts.sql','215_agent_change_pings.sql','216_community_journal_member_submissions.sql','217_share_object_community.sql','218_share_link_types.sql','219_line_identities.sql','220_training_system_skill_book.sql','221_comfyui_skill_book.sql','222_member_card_cases.sql','223_share_public_listing.sql','224_email_login_codes.sql','225_share_forum_notifications.sql','226_control_ai_chat_skill_book.sql']){
   const gap=fixture();gap.scan.ledger=gap.scan.ledger.filter(row=>row.name!==name);gap.scan.ledger_digest=compatibilityLedgerDigest(gap.scan.ledger);assert.deepEqual(codes(evaluate(gap)),['schema_ledger_invalid']);
  }
- const future=fixture();future.scan.ledger.push({name:'227_unreviewed.sql',sha256:'e'.repeat(64)});future.scan.ledger_digest=compatibilityLedgerDigest(future.scan.ledger);assert.deepEqual(codes(evaluate(future)),['schema_unknown']);
+ const future=fixture();future.scan.ledger.push({name:'228_unreviewed.sql',sha256:'e'.repeat(64)});future.scan.ledger_digest=compatibilityLedgerDigest(future.scan.ledger);assert.deepEqual(codes(evaluate(future)),['schema_unknown']);
 });
 
 test('integrated schema227 rejects a ledger truncated at226 as a mismatch',()=>{
