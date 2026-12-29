@@ -231,3 +231,27 @@ test('Web ComfyUI opens the original demo on mobile with Ted Huang credited',asy
   await expect(site).toHaveAttribute('href','https://ted-h-com.github.io/Web_Comfyui/demo/');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+for(const width of [390,1280])test(`Control AI Chat credits Ted Huang and opens the meeting demo at ${width}px`,async({page})=>{
+  await page.setViewportSize({width,height:844});
+  const response=await page.goto('/development/skills/control-ai-chat');
+  expect(response?.status()).toBe(200);
+  await expect(page.getByRole('heading',{name:/Control AI Chat/,level:1})).toBeVisible();
+  await expect(page.locator('[data-skill-author]')).toContainText('Ted Huang');
+  await page.locator('.public-skill-entry').getByRole('link',{name:/^開始用/}).click();
+  const site=page.getByRole('link',{name:'前往作者網站 ↗',exact:true});
+  await expect(site).toBeInViewport();
+  await expect(site).toHaveAttribute('href','https://ted-h-com.github.io/Control-AI-Chat/demo/?lang=zh-TW');
+  await page.locator('#skill-usage-notes > summary').click();
+  const shots=page.locator('.sp-example-grid img');
+  await expect(shots).toHaveCount(3);
+  await expect(page.locator('.sp-example-grid figcaption').first()).toContainText('[EMAIL]');
+  await expect(page.locator('.sp-example-grid figcaption').last()).toContainText('模擬');
+  await expect(page.locator('#skill-usage-notes')).toContainText('機密分級標頭');
+  for(const shot of await shots.all()){
+    await shot.scrollIntoViewIfNeeded();
+    await expect.poll(()=>shot.evaluate(img=>(img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  }
+  await expect(page.getByRole('link',{name:'從原作開始共創 ↗',exact:true})).toHaveAttribute('href','https://github.com/TED-H-com/Control-AI-Chat/fork');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});

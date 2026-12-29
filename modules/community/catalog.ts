@@ -2581,7 +2581,7 @@ const communityCatalogBase = {
       "fork_url": "https://github.com/TED-H-com/ai-security-scanner/fork",
       "license_status": "Apache-2.0",
       "upstream_url": "https://github.com/TED-H-com/ai-security-scanner",
-      "source_commit": "e9860df923681bbfdf807a4a556503f0f3a3e458",
+      "source_commit": "15c495c9c9f368679870f2d32e06d79ba8c4268f",
       "introduction_url": "https://ted-h-com.github.io/ai-security-scanner/"
     },
     {
@@ -2832,7 +2832,7 @@ const communityCatalogBase = {
       "fork_url": "https://github.com/TED-H-com/ai-security-scanner/fork",
       "license_status": "Apache-2.0",
       "upstream_url": "https://github.com/TED-H-com/ai-security-scanner",
-      "source_commit": "e9860df923681bbfdf807a4a556503f0f3a3e458",
+      "source_commit": "15c495c9c9f368679870f2d32e06d79ba8c4268f",
       "introduction_url": "https://ted-h-com.github.io/ai-security-scanner/"
     },
     {

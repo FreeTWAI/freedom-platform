@@ -205,3 +205,18 @@
 .freedom-home .home-published-share-title { margin: 0; font-size: 1rem; line-height: 1.5; overflow-wrap: anywhere; }
 .freedom-home .home-published-share .btn-small { min-height: 44px; display: inline-flex; align-items: center; }
 .freedom-home .home-credit-line { display: flex; align-items: center; min-height: 44px; max-width: 100%; font-size: .875rem; overflow-wrap: anywhere; }
+
+/* Keep the composer in reach even when the seasonal banner and a full event list coincide. */
+.home-recent-events:empty { display: none; }
+@media (max-width: 700px) {
+  .freedom-home .home-recent-events > .card { padding: 10px 12px; }
+  .freedom-home .home-recent-events h2 { margin: 0 0 4px; font-size: 1rem; }
+  .freedom-home .home-recent-events ul {
+    margin: 0;
+    padding-inline-start: 1.25rem;
+    max-block-size: 5.5rem;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+    scroll-padding-block: 4px;
+  }
+}

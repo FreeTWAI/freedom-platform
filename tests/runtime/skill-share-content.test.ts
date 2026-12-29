@@ -8,7 +8,7 @@ const catalogIds=communityCatalog.skill_books.map(book=>book.id).sort();
 const length=(text:string)=>[...text].length;
 
 test('every catalog skill book has exactly 100 distinct, bounded share introductions',()=>{
-  assert.equal(catalogIds.length,57);
+  assert.equal(catalogIds.length,58);
   assert.match(skillShareContentVersion,/^\d{4}-\d{2}-\d{2}\.\d+$/);
   const everyLine=new Set<string>();
   for(const id of catalogIds){
@@ -25,7 +25,7 @@ test('every catalog skill book has exactly 100 distinct, bounded share introduct
       assert.ok(!everyLine.has(line),`duplicated across books: ${line}`);everyLine.add(line);
     }
   }
-  assert.equal(everyLine.size,5700);
+  assert.equal(everyLine.size,5800);
 });
 
 test('share content maps exactly the catalog ids and no unknown or extra ids',()=>{
@@ -57,7 +57,7 @@ test('the security report guide separates the simulated report from the demo pro
   const book=communityCatalog.skill_books.find(item=>item.id===id)!;
   const guide=book.guide!;
   const {introductions}=getSkillShareContent(id)!;
-  assert.ok(guide.source_evidence.some(item=>item.path.includes('sample-report-redacted-zh-TW.html')));
+  assert.ok(guide.source_evidence.some(item=>item.path==='docs/samples/v0.9.1/sample-report-redacted-zh-TW.html'));
   assert.ok(guide.source_evidence.some(item=>item.path.endsWith('/check-fixes-demo.html')));
   assert.match(introductions[0],/模擬報告.*5 項未測.*1 項沒有判定/);
   assert.match(introductions[1],/62 筆.*54 個.*問題卡/);

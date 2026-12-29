@@ -7,8 +7,19 @@ import type {SkillBookGuide} from './skill-book-guides.js';
 // Books reviewed 2026-11-03 follow the same rule. A custom guild (guild_custom_*) designates a book through guild_skill_book_bindings, not `guilds`; see migration 198.
 // Empty `guilds` keeps a work as a 社群技能書 instead of a guild designation.
 // Pinned upstream documentation reviewed on each source's `reviewed` date; site demos do not certify self-hosted deployments.
-type AuthorSource={author:string;showByline?:boolean;previousSubmissionCommit?:string;relationship?:'author'|'maintainer'|'curator';repo:string;sha:string;title:string;reading:string;evidence:string[];guilds:string[];license:string;reviewed:string};
+type AuthorSource={author:string;screenshots?:{file:string;width:number;height:number;caption:string}[];showByline?:boolean;previousSubmissionCommit?:string;relationship?:'author'|'maintainer'|'curator';repo:string;sha:string;title:string;reading:string;evidence:string[];guilds:string[];license:string;reviewed:string};
 const communityAuthorSourceList = {
+  'control-ai-chat':{
+    author:'Ted Huang',showByline:true,relationship:'author',repo:'TED-H-com/Control-AI-Chat',
+    sha:'211447e4bfac180c2ba4e05733db9959095192af',title:'Control AI Chat：團隊 AI 對話、額度與稽核',
+    reading:'README.zh-TW.md',evidence:['README.zh-TW.md','web/demo/main.jsx','web/demo/data.mjs','docs/DEPLOY.md','TRADEMARKS.zh-TW.md','LICENSE'],
+    guilds:[],license:'MIT（程式碼）',reviewed:'2026-12-28',
+    screenshots:[
+      {file:'meeting',width:828,height:1792,caption:'會議提醒｜信箱變成 [EMAIL]，預錄回覆仍保留了改期時間。'},
+      {file:'audit',width:828,height:1792,caption:'稽核紀錄｜阻擋原因是機密分級標頭。這筆示範事件沒有附上提示詞。'},
+      {file:'admin',width:828,height:1792,caption:'管理後台｜示意數值中有 2 筆遭阻擋、0 筆待核准，支出為模擬金額。'},
+    ],
+  },
   'web-comfyui':{author:'Ted Huang',showByline:true,relationship:'author',repo:'TED-H-com/Web_Comfyui',previousSubmissionCommit:'95e2079ed3ae47f76ff67948f80673f410abd407',sha:'0836b10f783886df7c5193e8d7ba129d5fea6ddb',title:'Web ComfyUI：用表單改圖、換背景、做影片',reading:'README.zh-TW.md',evidence:['README.zh-TW.md','docs/site.md','docs/compute-platforms.md','docs/community-workflows.md','docs/voice-examples.md','webui/static/app.js','LICENSE','NOTICE.md'],guilds:[],license:'GPL-3.0（WebUI 程式碼），工作流、模型與節點依各自授權',reviewed:'2026-12-25'},
   'training-system':{author:'Ted Huang',showByline:true,relationship:'author',repo:'teddashh/Training-System',sha:'68e365c9a2603fdb9ef786dea14f5f1ae645d8e4',title:'Training System：開源內訓系統',reading:'docs/README.zh-TW.md',evidence:['docs/README.zh-TW.md','README.md','LICENSE','THIRD_PARTY_NOTICES.md'],guilds:[],license:'BSD 3-Clause（新增程式碼），上游元件依各自授權',reviewed:'2026-12-25'},
   'bidding-radar-concept':{author:'綠豆',repo:'greenQQQ/bidding-radar-concept',sha:'a02db6cb6ef754bff3622e88eb10167cf772ca72',title:'領標雷達：標案與補助設計',reading:'README.md',evidence:['README.md','實作指南.md','LICENSE'],guilds:['guild_opportunity_partnership'],license:'MIT',reviewed:'2026-09-24'},
@@ -192,6 +203,29 @@ const details:Record<Id,Details>={
     first_result:'一份「暫定答案 → 讀論證後的選擇 → 揭曉回看」練習紀錄，附選用提示層與單次樣本的限制。',
     contribution:'沿啪哩啪啦策展的原作 Issues 回饋可查證題目、誤導線索或螢幕閱讀器問題，附遊戲 seed 與重現步驟；保留原作作者與 MIT 資訊，不把遊玩比例寫成人格評分。',
     beginner:{category:'定位與社群',purpose:'先選自己的答案，再看主持人的論證；用遊玩紀錄挑適合自己的五階提示。',for_whom:'想練習辨識流暢卻錯誤論證的人、希望 AI 先提示、仍能隨時要完整答案的學習者。',make:'一份「暫定答案 → 讀論證後的選擇 → 揭曉回看」練習紀錄，附選用提示層與單次樣本的限制。',workshop_use:'和夥伴比較同一題中哪段論證影響選擇，討論提示層是否有幫助；回饋題目與可及性，不替彼此貼能力標籤。',next_step:'先讀 skill/README.md 的五階說明，挑一題寫下自己的暫定答案；不想裝遊戲可先閱讀繁中 dist 指引。'},
+  },
+  'control-ai-chat':{
+    format:'可自架的 AI 聊天室與 API 閘道，附免登入互動示範',
+    summary:'週五的會議改到三點，AI 需要知道收件人的信箱嗎？用 Control AI Chat 練習遮蔽個資、阻擋機密文件，再到稽核紀錄查原因，從管理後台看團隊的用量與額度。',
+    audience:['要跟同事約定哪些資料能交給 AI 的主管與資訊人員','想讓聊天室和內部程式共用政策的開發者'],
+    status:'展示頁只為內建會議範例提供預錄回覆。自訂文字留在瀏覽器檢查，稽核、額度和金鑰都是模擬資料。自架版要自行維護、備份並管理供應商金鑰。只有經過服務的請求才受管，放行的文字仍可能送到外部模型。偵測可能漏判。',
+    features:[
+      '檢查提問與回覆，辨識個資、密碼與金鑰、原始碼、文件分級標頭和提示詞注入。',
+      '依政策允許、標記、遮蔽、替換、警告、阻擋或要求核准。警告由傳送者確認，待審請求交由審核人員處理。',
+      '按群組分配供應商與模型。呼叫前先保留預算，回覆後按實際用量結算，超出保留額時標示待對帳。',
+      '相容的程式可透過 API 閘道使用可撤銷的程式金鑰。依授權限制模型、附件與工具，無須把供應商金鑰交給同事。',
+      '稽核事件可追溯處置和規則，未必保留原文。雜湊鏈有助檢查更動，但缺少外部錨點時無法保證偵測整庫改寫。',
+    ],
+    prerequisites:['用瀏覽器開啟繁中示範，只用內建或虛構資料。','請在同一個分頁練習。重新整理或按「重設」會還原示範工作區。'],
+    first_steps:[
+      '點「會議提醒」，選一個供應商再按「送出」。找出「已遮蔽 1」，核對提問和預錄回答都顯示 [EMAIL]，改期時間仍然正確。',
+      '換成「機密文件」送出。看到「訊息未傳送」後，開啟「稽核紀錄」，點最新的阻擋事件，在「已套用的政策」確認是哪條規則生效。',
+      '打開「管理後台」，分別找出遭阻擋和待核准的要求數。再回聊天室試「草稿警告」和「等待審核」，討論誰能做決定。',
+    ],
+    first_result:'一份團隊用的 AI 資料處理約定，寫出哪些資訊先遮蔽、哪些必須停下來，以及誰能核准。',
+    contribution:'以內建範例重現顯示問題，附上語言、瀏覽器和畫面大小。請勿公開真實對話、稽核資料或金鑰。',
+    beginner:{category:'資訊安全',purpose:'試送會議提醒與機密文件，弄清楚什麼能送、什麼要停、事後去哪裡查。',for_whom:'要和同事訂出 AI 使用規則的人。',make:'一份把遮蔽、阻擋和人工核准分開的團隊約定。',workshop_use:'兩人分別扮演傳送者和審核者，對照聊天室與稽核紀錄。',next_step:'在示範聊天室點「會議提醒」，找出被遮蔽的那一項資料。'},
+    website_url:'https://ted-h-com.github.io/Control-AI-Chat/demo/?lang=zh-TW',
   },
   'web-comfyui':{
     format:'繁中與英文的 ComfyUI 操作介面與互動示範',

@@ -8,7 +8,7 @@ AI Security Scanner 把不同工具的結果整理成一份中英文 HTML 報告
 
 ## 一張問卷，先看三個地方
 
-打開[繁中遮蔽版報告](https://ted-h-com.github.io/ai-security-scanner/samples/v0.8.1/sample-report-redacted-zh-TW.html)。這是 v0.8.1 的**模擬資料**，公司名稱、帳號與情境都是虛構的。
+打開[繁中遮蔽版報告](https://ted-h-com.github.io/ai-security-scanner/samples/v0.9.1/sample-report-redacted-zh-TW.html)。這是 v0.9.1 的**模擬資料**，公司名稱、帳號與情境都是虛構的。
 
 | 客戶問什麼 | 在報告哪裡看 | 這份範例能回答到哪裡 |
 | --- | --- | --- |
@@ -20,6 +20,8 @@ AI Security Scanner 把不同工具的結果整理成一份中英文 HTML 報告
 
 <details>
 <summary>對照英文版的摘要與長條圖（作者提供的第 5 張圖卡）</summary>
+
+下圖保留作者提供的 v0.8.1 範例截圖。新版的問題總數與分級相同。
 
 ![模擬報告中，嚴重 3、高 19、中 13、低 3、資訊 2、未知 14，合計 54 個問題。](sample-summary-en.png)
 
@@ -43,7 +45,7 @@ AI Security Scanner 把不同工具的結果整理成一份中英文 HTML 報告
 
 ## English
 
-**Can you answer a security questionnaire?** Open the [redacted sample](https://ted-h-com.github.io/ai-security-scanner/samples/v0.8.1/sample-report-redacted-en.html). It shows zero failures and zero timeouts. Look one row lower and you’ll see five untested areas. One more check has no verdict.
+**Can you answer a security questionnaire?** Open the [redacted sample](https://ted-h-com.github.io/ai-security-scanner/samples/v0.9.1/sample-report-redacted-en.html). It shows zero failures and zero timeouts. Look one row lower and you’ll see five untested areas. One more check has no verdict.
 
 The sample uses fictional data. Ten of the eleven selected assets have at least one completed check, for 27 completed checks in all. The report groups 62 raw findings into 54 problems. Of those, 3 are critical and 19 are high severity. The 42 inventory records are counted separately.
 
@@ -51,4 +53,4 @@ In a [separate demo project](https://ted-h-com.github.io/ai-security-scanner/che
 
 ---
 
-[原作與貢獻者](https://github.com/TED-H-com/ai-security-scanner) · [v0.9.1 版本紀錄](https://github.com/TED-H-com/ai-security-scanner/releases/tag/v0.9.1) · [原作授權 Apache-2.0](https://github.com/TED-H-com/ai-security-scanner/blob/e9860df923681bbfdf807a4a556503f0f3a3e458/LICENSE)
+[原作與貢獻者](https://github.com/TED-H-com/ai-security-scanner) · [v0.9.1 版本紀錄](https://github.com/TED-H-com/ai-security-scanner/releases/tag/v0.9.1) · [原作授權 Apache-2.0](https://github.com/TED-H-com/ai-security-scanner/blob/15c495c9c9f368679870f2d32e06d79ba8c4268f/LICENSE)

@@ -926,7 +926,7 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
       "需要交接修正進度的開發與維運團隊",
       "想讀懂檢查報告的資安公會夥伴"
     ],
-    "status": "本書依 v0.9.1 整理。9 月筆記的 HOLD 僅指當時的候選安裝檔。公開報告沿用 v0.8.1 的模擬資料，另有小型示範專案的實測對照。兩者都不能代替客戶要求的正式稽核。",
+    "status": "本書依 v0.9.1 整理。9 月筆記的 HOLD 僅指當時的候選安裝檔。v0.9.1 的公開報告採用模擬資料，另有小型示範專案的實測對照。兩者都不能代替客戶要求的正式稽核。",
     "features": [
       "整合 25 個開源工具，按資產彙整結果，保留每個問題的來源與優先順序",
       "分開列出已完成、未測試和沒有判定的項目",
@@ -946,33 +946,33 @@ export const skillBookGuides:Record<string,SkillBookGuide> = {
     "first_result": "一段可供團隊核對的問卷回覆，說明已完成的範圍、待確認的項目和後續進度。",
     "contribution": "可用公開範例說明哪個欄位容易誤讀。請勿在公開討論附上公司報告、帳號或敏感資料。",
     "contribution_url": "https://github.com/TED-H-com/ai-security-scanner/issues",
-    "reading_url": "https://github.com/TED-H-com/ai-security-scanner/blob/e9860df923681bbfdf807a4a556503f0f3a3e458/README.zh-TW.md",
-    "source_commit": "e9860df923681bbfdf807a4a556503f0f3a3e458",
+    "reading_url": "https://github.com/TED-H-com/ai-security-scanner/blob/15c495c9c9f368679870f2d32e06d79ba8c4268f/README.zh-TW.md",
+    "source_commit": "15c495c9c9f368679870f2d32e06d79ba8c4268f",
     "reviewed_at": "2026-12-27",
     "source_evidence": [
       {
         "path": "README.zh-TW.md",
-        "url": "https://github.com/TED-H-com/ai-security-scanner/blob/e9860df923681bbfdf807a4a556503f0f3a3e458/README.zh-TW.md"
+        "url": "https://github.com/TED-H-com/ai-security-scanner/blob/15c495c9c9f368679870f2d32e06d79ba8c4268f/README.zh-TW.md"
       },
       {
         "path": "package.json",
-        "url": "https://github.com/TED-H-com/ai-security-scanner/blob/e9860df923681bbfdf807a4a556503f0f3a3e458/package.json"
+        "url": "https://github.com/TED-H-com/ai-security-scanner/blob/15c495c9c9f368679870f2d32e06d79ba8c4268f/package.json"
       },
       {
         "path": "docs/sample-reports.html",
-        "url": "https://github.com/TED-H-com/ai-security-scanner/blob/e9860df923681bbfdf807a4a556503f0f3a3e458/docs/sample-reports.html"
+        "url": "https://github.com/TED-H-com/ai-security-scanner/blob/15c495c9c9f368679870f2d32e06d79ba8c4268f/docs/sample-reports.html"
       },
       {
-        "path": "docs/samples/v0.8.1/sample-report-redacted-zh-TW.html",
-        "url": "https://github.com/TED-H-com/ai-security-scanner/blob/e9860df923681bbfdf807a4a556503f0f3a3e458/docs/samples/v0.8.1/sample-report-redacted-zh-TW.html"
+        "path": "docs/samples/v0.9.1/sample-report-redacted-zh-TW.html",
+        "url": "https://github.com/TED-H-com/ai-security-scanner/blob/15c495c9c9f368679870f2d32e06d79ba8c4268f/docs/samples/v0.9.1/sample-report-redacted-zh-TW.html"
       },
       {
         "path": "docs/check-fixes-demo.html",
-        "url": "https://github.com/TED-H-com/ai-security-scanner/blob/e9860df923681bbfdf807a4a556503f0f3a3e458/docs/check-fixes-demo.html"
+        "url": "https://github.com/TED-H-com/ai-security-scanner/blob/15c495c9c9f368679870f2d32e06d79ba8c4268f/docs/check-fixes-demo.html"
       },
       {
         "path": "LICENSE",
-        "url": "https://github.com/TED-H-com/ai-security-scanner/blob/e9860df923681bbfdf807a4a556503f0f3a3e458/LICENSE"
+        "url": "https://github.com/TED-H-com/ai-security-scanner/blob/15c495c9c9f368679870f2d32e06d79ba8c4268f/LICENSE"
       }
     ],
     "beginner": {
