@@ -1284,7 +1284,7 @@ test('workflow keeps dispatch input out of shell, secrets out of admission, and 
   assert.equal([...text.matchAll(/ref: \$\{\{ job.workflow_sha \}\}/g)].length, 3);
   assert.equal([...text.matchAll(/persist-credentials: false/g)].length, 5);
   assert.doesNotMatch(text, /^  (?:workflow_run|schedule|push|pull_request):/m);
-  assert.match(text, /if: needs\.admission\.outputs\.mode == 'deploy-pair' && needs\.deploy\.result == 'success'/);
+  assert.match(text, /if: github\.event_name == 'workflow_dispatch' && needs\.admission\.outputs\.mode == 'deploy-pair' && needs\.deploy\.result == 'success'/);
   assert.match(text, /queue: max/);
   const production = text.split('\n  production:')[1];
   assert.match(production, /needs: \[admission, deploy\]/);
@@ -6147,7 +6147,7 @@ test('paired failed receipts retain strict manual handoff and migration recovery
   }
 });
 
-test('paired workflow intent routes both jobs and receipt names without changing existing automatic or manual selection', async () => {
+test('only an explicit pair dispatch with successful staging can start the production job', async () => {
   const text = await readFile(new URL('../../../.github/workflows/shared-release.yml', import.meta.url), 'utf8');
   assert.match(text, /options: \[plan, check, deploy, handoff, deploy-pair\]/);
   const deploy = text.split('\n  deploy:')[1].split('\n  production:')[0];
@@ -6157,7 +6157,7 @@ test('paired workflow intent routes both jobs and receipt names without changing
     for (const result of ['success', 'failure', 'skipped']) {
       const needs = { admission: { outputs: { mode } }, deploy: { result } };
       assert.equal(runInNewContext(condition, { github: { event_name: event }, needs }),
-        result === 'success' && (event === 'workflow_dispatch' ? mode === 'deploy-pair' : mode === 'deploy'));
+        result === 'success' && event === 'workflow_dispatch' && mode === 'deploy-pair');
     }
   }
   assert.match(deploy, /if: needs.admission.outputs.mode == 'deploy-pair' \|\| needs.admission.outputs.mode == 'deploy'/);

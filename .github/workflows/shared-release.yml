@@ -169,7 +169,7 @@ jobs:
           retention-days: 90
   production:
     needs: [admission, deploy]
-    if: needs.admission.outputs.mode == 'deploy-pair' && needs.deploy.result == 'success'
+    if: github.event_name == 'workflow_dispatch' && needs.admission.outputs.mode == 'deploy-pair' && needs.deploy.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     environment:
