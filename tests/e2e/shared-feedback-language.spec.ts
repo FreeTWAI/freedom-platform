@@ -14,7 +14,7 @@ type Language=typeof languages[number];
 const contentSearchLabels=['用此關鍵字搜尋社群內容','Search community content with this keyword','このキーワードでコミュニティ内を検索','이 검색어로 커뮤니티 콘텐츠 검색','Buscar contenido de la comunidad con esta palabra clave'];
 
 async function routeCommunitySearchFlag(page:Page,enabled:()=>boolean){
-  await page.route('**/api/v1/site',async route=>{
+  await page.route('**/api/v1/site/flags',async route=>{
     const response=await route.fetch();
     await route.fulfill({response,json:{...await response.json(),community_search_enabled:enabled()}});
   });
@@ -79,7 +79,7 @@ for(const [index,language] of languages.entries()){
     let release=()=>{};const gate=new Promise<void>(resolve=>{release=resolve});let reads=0;
     try{
       const page=await context.newPage();
-      await page.route('**/api/v1/site',async route=>{reads++;const response=await route.fetch();await gate;await route.fulfill({response});});
+      await page.route('**/api/v1/site/flags',async route=>{reads++;const response=await route.fetch();await gate;await route.fulfill({response});});
       // A signed-out member link shows the sign-in form at once. The plain landing waits for the site read
       // before it chooses between the guest wall and the sign-in page.
       await page.goto('/#account');const feedback=page.locator('.request-feedback');
@@ -287,7 +287,7 @@ for(const [index,width] of [320,390,1280].entries())test(`${width}px content sea
 
 for(const capability of ['disabled','missing'] as const)test(`feature search has no content handoff when capability is ${capability}`,async({page})=>{
   // Only the advertised capability is varied; no product flag or server policy changes.
-  await page.route('**/api/v1/site',async route=>{
+  await page.route('**/api/v1/site/flags',async route=>{
     const response=await route.fetch(),site=await response.json();
     if(capability==='missing')delete site.community_search_enabled;else site.community_search_enabled=false;
     await route.fulfill({response,json:site});

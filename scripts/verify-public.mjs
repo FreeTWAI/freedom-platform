@@ -214,6 +214,10 @@ try {
   const siteResponse = await anonymous.get(origin + '/api/v1/site', { maxRedirects: 0 });
   expect(siteResponse.status()).toBe(200);
   const site = await siteResponse.json();
+  const flagsResponse = await anonymous.get(origin + '/api/v1/site/flags', { maxRedirects: 0 });
+  expect(flagsResponse.status()).toBe(200);
+  const { community, ...flags } = site;
+  expect(await flagsResponse.json()).toEqual(flags);
   expect(site).toMatchObject({ brand: '自由工坊', public_mode: true, registration_enabled: true, demo_accounts_enabled: false });
   const brandResponse = await anonymous.get(origin + '/brand/freedom-workshop.webp', { maxRedirects: 0 });
   expect(brandResponse.status()).toBe(200);

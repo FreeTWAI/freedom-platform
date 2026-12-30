@@ -1647,7 +1647,7 @@ test('SC-E2E-75 viewers, the flag off and the layout', async ({
     await grantMaterialToAllSellableInConsole(page);
 
     // 1. Flag off, UI check only (the server side is covered by DP-10):
-    // Route GET /api/v1/site to the real response with distribution_photos_enabled: false
+    // Route GET /api/v1/site/flags to the real response with distribution_photos_enabled: false
     const flagOffPage = await sellerB.ctx.newPage();
     let flagOffDistPhotoReqs = 0;
     flagOffPage.on('request', req => {
@@ -1655,7 +1655,7 @@ test('SC-E2E-75 viewers, the flag off and the layout', async ({
         flagOffDistPhotoReqs += 1;
       }
     });
-    await flagOffPage.route('**/api/v1/site', async route => {
+    await flagOffPage.route('**/api/v1/site/flags', async route => {
       if (route.request().method() !== 'GET') return route.continue();
       const realResp = await route.fetch();
       const siteJson = await realResp.json();
@@ -3518,7 +3518,7 @@ test('SC-E2E-87 shop owners see optional evaluation thumbnails in the catalog an
     // Mid-rollout / flag-OFF bundles retain the original text-only markup and send no photo list request.
     let photoRequests=0;
     b.on('request',request=>{if(new URL(request.url()).pathname===listPath)photoRequests++;});
-    await b.route('**/api/v1/site',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),supply_offer_photos_enabled:false}});});
+    await b.route('**/api/v1/site/flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),supply_offer_photos_enabled:false}});});
     await b.reload();await storeArea(b,'供貨合作');await selections.locator('summary').click();await expect(selected).toContainText(title);
     expect(photoRequests).toBe(0);await expect(cooperation.locator('.supply-offer-photo-row')).toHaveCount(0);
     await expect(cooperation.locator('img')).toHaveCount(0);await expect(cooperation.getByText(hint,{exact:true})).toHaveCount(0);

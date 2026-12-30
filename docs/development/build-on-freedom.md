@@ -63,7 +63,7 @@ const feed = await agent.events();
 
 ### 物件群組與討論區
 
-先查看 `GET /api/v1/site`。只有 `agent_object_community_enabled` 為 `true` 時才能操作，對應預設關閉的 `FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED`。0.16.0 起 staging 與正式環境均已開啟（2026-12-27 核對）。啟用後，既有金鑰也依原本權限生效。OpenAPI、SDK 操作表、`/agent.md` 和探索文件的操作數都涵蓋完整目錄。OpenAPI 的 `x-feature-flag` 和 SDK 的 `featureFlag` 標出開關。關閉時 Agent REST 回 `404 not_found`，MCP 的 `tools/list` 省略這些工具，網站的 `/agent.md` 在這些操作下註明此站目前未開放，直接呼叫已停用或未註冊的工具會得到 HTTP 400 與 JSON-RPC 錯誤 `-32602 Unknown tool`。工具已開放但金鑰缺少權限時，使用有效參數呼叫會得到 `403 scope_required` 工具錯誤。
+先查看 `GET /api/v1/site/flags`。只有 `agent_object_community_enabled` 為 `true` 時才能操作，對應預設關閉的 `FREEDOM_AGENT_OBJECT_COMMUNITY_ENABLED`。0.16.0 起 staging 與正式環境均已開啟（2026-12-27 核對）。啟用後，既有金鑰也依原本權限生效。OpenAPI、SDK 操作表、`/agent.md` 和探索文件的操作數都涵蓋完整目錄。OpenAPI 的 `x-feature-flag` 和 SDK 的 `featureFlag` 標出開關。關閉時 Agent REST 回 `404 not_found`，MCP 的 `tools/list` 省略這些工具，網站的 `/agent.md` 在這些操作下註明此站目前未開放，直接呼叫已停用或未註冊的工具會得到 HTTP 400 與 JSON-RPC 錯誤 `-32602 Unknown tool`。工具已開放但金鑰缺少權限時，使用有效參數呼叫會得到 `403 scope_required` 工具錯誤。
 
 請使用會員提供或已取得的 `share_id`。這七項操作的讀者範圍與會員開啟物件頁時相同，不要求本人分享過。原本的 `shares.list`、`shares.read` 和分享連結等操作維持原限制。路徑都接在 `/api/v1/shares/{share_id}` 後面。
 

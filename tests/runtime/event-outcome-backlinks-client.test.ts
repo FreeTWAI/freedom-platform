@@ -51,52 +51,52 @@ function moduleHarness(){
   return {render,unmount};
 }
 
-test('skips backlinks request when /site reports event_outcomes_enabled is false',async()=>{
+test('skips backlinks request when /site/flags reports event_outcomes_enabled is false',async()=>{
   const {render}=moduleHarness();
   const requests:{path:string;options:any}[]=[];
-  const client={get:(path:string,options:any)=>{requests.push({path,options});if(path==='/site')return Promise.resolve({event_outcomes_enabled:false});return Promise.reject(new ApiError({message:'Not found',status:404,code:'not_found'}));}};
+  const client={get:(path:string,options:any)=>{requests.push({path,options});if(path==='/site/flags')return Promise.resolve({event_outcomes_enabled:false});return Promise.reject(new ApiError({message:'Not found',status:404,code:'not_found'}));}};
   assert.equal(render({client,kind:'work',sourceId:'work-1'}),null);
   await settle();await settle();
   assert.equal(render({client,kind:'work',sourceId:'work-1'}),null);
-  assert.deepEqual(requests.map(r=>r.path),['/site']);
+  assert.deepEqual(requests.map(r=>r.path),['/site/flags']);
   assert.equal(render({client,kind:'skill_book',sourceId:'video-autopilot',publicRead:true},'second'),null);
   await settle();await settle();
-  assert.deepEqual(requests.map(r=>r.path),['/site']);
+  assert.deepEqual(requests.map(r=>r.path),['/site/flags']);
 });
 
-test('fetches backlinks once /site confirms event_outcomes_enabled is true and handles empty and populated responses',async()=>{
+test('fetches backlinks once /site/flags confirms event_outcomes_enabled is true and handles empty and populated responses',async()=>{
   const {render}=moduleHarness();
   const requests:string[]=[];
-  const emptyClient={get:(path:string)=>{requests.push(path);if(path==='/site')return Promise.resolve({event_outcomes_enabled:true});return Promise.resolve({items:[]});}};
+  const emptyClient={get:(path:string)=>{requests.push(path);if(path==='/site/flags')return Promise.resolve({event_outcomes_enabled:true});return Promise.resolve({items:[]});}};
   assert.equal(render({client:emptyClient,kind:'work',sourceId:'work-empty'}),null);
   await settle();await settle();
   assert.equal(render({client:emptyClient,kind:'work',sourceId:'work-empty'}),null);
-  assert.deepEqual(requests,['/site','/event-outcome-backlinks/work/work-empty']);
+  assert.deepEqual(requests,['/site/flags','/event-outcome-backlinks/work/work-empty']);
 
-  const linkedClient={get:(path:string)=>{requests.push(path);if(path==='/site')return Promise.resolve({event_outcomes_enabled:true});return Promise.resolve({items:[{outcome_id:'out-1',event_id:'evt-1',event_title:'黑客松',title:'分享成果',path:'/highlights/evt-1'}]});}};
+  const linkedClient={get:(path:string)=>{requests.push(path);if(path==='/site/flags')return Promise.resolve({event_outcomes_enabled:true});return Promise.resolve({items:[{outcome_id:'out-1',event_id:'evt-1',event_title:'黑客松',title:'分享成果',path:'/highlights/evt-1'}]});}};
   render({client:linkedClient,kind:'skill_book',sourceId:'video-autopilot',publicRead:true},'linked');
   await settle();await settle();
   const tree=render({client:linkedClient,kind:'skill_book',sourceId:'video-autopilot',publicRead:true},'linked');
   assert.ok(tree);
   assert.equal(findAll(tree,n=>n.type==='a')[0]?.props.href,'/highlights/evt-1');
   assert.match(text(tree),/黑客松 · 分享成果/);
-  assert.deepEqual(requests.slice(2),['/site','/public/event-outcome-backlinks/skill_book/video-autopilot']);
+  assert.deepEqual(requests.slice(2),['/site/flags','/public/event-outcome-backlinks/skill_book/video-autopilot']);
 });
 
-test('retries /site after transient error and respects explicit enabled prop without fetching /site',async()=>{
+test('retries /site/flags after transient error and respects explicit enabled prop without fetching /site/flags',async()=>{
   const {render}=moduleHarness();
   let failSite=true;
   const requests:string[]=[];
-  const client={get:(path:string)=>{requests.push(path);if(path==='/site')return failSite?Promise.reject(new Error('network')):Promise.resolve({event_outcomes_enabled:true});return Promise.resolve({items:[]});}};
+  const client={get:(path:string)=>{requests.push(path);if(path==='/site/flags')return failSite?Promise.reject(new Error('network')):Promise.resolve({event_outcomes_enabled:true});return Promise.resolve({items:[]});}};
   render({client,kind:'work',sourceId:'work-1'},'first');
   await settle();await settle();
   assert.equal(render({client,kind:'work',sourceId:'work-1'},'first'),null);
-  assert.deepEqual(requests,['/site']);
+  assert.deepEqual(requests,['/site/flags']);
 
   failSite=false;
   render({client,kind:'work',sourceId:'work-2'},'second');
   await settle();await settle();
-  assert.deepEqual(requests,['/site','/site','/event-outcome-backlinks/work/work-2']);
+  assert.deepEqual(requests,['/site/flags','/site/flags','/event-outcome-backlinks/work/work-2']);
 
   const directCalls:string[]=[];
   const directClient={get:(path:string)=>{directCalls.push(path);return Promise.resolve({items:[]});}};
@@ -111,7 +111,7 @@ test('retries /site after transient error and respects explicit enabled prop wit
 test('shows retry button on 500 when enabled and suppresses 404 alert without leaving an error state',async()=>{
   const {render}=moduleHarness();
   let failBacklinks=true;
-  const client={get:(path:string)=>{if(path==='/site')return Promise.resolve({event_outcomes_enabled:true});return failBacklinks?Promise.reject(new ApiError({message:'Server error',status:500,code:'server_error'})):Promise.resolve({items:[{outcome_id:'out-2',event_id:'evt-2',event_title:'工作坊',title:'共創筆記',path:'#highlights/evt-2'}]});}};
+  const client={get:(path:string)=>{if(path==='/site/flags')return Promise.resolve({event_outcomes_enabled:true});return failBacklinks?Promise.reject(new ApiError({message:'Server error',status:500,code:'server_error'})):Promise.resolve({items:[{outcome_id:'out-2',event_id:'evt-2',event_title:'工作坊',title:'共創筆記',path:'#highlights/evt-2'}]});}};
   render({client,kind:'work',sourceId:'work-err'});
   await settle();await settle();
   const errored=render({client,kind:'work',sourceId:'work-err'});
@@ -124,7 +124,7 @@ test('shows retry button on 500 when enabled and suppresses 404 alert without le
   const recovered=render({client,kind:'work',sourceId:'work-err'});
   assert.equal(findAll(recovered,n=>n.type==='a')[0]?.props.href,'#highlights/evt-2');
 
-  const notFoundClient={get:(path:string)=>{if(path==='/site')return Promise.resolve({event_outcomes_enabled:true});return Promise.reject(new ApiError({message:'Not found',status:404,code:'not_found'}));}};
+  const notFoundClient={get:(path:string)=>{if(path==='/site/flags')return Promise.resolve({event_outcomes_enabled:true});return Promise.reject(new ApiError({message:'Not found',status:404,code:'not_found'}));}};
   render({client:notFoundClient,kind:'work',sourceId:'work-404'},'nf');
   await settle();await settle();
   assert.equal(render({client:notFoundClient,kind:'work',sourceId:'work-404'},'nf'),null);

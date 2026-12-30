@@ -47,7 +47,7 @@ async function openLibrary(page:Page){
 for (const flag of [true, false, undefined] as const) test(`skill shelf reuses the resolved event outcomes setting: ${flag ?? 'unknown'}`,async({page})=>{
   await page.setViewportSize({width:390,height:844});
   const siteBytes:number[]=[],backlinks:string[]=[];
-  await page.route(url=>url.pathname==='/api/v1/site',async route=>{
+  await page.route(url=>url.pathname==='/api/v1/site/flags',async route=>{
     const response=await route.fetch();const raw=await response.text();siteBytes.push(Buffer.byteLength(raw,'utf8'));
     const body=JSON.parse(raw);
     if(flag===undefined&&siteBytes.length===1)delete body.event_outcomes_enabled;
@@ -761,7 +761,7 @@ test('original-first UI displays cached README, ahead-of-pin notice, dated notes
     latest_version_label:'v2.4.0',
   };
   const updatedBooks=originalCommunity.skill_books.map(book=>book.id==='security-scanner'?{...book,original_cache:cache}:book.id==='social-post'?{...book,upstream_url:baseBook.upstream_url,original_cache:null}:book);
-  await page.route('**/api/v1/site',async route=>{
+  await page.route('**/api/v1/site/flags',async route=>{
     const res=await route.fetch();
     const body=await res.json();
     await route.fulfill({response:res,json:{...body,community:{...body.community,skill_books:updatedBooks}}});
@@ -829,7 +829,7 @@ test('guild book with null-full_name original_cache uses live metrics, upstream 
     stale:false,
   };
   const updatedBooks=originalCommunity.skill_books.map(book=>book.id==='security-scanner'?{...book,original_cache:uncached}:book);
-  await page.route('**/api/v1/site',async route=>{
+  await page.route('**/api/v1/site/flags',async route=>{
     const res=await route.fetch();
     const body=await res.json();
     await route.fulfill({response:res,json:{...body,community:{...body.community,skill_books:updatedBooks}}});

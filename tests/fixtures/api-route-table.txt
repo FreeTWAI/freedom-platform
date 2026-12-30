@@ -398,6 +398,7 @@ default GET /api/v1/shares/:share_id/group/members
 default GET /api/v1/shares/:share_id/listing
 default GET /api/v1/showcases
 default GET /api/v1/site
+default GET /api/v1/site/flags
 default GET /api/v1/skill-books/:id/editor
 default GET /api/v1/skill-submissions/:id
 default GET /api/v1/skill-submissions/:id/author-card

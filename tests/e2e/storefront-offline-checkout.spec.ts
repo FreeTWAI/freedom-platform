@@ -1087,7 +1087,7 @@ test('all store flags compose from owner setup through bank payment and meetup d
     await apiLogin(ownerContext, listener.origin, owner.email);
     await apiLogin(buyerContext, listener.origin, buyer.email);
     const op = await ownerContext.newPage(), bp = await buyerContext.newPage(), admin = await adminContext.newPage();
-    const siteResponse = op.waitForResponse(r => r.request().method() === 'GET' && new URL(r.url()).pathname === '/api/v1/site');
+    const siteResponse = op.waitForResponse(r => r.request().method() === 'GET' && new URL(r.url()).pathname === '/api/v1/site/flags');
     await op.goto('/#stores');
     expect(await (await siteResponse).json()).toMatchObject({
       guild_launchpad_enabled: true, commerce_checkout_enabled: true, commerce_console_enabled: true,

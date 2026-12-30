@@ -29,7 +29,7 @@ async function pageClient(domPostId:string,domRelatedId:string,options:{member?:
     requests.push(path);
     return {
       ok:!path.includes('/shared-posts/')||options.publicStatus!==404,status:path.includes('/shared-posts/')?(options.publicStatus??200):200,
-      json:async()=>path==='/api/v1/session'?(options.member===false?{}:{user:{user_id:'synthetic-member'}}):path==='/api/v1/site'?{registration_enabled:options.registration!==false}:{version:'test-projection-version'},
+      json:async()=>path==='/api/v1/session'?(options.member===false?{}:{user:{user_id:'synthetic-member'}}):path==='/api/v1/site/flags'?{registration_enabled:options.registration!==false}:{version:'test-projection-version'},
     };
   };
   runInNewContext(source,{
@@ -65,7 +65,7 @@ test('untrusted related post attribute cannot construct a link or external desti
     const state=await pageClient(postId,value);
     assert.equal(state.related.href,null,value);
     assert.equal(state.related.textContent,'這則分享暫時無法開啟');
-    assert.deepEqual(state.requests.sort(),['/api/v1/session','/api/v1/site'],value);
+    assert.deepEqual(state.requests.sort(),['/api/v1/session','/api/v1/site/flags'],value);
   }
 });
 
@@ -73,7 +73,7 @@ test('valid UUID attributes continue to use only canonical same-origin routes',a
   const state=await pageClient(postId.toUpperCase(),relatedId.toUpperCase());
   assert.equal(state.login.href,'/?social-post='+postId+'#social');
   assert.equal(state.related.href,'/posts/'+relatedId);
-  assert.deepEqual(state.requests.sort(),['/api/v1/session','/api/v1/site']);
+  assert.deepEqual(state.requests.sort(),['/api/v1/session','/api/v1/site/flags']);
   assert.equal(state.login.textContent,'回原貼文提問與分享心得');
   assert.ok(state.description.textContent.includes('留言依原有會員資格開放'));
   assert.equal(state.join.hidden,true);
@@ -87,7 +87,7 @@ test('anonymous and registration-paused readers keep the exact post return witho
     assert.equal(state.join.hidden,!registration);
     assert.ok(state.description.textContent.includes('回到這則貼文'));
     await state.dispatch('focus');
-    assert.deepEqual(state.requests,['/api/v1/session','/api/v1/site','/api/v1/public/shared-posts/'+postId,'/api/v1/session','/api/v1/site']);
+    assert.deepEqual(state.requests,['/api/v1/session','/api/v1/site/flags','/api/v1/public/shared-posts/'+postId,'/api/v1/session','/api/v1/site/flags']);
     await state.dispatch('pagehide');await state.dispatch('focus');
     assert.equal(state.requests.length,5,'leaving must not start further work');
   }
@@ -98,5 +98,5 @@ test('withdrawal clears the entire resource-bearing document and metadata before
   await state.dispatch('visibilitychange');
   assert.deepEqual(state.cleared(),{removed:true,reloaded:true,metadataRemoved:true});
   assert.equal(state.document.title,'自由工坊');
-  assert.deepEqual(state.requests,['/api/v1/session','/api/v1/site','/api/v1/public/shared-posts/'+postId]);
+  assert.deepEqual(state.requests,['/api/v1/session','/api/v1/site/flags','/api/v1/public/shared-posts/'+postId]);
 });

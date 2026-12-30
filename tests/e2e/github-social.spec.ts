@@ -50,7 +50,7 @@ test('project author Follow is explicit, confirmed and offers reauthorization on
 for(const enabled of [false,true]){
   test(`guild skill Star prerequisite notices follow the site flag (${enabled})`,async({page})=>{
     let writes=0;
-    await page.route('**/api/v1/site',async route=>{
+    await page.route('**/api/v1/site/flags',async route=>{
       const response=await route.fetch();
       return route.fulfill({json:{...await response.json(),skill_book_star_gate_enabled:enabled}});
     });

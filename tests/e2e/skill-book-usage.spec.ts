@@ -21,7 +21,7 @@ async function openCatalog(page: Page, release = detail, catalog = app,
     const pathname = new URL(route.request().url()).pathname;
     if (pathname === '/api/v1/community') return metadata(route);
     if (pathname === '/api/v1/session') return route.fulfill({status: 401, json: {code: 'unauthorized'}});
-    if (pathname === '/api/v1/site') return route.fulfill({json: {guild_launchpad_enabled: true}});
+    if (pathname === '/api/v1/site/flags') return route.fulfill({json: {guild_launchpad_enabled: true}});
     if (pathname.endsWith(`/public/guilds/${guildKey}/launchpad`)) return route.fulfill({json: {
       guild: {guild_key: guildKey, name: '開店與銷售公會', purpose: '合成閱讀情境', category: null},
       config: {revision: '1', body: {

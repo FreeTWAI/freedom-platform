@@ -94,7 +94,7 @@ test('member helper host transfers focus after accepted same-tab helper navigati
   await expect(page).toHaveURL(/#guilds\/guild_commerce_sales\/tools\/store$/);await expect(helper(page)).not.toBeVisible();await expect(page.locator('#main-content')).toBeFocused();
 });
 for(const flag of [false,undefined])test(`member helper host hides stores when capability is ${String(flag)}`,async({page})=>{
-  await page.route('**/api/v1/site',async route=>{const response=await route.fetch();const data=await response.json();if(flag===undefined)delete data.guild_launchpad_enabled;else data.guild_launchpad_enabled=flag;await route.fulfill({response,json:data});});
+  await page.route('**/api/v1/site/flags',async route=>{const response=await route.fetch();const data=await response.json();if(flag===undefined)delete data.guild_launchpad_enabled;else data.guild_launchpad_enabled=flag;await route.fulfill({response,json:data});});
   await login(page);await launcher(page).click();await helper(page).getByRole('button',{name:'開店／賣東西',exact:true}).click();
   await expect(helper(page).getByRole('button',{name:'前往我的商店',exact:true})).toHaveCount(0);
   await expect(helper(page).getByRole('button',{name:`前往${PORTAL_FEATURE_METADATA.supplier.title}`,exact:true})).toBeVisible();
