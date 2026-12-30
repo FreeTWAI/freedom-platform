@@ -72,9 +72,11 @@ export const eventAccessSql = `e.community_id=$1 AND (e.organizer_ref=$2 OR NOT 
   OR (e.state='pending' AND EXISTS(SELECT 1 FROM positioning_guild_officers o JOIN positioning_profession_memberships m
     ON m.community_id=o.community_id AND m.guild_key=o.guild_key AND m.user_id=o.user_id AND m.state='active'
     WHERE o.community_id=e.community_id AND o.guild_key=e.review_guild_key AND o.user_id=$2)))`;
+// Notification targets are free text. Only cast canonical IDs for the indexed lookup.
+const noticeEventIdSql = `CASE WHEN n.action_resource_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN n.action_resource_id::uuid END`;
 export const eventNoticeAccessSql = `(n.kind NOT IN ('event_submitted','event_review_needed','event_approved','event_rejected','event_start_reminder','event_waitlist_invited','event_schedule_changed','event_cancelled','event_announcement')
   OR n.action_resource_id IS NULL OR EXISTS(SELECT 1 FROM community_events e
-    WHERE e.event_id::text=n.action_resource_id::text AND (${eventAccessSql} OR (
+    WHERE e.event_id=${noticeEventIdSql} AND e.event_id::text=n.action_resource_id::text AND (${eventAccessSql} OR (
       n.kind='event_cancelled' AND e.state='cancelled' AND e.community_id=$1
       AND (e.organizer_ref=$2 OR NOT is_verification_test_account(e.organizer_ref))
       AND (e.visibility<>'guild' OR EXISTS(SELECT 1 FROM positioning_profession_memberships m

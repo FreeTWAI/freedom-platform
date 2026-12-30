@@ -8,6 +8,7 @@ import {seedLocal,DEMO_USERS,DEMO_PASSWORD,DEMO_COMMUNITY} from '../../packages/
 import {login,type Actor} from '../../modules/identity-membership/service.js';
 import {changeFriendship} from '../../modules/identity-membership/members.js';
 import {communityCatalog} from '../../modules/community/catalog.js';
+import {eventNoticeAccessSql} from '../../modules/member-communications/notifications.js';
 import {authenticateAdmin,reviewGuildApplication,appointGuildMaster,type AdminActor,type AdminCommand} from '../../modules/platform-admin/service.js';
 import {setGuildExpert} from '../../modules/platform-admin/guild-experts.js';
 import {linkNominatedMember} from '../../modules/platform-admin/leadership.js';
@@ -139,4 +140,15 @@ test('nominated guild master linking notifies once per newly inserted officer se
   assert.equal(rows[0].source_key,`guild-master/${fresh}/${officer.aggregate_version}/appointed`);noPrivate(rows);
   // The pre-existing seat and every other member stay silent.
   assert.equal((await pool.query("SELECT count(*)::int AS n FROM member_notifications WHERE recipient_ref<>$1",[A])).rows[0].n,0);
+});
+
+test('event notice IDs require exact UUID text without rejecting other notification targets',async()=>{
+  const id='abcdef01-2345-6789-abcd-ef0123456789';
+  await pool.query(`INSERT INTO community_events(event_id,community_id,organizer_ref,title,description,starts_at,ends_at,mode,location,state,visibility)
+    VALUES($1,$2,$3,'Event','Details','2099-01-01','2099-01-02','in_person','Hall','published','open')`,[id,DEMO_COMMUNITY,A]);
+  const targets=[id,id.toUpperCase(),id.replaceAll('-',''),'invalid','',null];
+  const {rows}=await pool.query(`SELECT ${eventNoticeAccessSql} AS allowed
+    FROM unnest($3::text[],$4::text[]) WITH ORDINALITY AS n(kind,action_resource_id,position) ORDER BY position`,
+    [DEMO_COMMUNITY,B,[...targets.map(()=>'event_announcement'),'friend_request'],[...targets,'other']]);
+  assert.deepEqual(rows.map(row=>row.allowed),[true,false,false,false,false,true,true]);
 });
