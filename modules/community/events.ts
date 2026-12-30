@@ -139,7 +139,7 @@ const pastEventLimit=100;
 // Provisional per-member submission budget for #199; adjust these two values only.
 const eventCreateLimit=5,eventCreateWindowSeconds=86400;
 // Current and own rows stay whole. Other ended published rows are the newest slice, so old history cannot crowd them out.
-function rankedEvents(visible:string,columns:string){
+function rankedEvents(visible:string,columns:string,joins=''){
   return `WITH visible AS (${visible}), listed AS (
     SELECT visible.*,0 AS list_rank,visible.starts_at AS list_time FROM visible WHERE NOT (state='published' AND ends_at<=now())
     UNION ALL
@@ -148,7 +148,7 @@ function rankedEvents(visible:string,columns:string){
     SELECT capped.*,1,capped.starts_at FROM (
       SELECT visible.* FROM visible WHERE state='published' AND ends_at<=now() AND organizer_ref<>$2
       ORDER BY starts_at DESC,event_id DESC LIMIT $3::int) capped
-  ) SELECT ${columns} FROM listed
+  ) SELECT ${columns} FROM listed${joins}
   ORDER BY list_rank,CASE WHEN list_rank=0 THEN list_time END ASC,CASE WHEN list_rank=1 THEN list_time END DESC,event_id`;
 }
 
@@ -180,8 +180,6 @@ export async function listEvents(db:Pool|PoolClient,actor:Actor) {
     (CASE WHEN EXISTS(SELECT 1 FROM community_event_videos v WHERE v.event_id=e.event_id)
       THEN '/api/v1/events/'||e.event_id||'/video?v='||e.aggregate_version ELSE NULL END) AS video_url,
     (SELECT mime_type FROM community_event_videos v WHERE v.event_id=e.event_id) AS video_mime,
-    ((SELECT count(*)::int FROM community_event_rsvps r WHERE r.event_id=e.event_id AND r.state='going' AND NOT is_verification_test_account(r.user_id))+
-      (SELECT count(*)::int FROM community_event_guest_rsvps g WHERE g.event_id=e.event_id AND g.state='going' AND (g.email_sent_at IS NOT NULL OR g.confirmed_at IS NOT NULL))) AS attending_count,
     (SELECT state FROM community_event_rsvps r WHERE r.event_id=e.event_id AND r.user_id=$2) AS my_rsvp,
     (NOT $4::boolean AND e.state='pending' AND ${eventNotHeldSql} AND e.review_guild_key IS NOT NULL AND EXISTS(
       SELECT 1 FROM positioning_guild_officers o JOIN positioning_profession_memberships m
@@ -194,7 +192,20 @@ export async function listEvents(db:Pool|PoolClient,actor:Actor) {
         SELECT 1 FROM positioning_guild_officers o JOIN positioning_profession_memberships m
           ON m.community_id=o.community_id AND m.guild_key=o.guild_key AND m.user_id=o.user_id AND m.state='active'
         WHERE o.community_id=e.community_id AND o.guild_key=e.review_guild_key AND o.user_id=$2)))
-      AND (e.organizer_ref=$2 OR NOT is_verification_test_account(e.organizer_ref))`,'*'),[...args,Boolean(actor.agent)])).rows;
+      AND (e.organizer_ref=$2 OR NOT is_verification_test_account(e.organizer_ref))`,
+    'listed.*,coalesce(members.n,0)+coalesce(guests.n,0) AS attending_count',`
+    LEFT JOIN (
+      SELECT r.event_id,count(*)::int AS n FROM listed JOIN community_event_rsvps r USING(event_id)
+      -- Mirror is_verification_test_account: missing users are not test accounts.
+      LEFT JOIN member_account_classification account ON account.user_id=r.user_id
+      WHERE r.state='going' AND account.is_test_account IS NOT TRUE
+      GROUP BY r.event_id
+    ) members USING(event_id)
+    LEFT JOIN (
+      SELECT g.event_id,count(*)::int AS n FROM listed JOIN community_event_guest_rsvps g USING(event_id)
+      WHERE g.state='going' AND (g.email_sent_at IS NOT NULL OR g.confirmed_at IS NOT NULL)
+      GROUP BY g.event_id
+    ) guests USING(event_id)`),[...args,Boolean(actor.agent)])).rows;
   return rows.map(row=>{
     const {list_rank:_rank,list_time:_time,...rest}=row;
     return !canReadEventParticipationDetails(rest,rest.my_rsvp==='going',rest.organizer_ref===actor.user_id,Boolean(rest.can_review))

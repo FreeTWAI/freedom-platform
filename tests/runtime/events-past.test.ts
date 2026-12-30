@@ -103,3 +103,23 @@ test('upcoming and own pending events survive a large past-event list',async()=>
   assert.equal(preview.some(row=>row.title==='大量過去 31'),true);
   assert.equal(preview[0].location,undefined);
 });
+
+test('listed attendance counts going members and delivered or confirmed guests once each',async()=>{
+  const viewer=await signIn(),id=randomUUID(),empty=randomUUID();
+  const testUser=await addUser('attendee@example.invalid','Verification');
+  await insertEvent(id,DEMO_USERS[1].user_id,'Attendance',"now()+interval '1 day'");
+  await insertEvent(empty,DEMO_USERS[1].user_id,'Empty',"now()+interval '2 days'");
+  await pool.query(`INSERT INTO community_event_rsvps(rsvp_id,event_id,user_id,state) VALUES
+    (gen_random_uuid(),$1,$2,'going'),(gen_random_uuid(),$1,$3,'going'),(gen_random_uuid(),$1,$4,'cancelled')`,
+    [id,viewer.user.user_id,testUser,DEMO_USERS[2].user_id]);
+  await pool.query(`INSERT INTO community_event_guest_rsvps(event_id,email,name,state,email_sent_at,confirmed_at) VALUES
+    ($1,'sent@guest.test','Sent','going',now(),NULL),($1,'confirmed@guest.test','Confirmed','going',NULL,now()),
+    ($1,'both@guest.test','Both','going',now(),now()),($1,'neither@guest.test','Neither','going',NULL,NULL),
+    ($1,'cancelled@guest.test','Cancelled','cancelled',now(),now())`,[id]);
+  const list=await request('/events',viewer);
+  assert.equal(list.status,200);
+  const event=list.data.items.find((row:any)=>row.event_id===id);
+  assert.equal(event.attending_count,4);
+  assert.equal(event.my_rsvp,'going');
+  assert.equal(list.data.items.find((row:any)=>row.event_id===empty).attending_count,0);
+});
