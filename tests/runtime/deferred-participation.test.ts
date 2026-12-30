@@ -5,6 +5,7 @@ import {Pool} from 'pg';
 import {migrate} from '../../scripts/database.js';
 import {seedLocal,DEMO_COMMUNITY,DEMO_USERS,DEMO_PASSWORD} from '../../packages/testing/seed.js';
 import {createApp} from '../../apps/platform-api/src/app.js';
+import {publicObjectWallSchema} from '../../packages/shared/community-discovery.js';
 import {tokenHash} from '../../modules/identity-membership/service.js';
 
 const connectionString=process.env.TEST_DATABASE_URL;
@@ -60,6 +61,32 @@ test('incomplete password member can read, join, discuss and leave just one obje
   assert.equal(removed.status,200);assert.equal(removed.data.removed,true);
   assert.equal((await call(detail)).status,404);
   assert.equal((await call(topics+'/'+other.data.post_id)).status,200);
+});
+
+test('before guild selection a group member counts for members and their Agents but not for guests',async()=>{
+  const host=createApp(pool,origin,'local',{...options,communityDiscoveryEnabled:true,registrationCommunityId:DEMO_COMMUNITY,agentObjectCommunityEnabled:true});
+  assert.equal((await call(share+'/listing',{public_listed:true},host,leader)).status,200);
+  const path='/s/'+share.split('/').at(-1);
+  const issued=await call('/me/agent-tokens',{name:'Group reader',scopes:['read']},host,leader);
+  assert.equal(issued.status,201);
+  const agent={Authorization:'Bearer '+issued.data.access_token};
+  async function checkGroup(expected:string[]){
+    for(const viewer of [member,leader]){
+      const roster=await call(share+'/group/members',undefined,host,viewer);
+      assert.deepEqual(roster.data.items.map((row:{user_id:string})=>row.user_id),expected);
+    }
+    for(const viewer of [member,leader,agent]){
+      const overview=await call(share+'/community',undefined,host,viewer);
+      assert.equal(overview.data.group.member_count,expected.length);
+    }
+    const wall=publicObjectWallSchema.parse((await call('/public/community-discovery/wall',undefined,host,{})).data);
+    assert.equal(wall.shares.items.find(item=>item.path===path)?.member_count,1);
+    assert.match(await (await host.request(origin+path)).text(),/· 1 位成員 ·/);
+  }
+  assert.deepEqual((await call(share+'/group/join',{},host)).data,{joined:true,member_count:2});
+  await checkGroup([DEMO_USERS[0].user_id,DEMO_USERS[1].user_id]);
+  assert.deepEqual((await call(share+'/group/leave',{},host)).data,{joined:false,member_count:1});
+  await checkGroup([DEMO_USERS[0].user_id]);
 });
 
 test('unavailable shares keep the same visibility checks before guild selection',async()=>{

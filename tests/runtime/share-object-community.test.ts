@@ -198,6 +198,28 @@ test('verification accounts are excluded from member and forum lists and counts'
   assert.equal((await expectStatus(members[1], `/shares/${id}/forum/topics/${topic.post_id}`, undefined)).replies.items.length, 0);
 });
 
+test('the roster skips inactive members before paging and retains the object page leader', async () => {
+  const [leader, inactive, viewer] = members, base = '/shares/' + await object();
+  await expectStatus(inactive, base + '/group/join', {});
+  await expectStatus(viewer, base + '/group/join', {});
+  const { call } = await issue(viewer, ['read', 'react']);
+  await pool.query('UPDATE users SET active=false WHERE user_id=ANY($1)', [[inactive.user_id, leader.user_id]]);
+  try {
+    const overview = await expectStatus(viewer, base + '/community', undefined);
+    assert.equal(overview.leader.user_id, leader.user_id);
+    const page = await expectStatus(viewer, base + '/group/members?limit=1&offset=1', undefined);
+    assert.deepEqual(page.items.map((m: any) => m.user_id), [viewer.user_id]);
+    const roster = await expectStatus(viewer, base + '/group/members', undefined);
+    assert.deepEqual(roster.items.map((m: any) => m.user_id), [overview.leader.user_id, viewer.user_id]);
+    assert.equal(overview.group.member_count, 2);
+    assert.equal((await call(base + '/community')).data.group.member_count, 2);
+    assert.equal((await call(base + '/group/leave', {})).data.member_count, 1);
+    assert.equal((await call(base + '/group/join', {})).data.member_count, 2);
+  } finally {
+    await pool.query('UPDATE users SET active=true WHERE user_id=ANY($1)', [[inactive.user_id, leader.user_id]]);
+  }
+});
+
 test('stored blocks filter forum pages and counts both ways without limiting group participation', async () => {
   const [leader, viewer, third] = members, id = await object(), base = `/shares/${id}`, topics = base + '/forum/topics';
   const root = await expectStatus(third, topics, { title: '主題', body: '內容' }, 201);
@@ -213,6 +235,15 @@ test('stored blocks filter forum pages and counts both ways without limiting gro
     assert.equal(overview.forum.topic_count, 1);
     assert.equal(overview.group.member_count, 2);
     assert.equal(overview.leader.user_id, leader.user_id);
+    for (const member of [owner, target]) {
+      const roster = await expectStatus(member, base + '/group/members?limit=1', undefined);
+      assert.deepEqual(roster.items.map((m: any) => m.user_id), [member.user_id]);
+      assert.deepEqual((await expectStatus(member, base + '/group/members?offset=1', undefined)).items, []);
+      const { call } = await issue(member, ['read']);
+      assert.equal((await call(base + '/community')).data.group.member_count, 2);
+      assert.equal((await call(base + '/group/members')).status, 403);
+    }
+    assert.equal((await expectStatus(third, base + '/group/members', undefined)).items.length, 2);
     const page = await expectStatus(viewer, topics + '?limit=1', undefined);
     assert.equal(page.items[0].post_id, root.post_id);
     assert.equal(page.items[0].reply_count, 1);
