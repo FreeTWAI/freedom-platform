@@ -11,6 +11,8 @@
     "apps/platform-api/src/session-cookie.ts",
     "apps/platform-api/src/static-assets.ts",
     "apps/platform-api/src/static-assets-node.ts",
+    "tests/worker/static-cache-policy.test.ts",
+    "tests/worker/static-fast-path.test.ts",
     "tests/worker/workerd.test.ts",
     "tests/runtime/deferred-participation.test.ts",
     "tests/runtime/session-cookie-security.test.ts",

@@ -23,7 +23,7 @@ test('GET/HEAD build files and favicon exactly match full-app bytes, status and 
     const fast=harness(),full=harness({full:true});const a=await fast.call(path,{method}),b=await full.call(path,{method});
     assert.equal(a.status,b.status);assert.deepEqual([...a.headers],[...b.headers]);assert.deepEqual(new Uint8Array(await a.arrayBuffer()),new Uint8Array(await b.arrayBuffer()));
     assert.deepEqual(fast.counts(),{runtimes:0,apps:0,ended:1});assert.deepEqual(full.counts(),{runtimes:1,apps:1,ended:1});
-    assert.equal(a.headers.get('set-cookie'),null);assert.equal(a.headers.get('cache-control'),path==='/favicon.ico'?'no-store':'public, max-age=31536000, immutable');assert.equal(a.headers.get('x-asset-metadata'),'kept');
+    assert.equal(a.headers.get('set-cookie'),null);assert.equal(a.headers.get('cache-control'),path==='/favicon.ico'?'public, max-age=3600, stale-while-revalidate=86400':'public, max-age=31536000, immutable');assert.equal(a.headers.get('x-asset-metadata'),'kept');
   }
 });
 test('reserved routes, navigation, unknown paths and non-GET methods retain full-app precedence even with shadow files',async()=>{
