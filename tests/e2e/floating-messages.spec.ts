@@ -208,6 +208,31 @@ for(const kind of ['world','direct'] as const)test(`a delayed ${kind} read ackno
   }finally{fixture.release();}
 });
 
+test('one direct read refreshes the filtered bell once and clears only the chat count',async({page})=>{
+  const fixture=await readFixture(page,'direct');
+  let previews=0,reminders=0;
+  await page.route('**/api/v1/site/flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),notification_preferences_enabled:true}});});
+  await page.route('**/api/v1/me/notifications?limit=6&offset=0',route=>{
+    if(fixture.counts().reads)previews++;
+    return route.fulfill({json:{items:[],unread_count:99}});
+  });
+  await page.route('**/api/v1/me/notification-preferences/reminders',route=>{
+    if(fixture.counts().reads)reminders++;
+    return route.fulfill({json:{unread_count:reminders?3:2}});
+  });
+  await page.route('**/api/v1/me/notification-preferences/channel-reminders',route=>route.fulfill({json:{guild:0,squad:0,world:0}}));
+  await login(page);
+  const bell=page.locator('.notification-bell-trigger'),chat=page.locator('.floating-messages'),panel=page.locator('.floating-message-panel');
+  await expect(bell).toHaveAccessibleName('通知，2 則未讀');
+  await expect(chat).toHaveAccessibleName('開啟聊天室，1 則未讀');await chat.click();
+  await panel.getByRole('list',{name:'對話列表'}).getByRole('button',{name:/合成已讀夥伴/}).click();
+  await expect(panel.getByRole('tab',{name:/私人訊息/})).toContainText('沒有未讀');
+  await expect(bell).toHaveAccessibleName('通知，3 則未讀');
+  await panel.getByRole('button',{name:'收合聊天室',exact:true}).click();
+  await expect(chat).toHaveAccessibleName('開啟聊天室');
+  expect({reads:fixture.counts().reads,previews,reminders}).toEqual({reads:1,previews:1,reminders:1});
+});
+
 test('a direct read ACK refreshes list totals after a newer manual thread read',async({page})=>{
   const fixture=await readFixture(page,'direct',true);
   try{

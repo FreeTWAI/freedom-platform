@@ -248,6 +248,50 @@ test('a fresh server record resolves a lost read acknowledgement without another
   await expect(page.locator('.notification-bell-read-error')).toHaveCount(0);await expect(page.locator('.notification-bell-trigger')).toHaveAccessibleName('通知');expect(writes).toBe(1);
 });
 
+test('a read opening history shares the filtered refresh and cannot undo the next read',async({page})=>{
+  const rows=[1,2].map(n=>({...notice,notification_id:`10000000-0000-4000-8000-00000000000${n}`,title:`提醒 ${n}`}));
+  const previews:number[]=[],reminders:number[]=[],held:Route[]=[];
+  let writes=0;
+  await page.route('**/api/v1/site/flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),notification_preferences_enabled:true}});});
+  await page.route('**/api/v1/me/notifications?*',route=>{
+    if(writes&&new URL(route.request().url()).searchParams.get('limit')==='6')previews.push(writes);
+    return route.fulfill({json:{items:rows,unread_count:99-writes,next_offset:null}});
+  });
+  await page.route('**/api/v1/me/notification-preferences/reminders',route=>{
+    if(writes)reminders.push(writes);
+    if(writes===1){held.push(route);return;}
+    return route.fulfill({json:{unread_count:3-writes}});
+  });
+  await page.route('**/api/v1/me/notification-preferences/channel-reminders',route=>route.fulfill({json:{guild:0,squad:0,world:0}}));
+  await page.route('**/api/v1/me/conversations?limit=1&offset=0',route=>route.fulfill({json:{items:[],unread_count:4+writes,next_offset:null}}));
+  await page.route('**/api/v1/me/notifications/*/read',route=>{
+    const row=rows.find(item=>route.request().url().endsWith(`/${item.notification_id}/read`))!;
+    writes++;row.read_at='2026-01-02T00:00:00Z';
+    return route.fulfill({json:{notification_id:row.notification_id,read_at:row.read_at}});
+  });
+  await login(page);
+  const bell=page.locator('.notification-bell-trigger'),chat=page.locator('.floating-messages');
+  await expect(bell).toHaveAccessibleName('通知，3 則未讀');
+  await bell.click();
+  try{
+    await page.locator('.notification-bell-item').first().click();
+    const history=page.locator('[data-notification]');
+    await expect(history.first().getByRole('button',{name:'標為已讀'})).toHaveCount(0);
+    await expect(history.last().getByRole('button',{name:'標為已讀'})).toBeVisible();
+    await expect(chat).toHaveAccessibleName('開啟聊天室，5 則未讀');
+    await frameBarrier(page);
+    await expect(bell).toHaveAccessibleName('通知，3 則未讀');
+    expect({previews,reminders}).toEqual({previews:[1],reminders:[1]});
+    await history.last().getByRole('button',{name:'標為已讀'}).click();
+    await expect(bell).toHaveAccessibleName('通知，1 則未讀');
+    await expect(chat).toHaveAccessibleName('開啟聊天室，6 則未讀');
+    await held.shift()!.fulfill({json:{unread_count:2}});await frameBarrier(page);
+    await expect(bell).toHaveAccessibleName('通知，1 則未讀');
+    await expect(history.getByRole('button',{name:'標為已讀'})).toHaveCount(0);
+    expect({writes,previews,reminders}).toEqual({writes:2,previews:[1,2],reminders:[1,2]});
+  }finally{for(const route of held)await route.abort();}
+});
+
 test('a confirmed history read uses one preview and one filtered badge refresh',async({page})=>{
   const target={...notice,notification_id:'10000000-0000-4000-8000-000000000007',kind:'guild_approved'};
   const readPath=`/me/notifications/${target.notification_id}/read`,requests:string[]=[];
