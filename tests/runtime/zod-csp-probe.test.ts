@@ -167,7 +167,6 @@ for(const configured of [true,false]){
   assert.equal(requests.length,1,'member discovery must issue exactly one session request');
   await delay(0); // Flush response/body continuation before directly exercising the same exported API.
   assert.equal(modules.get(path.join(assets,widget)).status,'evaluated');
-  assert.equal(modules.get(path.join(assets,schemas)).status,'evaluated');
   const callsAfterWidget=context.__functionCalls.length;
   const clients=[];
   for(const [file,mod]of modules)for(const [exportName,value]of Object.entries(mod.namespace))if(typeof value==='function'&&['get','post','patch','put','delete','getSession'].every(key=>typeof value.prototype?.[key]==='function'))clients.push({file:path.basename(file),exportName,ctor:value});
@@ -176,6 +175,8 @@ for(const configured of [true,false]){
   assert.equal(client.csrfToken,null);
   async function requestFields(fields){activeFields=fields;let error;try{await client.get('/session',{skipAuthHandler:true,background:true,suppressConsole:true});}catch(e){error=e;}assert.ok(error);assert.equal(error.name,'ApiError');assert.equal(error.status,422);assert.equal(error.code,'offline_settings_invalid');assert.equal(error.network,false);assert.equal(error.definitiveResponse,true);return error.errors===undefined?undefined:clean(error.errors);}
   assert.deepEqual(await requestFields(validFields),validFields,'valid fields must survive real schema parse');
+  // The client may load the field decoder only for this refusal; it must have parsed with the real schemas.
+  assert.equal(modules.get(path.join(assets,schemas))?.status,'evaluated','the refusal must parse with the production schemas chunk');
   const invalids=[[],[{path:'payment.account_name',code:'not_a_contract_code'}],[{path:'payment account',code:'required'}],[{path:'payment.account_name',code:'required',extra:true}],Array.from({length:21},()=>validFields[0])];
   for(const fields of invalids)assert.equal(await requestFields(fields),undefined,'malformed fields must be rejected by production schema');
   if(configured)assert.equal(context.__functionCalls.length,0,'configured full lazy graph must never attempt Function');

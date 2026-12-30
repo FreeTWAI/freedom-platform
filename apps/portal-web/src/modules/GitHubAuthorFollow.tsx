@@ -1,6 +1,6 @@
 import {useState} from 'react';
 import type {ModulePanelProps} from './shared';
-import {useGitHubSocialStore} from './GitHubSocial';
+import {useGitHubSocialStore} from './GitHubSocialContext';
 
 export function GitHubAuthorFollow({username}:Pick<ModulePanelProps,'client'>&{username:string}){
   const store=useGitHubSocialStore(),entry=store.follow(username),state=entry.value;

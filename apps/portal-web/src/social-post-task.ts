@@ -1,8 +1,8 @@
-import {z} from 'zod';
+import type {z} from 'zod';
 import {ApiError, type PortalClient} from './api';
-import {MemberExecutionVersionSchema as Version, ModelSelectionSchema, ExecutionGrantMetadataSchema, type ModelConnectionMetadata, type ModelSelection} from '../../../contracts/execution/v1/member-execution';
-import {MemberExecutionHttpRunMetadataSchema} from '../../../contracts/execution/v1/member-execution-http';
-import {ModelStepApprovalMetadataSchema, ModelStepMetadataSchema, ModelStepUsageSchema, type ModelStepMetadata} from '../../../contracts/execution/v2/model-step';
+import type {ModelConnectionMetadata,ModelSelection} from '../../../contracts/execution/v1/member-execution';
+import type {ModelStepMetadata} from '../../../contracts/execution/v2/model-step';
+import type {WorkReceipt,ExecutionGrantMetadataSchema,MemberExecutionHttpRunMetadataSchema,ModelStepApprovalMetadataSchema,ModelStepUsageSchema} from './social-post-schemas';
 import type {MemberModelHttpOverview} from '../../../contracts/execution/v2/member-model-http';
 
 export const SOCIAL_POST_GOALS = {clear:'更清楚簡潔', engaging:'更有吸引力', collaboration:'整理合作需求'} as const;
@@ -27,9 +27,6 @@ export function socialModelLabel(selection:ModelSelection):string {
 }
 type Command = {path:string;body:unknown;version?:string;key:string};
 type Snapshot = {phase:'idle'|'busy'|'uncertain'|'waiting'|'ready'|'failed';message:string;source:string;result:string;model:string;evidence?:string;usage?:z.infer<typeof ModelStepUsageSchema>};
-const WorkReceipt = z.object({workId:z.uuid(),aggregateVersion:Version,state:z.literal('draft')});
-const Result = z.object({workId:z.uuid(),resultId:z.uuid(),provenance:z.literal('model'),text:z.string().min(1).max(16384),
-  model:z.object({stepId:z.uuid(),selection:ModelSelectionSchema,evidenceOrigin:z.enum(['provider_https','synthetic_local_fixture']),usage:ModelStepUsageSchema})});
 type Client = Pick<PortalClient,'get'|'post'|'sessionGeneration'>;
 const sessionJobs=new WeakMap<Client,{generation:number;job:SocialPostOptimizationJob}>();
 export function socialPostJobForSession(client:Client):SocialPostOptimizationJob {
@@ -52,6 +49,7 @@ export class SocialPostOptimizationJob {
   private handoff:null|{source:string;generation:number}=null;
   private manualGeneration?:number;
   private input:null|{prompt:string;source:string;model:ModelConnectionMetadata;connectionVersion:string;maxTokens:number}=null;
+  private schemas?:typeof import('./social-post-schemas');
   private work?:z.infer<typeof WorkReceipt>;
   private run?:z.infer<typeof MemberExecutionHttpRunMetadataSchema>;
   private grant?:z.infer<typeof ExecutionGrantMetadataSchema>;
@@ -121,6 +119,7 @@ export class SocialPostOptimizationJob {
     return {...commands[this.stage],key:crypto.randomUUID()};
   }
   private accept(raw:unknown) {
+    const {WorkReceipt,ExecutionGrantMetadataSchema,MemberExecutionHttpRunMetadataSchema,ModelStepApprovalMetadataSchema,ModelStepMetadataSchema}=this.schemas!;
     const input=this.input!;
     const require=(value:boolean)=>{if(!value)throw new Error('response_binding_mismatch');};
     if(this.stage===0)this.work=WorkReceipt.parse(raw);
@@ -131,6 +130,8 @@ export class SocialPostOptimizationJob {
   }
   private async advance() {
     try {
+      // Load every decoder before issuing even the first command.
+      this.schemas??=await import('./social-post-schemas');
       while(this.stage<6){
         this.current();this.command??=this.nextCommand();
         const raw=await this.client.post<unknown>(this.command.path,this.command.body,{idempotencyKey:this.command.key,ifMatch:this.command.version,suppressConsole:true});
@@ -149,7 +150,7 @@ export class SocialPostOptimizationJob {
     this.set({phase:'uncertain',message:'結果尚未確認。請確認原請求；不會自動再次消耗 Token。'});
   }
   private async readStep() {
-    this.current();const value=ModelStepMetadataSchema.parse(await this.client.get<unknown>(`/me/model-steps/${this.step!.stepId}`,{suppressConsole:true}));
+    this.current();const value=this.schemas!.ModelStepMetadataSchema.parse(await this.client.get<unknown>(`/me/model-steps/${this.step!.stepId}`,{suppressConsole:true}));
     this.current();
     if(value.stepId!==this.step!.stepId||value.workId!==this.work!.workId||value.approvalId!==this.approval!.approvalId||!same(value.selection,this.input!.model.selection))throw new Error('response_binding_mismatch');
     this.step=value;return value;
@@ -159,7 +160,7 @@ export class SocialPostOptimizationJob {
     if(step.state!=='succeeded'){
       this.set({phase:step.state==='cancelled'?'failed':'waiting',message:step.state==='cancelled'?'這次推論已停止。':'模型結果尚未完成。可稍後確認原請求，不會再送出推論。'});return;
     }
-    const result=Result.parse(await this.client.get<unknown>(`/me/private-work/${this.work!.workId}/results/current`,{suppressConsole:true}));
+    const result=this.schemas!.Result.parse(await this.client.get<unknown>(`/me/private-work/${this.work!.workId}/results/current`,{suppressConsole:true}));
     this.current();
     if(result.workId!==this.work!.workId||result.model.stepId!==step.stepId||!same(result.model.selection,this.input!.model.selection))throw new Error('response_binding_mismatch');
     this.set({phase:'ready',result:result.text,evidence:result.model.evidenceOrigin,usage:result.model.usage,message:'文案已產生，尚未採用或發布。'});

@@ -1,9 +1,7 @@
 import { accessAwareFetch, expiredAccessStatus, isExpiredAccessResponse, MEMBER_ACCESS_EXPIRED_MESSAGE } from './access-fetch'
 import { logConsoleEvent } from './game-console-core'
-import { consoleChannel } from './game-console-routing'
 import type { ProblemDetails, SessionPayload } from './types'
 import { beginRequest } from './request-activity'
-import { OfflineSettingsFieldErrorSchema } from '../../../contracts/guild-launchpad/v1/offline-settings-field-error'
 
 const API_BASE = '/api/v1'
 
@@ -456,7 +454,7 @@ export class PortalClient {
           title: serverFailure && !knownGitHub ? undefined : problem?.title,
           detail: serverFailure ? (knownGitHub ? safeDetail : undefined) : problem?.detail,
           code: serverFailure && !knownGitHub && !knownVerification ? undefined : problem?.code, network: serverFailure && method !== 'GET' && !knownGitHub,
-          errors: serverFailure && !knownGitHub ? undefined : fieldErrors(payload),
+          errors: serverFailure && !knownGitHub ? undefined : await fieldErrors(payload),
           candidates: serverFailure && !knownGitHub ? undefined : instanceCandidates(payload),
         })
       }
@@ -468,8 +466,9 @@ export class PortalClient {
         throw new ApiError({ message: '已取消', code: 'aborted', status: 0, network: true })
       }
       const failure = cause instanceof ApiError ? cause : new ApiError({message:'無法連線到伺服器，尚未確認結果。請確認網路後重試。', status: response?.status, cfRay:cloudflareRay(response), requestId:requestId(response), network:true})
+      // The default 'system' channel is the route game-console-routing gives system_api_error.
       if(!options.background&&!options.suppressConsole)logConsoleEvent({
-        channel:consoleChannel('system_api_error'), level:failure.status>=500||failure.network?'error':'warning', kind:'status', source:'介面錯誤', message:failure.message,
+        level:failure.status>=500||failure.network?'error':'warning', kind:'status', source:'介面錯誤', message:failure.message,
         detail:`${method} ${path.split('?')[0]}${failure.code?` · ${failure.code}`:''}`,
       })
       if(!options.background&&path!=='/me/client-errors'&&!failure.accessExpired&&failure.status!==401)this.reportError(`${method} ${path}`,failure.code??(failure.network?'network_error':`http_${failure.status}`),failure.status)
@@ -512,12 +511,14 @@ function instanceCandidates(payload: unknown): InstanceSelectionCandidate[] | un
   return items.length ? items : undefined
 }
 
-function fieldErrors(payload: unknown): {code: string; path: string}[] | undefined {
+async function fieldErrors(payload: unknown): Promise<{code: string; path: string}[] | undefined> {
   if (!payload || typeof payload !== 'object') return undefined
   // Offline settings use the published `fields` contract. Keep other error consumers unchanged.
   if (!Array.isArray((payload as {errors?: unknown}).errors)) {
     if ((payload as {code?: unknown}).code !== 'offline_settings_invalid') return undefined
-    const parsed = OfflineSettingsFieldErrorSchema.array().min(1).max(20).safeParse((payload as {fields?: unknown}).fields)
+    const contract = await import('../../../contracts/guild-launchpad/v1/offline-settings-field-error').catch(() => null)
+    if (!contract) return undefined
+    const parsed = contract.OfflineSettingsFieldErrorSchema.array().min(1).max(20).safeParse((payload as {fields?: unknown}).fields)
     return parsed.success ? parsed.data : undefined
   }
   const errors = (payload as {errors: unknown[]}).errors.flatMap(item => {

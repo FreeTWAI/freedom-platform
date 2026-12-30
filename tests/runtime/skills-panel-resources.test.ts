@@ -124,7 +124,8 @@ const compiled = buildSync({
       export { SkillsPanel } from './apps/portal-web/src/modules/SkillsPanel';
       export { RepositoryLibrary } from './apps/portal-web/src/modules/Community';
       export { SkillBookCard } from './apps/portal-web/src/modules/SkillBookIntro';
-      export { GitHubSocialProvider, GitHubConnectionPanel, GitHubConnectionSummary } from './apps/portal-web/src/modules/GitHubSocial';
+      export {GitHubConnectionPanel, GitHubConnectionSummary} from './apps/portal-web/src/modules/GitHubSocial';
+      export {GitHubSocialProvider} from './apps/portal-web/src/modules/GitHubSocialContext';
       export { PortalClient } from './apps/portal-web/src/api';
     `,
     resolveDir: process.cwd(),

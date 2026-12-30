@@ -1,6 +1,6 @@
 import {formatEventTime} from '../../../../packages/shared/event-time';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { publicDiscoverySchema, type PublicDiscovery as DiscoveryData, type PublicDiscoverySection } from '../../../../packages/shared/community-discovery';
 
 const sections: { kind: PublicDiscoverySection['kind']; title: string; empty: string }[] = [

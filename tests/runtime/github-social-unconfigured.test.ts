@@ -100,7 +100,8 @@ function walk(root: HostNode): HostNode[] {
 const compiled = buildSync({
   stdin: {
     contents: `
-      export { GitHubSocialProvider, GitHubConnectionPanel, GitHubConnectionSummary, GitHubBookSocial, useGitHubSocialStore } from './apps/portal-web/src/modules/GitHubSocial';
+      export {GitHubConnectionPanel, GitHubConnectionSummary, GitHubBookSocial} from './apps/portal-web/src/modules/GitHubSocial';
+      export {GitHubSocialProvider, useGitHubSocialStore} from './apps/portal-web/src/modules/GitHubSocialContext';
     `,
     resolveDir: process.cwd(),
     loader: 'tsx',

@@ -104,7 +104,8 @@ const compiled = buildSync({
   stdin: {
     contents: `
       export { CommunityPanel } from './apps/portal-web/src/modules/Community';
-      export { GitHubSocialProvider, GitHubSourceLinks, GitHubBookSocial } from './apps/portal-web/src/modules/GitHubSocial';
+      export {GitHubSourceLinks, GitHubBookSocial} from './apps/portal-web/src/modules/GitHubSocial';
+      export {GitHubSocialProvider} from './apps/portal-web/src/modules/GitHubSocialContext';
       export { ShowcasePanel } from './apps/portal-web/src/modules/ShowcasePanel';
       export { PortalContext, client } from './apps/portal-web/src/portal-session';
       export { setSharingDraftAccount } from './apps/portal-web/src/modules/authoring-drafts';

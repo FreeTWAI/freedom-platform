@@ -13,7 +13,7 @@ import {EventOutcomeBacklinks} from './EventOutcomeBacklinks';
 import {StorefrontBookUsage} from './SkillBookUsage';
 import {isStorefrontReading} from './skill-book-commerce-references';
 import {SkillInstall} from './SkillInstall';
-import {HideExternalStarContext,InsideMoreContext} from './GitHubSocial';
+import {HideExternalStarContext,InsideMoreContext} from './GitHubSocialContext';
 
 export type OriginalReleaseSummary={tag_name:string;name:string|null;html_url:string;published_at:string|null};
 export type OriginalCacheData={

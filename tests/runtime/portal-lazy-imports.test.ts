@@ -35,7 +35,7 @@ function staticModuleInputs(relative: string) {
 const hasSuffix = (paths: string[], suffix: string) => paths.some(path => path.endsWith(suffix));
 
 test('PERF-12: App.tsx keeps RegisteredTools, ShareRoute, SharePage, MyContent, and HostedOrder out of static entry graph', () => {
-  const paths = staticModuleInputs('App.tsx');
+  const paths = [...staticModuleInputs('App.tsx'), ...staticModuleInputs('Portal.tsx')];
   for (const excluded of [
     '/frame-tools/RegisteredTools.tsx',
     '/frame-tools/FrameTool.tsx',
@@ -63,13 +63,14 @@ test('PERF-12: feature registry declarations lazy-load optional CommunityPanel, 
 
 test('PERF-12: App.tsx keeps renderPortalFeature eager so MemberHome adds no lazy registry hop and protects lazy routes with PageLoadBoundary', () => {
   const app = readFileSync(new URL('../../apps/portal-web/src/App.tsx', import.meta.url), 'utf8');
+  const portal = readFileSync(new URL('../../apps/portal-web/src/Portal.tsx', import.meta.url), 'utf8');
   assert.equal(/import \{ renderPortalFeature \} from '\.\/features\/registry'/.test(app), true, 'renderPortalFeature stays eager');
-  assert.equal(/const RegisteredTools\s*=\s*lazy\(/.test(app), true, 'RegisteredTools must be lazy');
+  assert.equal(/const RegisteredTools\s*=\s*lazy\(/.test(portal), true, 'RegisteredTools must be lazy');
   assert.equal(/const ShareRoute\s*=\s*lazy\(/.test(app), true, 'ShareRoute must be lazy');
-  assert.equal(/const CommunitySearch\s*=\s*lazy\(/.test(app), true, 'CommunitySearch must be lazy');
-  assert.equal(/PageLoadBoundary[^>]*><RegisteredTools/.test(app), true, 'RegisteredTools wrapped in PageLoadBoundary');
-  assert.equal(/PageLoadBoundary[^>]*><CommunitySearch/.test(app), true, 'CommunitySearch wrapped in PageLoadBoundary');
-  assert.equal(/PageLoadBoundary[^>]*><HostedOrderPage/.test(app), true, 'HostedOrderPage wrapped in PageLoadBoundary');
+  assert.equal(/const CommunitySearch\s*=\s*lazy\(/.test(portal), true, 'CommunitySearch must be lazy');
+  assert.equal(/PageLoadBoundary[^>]*><RegisteredTools/.test(portal), true, 'RegisteredTools wrapped in PageLoadBoundary');
+  assert.equal(/PageLoadBoundary[^>]*><CommunitySearch/.test(portal), true, 'CommunitySearch wrapped in PageLoadBoundary');
+  assert.equal(/PageLoadBoundary[^>]*><HostedOrderPage/.test(portal), true, 'HostedOrderPage wrapped in PageLoadBoundary');
 });
 
 test('PERF-12: ShareBox.tsx keeps EventComposer out of static graph and wraps lazy EventComposer in Suspense', () => {

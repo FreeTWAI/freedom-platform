@@ -12,7 +12,7 @@ import {LanguagePicker,LanguageProvider} from '../../apps/portal-web/src/languag
 const read=(name:string)=>readFileSync(new URL('../../apps/portal-web/src/'+name,import.meta.url),'utf8');
 
 async function loadAppExports(){
-  const appPath=new URL('../../apps/portal-web/src/App.tsx',import.meta.url).pathname;
+  const appPath=new URL('../../apps/portal-web/src/Portal.tsx',import.meta.url).pathname;
   const built=await build({
     entryPoints:[appPath],
     bundle:true,

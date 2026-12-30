@@ -1,7 +1,7 @@
 import {useCallback,useEffect,useLayoutEffect,useRef,useState,type ReactNode} from 'react';
 import type {PortalClient} from '../api';
 import type {TabId} from '../types';
-import {useGitHubSocialStore} from './GitHubSocial';
+import {useGitHubSocialStore} from './GitHubSocialContext';
 import {GITHUB_CONNECT_AGENT_INSTRUCTION} from './github-connect-help';
 import type {GuildSummary,OnboardingView} from './Onboarding';
 import {distinctOriginalRepoCount} from './SkillBookCover';

@@ -1,5 +1,6 @@
 import {useContext} from 'react';
-import {GitHubBookSocial,SkillBookStarGateContext,type OriginalSocialMetadata} from './GitHubSocial';
+import {GitHubBookSocial,type OriginalSocialMetadata} from './GitHubSocial';
+import {SkillBookStarGateContext} from './GitHubSocialContext';
 
 type BookIdentity = { id?: string; book_id?: string; cover_url?: string };
 type BookSource = BookIdentity & { original_cache?:OriginalSocialMetadata|null; upstream_url?: string; star_url?: string; repository_url: string; guide?: {credit_role?: '維護'|'策展'} };

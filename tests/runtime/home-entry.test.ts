@@ -254,7 +254,7 @@ for(const reason of ['unmount','navigation','closed','parent-closed','detached',
 });
 
 test('actual guest-profile entry cannot preempt a Google callback or password reset',()=>{
- const source=readFileSync(new URL('../../apps/portal-web/src/App.tsx',import.meta.url),'utf8');
+ const source=readFileSync(new URL('../../apps/portal-web/src/Portal.tsx',import.meta.url),'utf8');
  const expression=source.match(/if\(([^\n]+?)\)return <div[^\n]+?<VisitorProfile/);assert.ok(expression,'actual guest profile entry predicate');
  const context={googleCallback:null as unknown,resetToken:null as unknown,profileLoginRequested:false,profileRoute:{kind:'visitor',id:'synthetic'},canOpenGuestProfile:()=>true,locationHash:'#profile/synthetic',window:{location:{search:''}}};
  const allowed=()=>runInNewContext(expression[1],context);assert.equal(allowed(),true);
@@ -300,7 +300,7 @@ test('header asset has transparency and bounded bytes; generic OG is opaque and 
 });
 
 test('login and registration use the existing transparent wordmark without changing shared posters',()=>{
-  const source=readFileSync(new URL('../../apps/portal-web/src/App.tsx',import.meta.url),'utf8');
+  const source=readFileSync(new URL('../../apps/portal-web/src/Portal.tsx',import.meta.url),'utf8');
   const component=source.match(/function LoginEntryBrand\(\) \{[\s\S]*?\n\}/);
   assert.ok(component,'actual authentication brand component');
   const context={createElement,renderBrand:undefined as undefined|(()=>ReturnType<typeof createElement>)};

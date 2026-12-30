@@ -409,8 +409,8 @@ for(const operation of ['read','create'] as const)for(const change of ['generati
  assert.equal(h.avatars().length,0);assert.equal(h.updates.length,0);assert.equal(commentAvatarHarness().avatars().length,0);
 });
 test('app identity/session boundary remounts the workspace that contains comment avatars',()=>{
- const app=readFileSync(new URL('../../apps/portal-web/src/App.tsx',import.meta.url),'utf8');
- assert.match(app,/<Workspace key=\{`\$\{session\.user\.user_id\}:\$\{client\.sessionGeneration\}`\}/);
+ const app=readFileSync(new URL('../../apps/portal-web/src/Portal.tsx',import.meta.url),'utf8');
+ assert.match(app,/<MemberWorkspace key=\{`\$\{session\.user\.user_id\}:\$\{client\.sessionGeneration\}`\}/);
 });
 test('shared MemberAvatar keeps permitted URLs, handles failed/private images, and recovers on author/version change',()=>{
  let failed:any=null;const module={exports:{} as any},jsx=(type:string,props:any)=>({type,props});
