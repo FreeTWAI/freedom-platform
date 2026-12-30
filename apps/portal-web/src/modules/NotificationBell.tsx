@@ -25,6 +25,7 @@ export function NotificationBell({client,onNavigate,preferencesEnabled=false}:{c
   const [page,setPage]=useState<Page|null>(null),[error,setError]=useState(false),[actionError,setActionError]=useState<ReadFailure|null>(null),[open,setOpen]=useState(false),[busy,setBusy]=useState<string|null>(null),[loading,setLoading]=useState(false);
   const [showAll,setShowAll]=useState(false),[unread,setUnread]=useState<InboxUnread>(undefined);
   const badgeGeneration=useRef(0),readGeneration=useRef(0),readFailure=useRef<ReadFailure|null>(null);
+  const historyBadgeGeneration=useRef<number|null>(null);
   const keys=useRef(new Map<string,{key:string;after:number}>()),writeLock=useRef<object|null>(null),lifetime=useRef(0);
   const readScope=useRef({id:crypto.randomUUID(),epoch:0});
   const sessionGeneration=client.sessionGeneration;
@@ -60,7 +61,13 @@ export function NotificationBell({client,onNavigate,preferencesEnabled=false}:{c
       if(!alive.current||epoch!==lifetime.current||scope.current.client!==client||scope.current.session!==session||session!==client.sessionGeneration||scope.current.preferencesEnabled!==preferencesEnabled||request!==badgeGeneration.current)return;
       if(items)reconcileRead(items,readRequest);
       // Full history cannot publish a count that includes suppressed reminders.
-      if(preferencesEnabled!==false){if(preferencesEnabled)void refresh(true);return;}
+      if(preferencesEnabled!==false){
+        // An acknowledgement that opened history already started this badge read.
+        // Consume it once, leaving later manual refreshes and pagination independent.
+        if(historyBadgeGeneration.current===request)historyBadgeGeneration.current=null;
+        else if(preferencesEnabled)void refresh(true);
+        return;
+      }
       // An abandoned history read must not revoke the shell refresh that survives navigation.
       if(typeof count==='number'||count===null){badgeGeneration.current++;setUnread(count);}
     };
@@ -108,6 +115,7 @@ export function NotificationBell({client,onNavigate,preferencesEnabled=false}:{c
   async function choose(item:Notice,navigate=true){
     if(writeLock.current||!alive.current)return;
     const operation={},session=client.sessionGeneration,epoch=lifetime.current;
+    let previewScope:string|undefined;
     const valid=()=>alive.current&&epoch===lifetime.current&&scope.current.client===client&&scope.current.session===session&&session===client.sessionGeneration;
     writeLock.current=operation;setBusy(item.notification_id);
     if(navigate){readFailure.current=null;setActionError(null);}
@@ -123,11 +131,16 @@ export function NotificationBell({client,onNavigate,preferencesEnabled=false}:{c
           // Only the server's next count is authoritative, including notices arriving during this write.
           setPage(current=>current?{...current,items:current.items.map(value=>value.notification_id===item.notification_id?{...value,read_at:result.read_at}:value)}:current);
           // The event starts a fresh (not pre-write coalesced) read and fences older responses.
-          announceInboxChange();
+          previewScope=announceInboxChange();
         }catch{if(!valid())return;if(keys.current.get(item.notification_id)?.key===key){intent.after=readGeneration.current;const failure={item,client,session,key,after:intent.after};readFailure.current=failure;setActionError(failure);}}
       }
       if(!valid()||!navigate)return;
-      const action=validAction(item.action);if(action&&onNavigate){setOpen(false);onNavigate(action);}else setShowAll(true);
+      const action=validAction(item.action);
+      if(action&&onNavigate){setOpen(false);onNavigate(action);}
+      else{
+        if(previewScope&&scope.current.preferencesEnabled)historyBadgeGeneration.current=badgeGeneration.current;
+        setShowAll(true);
+      }
     }finally{if(writeLock.current===operation)writeLock.current=null;if(valid())setBusy(null);}
   }
   const pendingError=actionError&&actionError.client===client&&actionError.session===client.sessionGeneration?actionError:null;

@@ -5,7 +5,7 @@ import {runInNewContext} from 'node:vm';
 import {randomUUID} from 'node:crypto';
 import {transformSync} from 'esbuild';
 import {PortalClient} from '../../apps/portal-web/src/api.js';
-import {notificationPreview} from '../../apps/portal-web/src/modules/member-inbox.js';
+import {notificationPreview,type InboxUpdate} from '../../apps/portal-web/src/modules/member-inbox.js';
 
 // Execute actual UI closures. This proves command/response ordering, not React rendering or browser navigation.
 function sourceFunction(file:string,name:string){
@@ -20,7 +20,7 @@ type Call={path:string;key?:string;options:any;resolve:(value:any)=>void;reject:
 function harness(mode:'bell'|'history'){
   const calls:Call[]=[],events:string[]=[],navigations:any[]=[],counts:any[]=[];
   const state:any={notificationPreview,readProofs:{current:new Map()},keepReadProofs:(records:any)=>records,readRequests:{current:0},readIntents:{current:new Map()},reconcileReads:()=>{},readScope:{current:{id:"synthetic-preview",epoch:0}},keys:{current:new Map()},lifetime:{current:0},writeLock:{current:null},unknownReads:{current:new Set()},readLocks:{current:new Set()},generation:{current:0},badgeGeneration:{current:0},readGeneration:{current:0},readFailure:{current:null},unreadGeneration:{current:0},alive:{current:true},busy:mode==='bell'?null:{},inFlight:{current:null},crypto:{randomUUID},preferencesEnabled:false,
-    unread:1,page:{items:[item],unread_count:1},items:[item],actionError:null,itemErrors:{},loading:false,error:false,
+    historyBadgeGeneration:{current:null},unread:1,page:{items:[item],unread_count:1},items:[item],actionError:null,itemErrors:{},loading:false,error:false,
     reconcileRead:()=>{},dismissReadError:()=>{state.actionError=null;state.readFailure.current=null;},setBusy:(next:any)=>{state.busy=typeof next==='function'?next(state.busy):next},setActionError:(value:any)=>state.actionError=value,
     setPage:(fn:any)=>state.page=typeof fn==='function'?fn(state.page):fn,setItems:(fn:any)=>state.items=typeof fn==='function'?fn(state.items):fn,setItemErrors:(fn:any)=>state.itemErrors=fn(state.itemErrors),
     setUnread:(value:any)=>state.unread=value,setMore:()=>{},setOpen:()=>{},setShowAll:()=>{},setLoading:(value:any)=>state.loading=value,setError:(value:any)=>state.error=value,
@@ -187,6 +187,30 @@ test('a missing reminder count never falls back to the unfiltered notification t
   assert.equal(h.state.unread,null);
 });
 
+for(const outcome of ['confirmed','unknown'] as const)test(`bell: opening history after the ${outcome} read gets one filtered count, manual refresh gets its own`,async()=>{
+  const h=sharedCounts();h.state.preferencesEnabled=true;h.state.scope.current.preferencesEnabled=true;
+  h.state.announceInboxChange=()=>{
+    const event:InboxUpdate=new Event('freedom-inbox-updated');
+    void h.refresh(true,event);
+    return event.previewScope;
+  };
+  const write=h.invoke({...item,action:null});
+  if(outcome==='confirmed')h.calls[0].resolve(ack);else h.calls[0].reject(new Error('lost'));
+  await write;
+  h.begin()(99);
+  const pair=['/me/notifications?limit=6&offset=0','/me/notification-preferences/reminders'];
+  assert.deepEqual(h.calls.slice(1).map(call=>call.path),pair);
+  assert.equal(h.state.unread,1);
+  h.begin()(98);
+  assert.deepEqual(h.calls.slice(3).map(call=>call.path),pair);
+  h.calls[3].resolve({items:[],unread_count:98});h.calls[4].resolve({unread_count:3});
+  await new Promise(resolve=>setImmediate(resolve));
+  h.calls[1].resolve({items:[],unread_count:99});h.calls[2].resolve({unread_count:2});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(h.state.unread,3);
+  assert.equal(Boolean(h.state.actionError),outcome==='unknown');
+});
+
 function reconciliation(){
   const h=sharedCounts();h.state.reconcileRead=runInNewContext(`${sourceFunction('NotificationBell.tsx','reconcileRead')};reconcileRead`,h.state);return h;
 }
@@ -264,7 +288,7 @@ for(const close of ['navigation','manual-after-ack','manual-before-ack'] as cons
   history.state.onUnread=bell.begin;
   let shell:Promise<void>|undefined,count:Promise<void>|undefined;
   history.state.announceInboxChange=()=>{
-    const event=new Event('freedom-inbox-updated') as Event & {previewScope?:string};
+    const event:InboxUpdate=new Event('freedom-inbox-updated');
     shell=bell.refresh(true,event);
     assert.ok(event.previewScope);
     return event.previewScope;
