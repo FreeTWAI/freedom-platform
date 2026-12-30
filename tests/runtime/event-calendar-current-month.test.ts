@@ -70,6 +70,18 @@ async function mount(events:CommunityEvent[]=[]){const container=doc.body.append
   return {container,opened,render,update,nodes,button,month:()=>nodes().find(node=>node.getAttribute('role')==='table')?.getAttribute('aria-label'),click:async(name:string)=>{await act(async()=>button(name).click());},close:async()=>{await act(async()=>root.unmount());doc.body.removeChild(container);}};
 }
 
+test('navigating between populated months reuses the event time formatters',async t=>{
+  const h=await mount([event('January',new Date(2026,0,20,12)),event('February',new Date(2026,1,20,12))]);
+  try{
+    assert.match(h.button('January').getAttribute('title')!,/台灣時間/);
+    const formatter=t.mock.method(Intl,'DateTimeFormat');
+    await h.click('下個月');
+    assert.match(h.button('February').getAttribute('title')!,/台灣時間/);
+    await h.click('上個月');
+    assert.equal(formatter.mock.callCount(),0);
+  }finally{await h.close();}
+});
+
 test('existing navigation takes twelve next-month clicks to return from the empty-list past limit',async()=>{
   const h=await mount();try{const now=new Date();for(let i=0;i<12;i++)await h.click('上個月');assert.equal(h.button('上個月').disabled,true);assert.equal(h.month(),label(new Date(now.getFullYear(),now.getMonth()-12,1)));
     for(let i=1;i<=12;i++){await h.click('下個月');assert.equal(h.month(),label(new Date(now.getFullYear(),now.getMonth()-12+i,1)));}

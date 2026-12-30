@@ -57,6 +57,42 @@ for(const width of [1280,320])test(`one visible entry opens actual post, work, r
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 
+test('share opens with at most one textarea focus call and restores focus and the draft',async({page})=>{
+  await login(page);
+  const calls=await page.evaluateHandle(()=>{
+    let count=0;
+    const focus=HTMLTextAreaElement.prototype.focus;
+    HTMLTextAreaElement.prototype.focus=function(options){
+      if(this.closest('dialog.share-box'))count++;
+      focus.call(this,options);
+    };
+    return ()=>count;
+  });
+  const trigger=page.getByRole('button',{name:'分享或提交',exact:true});
+  const dialog=page.getByRole('dialog',{name:'分享',exact:true});
+  const input=dialog.getByLabel('貼上連結',{exact:true});
+  await trigger.click();
+  await expect(input).toBeFocused();
+  expect(await calls.evaluate(read=>read())).toBeLessThanOrEqual(1);
+  await expect(input).toHaveJSProperty('autofocus',true);
+  await trigger.evaluate(button=>button.focus());
+  await expect(input).toBeFocused();
+  await input.fill('草稿');
+  const more=dialog.getByRole('button',{name:'更多',exact:true});
+  await more.click();
+  await more.click();
+  await expect(input).toBeFocused();
+  await dialog.getByRole('button',{name:'活動',exact:true}).click();
+  await expect(dialog.getByLabel('活動連結（選填）')).toBeFocused();
+  await dialog.getByRole('button',{name:'網址',exact:true}).click();
+  await expect(input).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('草稿');
+});
+
 test('320px share choices fit all themes, back and Escape return keyboard focus',async({page})=>{
   await page.setViewportSize({width:320,height:640});await login(page);
   for(const theme of ['light','rpg','versefolk']){
