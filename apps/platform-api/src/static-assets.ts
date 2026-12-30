@@ -57,7 +57,7 @@ export function publicAssetCacheControl(path: string, type: string | null, raw =
     if (/\.m?js$/.test(path) && (mime === 'text/javascript' || mime === 'application/javascript')) return REVALIDATE;
   }
   if (path !== '/favicon.ico' && !PUBLIC_IMAGE_PREFIXES.some(prefix => path.startsWith(prefix))
-    && !(path.startsWith('/journal-assets/') && path.endsWith('.png'))) return;
+    && !(path.startsWith('/journal-assets/') && /\.(?:png|webp)$/.test(path))) return;
   if ((mime === 'image/png' && path.endsWith('.png'))
     || (mime === 'image/jpeg' && /\.jpe?g$/.test(path))
     || (mime === 'image/webp' && path.endsWith('.webp'))

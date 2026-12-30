@@ -11,27 +11,40 @@ const enriched=(date:string)=>({...journal(date),reading_note:{conclusion:'這�
 const snapshot={data:{people:[person],journals:[enriched('2026-10-22'),enriched('2026-10-21')]}};
 const activity={data:{scope:'published_sources',range:{start:'2026-10-16',end:'2026-10-22',time_zone:'Asia/Taipei'},people:[{slug:'demo',count:6}],messages:sources.map((m,i)=>({key:m.source_key,person_slug:m.person_slug,time:m.time,text:m.text,journal_date:'2026-10-22',chapter_id:'section-0',topic:i<5?'今天的討論':'另一個話題'})),unattributed_count:0}};
 test.use({timezoneId:'America/Los_Angeles'});
-for(const width of [390,1440]){
+for(const width of [390,1440])test.describe(`journal artwork at ${width}px`,()=>{
+ test.use({deviceScaleFactor:width===390?3:2});
  test(`journal requests only visible artwork until portraits scroll into view at ${width}px`,async({page})=>{
   await page.setViewportSize({width,height:width===390?844:900});
   const file=[...journalMedia][0],portrait={...person,avatar:{...person.avatar,url:'/media/public/'+file}};
   await page.route('**/api/v1/public/journal',r=>r.fulfill({json:{data:{...snapshot.data,people:[portrait]}}}));
   await page.route('**/api/v1/public/journal/activity?*',r=>r.fulfill({json:activity}));
   const images:string[]=[];
-  page.on('request',request=>{const path=new URL(request.url()).pathname;if(path.startsWith('/journal-assets/')&&path.endsWith('.png'))images.push(path.split('/').at(-1)!);});
+  page.on('request',request=>{const path=new URL(request.url()).pathname;if(path.startsWith('/journal-assets/')&&request.resourceType()==='image')images.push(path.split('/').at(-1)!);});
   await page.goto('/journal');
   const rank=page.locator('.activity-rank img');
   await expect(rank).toBeAttached();
   await expect(rank).not.toBeInViewport();
-  await expect(page.locator('.welcome-art img')).toBeInViewport();
-  await page.locator('.welcome-art img').evaluate((img:HTMLImageElement)=>img.decode());
-  expect(images.sort()).toEqual(['freedom-mark-v2.png','mist-background.png','shared-workshop.png']);
+  const hero=page.locator('.welcome-art img'),mark='/journal-assets/freedom-mark-v2-132.png';
+  const selected=width===390?'shared-workshop-1104.webp':'shared-workshop-1536.webp';
+  await expect(hero).toBeInViewport();
+  await expect(hero).toHaveAttribute('src','/journal-assets/shared-workshop-1104.webp');
+  await expect(hero).toHaveAttribute('srcset','/journal-assets/shared-workshop-1104.webp 1104w, /journal-assets/shared-workshop-1536.webp 1536w');
+  await hero.evaluate((img:HTMLImageElement)=>img.decode());
+  expect(await hero.evaluate((img:HTMLImageElement)=>new URL(img.currentSrc).pathname)).toBe('/journal-assets/'+selected);
+  await expect(page.locator('.page-mist')).toHaveCSS('background-image',/\/journal-assets\/mist-background\.webp/);
+  await expect(page.locator('header .brand-mark')).toHaveAttribute('src',mark);
+  expect(images.sort()).toEqual(['freedom-mark-v2-132.png','mist-background.webp',selected]);
   await rank.scrollIntoViewIfNeeded();
   await expect(rank).toHaveAttribute('src','/journal-assets/'+file);
   await rank.evaluate((img:HTMLImageElement)=>img.decode());
   expect(images).toContain(file);
+  const footer=page.locator('.footer-mark');
+  await expect(footer).toHaveAttribute('src',mark);
+  await footer.scrollIntoViewIfNeeded();
+  await footer.evaluate((img:HTMLImageElement)=>img.decode());
+  expect(images.filter(name=>name==='freedom-mark-v2-132.png')).toHaveLength(1);
  });
-}
+});
 for(const [width,height] of [[1440,1000],[360,780],[375,667],[390,844],[430,932],[390,420]]){
  test(`native journal layout, calendar, article and complete member page ${width}x${height}`,async({page})=>{
   await page.setViewportSize({width,height});const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));

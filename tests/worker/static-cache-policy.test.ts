@@ -460,7 +460,8 @@ test('Worker cache overrides require a direct success, canonical public path and
     ['/brand/logo.svg', 'image/svg+xml', 'no-store'],
     ['/brand/%6cogo.png', 'image/png', 'no-store'],
     ['/brand//logo.png', 'image/png', 'no-store'],
-    ['/journal-assets/other.webp', 'image/webp', 'no-store'],
+    ['/journal-assets/other.webp', 'image/webp', short],
+    ['/journal-assets/other.gif', 'image/gif', 'no-store'],
     [CHAT_STICKER_ATLAS, 'image/png', 'no-store'],
     ['/go.js', 'text/javascript', revalidate],
     ['/go.js', 'text/css', 'no-store'],
@@ -514,7 +515,7 @@ test('Node and Worker classify every built file, with fixed scripts and styles r
     // A new skill book or game brings its own art directory under a prefix the policy already covers.
     [/^\/art\/(rpg|seasonal|community-skills|skills(?:\/[^/]+)?)\/[^/]+\.webp$/, short],
     [/^\/games\/absurd-daily\/(?:[^/]+\/){0,2}[^/]+\.(?:jpg|webp)$/, short],
-    [/^\/journal-assets\/[^/]+\.png$/, short],
+    [/^\/journal-assets\/[^/]+\.(png|webp)$/, short],
     [/^\/favicon\.ico$/, short],
     [/^\/manifest\.webmanifest$/, revalidate],
     [/^\/(index\.html|[^/]+\.(css|js)|art\/chat\/workshop-v1\.png|journal-assets\/(journal\.css|NOTICE\.md))$/, 'no-store'],
