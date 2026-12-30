@@ -26,7 +26,7 @@ function deferred<T>() {
   const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; });
   return {promise, resolve, reject};
 }
-const paths = ['/guilds/directory', '/me/skill-books', '/task-board/preview', '/dashboard'];
+const paths = ['/guilds/directory?projection=books&guild_key=guild_security', '/me/skill-books', '/task-board/preview', '/dashboard'];
 type Book = {book_id: string; title: string};
 function reads() {
   const pending = new Map(paths.map(path => [path, deferred<unknown>()]));
@@ -46,7 +46,7 @@ function reads() {
   const tasks: (HomeTaskAction | null)[] = [];
   const bookReady = deferred<void>(), taskReady = deferred<void>();
   const start = (preserveOnFailure = false) => loadHomeNextSteps<Book>({
-    client, guildKey: 'guild-one', signal: controller.signal,
+    client, guildKey: 'guild_security', signal: controller.signal,
     preserveOnFailure,
     onBook: value => { books.push(value); bookReady.resolve(); },
     onTask: value => { tasks.push(value); taskReady.resolve(); },
@@ -59,7 +59,7 @@ function reads() {
 }
 const book: Book = {book_id: 'granted', title: 'Synthetic granted book'};
 function allowBook(run: ReturnType<typeof reads>) {
-  run.resolve(paths[0], {items: [{guild_key: 'guild-one', skill_books: [book]}]});
+  run.resolve(paths[0], {items: [{guild_key: 'guild_security', skill_books: [book]}]});
   run.resolve(paths[1], {items: [{book_id: book.book_id}]});
 }
 
@@ -259,7 +259,7 @@ test('failed board is unknown, not a fabricated empty-board suggestion', async (
 test('book selection needs both the same primary guild AND an actual grant', async () => {
   const run = reads(), done = run.start();
   run.resolve(paths[0], {items: [null, {guild_key: 'other', skill_books: [{book_id: 'foreign'}]},
-    {guild_key: 'guild-one', skill_books: [null, {book_id: 'locked'}, book]}]});
+    {guild_key: 'guild_security', skill_books: [null, {book_id: 'locked'}, book]}]});
   run.resolve(paths[1], {items: [null, {}, {id: 'foreign'}, {id: book.book_id}]});
   await run.bookReady.promise;
   assert.deepEqual(run.books, [book]);
@@ -268,7 +268,7 @@ test('book selection needs both the same primary guild AND an actual grant', asy
 
 test('failed grants do not reveal a book, and do not block work', async () => {
   const run = reads(), done = run.start();
-  run.resolve(paths[0], {items: [{guild_key: 'guild-one', skill_books: [book]}]});
+  run.resolve(paths[0], {items: [{guild_key: 'guild_security', skill_books: [book]}]});
   run.reject(paths[1]);
   run.resolve(paths[3], {now: [{id: 'unfinished'}]});
   await Promise.all([run.bookReady.promise, run.taskReady.promise]);
@@ -357,7 +357,7 @@ for (const path of paths.slice(2)) {
 
 test('successful automatic reads still remove a revoked grant and completed work', async () => {
   const run = reads(), done = run.start(true);
-  run.resolve(paths[0], {items: [{guild_key: 'guild-one', skill_books: [book]}]});
+  run.resolve(paths[0], {items: [{guild_key: 'guild_security', skill_books: [book]}]});
   run.resolve(paths[1], {items: []});
   run.resolve(paths[2], {items: []});
   run.resolve(paths[3], {now: []});
@@ -370,7 +370,7 @@ test('automatic suggestion failures still reach PortalClient error reporting', a
   const fetcher = t.mock.method(globalThis, 'fetch', async () => Response.json({}, {status: 503}));
   const client = new PortalClient();
   const reported = t.mock.method(client, 'reportError', () => {});
-  await loadHomeNextSteps<Book>({client, guildKey: 'guild-one', signal: new AbortController().signal,
+  await loadHomeNextSteps<Book>({client, guildKey: 'guild_security', signal: new AbortController().signal,
     preserveOnFailure: true, onBook: () => assert.fail('unknown book must not replace the previous value'),
     onTask: () => assert.fail('unknown task must not replace the previous value')});
   assert.equal(fetcher.mock.callCount(), 4);

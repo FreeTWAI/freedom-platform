@@ -20,9 +20,11 @@ async function stub(page: Page, pathname: string, json: unknown) {
   await page.route(url => url.pathname === pathname, route => route.request().method() === 'GET'
     ? route.fulfill({json}) : route.fallback());
 }
+const booksUrl = (key: string) => (url: URL) =>
+  url.pathname === '/api/v1/guilds/directory' && url.search === `?projection=books&guild_key=${key}`;
 async function prepare(page: Page, currentBook = () => book) {
   await stub(page, `/api/v1/members/${memberId}`, memberCard);
-  await page.route(url => url.pathname === '/api/v1/guilds/directory', async route => {
+  await page.route(booksUrl(guild.guild_key), async route => {
     if (route.request().method() !== 'GET') return route.fallback();
     const response = await route.fetch();
     const data = await response.json() as {items?: {guild_key: string; skill_books?: unknown[]}[]};
@@ -382,6 +384,36 @@ test('initial and manual retry card failures still show the home alert', async (
   await expect.poll(() => reads).toBe(before + 1);
   await expect(alert.getByRole('button', {name: '重新載入名片', exact: true})).toHaveAttribute('aria-disabled', 'false');
   await expect(alert).toBeVisible();
+});
+
+test('a late books reply cannot replace the new primary guild’s book', async ({page}) => {
+  await page.clock.install();
+  const held = barrier(), waiting = barrier(), released = barrier();
+  const next = {guild_key: 'guild_games', name: '測試遊戲公會'};
+  const nextBook = {...book, id: 'games-book', book_id: 'games-book', title: '遊戲公會技能書'};
+  let primary = guild;
+  await page.route(url => url.pathname === `/api/v1/members/${memberId}`, route =>
+    route.fulfill({json: {...memberCard, primary_guild: primary}}));
+  await stub(page, '/api/v1/me/skill-books', {items: [book, nextBook]});
+  await page.route(booksUrl(guild.guild_key), async route => {
+    waiting.release();
+    await held.promise;
+    await route.fulfill({json: {items: [{...guild, skill_books: [book]}]}});
+    released.release();
+  });
+  await page.route(booksUrl(next.guild_key), route =>
+    route.fulfill({json: {items: [{...next, skill_books: [nextBook]}]}}));
+  const trigger = guidance(page).getByRole('button', {name: '閱讀技能書', exact: true});
+  try {
+    await login(page);
+    await waiting.promise;
+    primary = next;
+    await returnAfterStale(page);
+    await expect(trigger).toBeVisible();
+  } finally { held.release(); }
+  await released.promise;
+  await trigger.click();
+  await expect(page.getByRole('dialog', {name: nextBook.title, exact: true})).toBeVisible();
 });
 
 test('leaving and returning to the primary guild discards the old suggestions until new reads land', async ({page}) => {

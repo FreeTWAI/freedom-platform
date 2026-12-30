@@ -3,7 +3,7 @@ import type { Pool } from 'pg';
 import { moduleCommand, type PlatformEnv } from '../module-context.js';
 import { readWithMemberSession } from '../../../../packages/db/member-session.js';
 import { positioningView,saveProfile,listTracks,listGuilds,changeGuildMembership,leaveGuildV2 } from '../../../../modules/positioning/service.js';
-import {quickStartOnboarding} from '../../../../modules/positioning/onboarding.js';
+import {isGuildDirectoryKey,quickStartOnboarding} from '../../../../modules/positioning/onboarding.js';
 import { communitySwitched, getPreferenceView, setCategoryPreference } from '../../../../modules/positioning/guild-categories.js';
 import { searchGuildDirectory } from '../../../../modules/positioning/guild-search.js';
 import { requireCondition } from '../../../../packages/shared/problem.js';
@@ -37,18 +37,21 @@ export function createPositioningRoutes(pool:Pool,options:{guildLaunchpadEnabled
   });
   app.get('/guilds/directory',async c=>{
     const params=new URL(c.req.url).searchParams;
-    if(params.has('view')){
+    const labels=params.size===1&&params.get('projection')==='labels';
+    const key=params.get('guild_key');
+    const books=params.size===2&&params.get('projection')==='books'&&key&&isGuildDirectoryKey(key);
+    if(params.has('view')||labels||books){
       c.header('Cache-Control','private, no-store');c.header('Vary','Cookie');c.header('X-Robots-Tag','noindex, nofollow');
+    }
+    if(params.has('view')){
       requireCondition(options.communitySearchEnabled===true&&options.guildLaunchpadEnabled===true,404,'not_found','找不到這個頁面。');
       return c.json(await searchGuildDirectory(pool,c.get('actor'),params));
     }
-    // Explicit URL variant: legacy full directory and the existing search contract remain unchanged.
-    if(params.size===1&&params.get('projection')==='labels'){
-      c.header('Cache-Control','private, no-store');c.header('Vary','Cookie');c.header('X-Robots-Tag','noindex, nofollow');
+    if(labels){
       const actor=c.get('actor');
       return c.json({items:await readWithMemberSession(pool,actor,q=>guildDirectoryLabels(q,actor))});
     }
-    return c.json({items:await guildDirectory(pool,c.get('actor'))});
+    return c.json({items:await guildDirectory(pool,c.get('actor'),books?key:undefined)});
   });
   app.get('/me/guild-preferences',async c=>{
     const actor=c.get('actor');

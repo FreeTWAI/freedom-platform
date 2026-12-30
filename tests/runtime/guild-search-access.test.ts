@@ -2,7 +2,7 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { setImmediate } from 'node:timers/promises';
-import { Pool, type PoolClient } from 'pg';
+import { Client, Pool, type PoolClient } from 'pg';
 import { z } from 'zod';
 import { migrate } from '../../scripts/database.js';
 import { DEMO_PASSWORD, DEMO_USERS, seedLocal } from '../../packages/testing/seed.js';
@@ -175,6 +175,56 @@ test('narrow directory labels preserve full catalog order, member admission and 
     await pool.query('DELETE FROM positioning_guild_catalog WHERE guild_key=$1',[custom]);
   }
 });
+test('books projection returns exactly one visible directory item in book order without extra SQL', async t => {
+  const custom = 'guild_custom_0123456789abcdef0123456789abcdef';
+  const keys = [custom, 'guild_ai_vibe', 'guild_security'];
+  const {community_id, user_id} = member.actor;
+  const books = (guild_key: string) => new URLSearchParams({projection: 'books', guild_key});
+  await insertGuild(custom, '自訂技能公會');
+  try {
+    await pool.query(`INSERT INTO guild_skill_book_bindings(community_id,guild_key,book_id)
+      VALUES($1,$2,'project-template'),($1,$2,'music-mv')`, [community_id, custom]);
+    for (const key of keys) await pool.query(`INSERT INTO positioning_profession_memberships(membership_id,community_id,user_id,guild_key,state)
+      VALUES($1,$2,$3,$4,'active')`, [randomUUID(), community_id, user_id, key]);
+    await pool.query('INSERT INTO guild_member_preferences(community_id,user_id,primary_guild_key,secondary_guild_keys) VALUES($1,$2,$3,NULL)', [community_id, user_id, custom]);
+    const queries = t.mock.method(Client.prototype, 'query');
+    const full = await request(new URLSearchParams());
+    assert.equal(full.status, 200);
+    const raw = await full.text(), fullCount = queries.mock.callCount();
+    assert.ok(fullCount >= 2);
+    const {items} = JSON.parse(raw) as {items: {guild_key: string; skill_books: {id: string}[]; secondary_position: number | null}[]};
+    assert.deepEqual(items[0].skill_books.map(book => book.id), ['music-mv', 'project-template']);
+    assert.equal(items.find(item => item.guild_key === 'guild_security')?.secondary_position, 2);
+    // Unjoined catalog guilds are visible too. A valid custom ID outside this directory is not.
+    for (const key of [...keys, 'guild_games', 'guild_custom_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa']) {
+      const expected = items.filter(item => item.guild_key === key);
+      const before = queries.mock.callCount();
+      const response = await request(books(key));
+      assert.equal(response.status, 200);
+      privateResponse(response);
+      assert.equal(queries.mock.callCount() - before, fullCount);
+      const body = await response.json() as {items: unknown[]};
+      assert.equal(body.items.length, expected.length, key);
+      assert.deepEqual(body, {items: expected});
+    }
+    for (const params of ['projection=books', 'guild_key=guild_security', 'projection=books&guild_key=',
+      'projection=books&guild_key=guild_unknown', 'projection=books&guild_key=guild_custom_bad',
+      'projection=books&guild_key=guild_security%20', 'projection=labels&guild_key=guild_security',
+      ...['extra=1', 'guild_key=guild_games', 'projection=books'].map(extra => books('guild_security') + '&' + extra)]) {
+      const response = await request(new URLSearchParams(params));
+      assert.equal(response.status, 200);
+      assert.ok(await response.text() === raw, params);
+    }
+    await rejected(await request(query('資安', {projection: 'books', guild_key: 'guild_security'})), 422, 'invalid_guild_search');
+    await rejected(await app.request(`${origin}/api/v1/guilds/directory?${books(custom)}`), 401, 'login_required', false);
+  } finally {
+    await pool.query('DELETE FROM guild_member_preferences WHERE community_id=$1 AND user_id=$2', [community_id, user_id]);
+    await pool.query('DELETE FROM positioning_profession_memberships WHERE community_id=$1 AND user_id=$2 AND guild_key=ANY($3)', [community_id, user_id, keys]);
+    await pool.query('DELETE FROM guild_skill_book_bindings WHERE community_id=$1 AND guild_key=$2', [community_id, custom]);
+    await pool.query('DELETE FROM positioning_guild_catalog WHERE guild_key=$1', [custom]);
+  }
+});
+
 test('member search returns the real Chinese catalog metadata, exact launchpad paths and no authority or metric writes', async () => {
   const before = await writeFacts();
   const expected = (await pool.query<{ guild_key: string; name: string; purpose: string }>(`

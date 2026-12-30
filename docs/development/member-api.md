@@ -1314,6 +1314,16 @@ reads only, not provider or object-store I/O.
   and returns `private, no-store`, `Vary: Cookie`, and no validators. This is not
   membership or permission evidence. The no-projection directory and the separate
   `view=search` contract retain their previous shape and behavior.
+- Member home reads `GET /guilds/directory?projection=books&guild_key=<key>`.
+  The exact two parameters select at most one full directory item, preserving
+  membership fields, book order and visibility. Built-in keys and
+  `guild_custom_` followed by 32 hexadecimal digits are recognized. A recognized
+  key absent from the visible catalog gives `{"items":[]}`. Other keys, missing,
+  repeated or extra parameters retain the full directory fallback. Any `view`
+  still goes through the existing search gates and validation. The projection
+  uses the full directory's session rules and sends `private, no-store`,
+  `Vary: Cookie` and `X-Robots-Tag: noindex, nofollow`. Home still checks
+  `GET /me/skill-books` for grants.
 - Migration `027_secondary_guild_preferences.sql` saves existing choices as the
   first two active non-primary guild keys in ascending key order (or `[]`).
   Setting a primary for the first time also saves the initial choices. Later
