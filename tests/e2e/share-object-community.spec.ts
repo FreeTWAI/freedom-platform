@@ -241,3 +241,143 @@ test('shared object leader, group and forum work for two members on mobile and d
     expect(await second.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   } finally { await secondContext.close(); }
 });
+
+function communityActions(page: Page, id: string) {
+  const community = page.getByRole('region', { name: '分享社群', exact: true });
+  const button = (name: string) => community.getByRole('button', { name, exact: true });
+  const base = `/api/v1/shares/${id}`;
+  const calls: string[] = [];
+  page.on('request', request => {
+    const { pathname, search } = new URL(request.url());
+    if (!pathname.startsWith('/api/') || /^\/api\/v1\/me\/(message-unread|notifications|conversations\/[^/]+\/receipts)$/.test(pathname)) return;
+    calls.push(`${request.method()} ${pathname.startsWith(base) ? pathname.slice(base.length) : pathname}${search}`);
+  });
+  async function click(name: string) {
+    await expect(button(name)).toBeEnabled();
+    calls.length = 0;
+    await button(name).click();
+  }
+  async function slice(name: string, path: string) {
+    await click(name);
+    await expect(button('新增討論')).toBeEnabled();
+    expect(calls).toEqual(['GET ' + path]);
+  }
+  function expectRefresh(...otherReads: string[]) {
+    expect(calls.filter(call => call.startsWith('GET ')).sort()).toEqual([
+      'GET /community', 'GET /forum/topics?offset=0', ...otherReads.map(path => 'GET ' + path),
+    ].sort());
+  }
+  return { community, button, click, slice, expectRefresh };
+}
+
+test('object navigation reads just the chosen page and recovers when the leader removes a topic', async ({ page, e2eAuthPool }) => {
+  const id = await createObject(e2eAuthPool);
+  await e2eAuthPool.query(`WITH people AS (
+    INSERT INTO users(user_id,community_id,email,display_name,profession_membership_ref)
+    SELECT gen_random_uuid(),community_id,gen_random_uuid()||'@example.test','成員 '||n,gen_random_uuid()
+    FROM shares CROSS JOIN generate_series(1,20) n WHERE share_id=$1 RETURNING community_id,user_id)
+    INSERT INTO share_group_members(share_id,community_id,user_id) SELECT $1,community_id,user_id FROM people`, [id]);
+  const topics = await e2eAuthPool.query(`INSERT INTO share_forum_posts(post_id,share_id,community_id,author_user_id,title,body,created_at)
+    SELECT gen_random_uuid(),share_id,community_id,first_sharer_user_id,'話題 '||n,'內容',now()-n*interval '1 minute'
+    FROM shares CROSS JOIN generate_series(1,21) n WHERE share_id=$1 RETURNING post_id,title`, [id]);
+  const topic = topics.rows.find(row => row.title === '話題 1').post_id;
+  await e2eAuthPool.query(`INSERT INTO share_forum_posts(post_id,share_id,community_id,author_user_id,parent_post_id,body,created_at)
+    SELECT gen_random_uuid(),share_id,community_id,first_sharer_user_id,$2,'回應 '||n,now()+n*interval '1 second'
+    FROM shares CROSS JOIN generate_series(1,21) n WHERE share_id=$1`, [id, topic]);
+  await signIn(page, 1);
+  await page.goto('/#shares/' + id);
+  const { community, button, click, slice, expectRefresh } = communityActions(page, id);
+  const members = '/group/members?offset=0', detail = `/forum/topics/${topic}?offset=0`;
+  await slice('查看成員', members);
+  await slice('話題 1', detail);
+  await slice('下一頁回覆', `/forum/topics/${topic}?offset=20`);
+  await expect(community.getByText('回應 21', { exact: true })).toBeVisible();
+  await slice('下一頁成員', '/group/members?offset=20');
+  await slice('下一頁討論', '/forum/topics?offset=20');
+  await expect(button('話題 21')).toBeVisible();
+  await expect(community.getByText('回應 21', { exact: true })).toBeVisible();
+  await slice('上一頁討論', '/forum/topics?offset=0');
+  await slice('上一頁成員', members);
+  await slice('上一頁回覆', detail);
+
+  await page.route(`**/shares/${id}/group/members?offset=20`, route => route.fulfill({
+    json: { items: [{ role: 'unknown', user_id: id, display_name: '無效' }], next_offset: null },
+  }), { times: 1 });
+  await slice('下一頁成員', '/group/members?offset=20');
+  await expect(community.getByRole('alert')).toHaveText('暫時無法載入討論。');
+  await click('重讀討論');
+  await expect(button('下一頁成員')).toBeEnabled();
+  expectRefresh(members, detail);
+
+  await click('返回討論列表');
+  await e2eAuthPool.query('UPDATE share_forum_posts SET removed_at=now(),removed_by_user_id=author_user_id WHERE post_id=$1', [topic]);
+  await click('話題 1');
+  await expect(community.getByText('找不到這則討論。', { exact: true })).toBeVisible();
+  await expect(button('話題 1')).toHaveCount(0);
+  expectRefresh(members, detail);
+
+  await page.route(`**/shares/${id}/group/members?offset=20`, route => route.fulfill({ status: 404, json: { code: 'not_found' } }));
+  await click('下一頁成員');
+  await expect(community).toHaveCount(0);
+});
+
+test('object membership and forum writes refresh the overview, both lists and any open topic', async ({ page, e2eAuthPool }) => {
+  const id = await createObject(e2eAuthPool);
+  await signIn(page, 1);
+  await page.goto('/#shares/' + id);
+  const { community, button, click, slice, expectRefresh } = communityActions(page, id);
+  const members = '/group/members?offset=0';
+  await slice('查看成員', members);
+  await click('加入');
+  await expect(button('退出')).toBeEnabled();
+  expectRefresh(members);
+  await click('退出');
+  await expect(button('加入')).toBeEnabled();
+  expectRefresh(members);
+  await click('新增討論');
+  await community.getByLabel('討論標題', { exact: true }).fill('寫入後重讀');
+  await community.getByLabel('討論內容', { exact: true }).fill('討論內文');
+  await click('建立討論');
+  await expect(button('移除討論')).toBeEnabled();
+  const { rows: [topic] } = await e2eAuthPool.query('SELECT post_id FROM share_forum_posts WHERE share_id=$1', [id]);
+  const detail = `/forum/topics/${topic.post_id}?offset=0`;
+  expectRefresh(members, detail);
+  await community.getByLabel('回覆討論').fill('合成回覆');
+  await click('送出回覆');
+  await expect(button('移除回覆')).toBeEnabled();
+  expectRefresh(members, detail);
+  page.once('dialog', dialog => dialog.accept());
+  await click('移除回覆');
+  await expect(button('移除回覆')).toHaveCount(0);
+  expectRefresh(members, detail);
+  page.once('dialog', dialog => dialog.accept());
+  await click('移除討論');
+  await expect(community.getByText('目前沒有討論。')).toBeVisible();
+  expectRefresh(members);
+});
+
+test('initial object retry and confirmed or unconfirmed category writes refresh the overview and lists', async ({ page, e2eAuthPool }) => {
+  const id = await createObject(e2eAuthPool);
+  await signIn(page, 0);
+  await page.route(`**/shares/${id}/community`, route => route.fulfill({ json: {} }), { times: 1 });
+  await page.goto('/#shares/' + id);
+  const { community, button, click, slice, expectRefresh } = communityActions(page, id);
+  await expect(community.getByRole('alert')).toBeVisible();
+  await click('重新載入');
+  await expect(button('查看成員')).toBeEnabled();
+  expectRefresh();
+  const members = '/group/members?offset=0', category = community.getByLabel('分享分類');
+  await category.selectOption('guild_marketing');
+  await slice('查看成員', members);
+  await expect(category).toHaveValue('');
+  await category.selectOption('guild_marketing');
+  await click('儲存分類');
+  await expect(community.getByText('分類已更新。')).toBeVisible();
+  expectRefresh(members);
+  await page.route(`**/shares/${id}/category`, route => route.fulfill({ status: 503, json: { code: 'service_unavailable' } }));
+  await category.selectOption('');
+  await click('儲存分類');
+  await expect(community.getByText(/尚未確認/)).toBeVisible();
+  await expect(category).toHaveValue('guild_marketing');
+  expectRefresh(members);
+});

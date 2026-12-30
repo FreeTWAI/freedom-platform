@@ -28,12 +28,23 @@ function validPost(post: Topic | Reply) {
 function validReply(reply: Reply) {
   return validPost(reply) && typeof reply.body === 'string' && typeof reply.can_remove === 'boolean';
 }
+function validTopics(page: Page<Topic>) {
+  return validPage(page, item => validPost(item) && typeof item.title === 'string' && Number.isSafeInteger(item.reply_count));
+}
+function validMembers(page: Page<Member>) {
+  return validPage(page, member => typeof member?.user_id === 'string' && typeof member.display_name === 'string'
+    && (member.role === 'leader' || member.role === 'member'));
+}
+function validDetail(post: Detail) {
+  return validReply(post) && typeof post.title === 'string' && validPage(post.replies, validReply);
+}
 
 export default function ObjectCommunity({ client, id, deferred }: { client: PortalClient; id: string; deferred?: boolean }) {
   const base = `/shares/${id}`, generation = client.sessionGeneration;
   const live = useRef(false), sequence = useRef(0);
   const [overview, setOverview] = useState<Overview | null>(null), [unavailable, setUnavailable] = useState(false);
-  const [guilds, setGuilds] = useState<ObjectGuild[] | null>(null), [category, setCategory] = useState('');
+  const [guilds, setGuilds] = useState<ObjectGuild[] | null>(null), [draftCategory, setCategory] = useState<string | null>(null);
+  const category = draftCategory ?? overview?.guild_key ?? '';
   const [members, setMembers] = useState<Page<Member> | null>(null), [memberOffset, setMemberOffset] = useState(0);
   const [topics, setTopics] = useState<Page<Topic> | null>(null), [topicOffset, setTopicOffset] = useState(0);
   const [selected, setSelected] = useState<string | null>(null), [detail, setDetail] = useState<Detail | null>(null), [replyOffset, setReplyOffset] = useState(0);
@@ -54,36 +65,53 @@ export default function ObjectCommunity({ client, id, deferred }: { client: Port
       setOverview(null); setMembers(null); setTopics(null); setDetail(null); setUnavailable(true);
     } else setReadError(cause instanceof Error ? cause.message : '暫時無法載入討論。');
   };
-  async function load(topic: string | null = selected, topicsAt = topicOffset, repliesAt = replyOffset, membersAt = memberOffset, showMembers = members !== null) {
+  async function get<T>(path: string, valid: (value: T) => boolean) {
+    const value = await client.get<T>(base + path);
+    if (!valid(value)) throw new Error('暫時無法載入討論。');
+    return value;
+  }
+  const getTopics = (offset: number) => get(`/forum/topics?offset=${offset}`, validTopics);
+  const getMembers = (offset: number) => get(`/group/members?offset=${offset}`, validMembers);
+  const getDetail = (topic: string, offset: number) => get(`/forum/topics/${topic}?offset=${offset}`, validDetail);
+  async function read<T>(request: () => Promise<T>, apply: (value: T) => void, topic?: string | null, topicsAt = topicOffset) {
     const ticket = ++sequence.current;
+    const latest = () => current() && ticket === sequence.current;
     setReading(true); setReadError('');
     try {
-      const [info, list, people, post, catalog] = await Promise.all([
-        client.get<Overview>(base + '/community'),
-        client.get<Page<Topic>>(base + `/forum/topics?offset=${topicsAt}`),
-        showMembers ? client.get<Page<Member>>(base + `/group/members?offset=${membersAt}`) : null,
-        topic ? client.get<Detail>(base + `/forum/topics/${topic}?offset=${repliesAt}`) : null,
-        objectGuilds(client).catch(() => null),
-      ]);
-      if (!current() || ticket !== sequence.current) return;
-      if (!validOverview(info)
-        || !validPage(list, item => validPost(item) && typeof item.title === 'string' && Number.isSafeInteger(item.reply_count))
-        || (showMembers && !validPage(people, member => typeof member?.user_id === 'string' && typeof member.display_name === 'string'
-          && (member.role === 'leader' || member.role === 'member')))
-        || (topic && (!post || !validReply(post) || typeof post.title !== 'string' || !validPage(post.replies, validReply)))) {
-        throw new Error('暫時無法載入討論。');
-      }
-      setGuilds(previous => catalog ?? previous); setCategory(info.guild_key ?? '');
-      setUnavailable(false); setOverview(info); setTopics(list); setMembers(people); setDetail(post);
-      setSelected(topic); setTopicOffset(topicsAt); setReplyOffset(repliesAt); setMemberOffset(membersAt);
+      const value = await request();
+      if (!latest()) return;
+      setCategory(null);
+      apply(value);
     } catch (cause) {
-      if (!current() || ticket !== sequence.current) return;
+      if (!latest()) return;
       if (cause instanceof ApiError && cause.code === 'forum_post_not_found' && topic) {
         setSelected(null); setDetail(null); setNotice('找不到這則討論。');
-        void load(null, topicsAt, 0, membersAt, showMembers);
+        void load(null, topicsAt, 0);
       } else failure(cause);
     }
-    finally { if (current() && ticket === sequence.current) setReading(false); }
+    finally { if (latest()) setReading(false); }
+  }
+  function load(topic: string | null = selected, topicsAt = topicOffset, repliesAt = replyOffset, membersAt = memberOffset, showMembers = members !== null) {
+    return read(() => Promise.all([
+      get('/community', validOverview), getTopics(topicsAt),
+      showMembers ? getMembers(membersAt) : null, topic ? getDetail(topic, repliesAt) : null,
+      objectGuilds(client).catch(() => null),
+    ]), ([info, list, people, post, catalog]) => {
+      setGuilds(previous => catalog ?? previous);
+      setUnavailable(false); setOverview(info); setTopics(list); setMembers(people); setDetail(post);
+      setSelected(topic); setTopicOffset(topicsAt); setReplyOffset(repliesAt); setMemberOffset(membersAt);
+    }, topic, topicsAt);
+  }
+  function loadMembers(offset: number) {
+    return read(() => getMembers(offset), page => { setMembers(page); setMemberOffset(offset); });
+  }
+  function loadTopics(offset: number) {
+    return read(() => getTopics(offset), page => { setTopics(page); setTopicOffset(offset); });
+  }
+  function loadTopic(topic: string, offset: number) {
+    return read(() => getDetail(topic, offset), post => {
+      setDetail(post); setSelected(topic); setReplyOffset(offset);
+    }, topic);
   }
   useEffect(() => {
     live.current = true; void load(null, 0, 0, 0, false);
@@ -143,11 +171,11 @@ export default function ObjectCommunity({ client, id, deferred }: { client: Port
         <h3>群組</h3>
         <div className="share-actions"><span>成員 {overview.group.member_count} 人</span>
           {overview.group.is_leader ? <span className="muted">已加入 · 公會長</span> : <button className="btn btn-secondary btn-small" disabled={frozen} onClick={() => void membership()}>{overview.group.joined ? '退出' : '加入'}</button>}
-          <button className="btn btn-secondary btn-small" disabled={frozen} aria-expanded={members !== null} onClick={() => { if (members) setMembers(null); else void load(selected, topicOffset, replyOffset, 0, true); }}>{members ? '收合成員' : '查看成員'}</button>
+          <button className="btn btn-secondary btn-small" disabled={frozen} aria-expanded={members !== null} onClick={() => { if (members) setMembers(null); else void loadMembers(0); }}>{members ? '收合成員' : '查看成員'}</button>
         </div>
         {members && <><ul className="object-member-list">{members.items.map(member => <li key={member.user_id}>{member.display_name}{member.role === 'leader' && ' · 公會長'}</li>)}</ul>
-          <div className="share-actions">{memberOffset > 0 && <button className="btn btn-secondary btn-small" disabled={frozen} onClick={() => void load(selected, topicOffset, replyOffset, Math.max(0, memberOffset - 20), true)}>上一頁成員</button>}
-            {members.next_offset !== null && <button className="btn btn-secondary btn-small" disabled={frozen} onClick={() => void load(selected, topicOffset, replyOffset, members.next_offset!, true)}>下一頁成員</button>}</div></>}
+          <div className="share-actions">{memberOffset > 0 && <button className="btn btn-secondary btn-small" disabled={frozen} onClick={() => void loadMembers(Math.max(0, memberOffset - 20))}>上一頁成員</button>}
+            {members.next_offset !== null && <button className="btn btn-secondary btn-small" disabled={frozen} onClick={() => void loadMembers(members.next_offset!)}>下一頁成員</button>}</div></>}
       </section>
       <section className="object-community-panel stack" aria-label="分享討論區">
         <h3>討論區 · {overview.forum.topic_count} 則討論</h3>
@@ -165,18 +193,18 @@ export default function ObjectCommunity({ client, id, deferred }: { client: Port
           {!deferred && detail.can_remove && <button className="btn btn-secondary btn-small" disabled={frozen} onClick={() => void remove(detail.post_id)}>移除討論</button>}
           {detail.replies.items.map(item => <section className="object-forum-reply" key={item.post_id} aria-label="討論回覆"><p className="muted">{item.author.display_name} · {date(item.created_at)}</p><p className="object-forum-body">{item.body}</p>
             {!deferred && item.can_remove && <button className="btn btn-secondary btn-small" disabled={frozen} onClick={() => void remove(item.post_id)}>移除回覆</button>}</section>)}
-          <div className="share-actions">{replyOffset > 0 && <button className="btn btn-secondary btn-small" disabled={frozen} onClick={() => void load(selected, topicOffset, Math.max(0, replyOffset - 20))}>上一頁回覆</button>}
-            {detail.replies.next_offset !== null && <button className="btn btn-secondary btn-small" disabled={frozen} onClick={() => void load(selected, topicOffset, detail.replies.next_offset!)}>下一頁回覆</button>}</div>
+          <div className="share-actions">{replyOffset > 0 && <button className="btn btn-secondary btn-small" disabled={frozen} onClick={() => void loadTopic(selected!, Math.max(0, replyOffset - 20))}>上一頁回覆</button>}
+            {detail.replies.next_offset !== null && <button className="btn btn-secondary btn-small" disabled={frozen} onClick={() => void loadTopic(selected!, detail.replies.next_offset!)}>下一頁回覆</button>}</div>
           <form className="stack" onSubmit={event => { event.preventDefault(); void publish(true); }}><label>回覆討論<textarea required maxLength={6000} rows={4} value={reply} disabled={busy || lastFailureUnknown} onChange={event => setReply(event.target.value)} /></label>
             <button className="btn btn-primary btn-small" disabled={busy || reading}>送出回覆</button></form>
           <button className="btn btn-secondary btn-small object-list-action" disabled={frozen} onClick={() => { setSelected(null); setDetail(null); }}>返回討論列表</button>
         </article>}
         <ul className="object-topic-list">{topics?.items.map(topic => <li key={topic.post_id}>
-          <button className="btn btn-secondary btn-small object-topic-select" disabled={frozen} onClick={() => { setCreating(false); setDetail(null); void load(topic.post_id, topicOffset, 0); }}>{topic.title}</button>
+          <button className="btn btn-secondary btn-small object-topic-select" disabled={frozen} onClick={() => { setCreating(false); setDetail(null); void loadTopic(topic.post_id, 0); }}>{topic.title}</button>
           <span className="muted">{topic.author.display_name} · {date(topic.created_at)} · {topic.reply_count} 則回覆</span>
         </li>)}</ul>
-        <div className="share-actions">{topicOffset > 0 && <button className="btn btn-secondary btn-small" disabled={frozen} onClick={() => void load(selected, Math.max(0, topicOffset - 20))}>上一頁討論</button>}
-          {topics?.next_offset != null && <button className="btn btn-secondary btn-small" disabled={frozen} onClick={() => void load(selected, topics.next_offset!)}>下一頁討論</button>}</div>
+        <div className="share-actions">{topicOffset > 0 && <button className="btn btn-secondary btn-small" disabled={frozen} onClick={() => void loadTopics(Math.max(0, topicOffset - 20))}>上一頁討論</button>}
+          {topics?.next_offset != null && <button className="btn btn-secondary btn-small" disabled={frozen} onClick={() => void loadTopics(topics.next_offset!)}>下一頁討論</button>}</div>
       </section>
     </>}
   </section>;

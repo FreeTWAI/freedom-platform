@@ -202,7 +202,7 @@ function repoPageFixture(id = '11111111-1111-4111-8111-111111111111') {
   };
 }
 
-async function renderCommunityWithDirectory(directory: () => Promise<unknown>) {
+function communityHarness(directory: () => Promise<unknown>, members?: () => Promise<unknown>) {
   const harness = createHarness();
   const source = readFileSync(new URL('./ObjectCommunity.tsx', sharePagePath), 'utf8');
   const mod = { exports: {} as Record<string, any> };
@@ -219,6 +219,7 @@ async function renderCommunityWithDirectory(directory: () => Promise<unknown>) {
     sessionGeneration: 1,
     async get(path: string) {
       if (path === '/guilds/directory?projection=labels') return directory();
+      if (members && path === `/shares/${id}/group/members?offset=0`) return members();
       if (path === `/shares/${id}/community`) return {
         guild_key: 'guild_marketing', can_categorize: true, can_uncategorize: true,
         leader: { user_id: crypto.randomUUID(), display_name: '測試員' },
@@ -228,9 +229,40 @@ async function renderCommunityWithDirectory(directory: () => Promise<unknown>) {
       return { items: [], next_offset: null };
     },
   };
-  const tree = await harness.flush(() => mod.exports.default({ client, id }));
+  const render = () => mod.exports.default({ client, id });
+  return { client, flush: () => harness.flush(render), render: () => harness.render(render) };
+}
+
+async function renderCommunityWithDirectory(directory: () => Promise<unknown>) {
+  const tree = await communityHarness(directory).flush();
   return renderToStaticMarkup(tree as ReactElement);
 }
+
+test('object community ignores superseded member reads and a late 404 from an expired session', async () => {
+  const pending: { resolve: (value: unknown) => void; reject: (error: Error) => void }[] = [];
+  const view = communityHarness(async () => ({ items: [] }), () => new Promise((resolve, reject) => pending.push({ resolve, reject })));
+  const show = collectNodes(await view.flush()).find(n => n.type === 'button' && nodeText(n) === '查看成員');
+  assert.ok(show);
+  const page = (name: string) => ({ items: [{ user_id: '1', display_name: name, role: 'member' }], next_offset: null });
+  // Dispatch twice before React commits the disabled button.
+  show.props.onClick();
+  show.props.onClick();
+  pending[0].resolve(page('舊清單'));
+  const waiting = nodeText(await view.flush());
+  assert.doesNotMatch(waiting, /舊清單/);
+  assert.match(waiting, /正在載入討論/);
+  pending[1].resolve(page('新清單'));
+  const ready = await view.flush();
+  assert.match(nodeText(ready), /新清單/);
+  assert.doesNotMatch(nodeText(ready), /正在載入討論/);
+
+  collectNodes(ready).find(n => nodeText(n) === '收合成員')!.props.onClick();
+  collectNodes(view.render()).find(n => nodeText(n) === '查看成員')!.props.onClick();
+  view.client.sessionGeneration++;
+  pending[2].reject(new ApiError({ status: 404, message: '找不到分享。' }));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match(nodeText(view.render()), /查看成員/);
+});
 
 test('object community keeps the stored category and discussion when the directory fails', async () => {
   const html = await renderCommunityWithDirectory(async () => { throw new Error('directory unavailable'); });
