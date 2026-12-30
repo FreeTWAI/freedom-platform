@@ -17,9 +17,13 @@ export async function communityShare(q: PoolClient, actor: Actor, id: string, lo
   requireCondition(share.first_sharer_user_id, 404, 'not_found', '找不到分享。');
   return share;
 }
+// Members can join before choosing a guild. The public wall and link preview still require onboarding.
+const groupMembersSql = `FROM share_group_members m JOIN users u USING(user_id,community_id)
+  WHERE m.share_id=$1 AND m.state='active' AND u.active AND NOT is_verification_test_account(m.user_id)`;
+
 async function memberCount(q: PoolClient, id: string, leader: string) {
-  return 1 + (await q.query(`SELECT count(*)::int AS n FROM share_group_members
-    WHERE share_id=$1 AND user_id<>$2 AND state='active' AND NOT is_verification_test_account(user_id)`, [id, leader])).rows[0].n;
+  return (await q.query(`SELECT (NOT is_verification_test_account($2))::int + count(*)::int AS n
+    ${groupMembersSql} AND m.user_id<>$2`, [id, leader])).rows[0].n;
 }
 async function currentGuildOfficer(q: PoolClient, actor: Actor, guild: string | null, lock = false) {
   if (guild === null) return false;
@@ -49,12 +53,14 @@ export async function categorizeObject(pool: Pool, input: Command, id: string) {
     return { share_id: id, guild_key: body.guild_key };
   });
 }
-// All forum projections bind $1 share, $2 community, $3 viewer before paging.
+// Forum and roster queries bind $1 share, $2 community, $3 viewer before paging.
+function notBlocked(member: 'p.author_user_id' | 'r.author_user_id' | 'members.user_id') {
+  return `NOT EXISTS (SELECT 1 FROM member_interaction_blocks b WHERE b.community_id=$2 AND b.state='active'
+    AND ((b.owner_ref=$3 AND b.target_ref=${member}) OR (b.target_ref=$3 AND b.owner_ref=${member})))`;
+}
 export function visibleForumPost(alias: 'p' | 'r') {
   return `${alias}.removed_at IS NULL AND NOT is_verification_test_account(${alias}.author_user_id)
-    AND NOT EXISTS (SELECT 1 FROM member_interaction_blocks b WHERE b.community_id=$2 AND b.state='active'
-      AND ((b.owner_ref=$3 AND b.target_ref=${alias}.author_user_id)
-        OR (b.target_ref=$3 AND b.owner_ref=${alias}.author_user_id)))`;
+    AND ${notBlocked(`${alias}.author_user_id`)}`;
 }
 
 export async function objectCommunity(q: PoolClient, actor: Actor, id: string, raw: unknown) {
@@ -91,10 +97,11 @@ export async function leaveObjectGroup(pool: Pool, input: Command, id: string) {
 export async function objectGroupMembers(q: PoolClient, actor: Actor, id: string, raw: unknown) {
   const page = communityPageInput.parse(raw), share = await communityShare(q, actor, id);
   const items = (await q.query(`SELECT user_id,display_name,role,joined_at FROM (
-    SELECT u.user_id,u.display_name,'leader' AS role,$3::timestamptz AS joined_at,0 AS ordering FROM users u
-      WHERE u.user_id=$2 AND NOT is_verification_test_account(u.user_id)
-    UNION ALL SELECT u.user_id,u.display_name,'member',m.joined_at,1 FROM share_group_members m JOIN users u USING(user_id)
-      WHERE m.share_id=$1 AND m.user_id<>$2 AND m.state='active' AND NOT is_verification_test_account(m.user_id)
-    ) members ORDER BY ordering,joined_at,user_id LIMIT $4 OFFSET $5`, [id, share.first_sharer_user_id, share.created_at, page.limit, page.offset])).rows;
+    SELECT u.user_id,u.display_name,'leader' AS role,$5::timestamptz AS joined_at,0 AS ordering FROM users u
+      WHERE u.user_id=$4 AND NOT is_verification_test_account(u.user_id)
+    UNION ALL SELECT u.user_id,u.display_name,'member',m.joined_at,1
+      ${groupMembersSql} AND m.user_id<>$4
+    ) members WHERE ${notBlocked('members.user_id')} ORDER BY ordering,joined_at,user_id LIMIT $6 OFFSET $7`,
+    [id, actor.community_id, actor.user_id, share.first_sharer_user_id, share.created_at, page.limit, page.offset])).rows;
   return { items, next_offset: items.length === page.limit ? page.offset + page.limit : null };
 }
