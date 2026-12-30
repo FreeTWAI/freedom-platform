@@ -72,6 +72,8 @@ function maybeDate(value:string|null|undefined){return value&&!Number.isNaN(Date
 function date(value:string|null|undefined){return maybeDate(value)??'—';}
 
 export type OriginalSocialMetadata={fetched_at?:string|null;stale?:boolean;full_name?:string|null;url:string|null;original_author:string|null;stars:number|null;social_metrics?:{forks_count:number|null;open_issues_count:number|null;subscribers_count:number|null;pushed_at:string|null}};
+// Public skill pages give guests a copy of the compact guest markup below, in
+// ../skill-social-guest.ts, without React. Change both together.
 export function GitHubBookSocial({bookId,repositoryUrl,compact=false,returnTo,sourceCredit=false,originalCache}:{bookId:string;repositoryUrl:string;compact?:boolean;returnTo?:string;sourceCredit?:boolean;originalCache?:OriginalSocialMetadata}){
   const store=useContext(SocialContext)??publicStore;
   const insideMore=useContext(InsideMoreContext);
