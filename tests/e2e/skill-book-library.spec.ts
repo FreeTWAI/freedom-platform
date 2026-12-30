@@ -1,4 +1,4 @@
-import {seedBookOriginals} from './skill-book-original-fixture.js';
+import {clearBookOriginals,seedBookOriginals} from './skill-book-original-fixture.js';
 import {openSettingsPanel} from './settings-menu-helpers.js';
 import { randomUUID } from 'node:crypto';
 import { navigate } from './navigation.js';
@@ -16,6 +16,7 @@ test.beforeEach(async({page,e2eAuthPool})=>{
   // Works other specs publish must not change the shelf counts asserted here.
   await page.route('**/api/v1/skill-submissions/published',route=>route.fulfill({json:{items:[]}}));
 });
+test.afterEach(async({e2eAuthPool})=>clearBookOriginals(e2eAuthPool));
 // Catalog books no guild designates: they sit on the 社群技能書 shelf and are not granted by joining a guild.
 const communityBookIds=['pdf-helper','slides-helper','control-ai-chat','web-comfyui','training-system','anti-gambling-trader-tw','web-card-game-skill','ai-avatar-bot','ai-manga-translator','line-persona','hao-studio','ai-sister','multi-ai-desktop','multi-ai-chat','video-to-podcast-toolkit','autovtuber','coding-audit-harness','hrflow','hdsljp-api','usage','photo-border-remover','ga4-lp-analytics','sns-feedback-collect','ultracode-token-optimization','keynote-pptx-doctor','webchat-mcp','gemini-voice-lab','story-bible','human-mode','project-hub','taiwanese-english-checker'];
 
