@@ -19,8 +19,6 @@ import { MEMBER_ACCESS_EXPIRED_MESSAGE } from './access-fetch'
 import { ApiError } from './api'
 import {EntryResources} from './modules/EntryResources'
 import type { OnboardingView } from './modules/Onboarding'
-import { EmailChangeConfirm } from './modules/EmailChange'
-import {EmailVerificationConfirm} from './modules/EmailVerification';
 import { PlatformPurpose, entryIntentFromHash, entryIntentLabel, type EntryIntent } from './PlatformPurpose'
 import {readEventParticipationToken} from './modules/event-participation-token'
 import {PageTools} from './PageTools'
@@ -40,6 +38,8 @@ import { HostedOrderPage } from './features/commerce'
 import {DemoBanner,eventIdFromLocation,isShareRoute} from './PortalCommon'
 import {memberEntry,takePortalSession} from './member-entry'
 
+const EmailChangeConfirm = lazy(() => import('./modules/EmailChange').then(m => ({default: m.EmailChangeConfirm})))
+const EmailVerificationConfirm = lazy(() => import('./modules/EmailVerification').then(m => ({default: m.EmailVerificationConfirm})))
 const GameConsoleProvider = lazy(() => import('./GameConsole').then(m => ({default:m.GameConsoleProvider})))
 const GameConsolePopout = lazy(() => import('./GameConsole').then(m => ({default:m.GameConsolePopout})))
 const authEntry=()=>import('./auth-entry')
@@ -384,8 +384,8 @@ function MemberApp({initialGoogleCallback,storefront}:PortalEntry) {
   if(!googleCallback&&!resetToken&&publicEventId&&readEventParticipationToken(locationHash)&&!eventLoginRequested)return <PublicEventPage client={client} id={publicEventId} participationEnabled={site?.event_participation_enabled===true} onLogin={()=>eventLogin()}/>;
 
   const emailChangeToken=/^#change-email\/([A-Za-z0-9_-]{43})$/.exec(locationHash)?.[1];
-  if(emailChangeToken)return <EmailChangeConfirm key={emailChangeToken} client={client} token={emailChangeToken}/>;
-  if(emailVerificationToken)return <EmailVerificationConfirm key={emailVerificationToken} client={client} token={emailVerificationToken}/>;
+  if(emailChangeToken)return <PageLoadBoundary key={emailChangeToken} label="確認變更登入 Email"><EmailChangeConfirm client={client} token={emailChangeToken}/></PageLoadBoundary>;
+  if(emailVerificationToken)return <PageLoadBoundary key={emailVerificationToken} label="驗證登入信箱"><EmailVerificationConfirm client={client} token={emailVerificationToken}/></PageLoadBoundary>;
   if (resetToken || phase !== 'ready' || !session) {
     // Authentication callbacks take precedence over every guest publication entry.
     const publicToolRoute=resolvePortalRoute(window.location.hash);

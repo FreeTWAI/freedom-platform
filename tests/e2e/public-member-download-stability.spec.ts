@@ -236,6 +236,7 @@ test('signed-out public card loads no private directory code or reads',async({pa
     const scripts=await guest.evaluate(()=>performance.getEntriesByType('resource').map(entry=>entry as PerformanceResourceTiming).filter(entry=>new URL(entry.name).pathname.endsWith('.js')).map(entry=>({path:new URL(entry.name).pathname,bytes:entry.decodedBodySize})));
     console.log('PUBLIC_CARD_SCRIPTS',JSON.stringify(scripts));
     expect(paths.some(path=>/\/assets\/Membership-[^/]+\.js$/.test(path))).toBe(false);
+    expect(paths.filter(path=>/\/assets\/(ProfilePublication|MemberDirectory|ModuleDiscovery)-[^/]+\.css$/.test(path))).toEqual([]);
     expect(paths.filter(path=>path==='/api/v1/assessment-definition'||/^\/api\/v1\/(member-cards|members|friends)(?:\/|$)/.test(path))).toEqual([]);
   }finally{await context.close();}
 });
@@ -257,8 +258,18 @@ test('peer card fails closed if its member module cannot load and reload recover
     await expect(peer.locator('.member-profile-card')).toHaveCount(0);
     await expect(peer.getByRole('button',{name:'邀請成為好友',exact:true})).toHaveCount(0);
     await peer.unroute(membership);
+    const release=deferred();
+    const held=peer.waitForRequest(membership);
+    await peer.route(membership,async route=>{await release.promise;await route.continue();});
     await peer.getByRole('button',{name:'重新載入名片',exact:true}).click();
+    await held;
+    try{
+      await expect(peer.getByText('正在開啟工坊名片…')).toBeVisible();
+      await expect(peer.locator('.member-profile-card')).toHaveCount(0);
+      await expect(peer.locator('body')).toBeFocused();
+    }finally{release.resolve();}
     await expect(peer.locator('.member-profile-card')).toBeVisible();
+    await expect(peer.locator('body')).toBeFocused();
     await expect(peer.getByRole('button',{name:'邀請成為好友',exact:true})).toBeEnabled();
     await expect(peer.locator('.public-member-page > .ecard-download .ecard-name')).toHaveText('Synthetic Card Module Owner');
   }finally{await context.close();}

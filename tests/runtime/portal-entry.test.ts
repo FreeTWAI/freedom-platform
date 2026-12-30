@@ -33,7 +33,7 @@ for(const entry of ['main.tsx','Portal.tsx'])test(`${entry} keeps member code ou
   }
 });
 
-test('production entries keep language on the portal path and classic Zod out of the guest graph',async()=>{
+test('production entries isolate language, Zod, the email confirmation views and member-only card styles',async()=>{
   const {build}=await import('vite');
   const preloads=new Map<string,string[]>();
   const result=await build({configFile:'apps/portal-web/vite.config.ts',logLevel:'silent',build:{
@@ -58,19 +58,32 @@ test('production entries keep language on the portal path and classic Zod out of
 
   const seen=new Set<string>();
   const modules=new Set<string>();
+  const styles=new Set<string>();
   function visit(name:string){
     if(seen.has(name))return;
     seen.add(name);
     const chunk=chunks.find(c=>c.fileName===name);
     assert.ok(chunk,name);
     for(const [id,info] of Object.entries(chunk.modules))if(info.renderedLength)modules.add(id);
+    chunk.viteMetadata?.importedCss.forEach(file=>styles.add(file));
     chunk.imports.forEach(visit);
   }
-  for(const file of ['index.html','src/Portal.tsx']){
+  function visitEntry(file:string){
     const entry=chunks.find(c=>c.facadeModuleId?.endsWith('/portal-web/'+file));
     assert.ok(entry,file);
     visit(entry.fileName);
   }
+  visitEntry('index.html');
+  visitEntry('src/Portal.tsx');
   assert.ok([...modules].some(id=>id.includes('/zod/v4/mini/')));
   for(const id of modules)assert.doesNotMatch(id,/\/zod\/v4\/classic\//);
+  for(const view of ['EmailChange','EmailVerification']){
+    assert(![...modules].some(id=>id.endsWith('/'+view+'.tsx')),`guest entry loads ${view}`);
+  }
+
+  // Both routes start with the guest graph. Check the public card before adding member code.
+  visitEntry('src/modules/PublicMemberPage.tsx');
+  for(const file of styles){
+    assert(!/\/(ProfilePublication|MemberDirectory|ModuleDiscovery|Membership)-/.test(file),`public card loads ${file}`);
+  }
 });

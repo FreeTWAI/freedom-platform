@@ -1,5 +1,7 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {ApiError,type PortalClient} from '../api';
+// The inbox is an .account-settings-more disclosure on both the public card and account settings.
+import './AccountSettings.css';
 type Case={case_id:string;requester_name:string;requester_email:string;message:string;state:'open'|'closed';notification_status:string;created_at:string};
 type Receipt={case_id:string;status:'received';notification_status:string};
 
