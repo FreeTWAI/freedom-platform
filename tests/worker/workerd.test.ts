@@ -4,6 +4,8 @@
 // FREEDOM_WORKERD_BUNDLE_DIR may point at another dry-run output directory.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { get, type IncomingHttpHeaders } from 'node:http';
+import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -57,6 +59,7 @@ before(async () => {
   mf = new Miniflare(convertV4MiniflareOptions({ workers: [{
     name: 'freedom-platform-workerd-test', modules: true, scriptPath: resolve(bundleDir, 'worker.js'),
     compatibilityDate, compatibilityFlags: ['nodejs_compat'],
+    unsafeDirectSockets: [{ host: '127.0.0.1', port: 0 }],
     bindings: { FREEDOM_ENV: 'local', APP_ORIGIN: origin },
     hyperdrives: { HYPERDRIVE: workerDatabase.href },
     assets: { directory: assetsDir, binding: 'ASSETS', routerConfig: { has_user_worker: true, invoke_user_worker_ahead_of_assets: true }, assetConfig: { html_handling: 'auto-trailing-slash', not_found_handling: 'none' } },
@@ -124,6 +127,56 @@ test('workerd: strict host, JSON 404 for machine paths, assets with security hea
   assert.equal(asset.headers.get('x-robots-tag'), null);
 });
 
+// Miniflare's outer proxy can itself negotiate compression. Read the Worker's
+// socket directly and decode the actual HTTP payload, bypassing fetch decoding.
+test('workerd encodes both the HTML shell and rendered pages with no-transform', async () => {
+  const socket = await mf.unsafeGetDirectURL('freedom-platform-workerd-test');
+  function read(path: string, encoding: string) {
+    return new Promise<{ headers: IncomingHttpHeaders; body: Buffer }>((resolve, reject) => {
+      get(new URL(path, socket), { headers: { Host: new URL(origin).host, 'Accept-Encoding': encoding } }, res => {
+        const chunks: Buffer[] = [];
+        res.on('data', chunk => chunks.push(chunk));
+        res.on('error', reject);
+        res.on('end', () => resolve({ headers: res.headers, body: Buffer.concat(chunks) }));
+      }).on('error', reject);
+    });
+  }
+  for (const path of ['/', '/guilds', '/development']) {
+    const plain = await read(path, 'identity');
+    assert.equal(plain.headers['content-encoding'], undefined);
+    assert.equal(plain.headers['cache-control'], 'no-store, no-transform');
+    if (path !== '/development') assert.equal(plain.body.toString(), SHELL);
+    for (const coding of ['br', 'gzip']) {
+      const { headers, body } = await read(path, coding);
+      assert.equal(headers['content-encoding'], coding);
+      assert.equal(headers.vary, 'Accept-Encoding');
+      assert.equal(headers['cache-control'], plain.headers['cache-control']);
+      assert.equal(headers['content-security-policy'], plain.headers['content-security-policy']);
+      assert.ok((coding === 'br' ? brotliDecompressSync(body) : gunzipSync(body)).equals(plain.body));
+      if (path === '/development') assert.ok(body.length < plain.body.length);
+    }
+  }
+});
+
+test('workerd revalidates fixed ASSETS entries and bundled public files with bodyless 304s', async () => {
+  for (const path of ['/assets/skill-social.js', '/development.css', '/development-share.js',
+    '/highlights.css', '/share-page.css', '/public-revalidation.js']) {
+    const file = await call(path);
+    assert.equal(file.status, 200, path);
+    assert.equal(file.headers.get('cache-control'), 'public, no-cache', path);
+    const tag = file.headers.get('etag');
+    assert.ok(tag, path);
+    const cached = await call(path, { headers: { 'If-None-Match': tag } });
+    assert.equal(cached.status, 304, path);
+    assert.equal(cached.headers.get('cache-control'), 'public, no-cache', path);
+    assert.equal(cached.headers.get('etag'), tag, path);
+    assert.equal(await cached.text(), '', path);
+    const stale = await call(path, { headers: { 'If-None-Match': '"old"' } });
+    assert.equal(stale.status, 200, path);
+    assert.ok((await stale.text()) === (await file.text()), path);
+  }
+});
+
 async function assertBuildAssetHeaders(fetch: (path: string, init?: RequestInit) => Promise<Response>, host: 'worker' | 'node') {
   const security = await fetch('/guilds');
   const homeSecurity = await fetch('/');
@@ -147,7 +200,9 @@ async function assertBuildAssetHeaders(fetch: (path: string, init?: RequestInit)
       const response = await fetch(path, { method });
       if ((path === '/rules' || path === '/privacy') && method === 'GET') assert.match(await response.text(), /<time datetime=/);
       const html = ['/', '/guilds', '/rules', '/privacy', '/assets/page-AbCdEf12.html', '/assets/x-AbCdEf12.js'].includes(path);
-      assert.equal(response.headers.get('cache-control'), host === 'worker' && html ? 'no-store, no-transform' : 'no-store', path);
+      const fixed = path === '/assets/skill-social.js' || path === '/outside-AbCdEf12.js';
+      const workerPolicy = html ? 'no-store, no-transform' : fixed ? 'public, no-cache' : 'no-store';
+      assert.equal(response.headers.get('cache-control'), host === 'worker' ? workerPolicy : 'no-store', path);
       for (const name of securityHeaders) assert.equal(response.headers.get(name),
         (path === '/' ? homeSecurity : security).headers.get(name), `${path}: ${name}`);
       if (path === '/assets/x-AbCdEf12.js' && method === 'GET') assert.equal(await response.text(), SHELL, 'missing ASSETS 404 must fall through to the uncached shell');
@@ -155,7 +210,7 @@ async function assertBuildAssetHeaders(fetch: (path: string, init?: RequestInit)
   }
 }
 
-test('workerd caches only successful content-hashed build assets, not missing files or the shell', async () => {
+test('workerd caches successful files and keeps missing files and the shell uncached', async () => {
   await assertBuildAssetHeaders(call, 'worker');
   const services = await call('/services');
   assert.equal(services.status, 200);

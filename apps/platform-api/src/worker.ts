@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import {keyBytes} from '../../../modules/identity-membership/totp.js';
 import {createEmailCodeLogin} from '../../../modules/identity-membership/email-code.js';
@@ -37,6 +38,7 @@ import {createSocialThumbnailAssetService,resolveSocialThumbnailUploadPolicy} fr
 import {createSkillImageAssetService} from '../../../modules/assets/skill-image.js';
 import type { ExecutionContext, Hyperdrive, ImagesBinding as OfficialImagesBinding, R2Bucket } from '@cloudflare/workers-types';
 import type { Context, Hono } from 'hono';
+import { parseAccept } from 'hono/utils/accept';
 import { isIP } from 'node:net';
 import type { Pool } from 'pg';
 import { createRequestPool } from '../../../packages/db/index.js';
@@ -432,25 +434,81 @@ function requestFailure(request: Request, status: 500 | 503) {
 }
 // Security headers from the platform middleware win over asset metadata, like the Node static server.
 const ASSET_OVERRIDDEN = new Set(['cache-control', 'content-security-policy', 'x-content-type-options', 'referrer-policy', 'set-cookie']);
-// Keep Cloudflare's automatic analytics injection out of HTML. Do not
-// opt private pages into shared caching or relax the script policy.
-function htmlResponse(response: Response) {
-  if (!/^text\/html(?:;|$)/i.test(response.headers.get('content-type') ?? '')) return response;
-  const policy = response.headers.get('cache-control') || 'no-store';
-  if (policy.split(',').some(part => part.trim().toLowerCase() === 'no-transform')) return response;
-  const headers = new Headers(response.headers);
-  headers.set('Cache-Control', policy + ', no-transform');
-  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+
+function preferredEncoding(request: Request) {
+  // The edge normalizes Accept-Encoding to br, gzip. Respect the original client weights.
+  const cf = (request as Request & { cf?: { clientAcceptEncoding?: string } }).cf;
+  const accepted = parseAccept((cf?.clientAcceptEncoding ?? request.headers.get('Accept-Encoding') ?? '').toLowerCase());
+  const quality = (name: string) => accepted.find(entry => entry.type === name)?.q;
+  const wildcard = quality('*') ?? 0;
+  const br = quality('br') ?? wildcard, gzip = quality('gzip') ?? wildcard;
+  const best = Math.max(br, gzip);
+  if (!best || best < (quality('identity') ?? 0)) return;
+  return br >= gzip ? 'br' : 'gzip';
 }
+
+// Keep Cloudflare analytics injection out. The Workers runtime encodes the
+// original body on transmission (Response defaults to encodeBody: automatic).
+function htmlHeaders(request: Request, response: Response, assetPolicy?: string) {
+  if (!/^text\/html(?:;|$)/i.test(response.headers.get('content-type') ?? '')) return;
+  const policy = assetPolicy ?? (response.headers.get('cache-control') || 'no-store');
+  const noTransform = policy.split(',').some(part => part.trim().toLowerCase() === 'no-transform');
+  const encoding = response.body && request.method !== 'HEAD' && !response.headers.has('Content-Encoding')
+    ? preferredEncoding(request) : undefined;
+  if (noTransform && !encoding) return;
+  const headers = new Headers(response.headers);
+  if (!noTransform) headers.set('Cache-Control', policy + ', no-transform');
+  if (encoding) {
+    headers.delete('Content-Length');
+    headers.set('Content-Encoding', encoding);
+    const vary = headers.get('Vary')?.toLowerCase().split(',').map(value => value.trim());
+    if (!vary?.includes('*') && !vary?.includes('accept-encoding')) headers.append('Vary', 'Accept-Encoding');
+  }
+  return headers;
+}
+
+function htmlResponse(request: Request, response: Response) {
+  const headers = htmlHeaders(request, response);
+  return headers ? new Response(response.body, { status: response.status, statusText: response.statusText, headers }) : response;
+}
+
+// These fixed public files are bundled as strings in app routes, so ASSETS
+// cannot provide their validators. Never infer a public route from its suffix.
+const BUNDLED_PUBLIC_FILES = new Set([
+  '/development.css', '/development-share.js', '/highlights.css', '/share-page.css', '/public-revalidation.js',
+]);
+
+async function revalidateBundledFile(request: Request, path: string, response: Response) {
+  if (response.status !== 200 || !['GET', 'HEAD'].includes(request.method)) return response;
+  const policy = publicAssetCacheControl(path, response.headers.get('content-type'), path, 'worker');
+  if (!policy) return response;
+  const headers = new Headers(response.headers);
+  headers.set('Cache-Control', policy);
+  if (!response.body) return new Response(null, { headers });
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  const tag = '"' + createHash('sha256').update(bytes).digest('hex') + '"';
+  headers.set('ETag', 'W/' + tag);
+  const matches = request.headers.get('If-None-Match')?.split(',').some(value => {
+    const candidate = value.trim();
+    return candidate === '*' || candidate.replace(/^W\//, '') === tag;
+  });
+  if (matches) {
+    headers.delete('Content-Length');
+    return new Response(null, { status: 304, headers });
+  }
+  return new Response(bytes, { headers });
+}
+
 export function assetHeaders(request:Request,asset:Response,directAsset=false) {
   const headers: Record<string, string> = {};
-  for (const [name, value] of asset.headers) if (!ASSET_OVERRIDDEN.has(name.toLowerCase())) headers[name] = value;
+  const html = htmlHeaders(request, asset, 'no-store');
+  for (const [name, value] of html ?? asset.headers) if (!ASSET_OVERRIDDEN.has(name.toLowerCase())) headers[name] = value;
   const pathname = new URL(request.url).pathname;
-  if (directAsset && [200, 206, 304].includes(asset.status)) {
-    const policy = publicAssetCacheControl(pathname, asset.headers.get('content-type'));
+  if (html) headers['Cache-Control'] = html.get('Cache-Control')!;
+  else if (directAsset && [200, 206, 304].includes(asset.status)) {
+    const policy = publicAssetCacheControl(pathname, asset.headers.get('content-type'), pathname, 'worker');
     if (policy) headers['Cache-Control'] = policy;
   }
-  if (/^text\/html(?:;|$)/i.test(asset.headers.get('content-type') ?? '')) headers['Cache-Control'] = 'no-store, no-transform';
   if (isMemberCardPage(pathname)) headers['X-Robots-Tag'] = 'noindex, nofollow';
   return headers;
 }
@@ -692,7 +750,9 @@ export function createWorkerHandler(deps: WorkerDependencies = {}) {
         }
         state.privateAi = await workerPrivateAiPorts(pool, env, config);
         const app = await application(env, config, state.privateAi);
-        return htmlResponse(await requests.run(state, () => scope(env, async () => app.fetch(request, env, ctx as never))));
+        const response = await requests.run(state, () => scope(env, async () => app.fetch(request, env, ctx as never)));
+        const page = htmlResponse(request, response);
+        return BUNDLED_PUBLIC_FILES.has(url.pathname) ? await revalidateBundledFile(request, url.pathname, page) : page;
       } catch (error) {
         console.error('request_failed', error instanceof Error ? error.name : 'unknown');
         return requestFailure(request, 500);

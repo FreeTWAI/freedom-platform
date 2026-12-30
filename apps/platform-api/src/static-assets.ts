@@ -4,6 +4,7 @@ export const IMMUTABLE_ASSET_CACHE_CONTROL = 'public, max-age=31536000, immutabl
 // Checked against the portal's Vite entryFileNames in static-cache-policy.test.ts.
 export const FIXED_BUILD_FILES = ['journal', 'skill-social', 'storefront', 'storefront-gallery', 'storefront-variants']
   .map(name => `/assets/${name}.js`);
+const REVALIDATE = 'public, no-cache';
 const PUBLIC_IMAGE_PREFIXES = [
   '/brand/', '/art/versefolk-', '/art/rpg/', '/art/seasonal/', '/art/community-skills/', '/art/skills/', '/games/absurd-daily/',
 ];
@@ -27,7 +28,7 @@ export function isFastPathBuildAsset(pathname: string) {
 }
 
 // Vite/Rolldown's default hash is eight base64url characters (including - and _).
-// Only built asset types qualify; HTML and fixed public filenames remain no-store.
+// Only built asset types qualify. Fixed entry points must never be immutable.
 export function isHashedBuildAsset(pathname: string) {
   // The fixed entry storefront-variants.js happens to end in eight base64url characters.
   if (FIXED_BUILD_FILES.includes(pathname)) return false;
@@ -44,11 +45,17 @@ export function isImmutablePublicAsset(pathname: string, contentType: string | n
 }
 
 /** Only called for a direct GET/HEAD hit with status 200, 206 or 304. */
-export function publicAssetCacheControl(path: string, type: string | null, raw = path) {
+export function publicAssetCacheControl(path: string, type: string | null, raw = path, host: 'node' | 'worker' = 'node') {
   if (isImmutablePublicAsset(path, type, raw)) return IMMUTABLE_ASSET_CACHE_CONTROL;
   if (path !== raw || /[%\\]/.test(raw) || raw.includes('//')) return;
   const mime = type?.split(';', 1)[0].trim().toLowerCase();
-  if (path === '/manifest.webmanifest' && mime === 'application/manifest+json') return 'public, no-cache';
+  if (path === '/manifest.webmanifest' && mime === 'application/manifest+json') return REVALIDATE;
+  // Only public file locations and Vite's known fixed entries, never API paths.
+  if (host === 'worker' && (FIXED_BUILD_FILES.includes(path)
+    || /^\/(?:journal-assets\/|guild-tool\/v2\/|agent\/sdk\/v1\/)?[\w.-]+$/.test(path))) {
+    if (path.endsWith('.css') && mime === 'text/css') return REVALIDATE;
+    if (/\.m?js$/.test(path) && (mime === 'text/javascript' || mime === 'application/javascript')) return REVALIDATE;
+  }
   if (path !== '/favicon.ico' && !PUBLIC_IMAGE_PREFIXES.some(prefix => path.startsWith(prefix))
     && !(path.startsWith('/journal-assets/') && path.endsWith('.png'))) return;
   if ((mime === 'image/png' && path.endsWith('.png'))

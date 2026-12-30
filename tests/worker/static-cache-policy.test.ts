@@ -10,7 +10,7 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { createWorkerHandler, mountAssets, workerRuntime, type WorkerEnv } from '../../apps/platform-api/src/worker.js';
 import { createPlatformApp, platformResponseHeaders } from '../../apps/platform-api/src/platform-app.js';
 import portal from '../../apps/portal-web/vite.config.js';
-import { FIXED_BUILD_FILES, IMMUTABLE_ASSET_CACHE_CONTROL, isFastPathBuildAsset, isHashedBuildAsset } from '../../apps/platform-api/src/static-assets.js';
+import { FIXED_BUILD_FILES, IMMUTABLE_ASSET_CACHE_CONTROL, isFastPathBuildAsset, isHashedBuildAsset, publicAssetCacheControl } from '../../apps/platform-api/src/static-assets.js';
 import { serveBuildAssets } from '../../apps/platform-api/src/static-assets-node.js';
 import type { Pool } from 'pg';
 import { FREETWAI_STICKERS } from '../../modules/member-communications/freetwai-stickers.js';
@@ -372,6 +372,74 @@ test('fixed build exclusions match exactly the hash-free Vite entries', () => {
   assert.deepEqual(FIXED_BUILD_FILES.toSorted(), fixed.sort());
 });
 
+test('Worker negotiates HTML encoding without changing the app policy or other responses', async () => {
+  const worker = stickerWorker({ async fetch() { throw new Error('unexpected asset'); } });
+  for (const [accept, expected] of [
+    ['br', 'br'], ['gzip', 'gzip'], ['gzip, br', 'br'], ['BR;q=0.4, gzip;q=0.8', 'gzip'],
+    ['br;q=0, *;q=0.5', 'gzip'], ['br;q=0, gzip;q=0', null], ['identity', null],
+    ['identity, gzip;q=0.1', null], [undefined, null],
+  ] as const) {
+    const headers = accept ? { 'Accept-Encoding': accept } : undefined;
+    const response = await worker.request('/development', { headers });
+    assert.equal(response.headers.get('content-encoding'), expected, accept ?? 'absent');
+    assert.equal(response.headers.get('vary'), expected ? 'Accept-Encoding' : null, accept ?? 'absent');
+    assert.equal(response.headers.get('cache-control'), 'no-store, no-transform');
+  }
+  for (const [path, method] of [['/development', 'HEAD'], ['/api/v1/health', 'GET']]) {
+    const response = await worker.request(path, { method, headers: { 'Accept-Encoding': 'br' } });
+    assert.equal(response.headers.get('content-encoding'), null);
+    assert.equal(response.headers.get('vary'), null);
+    assert.equal(response.headers.get('cache-control'), method === 'HEAD' ? 'no-store, no-transform' : 'no-store');
+  }
+});
+
+test('mounted HTML shell uses original client encodings and preserves Vary and existing encodings', async () => {
+  const headers = { 'Content-Type': 'text/html', 'Content-Length': '5', Vary: 'Cookie' };
+  const app = mountedAssets({ async fetch(request) {
+    if (new URL(request.url).pathname !== '/') return new Response(null, { status: 404 });
+    return new Response('shell', { headers });
+  } });
+  for (const clientAcceptEncoding of ['gzip', 'identity', '']) {
+    const request = Object.assign(new Request(origin + '/missing.js', { headers: { 'Accept-Encoding': 'br, gzip' } }),
+      { cf: { clientAcceptEncoding } });
+    const shell = await app.fetch(request);
+    const gzip = clientAcceptEncoding === 'gzip';
+    assert.equal(shell.headers.get('content-encoding'), gzip ? 'gzip' : null);
+    assert.equal(shell.headers.get('content-length'), gzip ? null : '5');
+    assert.equal(shell.headers.get('vary'), gzip ? 'Cookie, Accept-Encoding' : 'Cookie');
+    assert.equal(shell.headers.get('cache-control'), 'no-store, no-transform');
+  }
+  for (const status of [200, 204, 304]) {
+    const existing = mountedAssets({ async fetch() {
+      return new Response(status === 200 ? 'bytes' : null, {
+        status, headers: status === 200 ? { ...headers, 'Content-Encoding': 'gzip' } : headers,
+      });
+    } });
+    const response = await existing.request(origin, { headers: { 'Accept-Encoding': 'br' } });
+    assert.equal(response.headers.get('content-encoding'), status === 200 ? 'gzip' : null);
+    assert.equal(response.headers.get('vary'), 'Cookie');
+    assert.equal(response.status, status);
+  }
+});
+
+test('Worker fixed files require a canonical direct path, script or style MIME and a public location', async () => {
+  for (const path of ['/go.js', '/assets/journal.js', '/journal-assets/journal.css', '/development.css']) {
+    const type = path.endsWith('.css') ? 'text/css' : 'application/javascript';
+    assert.equal(publicAssetCacheControl(path, type, path, 'worker'), revalidate);
+    assert.equal(publicAssetCacheControl(path, type, path), undefined);
+    assert.equal(publicAssetCacheControl(path, type, '/other.js', 'worker'), undefined);
+  }
+  for (const path of ['/a%20b.js', '//go.js', '/a\\b.js', '/api/v1/script.js', '/admin/api/x.css', '/go.txt']) {
+    const type = path.endsWith('.css') ? 'text/css' : 'application/javascript';
+    assert.equal(publicAssetCacheControl(path, type, path, 'worker'), undefined);
+  }
+  const fallback = mountedAssets({ async fetch(request) {
+    return new URL(request.url).pathname === '/' ? new Response('fallback', { headers: { 'Content-Type': 'text/javascript' } })
+      : new Response(null, { status: 404 });
+  } });
+  assert.equal((await fallback.request(origin + '/missing.js')).headers.get('cache-control'), 'no-store');
+});
+
 test('Worker cache overrides require a direct success, canonical public path and matching MIME', async () => {
   for (const [path, type, cache] of [
     [file, 'text/javascript', IMMUTABLE_ASSET_CACHE_CONTROL],
@@ -394,14 +462,16 @@ test('Worker cache overrides require a direct success, canonical public path and
     ['/brand//logo.png', 'image/png', 'no-store'],
     ['/journal-assets/other.webp', 'image/webp', 'no-store'],
     [CHAT_STICKER_ATLAS, 'image/png', 'no-store'],
-    ['/go.js', 'text/javascript', 'no-store'],
-    ['/shop-variants.css', 'text/css', 'no-store'],
-    ['/agent/sdk/v1/agent-client.mjs', 'text/javascript', 'no-store'],
-    ['/guild-tool/v2/client.js', 'text/javascript', 'no-store'],
+    ['/go.js', 'text/javascript', revalidate],
+    ['/go.js', 'text/css', 'no-store'],
+    ['/shop-variants.css', 'text/css', revalidate],
+    ['/journal-assets/journal.css', 'text/css; charset=utf-8', revalidate],
+    ['/agent/sdk/v1/agent-client.mjs', 'text/javascript', revalidate],
+    ['/guild-tool/v2/client.js', 'text/javascript', revalidate],
     ['/licenses/member-card/qrcode-MIT.txt', 'text/plain', 'no-store'],
     ['/downloads/freedom-skill-client.tgz', 'application/gzip', 'no-store'],
-    ['/assets/storefront-variants.js?v=2', 'text/javascript', 'no-store'],
-    ...FIXED_BUILD_FILES.map(path => [path, 'text/javascript', 'no-store']),
+    ['/assets/storefront-variants.js?v=2', 'text/javascript', revalidate],
+    ...FIXED_BUILD_FILES.map(path => [path, 'text/javascript', revalidate]),
   ]) for (const method of ['GET', 'HEAD']) {
     for (const status of [200, 206, 304, 302, 404, 416]) {
       const app = mountedAssets({ async fetch() {
@@ -432,7 +502,7 @@ test('Node caches only the canonical image URL, even when the adapter decodes th
   }
 });
 
-test('Node and Worker agree on the explicit cache classification of every built file', async t => {
+test('Node and Worker classify every built file, with fixed scripts and styles revalidated only on the Worker', async t => {
   const root = join(portal.root!, 'dist');
   if (!existsSync(root)) return t.skip('apps/portal-web/dist absent — run npm run build first');
   const policies: [RegExp, string][] = [
@@ -463,7 +533,9 @@ test('Node and Worker agree on the explicit cache classification of every built 
     for (const app of [node, worker]) {
       const response = await app.request(origin + path, { method: 'HEAD' });
       assert.equal(response.status, 200, path);
-      assert.equal(response.headers.get('cache-control'), app === worker && path === '/index.html' ? 'no-store, no-transform' : expected, path);
+      const fixed: boolean = expected === 'no-store' && /\.(m?js|css)$/.test(path);
+      const workerPolicy: string = path === '/index.html' ? 'no-store, no-transform' : fixed ? revalidate : expected;
+      assert.equal(response.headers.get('cache-control'), app === worker ? workerPolicy : expected, path);
     }
   }
 });

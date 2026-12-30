@@ -12,7 +12,7 @@ Star／取消 Star 在 token refresh、原作 barrier 與實際 provider 併發�
 
 公開 `/development/skills/:id` 的 Stars、Forks、Watch 數字都是操作入口，會員介紹視窗也保留 Fork 連結。登入且已連結 GitHub 的會員可直接在介紹頁 Star／取消 Star；尚未連結時走原有 OAuth，完成後回到同一本書，再由本人按 Star。允許的返回值只有原有工坊 hash 或目錄中精確的技能書路徑，外部網址、查詢參數、未知書目與路徑穿越都拒絕。
 
-HTML 仍只包含公開快照；獨立的 `assets/skill-social.js` 在訪客瀏覽器內讀自己的 session，重用會員書架的 GitHub 元件和 API。未登入、停用 JavaScript 或讀取 session 失敗時保留原作連結；GitHub 權限不足也顯示前往原作 Star 的替代入口。伺服器的 `no-store` 同樣適用此固定名稱的 script，不把舊入口長期快取。
+HTML 仍只包含公開快照；獨立的 `assets/skill-social.js` 在訪客瀏覽器內讀自己的 session，重用會員書架的 GitHub 元件和 API。未登入、停用 JavaScript 或讀取 session 失敗時保留原作連結；GitHub 權限不足也顯示前往原作 Star 的替代入口。此固定名稱的 script 在 Worker 回 `public, no-cache`（每次以 ETag 重新驗證），在 Node 回 `no-store`；兩者都不把舊入口長期快取。
 
 公開技能頁的固定入口只觀察 GitHub 區塊；進入畫面附近（上下 300px）或鍵盤焦點進入時，才動態載入原有 React／GitHub 元件。未支援 IntersectionObserver 的瀏覽器沿用立即增強。原有 SSR 內容、註冊 CTA 與 Star／Fork／Watch 連結全程可用；模組或 session 讀取失敗不替換公開內容，也不自動發出寫入。
 

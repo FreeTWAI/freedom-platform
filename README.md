@@ -199,7 +199,7 @@ npm run demo
 
 操作方式、架構位置與重跑檢查見 [本機運行手冊](./docs/development/local-runtime.md)；筆電／手機入口見 [Staging＋Access 佈署清單](./docs/development/staging-access-deploy.md)；已完成範圍與驗證見 [模組版本紀錄](./docs/releases/2026-09-23-modules-preview.md)。舊版工作認領、交付驗收與合作流程保留。供貨與合作流程仍屬會員內部預覽，供貨回應屬演練，尚無正式結帳；示範收款紀錄不代表真實收入或銀行核實。
 
-靜態建置快取（#322）：Worker 與 Node 對直接命中的 GET／HEAD（200、206、304）共用快取規則。`/assets/` 下含 8 字元 base64url 雜湊的建置檔與目錄內符合雜湊及格式的 WebP 貼圖回 `public, max-age=31536000, immutable`；品牌圖示、`/favicon.ico`、指定美術與遊戲圖片、日誌 PNG 回 `public, max-age=3600, stale-while-revalidate=86400`，`/manifest.webmanifest` 回 `public, no-cache`。HTML／SPA shell、五個固定入口腳本（含 `/assets/storefront-variants.js`）、舊貼圖圖集、安裝檔、404 與缺檔 fallback 保持 `no-store`。API 快取規則、CSP、nosniff 與 Referrer-Policy 不變。
+靜態建置快取（#322）：Worker 與 Node 對直接命中的 GET／HEAD（200、206、304）共用快取規則。`/assets/` 下含 8 字元 base64url 雜湊的建置檔與目錄內符合雜湊及格式的 WebP 貼圖回 `public, max-age=31536000, immutable`；品牌圖示、`/favicon.ico`、指定美術與遊戲圖片、日誌 PNG 回 `public, max-age=3600, stale-while-revalidate=86400`，`/manifest.webmanifest` 回 `public, no-cache`。HTML／SPA shell、舊貼圖圖集、安裝檔、404 與缺檔 fallback 保持 `no-store`。只在 Worker：五個固定入口腳本（含 `/assets/storefront-variants.js`）及根目錄、`/journal-assets/`、`/guild-tool/v2/`、`/agent/sdk/v1/` 下固定檔名的 JS／CSS 回 `public, no-cache`，以 ETag 回 304（Node 仍為 `no-store`）；HTML 保留 `no-transform`，由 Worker 依瀏覽器原本的 `Accept-Encoding` 以 br 或 gzip 壓縮並加 `Vary: Accept-Encoding`。API 快取規則、CSP、nosniff 與 Referrer-Policy 不變。
 
 ## 完整計畫與營運驗證
 
