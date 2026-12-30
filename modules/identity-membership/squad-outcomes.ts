@@ -36,6 +36,18 @@ function dto(row:any):SquadOutcome {
 async function eligibleViewer(q:Query,actor:Actor) {
  const row=(await q.query(`SELECT user_id FROM users WHERE user_id=$1 AND community_id=$2 AND active AND (NOT onboarding_required OR onboarding_completed_at IS NOT NULL)`,[actor.user_id,actor.community_id])).rows[0];missing(row);
 }
+export async function squadOutcomeSourceReader(q:Query,ids:string[],viewer:SquadOutcomeViewer|null) {
+ const tenants=(await q.query('SELECT outcome_id,community_id FROM member_squad_outcomes WHERE outcome_id=ANY($1::uuid[])',[ids])).rows;
+ const communityById=new Map(tenants.map(row=>[row.outcome_id,row.community_id]));
+ const rows=(await q.query(`${selection} WHERE o.outcome_id=ANY($1::uuid[]) AND ${publishedAcl}`,[ids,viewer?.communityId??null,viewer?.userId??null])).rows;
+ const published=new Map(rows.map(row=>[row.outcome_id,row]));
+ return (id:string,communityId:string)=>{
+  requireCondition(communityById.get(id)===communityId,404,'not_found','找不到來源。');
+  const row=published.get(id);
+  missing(row&&row.community_id===communityId);
+  return dto(row);
+ };
+}
 export async function readPublishedSquadOutcome(q:Query,id:string,viewer:SquadOutcomeViewer|null):Promise<SquadOutcome> {
  const row=(await q.query(`${selection} WHERE o.outcome_id=$1 AND ${publishedAcl}`,[idOf(id),viewer?.communityId??null,viewer?.userId??null])).rows[0];missing(row);return dto(row);
 }
