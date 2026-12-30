@@ -111,7 +111,7 @@ function walk(root: HostNode): HostNode[] {
 const compiled = buildSync({
   stdin: {
     contents: `
-      export { SkillBookIntro } from './apps/portal-web/src/modules/SkillBookIntro';
+      export { SkillBookCard, SkillBookIntro } from './apps/portal-web/src/modules/SkillBookIntro';
       export {GitHubBookSocial} from './apps/portal-web/src/modules/GitHubSocial';
       export {GitHubSocialProvider} from './apps/portal-web/src/modules/GitHubSocialContext';
       export { client } from './apps/portal-web/src/portal-session';
@@ -161,6 +161,46 @@ function setupEnv(t: any) {
   teardown.setRoot(root);
   return { container, root, teardown, ...entry.exports };
 }
+
+test('card tools mount on first disclosure and survive closing', async (t) => {
+  const { container, root, SkillBookCard } = setupEnv(t);
+  const book = { id: 'social-post', title: '貼文', description: '介紹', repository_url: 'https://github.com/example/post' };
+  await React.act(async () => root.render(React.createElement(SkillBookCard, { book })));
+  const more = walk(container).find(node => node.className === 'skill-card-more')!;
+  const tools = () => walk(more).find(node => node.className === 'skill-card-more-body');
+  const toggle = (open: boolean) => React.act(async () => {
+    more.open = open;
+    more.dispatchEvent({ type: 'toggle', bubbles: false });
+  });
+  assert.equal(Boolean(tools()), false, 'closed card must not mount tools');
+  await toggle(true);
+  const body = tools()!;
+  assert.ok(body.textContent.includes('分享技能'));
+  assert.ok(walk(body).some(node => node.getAttribute('data-github-book') === book.id));
+  await toggle(false);
+  assert.ok(tools() === body, 'closing retains the mounted tools');
+});
+
+test('opening a dialog during a shelf render leaves unchanged sibling cards alone', async (t) => {
+  const { container, root, SkillBookCard } = setupEnv(t);
+  const first = { id: 'one', title: '一', description: '介紹', repository_url: 'https://example.test/one' };
+  let renders = 0;
+  // Only the card face reads this fallback while its dialog is unvisited.
+  const sibling = { ...first, id: 'two', title: '二', get description() { renders++; return '第二本'; } };
+  const renderShelf = () => root.render(React.createElement('div', null,
+    React.createElement(SkillBookCard, { book: first }),
+    React.createElement(SkillBookCard, { book: sibling }),
+  ));
+  await React.act(async () => renderShelf());
+  assert.ok(renders > 0);
+  renders = 0;
+  await React.act(async () => {
+    walk(container).find(node => node.nodeName === 'BUTTON' && node.textContent === '閱讀技能書')!.click();
+    renderShelf();
+  });
+  assert.ok(walk(container).some(node => node.nodeName === 'DIALOG' && node.open));
+  assert.equal(renders, 0, 'unchanged sibling re-rendered on dialog open');
+});
 
 test('UX-M-10: SkillBookIntro hides duplicate 前往 GitHub 加星 ↗ link where 查看原作 Repo ↗ exists', async (t) => {
   const { container, root, teardown, SkillBookIntro, GitHubSocialProvider, GitHubBookSocial, client } = setupEnv(t);

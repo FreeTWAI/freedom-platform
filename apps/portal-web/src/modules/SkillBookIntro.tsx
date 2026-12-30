@@ -1,4 +1,4 @@
-import {useEffect,useId,useRef,useState} from 'react';
+import {memo,useEffect,useId,useRef,useState} from 'react';
 import type {SkillBookGuide} from '../../../../modules/community/skill-book-guides';
 import { SkillBookCover, SkillBookStar, SkillBookSourceAccount } from './SkillBookCover';
 import {SkillBookBadges} from './SkillBookBadges';
@@ -206,7 +206,8 @@ function QuickstartCopy({commands,onSelect}:{commands:string;onSelect:()=>void})
 }
 
 // Guild books and 社群技能書 share this card; `community` only changes the type label and badge.
-export function SkillBookCard({book,className='',access,headingLevel=4,community=false,eventLinksEnabled}:{book:IntroBook;className?:string;access?:'unlocked'|'locked';headingLevel?:2|3|4;community?:boolean;eventLinksEnabled?:boolean}) {
+export const SkillBookCard=memo(function SkillBookCard({book,className='',access,headingLevel=4,community=false,eventLinksEnabled}:{book:IntroBook;className?:string;access?:'unlocked'|'locked';headingLevel?:2|3|4;community?:boolean;eventLinksEnabled?:boolean}) {
+  const [toolsVisited,setToolsVisited]=useState(false);
   // The title follows the surrounding outline; .skill-library-title keeps one visual size at every level.
   const Title=`h${headingLevel}` as const;
   const card=bookCardFields(book),beginner=card?.beginner,discovery=useSkillDiscovery(),summaryOverride=discovery.data?.books.find(item=>item.book_id===(book.id??book.book_id))?.summary_override??book.summary_override;
@@ -220,15 +221,15 @@ export function SkillBookCard({book,className='',access,headingLevel=4,community
     <div className="skill-library-description"><p className="skill-library-purpose multiline-text">{cardSummary}</p>{card?.first_result&&<div className="skill-library-result"><span>{card.reviewed_at?`使用筆記（${card.reviewed_at}）`:'使用筆記'}</span><p>{card.first_result}</p></div>}{guideCredit&&<p className="field-hint">{guideCredit}</p>}{originalAuthor&&<p className="field-hint">原作帳號：{originalAuthor}{typeof cache?.stars==='number'?` · ★ ${cache.stars}`:''}{releaseTag?` · ${releaseTag}`:''}</p>}<SkillBookBadges bookId={book.id??book.book_id} community={community}/>{book.license_status==='NOASSERTION'&&<p className="field-hint">授權待確認</p>}</div>
     <div className="skill-library-actions">
       <SkillBookIntro book={book} label={access==='locked'?'預覽技能書':'閱讀技能書'} community={community} eventLinksEnabled={eventLinksEnabled}/>
-      <details className="skill-card-more">
+      <details className="skill-card-more" onToggle={event=>{if(event.currentTarget.open)setToolsVisited(true);}}>
         <summary>更多</summary>
-        <div className="skill-card-more-body">
+        {toolsVisited&&<div className="skill-card-more-body">
           <SkillShare bookId={book.id??book.book_id} title={book.title}/>
           <InsideMoreContext.Provider value={true}>
             <SkillBookStar book={book} compact/>
           </InsideMoreContext.Provider>
-        </div>
+        </div>}
       </details>
     </div>
   </article>;
-}
+});
