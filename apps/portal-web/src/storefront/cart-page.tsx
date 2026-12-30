@@ -1,5 +1,5 @@
 import '../zod-csp.js';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { CartQuoteResponseSchema, type CartDeliveryOptionSchema } from '../../../../contracts/guild-launchpad/v1/hosted-checkout.js';
 import { cartDeliveryNote, formatMinor } from '../../../../modules/agent-commerce/hosted/format.js';
@@ -18,7 +18,6 @@ import {
   type CartCurrency,
   type StoredCart,
 } from './cart-store.js';
-import { appendEmptyCart } from './cart-shell.js';
 import { CART_LOAD_ERROR } from './load-errors.js';
 
 interface CartQuoteOption {
@@ -421,35 +420,30 @@ function CartPage({ container, storeSlug, storeName }: CartPageProps) {
     void executeFetch();
   }
 
-  const empty = cart.lines.length === 0;
-  useLayoutEffect(() => {
-    if (empty) return appendEmptyCart(container, storeSlug, storeName);
-  }, [empty, container, storeSlug, storeName]);
-
-  if (empty) {
-    return (
-      <>
-        <h1 id="shop-cart-title" ref={headingRef} tabIndex={-1}>購物車</h1>
-        {removalStatus && <p className="shop-sr-only" role="status">{removalStatus}</p>}
-      </>
-    );
+  const heading = <>
+    <h1 id="shop-cart-title" ref={headingRef} tabIndex={-1}>購物車</h1>
+    {removalStatus && <p className="shop-sr-only" role="status">{removalStatus}</p>}
+  </>;
+  const backToStore = <div className="shop-cart-actions"><a href={`/shops/${storeSlug}`}>回到「{storeName}」</a></div>;
+  if (!cart.lines.length) {
+    return <>{heading}<p>購物車是空的。</p>{backToStore}</>;
   }
 
   const isAlertError = activeError === 'rate_limited' || activeError === 'paused' || activeError === 'failed';
-  const hideAmounts = activeError === 'not_open' || activeError === 'store_not_found';
+  // The server omits the journey flag when checkout is off. Use it only to
+  // size the pending screen. The response still decides the actual status.
+  const checkingClosed = isPending && !enhanced;
+  const hideAmounts = checkingClosed || activeError === 'not_open' || activeError === 'store_not_found';
   const hasFlaggedLines = Boolean(
     quote && quote.lines.some(line => line.state === 'insufficient' || line.state === 'unavailable'),
   );
 
-  let merchandiseDisplay = '計算中…';
-  let shippingDisplay = '計算中…';
-  let totalDisplay = '計算中…';
+  const placeholder = isAlertError ? '無法取得' : '計算中…';
+  let merchandiseDisplay = placeholder;
+  let shippingDisplay = placeholder;
+  let totalDisplay = placeholder;
 
-  if (isAlertError) {
-    merchandiseDisplay = '無法取得';
-    shippingDisplay = '無法取得';
-    totalDisplay = '無法取得';
-  } else if (quote) {
+  if (quote) {
     merchandiseDisplay = formatMinor(quote.merchandise_total_minor, quote.currency);
     if (quote.shipping.state === 'quoted') {
       shippingDisplay = formatMinor(quote.shipping.total_minor, quote.currency);
@@ -472,8 +466,8 @@ function CartPage({ container, storeSlug, storeName }: CartPageProps) {
 
   return (
     <>
-      <h1 id="shop-cart-title" ref={headingRef} tabIndex={-1}>購物車</h1>
-      {removalStatus && <p className="shop-sr-only" role="status">{removalStatus}</p>}
+      {heading}
+      {checkingClosed && <p className="shop-cart-checking">正在讀取購物車…</p>}
       {isAlertError && (
         <>
           <p role="alert" className="shop-cart-alert">{CART_ALERT_COPY[activeError]}</p>
@@ -497,7 +491,7 @@ function CartPage({ container, storeSlug, storeName }: CartPageProps) {
       )}
 
       <section className="shop-cart-section" aria-labelledby="shop-cart-items-heading">
-        <h2 id="shop-cart-items-heading">商品</h2>
+        <h2 id="shop-cart-items-heading">商品{isPending && `（${cart.lines.length} 項）`}</h2>
         <ul className="shop-cart-lines">
           {cart.lines.map((line, index) => {
             const quoteLine = quote ? quote.lines[index] : null;
@@ -523,7 +517,7 @@ function CartPage({ container, storeSlug, storeName }: CartPageProps) {
                   {quoteLine && quoteLine.title !== null ? (
                     <a href={`/shops/${storeSlug}/products/${line.sku}`}>{quoteLine.title}</a>
                   ) : (
-                    line.title
+                    isPending && enhanced ? <span>{line.title}</span> : line.title
                   )}
                 </p>
                 {quoteLine && quoteLine.options.length > 0 && (
@@ -531,16 +525,10 @@ function CartPage({ container, storeSlug, storeName }: CartPageProps) {
                     {quoteLine.options.map(opt => `${opt.name}：${opt.value}`).join('、')}
                   </p>
                 )}
-                {!hideAmounts && isPending && (
+                {!hideAmounts && !quote && (
                   <p className="shop-cart-line-numbers">
-                    <span>單價 計算中…</span>
-                    <span className="shop-cart-line-subtotal">小計 計算中…</span>
-                  </p>
-                )}
-                {!hideAmounts && isAlertError && (
-                  <p className="shop-cart-line-numbers">
-                    <span>單價 無法取得</span>
-                    <span className="shop-cart-line-subtotal">小計 無法取得</span>
+                    <span>單價 {placeholder}</span>
+                    <span className="shop-cart-line-subtotal">小計 {placeholder}</span>
                   </p>
                 )}
                 {!hideAmounts &&
@@ -678,17 +666,14 @@ function CartPage({ container, storeSlug, storeName }: CartPageProps) {
           </section>
           <p>{hasFlaggedLines ? '請先處理上面標示的商品。' : '請到結帳頁選擇取貨與付款方式，核對最新價格。'}</p>
           <div className="shop-cart-actions">
+            {isPending && <span className="shop-button shop-pay-primary" aria-hidden="true">前往結帳</span>}
             {!hasFlaggedLines && quote && <a href={`/shops/${storeSlug}/checkout`} className="shop-button shop-pay-primary">前往結帳</a>}
             <a href={`/shops/${storeSlug}`}>繼續購物</a>
           </div>
         </>
       )}
 
-      {activeError === 'not_open' && (
-        <div className="shop-cart-actions">
-          <a href={`/shops/${storeSlug}`}>回到「{storeName}」</a>
-        </div>
-      )}
+      {(checkingClosed || activeError === 'not_open') && backToStore}
       {activeError === 'store_not_found' && (
         <div className="shop-cart-actions">
           <a href="/">返回自由工坊</a>
