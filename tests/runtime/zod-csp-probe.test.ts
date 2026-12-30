@@ -32,9 +32,11 @@ function assertLazyBoundary(path:string,lazy:string,source=readFileSync(path,'ut
   assert.equal(importsOf(path,source).length,0,'the public reading entry must not eagerly import heavy dependencies');
   const dynamic:ts.CallExpression[]=[];
   const visit=(node:ts.Node)=>{if(ts.isCallExpression(node)&&node.expression.kind===ts.SyntaxKind.ImportKeyword)dynamic.push(node);ts.forEachChild(node,visit);};visit(parsed);
-  assert.equal(dynamic.length,1,'every deferred boundary must be classified');
+  assert.equal(dynamic.length,2,'every deferred boundary must be classified');
   assert.ok(dynamic[0].arguments.length===1&&ts.isStringLiteral(dynamic[0].arguments[0]),'the lazy target must be statically auditable');
   assert.equal(resolve(dirname(path),dynamic[0].arguments[0].text+'.tsx'),resolve(appRoot,lazy));
+  assert.equal(dynamic[1].arguments.length,1);
+  assert.equal(dynamic[1].arguments[0].getText(parsed),"'./skill-social-guest'");
 }
 
 test('every production input is classified and static or deferred Zod entries import CSP config first',async()=>{
@@ -67,6 +69,8 @@ test('every production input is classified and static or deferred Zod entries im
       }
     }else if(initializer&&typeof initializer==='object'){
       assert.deepEqual([...eager],[relative(root,path)],'the light entry has no static runtime dependency, including Zod/React');
+      const guest=relative(root,resolve(appRoot,'src/skill-social-guest.ts'));
+      assert.deepEqual([...staticReach(guest)],[guest],'guest links must have no runtime dependencies');
       const deferred=staticReach(relative(root,resolve(appRoot,initializer.lazy)));
       assert.ok(hasZod(deferred),'the widget still carries the real Zod dependency');
       assert.ok(deferred.has('apps/portal-web/src/zod-csp.ts'),'the deferred graph must initialize CSP');
@@ -137,7 +141,7 @@ for(const configured of [true,false]){
   let observerCallback,activeFields=validFields;
   const card={dataset:{skillSocial:'csp-fixture',repository:'https://github.com/example/synthetic-repository'},isConnected:true,contains:()=>false,hasAttribute:()=>false,addEventListener:(n,f)=>listeners.set(n,f),removeEventListener:(n)=>listeners.delete(n)};
   const document={visibilityState:'visible',activeElement:null,querySelectorAll:selector=>selector==='[data-skill-social]'?[card]:[],querySelector:()=>null,getElementsByTagName:tag=>tag==='link'?preloads:[],createElement:tag=>({tagName:tag.toUpperCase(),style:{},setAttribute(){},removeAttribute(){},addEventListener(){},removeEventListener(){},appendChild(){}}),head:{appendChild:el=>preloads.push(el)},documentElement:{style:{}},addEventListener(){},removeEventListener(){}};
-  const sandbox={console,URL,Headers,Response,AbortController,AbortSignal,setTimeout,clearTimeout,queueMicrotask,performance,TextEncoder,TextDecoder,document,navigator:{userAgent:'Node VM fixture'},Event,IntersectionObserver:class{constructor(cb){observerCallback=cb;}observe(){}unobserve(){}disconnect(){}},fetch:async(url,options)=>{assert.equal(url,requests.length===0?'/api/v1/session/optional':'/api/v1/session');assert.equal(options.method,'GET');requests.push({url,method:options.method,fields:clean(activeFields)});return new Response(JSON.stringify(problem(activeFields)),{status:422,headers:{'Content-Type':'application/problem+json'}});},addEventListener(){},removeEventListener(){},dispatchEvent:event=>{events.push({type:event.type,error:event.payload?.message});return true;}};
+  const sandbox={console,URL,Headers,Response,AbortController,AbortSignal,setTimeout,clearTimeout,queueMicrotask,performance,TextEncoder,TextDecoder,document,navigator:{userAgent:'Node VM fixture'},Event,IntersectionObserver:class{constructor(cb){observerCallback=cb;}observe(){}unobserve(){}disconnect(){}},fetch:async(url,options)=>{assert.equal(url,requests.length===0?'/api/v1/session/optional':'/api/v1/session');assert.equal(options.method,'GET');requests.push({url,method:options.method,fields:clean(activeFields)});if(requests.length===1)return Response.json({user:{user_id:"fixture"},csrf_token:"fixture"});return new Response(JSON.stringify(problem(activeFields)),{status:422,headers:{'Content-Type':'application/problem+json'}});},addEventListener(){},removeEventListener(){},dispatchEvent:event=>{events.push({type:event.type,error:event.payload?.message});return true;}};
   const context=vm.createContext(sandbox,{codeGeneration:{strings:false,wasm:false},name:configured?'production-configured':'negative-jitless-disabled'});
   vm.runInContext(\`globalThis.window=globalThis;globalThis.__functionCalls=[];globalThis.Function=new Proxy(Function,{apply(target,receiver,args){__functionCalls.push({kind:'apply',args,stack:new Error().stack});return Reflect.apply(target,receiver,args);},construct(target,args,newTarget){__functionCalls.push({kind:'construct',args,stack:new Error().stack});return Reflect.construct(target,args,newTarget);}});\`,context);
   const denial=vm.runInContext(\`(()=>{try{(()=>{}).constructor('return 1')();return 'not_blocked';}catch(error){return error.name+': '+error.message;}})()\`,context);
@@ -157,10 +161,10 @@ for(const configured of [true,false]){
   assert.ok(observerCallback,'fixture must reach actual IntersectionObserver registration');
   observerCallback([{target:card,isIntersecting:true}]);
   const deadline=Date.now()+5000;
-  while(requests.length===0&&Date.now()<deadline)await delay(1);
+  while(dynamicLoads.length===0&&Date.now()<deadline)await delay(1);
   await Promise.all(dynamicLoads);
   assert.equal(events.length,0,JSON.stringify(events));
-  assert.equal(requests.length,1,'lazy widget must reach actual session request');
+  assert.equal(requests.length,1,'member discovery must issue exactly one session request');
   await delay(0); // Flush response/body continuation before directly exercising the same exported API.
   assert.equal(modules.get(path.join(assets,widget)).status,'evaluated');
   assert.equal(modules.get(path.join(assets,schemas)).status,'evaluated');

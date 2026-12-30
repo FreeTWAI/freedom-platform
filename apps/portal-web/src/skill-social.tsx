@@ -1,49 +1,85 @@
 // Keep the public reading entry free of React, the API client and member schemas.
-// Existing server-rendered links work while enhancement is deferred or unavailable.
-type Slot={node:HTMLElement;near:boolean;done:boolean;pending:AbortController|null};
+type Session=import('./types').SessionPayload;
 const loadWidget=()=>import('./skill-social-widget');
-const slots=[...document.querySelectorAll<HTMLElement>('[data-skill-social]')].map(node=>({node,near:false,done:false,pending:null} as Slot));
-let paused=false;
-let observer:IntersectionObserver|null=null;
-const visible=()=>!paused&&document.visibilityState!=='hidden';
-async function enhance(slot:Slot){
-  if(slot.done||slot.pending||!slot.node.isConnected||!visible())return;
-  const controller=new AbortController();slot.pending=controller;
+
+// Like the API client, give up after 20 seconds. AbortSignal.any is newer than the
+// build target (iOS 16.4), so the caller's signal and the deadline meet here by hand.
+async function readSession(signal:AbortSignal):Promise<Session|null>{
+  const controller=new AbortController(),stop=()=>controller.abort();
+  const timer=setTimeout(stop,20_000);signal.addEventListener('abort',stop,{once:true});
+  if(signal.aborted)stop();
   try{
-    const {enhanceSkillSocial}=await loadWidget();
-    if(controller.signal.aborted||!visible()||!slot.node.isConnected)return;
-    slot.done=await enhanceSkillSocial(slot.node,controller.signal);
-    if(slot.done){observer?.unobserve(slot.node);slot.node.removeEventListener('focusin',slotFocus);slot.node.removeEventListener('focusout',slotBlur);}
-  }catch{/* Never replace working public links with a chunk-load error. */}
-  finally{
-    if(slot.pending===controller)slot.pending=null;
-    // A page restored while its chunk was loading can start a fresh session read.
-    if(controller.signal.aborted&&visible()&&slot.near)void enhance(slot);
-  }
+    const response=await fetch('/api/v1/session/optional',{method:'GET',credentials:'same-origin',cache:'no-store',redirect:'error',signal:controller.signal,headers:{Accept:'application/json'}});
+    if(response.status===204||response.status===401){await response.text();return null;}
+    if(!response.ok)throw Error('session unavailable');
+    const session=await response.json();
+    if(session!==null&&(!session?.user?.user_id||!session.csrf_token))throw Error('invalid session');
+    return session;
+  }finally{clearTimeout(timer);signal.removeEventListener('abort',stop);}
 }
-function slotFocus(event:Event){const slot=slots.find(item=>item.node===event.currentTarget);if(slot)void enhance(slot);}
-function slotBlur(event:Event){
-  const slot=slots.find(item=>item.node===event.currentTarget);
-  // Do not replace a focused SSR link, including while tabbing within the block.
-  queueMicrotask(()=>{if(slot&&!slot.node.contains(document.activeElement))void enhance(slot);});
-}
-function resume(){for(const slot of slots)if(slot.near||slot.node.contains(document.activeElement))void enhance(slot);}
-function cancel(){for(const slot of slots)slot.pending?.abort();}
-if(slots.length){
-  if(typeof IntersectionObserver!=='undefined'){
-    observer=new IntersectionObserver(entries=>{
-      for(const entry of entries){const slot=slots.find(item=>item.node===entry.target);if(slot){slot.near=entry.isIntersecting;if(slot.near)void enhance(slot);}}
-    },{rootMargin:'300px 0px'});
-    for(const slot of slots)observer.observe(slot.node);
-  }else{
-    // Older browsers keep the existing eager enhancement instead of losing it.
-    for(const slot of slots){slot.near=true;void enhance(slot);}
+
+// Share discovery with the account panel in this document only. The panel may
+// finish before the first viewport notification. Consume its read once, and
+// discard unclaimed reads when a return event starts a new discovery.
+function observeSocial(node:HTMLElement){
+  let near=false,paused=false,done=false;
+  let pending:AbortController|null=null;
+  let shared:Promise<Session|null>|undefined;
+  const visible=()=>!paused&&document.visibilityState!=='hidden';
+  const observer=typeof IntersectionObserver==='undefined'?null:new IntersectionObserver(entries=>{
+    for(const entry of entries){near=entry.isIntersecting;if(near)void enhance();}
+  },{rootMargin:'300px 0px'});
+  async function enhance(){
+    if(done||pending||!node.isConnected||!visible())return;
+    pending=new AbortController();
+    const {signal}=pending;
+    const read=shared??=readSession(signal);
+    try{
+      const session=await read;
+      if(shared===read)shared=undefined;
+      if(signal.aborted||!node.isConnected||!visible())return;
+      if(session){
+        const widget=await loadWidget();
+        done=widget.enhanceSkillSocial(node,signal,session);
+      }else{
+        const guest=await import('./skill-social-guest');
+        done=guest.enhanceSkillSocial(node,signal);
+      }
+      if(done){
+        observer?.unobserve(node);
+        node.removeEventListener('focusin',enhance);
+        node.removeEventListener('focusout',blur);
+      }
+    }catch{/* Keep working server links if discovery or a chunk failed. */}
+    finally{
+      if(shared===read)shared=undefined;
+      pending=null;
+      if(signal.aborted&&visible()&&near)void enhance();
+    }
   }
-  for(const slot of slots){slot.node.addEventListener('focusin',slotFocus);slot.node.addEventListener('focusout',slotBlur);}
+  function blur(){queueMicrotask(()=>{if(!node.contains(document.activeElement))void enhance();});}
+  function resume(){if(near||node.contains(document.activeElement))void enhance();}
+  function cancel(){shared=undefined;pending?.abort();}
+  // A book page has one GitHub block; if there were more, only the first shares its read.
+  if(!('readSkillSession' in document))Object.assign(document,{readSkillSession(signal:AbortSignal){
+    if(done)return readSession(signal);
+    if(pending&&shared)return shared;
+    // A focus refresh supersedes a session whose chunk is still loading.
+    pending?.abort();
+    shared=readSession(signal);
+    return shared;
+  }});
+  node.addEventListener('focusin',enhance);
+  node.addEventListener('focusout',blur);
   document.addEventListener('visibilitychange',()=>{if(visible())resume();else cancel();});
   window.addEventListener('pagehide',()=>{paused=true;cancel();});
-  window.addEventListener('pageshow',()=>{paused=false;resume();});
+  window.addEventListener('pageshow',()=>{if(paused){paused=false;resume();}});
+  // Let both deferred scripts register even when there is no observer.
+  function start(){if(observer)observer.observe(node);else{near=true;void enhance();}}
+  if(document.readyState==='interactive')document.addEventListener('DOMContentLoaded',start,{once:true});
+  else start();
 }
+for(const node of document.querySelectorAll<HTMLElement>('[data-skill-social]'))observeSocial(node);
 
 // Imports cannot be cancelled by fetch's signal, so the whole loading sequence
 // also observes the deadline. Late imports remain guarded before mounting.

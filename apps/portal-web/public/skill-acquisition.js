@@ -34,7 +34,10 @@
       return response.json();
     };
     try {
-      const [site, session] = await Promise.allSettled([read('/api/v1/site/flags', 'omit'), read('/api/v1/session', 'same-origin')]);
+      const flags = read('/api/v1/site/flags', 'omit');
+      // The GitHub block's entry script (skill-social.tsx) shares its one session read in this document.
+      const account = document.readSkillSession?.(controller.signal) ?? read('/api/v1/session', 'same-origin');
+      const [site, session] = await Promise.allSettled([flags, account]);
       if (ticket !== sequence || document.visibilityState === 'hidden') return;
       const member = session.status === 'fulfilled' && typeof session.value?.user?.user_id === 'string' && !!session.value.user.user_id;
       const registration = site.status === 'fulfilled' && typeof site.value?.registration_enabled === 'boolean' ? site.value.registration_enabled : null;
@@ -43,7 +46,8 @@
   }
   function cancel() { sequence++; active?.abort(); active = null; }
   window.addEventListener('pagehide', cancel);
-  window.addEventListener('pageshow', refresh);
+  // The first pageshow follows the initial read; only a page restored from the back/forward cache rereads.
+  window.addEventListener('pageshow', event => { if (event?.persisted) void refresh(); });
   window.addEventListener('focus', refresh);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') cancel(); else void refresh(); });
   void refresh();

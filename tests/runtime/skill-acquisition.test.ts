@@ -125,7 +125,7 @@ async function flush(){for(let i=0;i<30;i++)await Promise.resolve();}
 function harness(fetcher: typeof fetch, present=true){
   const selectors=['data-skill-join','data-skill-login','data-skill-library','data-skill-guilds','data-skill-account-status'];
   const nodes=Object.fromEntries(selectors.map(name=>['['+name+']',{hidden:name==='data-skill-library'||name==='data-skill-guilds',textContent:''}]));
-  const listeners:Record<string,()=>void>={};
+  const listeners:Record<string,(event?:{persisted:boolean})=>void>={};
   const document={visibilityState:'visible',querySelectorAll:()=>present?[{querySelector:(name:string)=>nodes[name]}]:[],addEventListener:(name:string,callback:()=>void)=>{listeners[name]=callback;}};
   runInNewContext(script,{document,window:{addEventListener:(name:string,callback:()=>void)=>{listeners[name]=callback;}},fetch:fetcher,AbortController,setTimeout,clearTimeout});
   return {nodes,listeners,document};
@@ -153,7 +153,7 @@ test('status errors preserve working links and do not claim the reader is logged
 test('return-event bursts coalesce; hidden pages cancel and ignore old member replies',async()=>{
   const pending:{resolve:(r:Response)=>void;signal:AbortSignal}[]=[];
   const h=harness(async(_path,init)=>new Promise(resolve=>pending.push({resolve,signal:init!.signal!})));
-  h.listeners.focus();h.listeners.pageshow();assert.equal(pending.length,2);
+  h.listeners.focus();h.listeners.pageshow();h.listeners.pageshow({persisted:true});assert.equal(pending.length,2);
   h.document.visibilityState='hidden';h.listeners.visibilitychange();assert.ok(pending.every(call=>call.signal.aborted));
   pending[0].resolve(Response.json({registration_enabled:true}));pending[1].resolve(Response.json({user:{user_id:'old'}}));await flush();
   assert.equal(h.nodes['[data-skill-library]'].hidden,true);
@@ -163,4 +163,17 @@ test('return-event bursts coalesce; hidden pages cancel and ignore old member re
 });
 test('pages without a skill CTA perform no acquisition reads',async()=>{
   let calls=0;harness(async()=>{calls++;return Response.json({});},false);await flush();assert.equal(calls,0);
+});
+
+test('initial pageshow reuses discovery, while focus and persisted returns refresh account state',async()=>{
+  let member=false,reads=0;
+  const h=harness(async path=>{
+    if(String(path).endsWith('/site/flags'))return Response.json({registration_enabled:true});
+    reads++;return member?Response.json({user:{user_id:'synthetic-reader'}}):new Response(null,{status:401});
+  });
+  await flush();h.listeners.pageshow({persisted:false});await flush();assert.equal(reads,1);
+  member=true;h.listeners.focus();await flush();
+  assert.equal(reads,2);assert.equal(h.nodes['[data-skill-library]'].hidden,false);
+  h.listeners.pagehide();member=false;h.listeners.pageshow({persisted:true});await flush();
+  assert.equal(reads,3);assert.equal(h.nodes['[data-skill-library]'].hidden,true);
 });
