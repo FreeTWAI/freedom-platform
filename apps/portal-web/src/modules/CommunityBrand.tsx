@@ -4,7 +4,7 @@ import {useLanguage} from '../language';
 function posterSources(widths: number[]) {
   return [...widths.map(width => `/brand/freedom-workshop-${width}.webp ${width}w`), '/brand/freedom-workshop.webp 1280w'].join(', ');
 }
-const compactSources = posterSources([64, 128, 160, 192, 220, 320, 352, 440, 660]);
+export const compactSources = posterSources([64, 128, 160, 192, 220, 320, 352, 440, 660]);
 
 // Image widths exclude the 1px border on each side of the poster.
 const posterSizes = {
