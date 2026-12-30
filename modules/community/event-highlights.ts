@@ -13,7 +13,7 @@ import {normalizeImage} from '../../packages/shared/image-runtime.js';
 import {youtubeThumbnailUrl, youtubeVideoId} from '../../packages/shared/youtube-video-id.js';
 import {avatarUrl} from '../identity-membership/avatars.js';
 import {privateHost} from '../identity-membership/social-links.js';
-import {rasterFormat, rejectAnimation} from '../skill-submissions/payload.js';
+import {eventPosterDimensions, rasterFormat, rejectAnimation} from '../skill-submissions/payload.js';
 import {discoveryEventSql} from './public-discovery.js';
 import {validateAndBindEventOutcomeMedia,readEventOutcomeMediaAuthorization} from './event-outcomes.js';
 type HighlightViewer={communityId:string;userId:string};
@@ -125,13 +125,13 @@ export async function normalizeHighlightImage(bytes: Buffer, mime: string, orien
     }
     throw error;
   }
-  const main = orientation === 'portrait' ? {width: 1200, height: 1600} : {width: 1600, height: 1200};
+  const main = highlightDimensions(orientation);
   try {
     const image = await normalizeImage(bytes, {purpose: 'event_highlight', format, maxDimension: 8192, maxPixels: 40_000_000, maxOutputBytes: IMAGE_VARIANT_MAX,
       output: {...main, fit: 'contain', background: '#14161b', quality: 80, effort: 4}});
     requireCondition(image.length <= IMAGE_VARIANT_MAX, 422, 'highlight_image_too_large', '這張圖片壓縮後仍過大，請換一張較簡單的圖片。');
     const thumb = await normalizeImage(bytes, {purpose: 'event_highlight', format, maxDimension: 8192, maxPixels: 40_000_000, maxOutputBytes: THUMB_MAX,
-      output: {width: 480, height: 360, fit: 'cover', quality: 80, effort: 4}});
+      output: {...highlightThumbDimensions, fit: 'cover', quality: 80, effort: 4}});
     requireCondition(thumb.length <= THUMB_MAX, 422, 'highlight_image_too_large', '這張圖片的預覽壓縮後仍過大，請換一張較簡單的圖片。');
     return {image, thumb};
   } catch (error) {
@@ -430,17 +430,18 @@ export async function highlightImageBytes(pool:Pool,mediaId:string,variant:'imag
 }
 
 type ShareItem = {kind: string; image_url?: string; orientation?: Orientation | null; thumbnail_url?: string};
-function shareSize(orientation: Orientation | null | undefined, landscape: {width: number; height: number}, portrait: {width: number; height: number}) {
-  return orientation === 'portrait' ? portrait : landscape;
+export const highlightThumbDimensions = {width: 480, height: 360};
+export function highlightDimensions(orientation?: Orientation | null) {
+  return orientation === 'portrait' ? {width: 1200, height: 1600} : {width: 1600, height: 1200};
 }
 // Processors always emit these exact sizes, so a public page can describe the share image without loading bytes.
 export function highlightShareImage(detail: {title: string; banner_url: string | null; banner_orientation: Orientation | null; items: ShareItem[]}) {
   const alt = detail.title;
-  if (detail.banner_url) return {url: detail.banner_url, alt, ...shareSize(detail.banner_orientation, {width: 1200, height: 675}, {width: 900, height: 1200})};
+  if (detail.banner_url) return {url: detail.banner_url, alt, ...eventPosterDimensions(detail.banner_orientation ?? 'landscape')};
   const poster = detail.items.find(item => item.kind === 'poster' && item.image_url);
-  if (poster?.image_url) return {url: poster.image_url, alt, ...shareSize(poster.orientation, {width: 1600, height: 1200}, {width: 1200, height: 1600})};
+  if (poster?.image_url) return {url: poster.image_url, alt, ...highlightDimensions(poster.orientation)};
   const photo = detail.items.find(item => item.kind === 'photo' && item.image_url);
-  if (photo?.image_url) return {url: photo.image_url, alt, ...shareSize(photo.orientation, {width: 1600, height: 1200}, {width: 1200, height: 1600})};
+  if (photo?.image_url) return {url: photo.image_url, alt, ...highlightDimensions(photo.orientation)};
   const video = detail.items.find(item => item.kind === 'link' && item.thumbnail_url);
   if (video?.thumbnail_url) return {url: video.thumbnail_url, alt, width: 480, height: 360};
   return {url: '/brand/freedom-workshop.webp', alt: '自由工坊', width: 1280, height: 720};

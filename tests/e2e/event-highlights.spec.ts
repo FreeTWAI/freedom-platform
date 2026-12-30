@@ -495,6 +495,37 @@ test('signed-out visitors see public pages while guild highlights and private fi
   await guest.close();
 });
 
+test('phone album reserves media slots and requests offscreen photos on scroll or without script', async ({browser}) => {
+  for (const javaScriptEnabled of [true, false]) {
+    const context = await browser.newContext({javaScriptEnabled, viewport: {width: 390, height: 844},
+      isMobile: true, hasTouch: true, deviceScaleFactor: 3});
+    try {
+      await allowLocal(context);
+      const page = await context.newPage();
+      const requests: string[] = [];
+      page.on('request', r => {
+        const path = new URL(r.url()).pathname;
+        if (path.startsWith('/api/v1/public/event-highlights/')) requests.push(path);
+      });
+      await page.goto(`/highlights/${ONLINE}`, {waitUntil: 'networkidle'});
+      const slots = page.locator('.hl-posters img, .hl-photos img');
+      await expect(slots).toHaveCount(3);
+      const paths = await slots.evaluateAll(images => images.map(image => image.getAttribute('src')!));
+      const layout = () => page.evaluate(() => [document.documentElement.scrollHeight, document.body.innerText.length, document.links.length]);
+      const initial = await layout();
+      if (javaScriptEnabled) {
+        await expect(slots.first()).toBeInViewport();
+        await expect(slots.last()).not.toBeInViewport();
+        expect(requests).toEqual([paths[0]]);
+        for (const slot of await slots.all()) await slot.scrollIntoViewIfNeeded();
+      }
+      await expect.poll(() => requests.slice().sort()).toEqual(paths.slice().sort());
+      await slots.evaluateAll(images => Promise.all(images.map(image => (image as HTMLImageElement).decode())));
+      expect(await layout()).toEqual(initial);
+    } finally { await context.close(); }
+  }
+});
+
 test('badges, chips and placeholders stay readable in light, dark and versefolk', async ({page, e2eAuthPool}) => {
   await page.setViewportSize({width: 1280, height: 900});
   await login(page);

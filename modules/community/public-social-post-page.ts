@@ -1,3 +1,4 @@
+import {publicLogo} from '../../packages/shared/public-images.js';
 import {escapeHtml} from '../../packages/shared/html.js';
 import {PUBLIC_REVALIDATION_MARKUP} from '../../packages/shared/public-revalidation.js';
 import {communityCatalog} from './catalog.js';
@@ -49,8 +50,8 @@ function catalogResourcesHtml(note: string, publicOrigin: string) {
 
 function documentHtml(title: string, metadata: string, body: string, brandLink = true) {
   const brand = brandLink
-    ? '<a class="brand" href="/" aria-label="自由工坊首頁"><img src="/brand/freedom-workshop.webp" width="1280" height="720" alt="自由工坊"></a>'
-    : '<span class="brand"><img src="/brand/freedom-workshop.webp" width="1280" height="720" alt="自由工坊"></span>';
+    ? `<a class="brand" href="/" aria-label="自由工坊首頁">${publicLogo.post}</a>`
+    : `<span class="brand">${publicLogo.post}</span>`;
   return `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="color-scheme" content="light dark"><title>${escapeHtml(title)}</title>${metadata}<link rel="stylesheet" href="/social-post.css"><script src="/social-post.js" defer></script>${PUBLIC_REVALIDATION_MARKUP}</head><body><a class="skip-link" href="#post-content">跳到貼文</a><header class="site-header">${brand}<span class="site-label">工坊分享</span></header><main id="post-content" tabindex="-1">${body}</main></body></html>`;
 }
 

@@ -474,6 +474,7 @@ test('T-012 every member text field is escaped in HTML while public JSON preserv
   const pair = await publicPair(settings.slug); const json = JSON.parse(pair.jsonText);
   assert.equal(json.name, attack); assert.equal(json.brand, attack); assert.equal(json.description, attack + '\n第二段'); assert.equal(json.products[0].title, attack); assert.equal(json.products[0].description, attack + '\n第二段');
   assert.doesNotMatch(pair.htmlText, /<script|<img onerror/i);
+  assert.match(pair.htmlText, /<img class="shop-logo" src="\/brand\/freedom-workshop\.webp" alt="自由工坊" width="1280" height="720" srcset="[^"]*freedom-workshop-192\.webp 192w" sizes="64px" loading="lazy">/);
   assert.match(pair.htmlText, /&lt;script&gt;/); assert.match(pair.htmlText, /&quot;&gt;&lt;img onerror=x&gt; &amp;/);
   // The full published text keeps its line breaks in the shared service section;
   // the hero now displays only a short, single-paragraph introduction.

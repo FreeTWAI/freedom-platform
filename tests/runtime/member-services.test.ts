@@ -98,7 +98,7 @@ function board(data: { boards: { kind: string; items: { user_id: string; display
   return data.boards.find(item => item.kind === kind)!;
 }
 function assertLogo(html: string) {
-  assert.match(html, /<header class="service-top"><a href="\/"><img class="service-logo" src="\/brand\/freedom-workshop\.webp" alt="自由工坊" width="1280" height="720"><\/a><a href="\/services">社員服務<\/a><\/header>/);
+  assert.match(html, /<header class="service-top"><a href="\/"><img class="service-logo" src="\/brand\/freedom-workshop\.webp" alt="自由工坊" width="1280" height="720" srcset="[^"]*freedom-workshop-352\.webp 352w" sizes="\(min-width: 700px\) 114px, 100px"><\/a><a href="\/services">社員服務<\/a><\/header>/);
 }
 
 for(const mine of [true,false]){

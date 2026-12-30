@@ -95,6 +95,8 @@ test('resource HTML is escaped, no-JS and body-only; it neither claims authorshi
 
 test('server HTML provides complete escaped content, real same-origin login paths, public OG and external scripts without JavaScript',()=>{
   const source=page(),html=publicSocialPostHtml(source,'https://freetwai.com',true);
+  assert.ok(html.includes('<img src="/brand/freedom-workshop.webp" alt="自由工坊" width="1280" height="720" srcset="'));
+  assert.ok(html.includes('freedom-workshop-352.webp 352w" sizes="(max-width: 480px) 96px, 112px"'));
   assert.ok(html.includes('data-public-post="'+id+'"'));assert.ok(html.includes('data-public-version="'+source.version+'"'));
   assert.ok(html.includes('持續閱讀。'.repeat(120)));assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
   assert.ok(!html.includes('<script>alert'));assert.ok(!html.includes('<img src=x>'));

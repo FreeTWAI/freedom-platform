@@ -60,6 +60,7 @@ async function publicLogoFits(page: Page) {
   const logo = page.locator('header.service-top a[href="/"] img.service-logo');
   await expect(logo).toBeVisible();
   await expect(logo).toHaveAttribute('alt', '自由工坊');
+  await expect.poll(() => logo.evaluate(img => (img as HTMLImageElement).currentSrc)).toMatch(/freedom-workshop-\d+\.webp$/);
   const box = (await logo.boundingBox())!;
   expect(box.height).toBeGreaterThanOrEqual(52);
   expect(box.height).toBeLessThanOrEqual(68);

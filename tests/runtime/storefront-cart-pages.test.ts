@@ -37,18 +37,18 @@ const SYNTHETIC_PROJECTION: PublicStoreProjection = {
 const PUBLIC_ORIGIN = { publicOrigin: 'https://shop.example.test/' } as const;
 
 const PINNED_SHA256 = {
-  gridDefault: 'f7467d79086fee527db258c6531f118e170bf65cd8e7475a4d6d51b4921d8157',
-  gridOrigin: '6f0e2605be0b35402d29ab15715bafeb6a946befeb354fd7e22455ff7c712e64',
-  gridPreview: '779064abb725543ad5829514c67f4d8ccaee96c092ec72c0d012eebf27794acd',
-  listDefault: 'c5e42139648aa6d57f60340976815d1519a383dc472fb580552ddbcf1fab971e',
-  listOrigin: '5f739f542cc3ba541737cfa2b46db408384926de833741b570c771e259b8aa05',
-  listPreview: '725cc61d78e40c993fb6d72a725b7a9f85eabc1a07c1530a09fd5ec5267bd256',
-  product1Default: 'a2c5469d44a48c1019a9de2b15efb14a3e9e9ffd1db38d40cdfa6adf182e839a',
-  product1Origin: '72c64cc759eb25b9a9e51e6e616589df33faa728b5eb4d5810dd41db7a7c0647',
-  product2Default: 'ff464281af4262f44e72bc40b80c1b250d1dc999e12dd1a7f047eebde896bf6a',
-  product2Origin: 'e6a794b4c41896ffbea119dd15012ed926e9a2d4a20fc2f49afe35e517a9c482',
-  missingStore: '5fafd27a9f9b2e25e9d060e4009528265763ce8b9a4f1b37edd1275f180f5905',
-  missingProduct: '5ded05ead3b2a30f84c4a7353f83f57a1b28f252b4b4c04cb30bff53144ee53d',
+  gridDefault: 'b8917023d9168a74c94c7501e05797bea2d088cc12679aa4d46387e79769d60e',
+  gridOrigin: '0d099d1caf908042865bfe66ba604a4ecb05e990cfbd4c432b0012a1e14dab38',
+  gridPreview: '5ec67981fbf3676a1b23907893050f9348045ddbd87392f5775c7e65fdbe8144',
+  listDefault: '5b1f8189f16343241ccf638d4d1fcc36af2a7364f456c3111f85eaed18dd3100',
+  listOrigin: '37c0c8588b10684bb49871835847162e20b4837dad19f9724743578f9e08bfd1',
+  listPreview: '1ce43d759019a99666655d5d9b28c0d604347642d38d3d4543d9be01786bd1e1',
+  product1Default: 'f39f05d2b9d0338e2aef6e42f4d11aee2895c834701a9a56df419ed525059368',
+  product1Origin: 'a0d150e8fd8ee89d25e09e9e93ffd32a4d1fb202a9f976558c7aa778b0a11617',
+  product2Default: '1e0214bab7970df247c301d8c7b9feca0c5076fa0dacea9960805a8f5c88eb6a',
+  product2Origin: 'fde639de0b9f114d249bf52ef34b40ace834d496a84c019d18c0fb3430ab2edb',
+  missingStore: 'e3d2272dc6debbc688dd800963e11b1eafbcd8c8a9685befe5a66141bd353d73',
+  missingProduct: '4a052fed5f1ed2fb515812e54825eb098c3f442e1e33543213517554be752b51',
 } as const;
 
 function sha256(value: string): string {

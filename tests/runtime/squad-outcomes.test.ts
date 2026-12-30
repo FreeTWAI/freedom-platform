@@ -133,5 +133,8 @@ test('public squad outcome HTML escapes hostile titles',async()=>{
  const owner=await member(),sid=await squad(owner),body={...draftBody,title:`<script>"&'`};
  const row=await createSquadOutcomeDraft(pool,input(owner,'draft',body),sid);
  await publish(owner,row.outcome_id,'public');
- assert.ok((await publicSquadOutcomeHtml(pool,row.outcome_id,'https://example.com',false)).includes('<h1>&lt;script&gt;&quot;&amp;&#39;</h1>'));
+ const html=await publicSquadOutcomeHtml(pool,row.outcome_id,'https://example.com',false);
+ assert.ok(html.includes('<img class="hl-logo" src="/brand/freedom-workshop.webp" alt="自由工坊" width="1280" height="720" srcset="'));
+ assert.ok(html.includes('freedom-workshop-660.webp 660w" sizes="min(220px, 70vw)"'));
+ assert.ok(html.includes('<h1>&lt;script&gt;&quot;&amp;&#39;</h1>'));
 });

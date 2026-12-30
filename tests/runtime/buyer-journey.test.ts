@@ -112,22 +112,22 @@ test('expired, replaced or revoked successful sessions never follow a return pat
   await assert.rejects(readStorefrontSession(replies([json({})]).fetcher));
 });
 
-// Captured from the exact cf7e518b renderer output before any product edits.
+// Checkout disabled, including the responsive storefront logo.
 const baselineHashes = {
-  "grid": "95b6628be962ab8897a4a242b4151f30ee370e5efb9f7e2f53af5bd4685e0fba",
-  "list": "2631a5406274f4d5584b05ae9e4e7263303ea66ac990e89aa81d0399e4353ce6",
-  "product": "582b91f02a4d8272e5e85f77dee9ea87db0c9fd5c07cbb3c007fb13e116fbada",
-  "missingStore": "5fafd27a9f9b2e25e9d060e4009528265763ce8b9a4f1b37edd1275f180f5905",
-  "missingProduct": "5ded05ead3b2a30f84c4a7353f83f57a1b28f252b4b4c04cb30bff53144ee53d",
-  "cart": "24566589b3255de0f1d0abd12f5d7e1be7ac254775b45aa60cf2d19eb90bc2f8",
-  "checkout": "afb9208288a36bb57f96b6171103c1649afa200f8c49b55c46c73d5bba912a6a",
-  "order": "4cb3f3f34eba50a36ccf84698a3d553c748f3e318396545ce3f1b6c9277f9674",
-  "orderEmail": "0bc940943fadde6243b6577e09bc2a5905164c8839e6fce70f69a1fd4998840d",
-  "missingOrder": "0a0af5ca77f037b4c0325226218a1fe33ce9d3b55208fa5de81ca10fffaca7da",
-  "access": "07013a375f38afe871ad9effe48477e52b860121c7e47c5a70148f73a109f7ce",
-  "accessEmail": "ba678472f8107f3175cc43619341f2c391c1740118d21c1d4c67c6dc40e3fb5b",
-  "paymentReturn": "61f9aca560ab746ee6aa6326cd1ada1e45f2ff781e9beef689a56706afff60ee",
-  "paymentMissing": "b4739a81530537dd42df450e900e10285463cbaa89b935434ee5097d9d8495eb"
+  "grid": "be2654773c43413f27c2df61594262e03ea6049787ac1a37fa42ed44b9646225",
+  "list": "98fadc1a07792f58027c89f912af5981ae6a0c98d31b458c4701d956497ddf44",
+  "product": "e7cd9a61123cda422c57ec4ed88fc1aabcaa42f4f3db94e49ed55a9b67803bcc",
+  "missingStore": "e3d2272dc6debbc688dd800963e11b1eafbcd8c8a9685befe5a66141bd353d73",
+  "missingProduct": "4a052fed5f1ed2fb515812e54825eb098c3f442e1e33543213517554be752b51",
+  "cart": "de78a55ddd4123171662b35ad09aa6ef94a94f452968444d4797bec75e5607b7",
+  "checkout": "88859c87c0a4b908c976054fa656125b436a8ea6a0b52e215aa0c50684dc5c5c",
+  "order": "9d37e30fbcbe5945d3ca7ee20f72a3151b464a633ac540d14e278d5a31fdf637",
+  "orderEmail": "44e59db020441c8ac4642749147de6586e4d126eb28d42a5c54eb6c8f943c008",
+  "missingOrder": "7632f7c333478f4db4a8e16ae70458d0565ffe70391d592845c28814d630a650",
+  "access": "c4d9441b91ffe53a212881717667ecbb6fbdd516d3b729ca3de9fa898535fd45",
+  "accessEmail": "709b6ddfd142664ebbf3d4e1e502be3d85b2c9fc5f3b582b54f6fccf0081471f",
+  "paymentReturn": "c0a0e4a3a3f44e42363875dd8db50bd7df73a3bb2539cddcf1f2664c16d27207",
+  "paymentMissing": "ad699a5b7d8da75c940fb882172d4c9fdf4489d4ccfa9c61215f01d0309774ad"
 };
 test('checkout OFF preserves all baseline storefront HTML bytes, including directly addressable checkout and email variants', () => {
   const original: PublicStoreProjection = {slug: 'synthetic-buyer-shop', name: '合成商店 <&"', description: '合成公開說明。\n第二行。', brand: null, currency: 'TWD', revision: '1', published_at: '2026-10-20T00:00:00.000Z', transaction_state: 'not_enabled', products: [{sku: 'P0001', title: '合成商品', description: '合成商品說明。', price_minor: 100}]};
