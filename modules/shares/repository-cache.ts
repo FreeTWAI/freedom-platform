@@ -140,11 +140,9 @@ export async function refreshRepository(pool:Pool,repoId:string,context:AdapterC
     if(signal?.aborted)return;
     const unavailable=error instanceof Problem&&['github_repository_unavailable','repository_identity_changed'].includes(error.code);
     await transaction(pool,async q=>{
-      signal?.throwIfAborted();
       await q.query("UPDATE canonical_repositories SET fetch_state=$2,refresh_after=now()+interval '1 hour' WHERE repo_id=$1",[repoId,unavailable?'unavailable':'error']);
-      signal?.throwIfAborted();
       if(unavailable)await q.query("UPDATE shares SET state='hidden' WHERE repo_id=$1 AND state='published'",[repoId]);
-    });
+    },signal?.throwIfAborted.bind(signal));
     if(force&&!unavailable)throw error;
   }
 }

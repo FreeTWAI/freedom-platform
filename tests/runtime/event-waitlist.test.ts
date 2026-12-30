@@ -854,7 +854,8 @@ test('processEventWaitlist and processEventNotices claim no new rows once AbortS
   assert.equal((await pool.query("SELECT status FROM community_event_participation_notices WHERE event_id=$1 AND guest_email=$2",[eventId,'abort-first@local.test'])).rows[0].status,'pending');
 });
 
-for(const notice of [false,true])for(const hold of ['claim','commit'])test(`after-response ${notice?'notice':'invitation'} ${hold==='commit'?'leaves a late commit unknown without a second checkout':'rolls back an expired claim and only hands off with time to record'}`,async()=>{
+for(const notice of [false,true])for(const hold of ['checkout','first lock',...notice?[]:['claim read'],'claim','commit','delivery lock','send']){
+test(`after-response ${notice?'notice':'invitation'} expires at ${hold}`,async()=>{
   const token=await capability('deadline@local.test');await action(token,'join');
   if(notice){
     const current=await readEventParticipation(pool,actor(0),eventId);
@@ -862,33 +863,52 @@ for(const notice of [false,true])for(const hold of ['claim','commit'])test(`afte
   }
   const state=async()=>notice?(await pool.query('SELECT status,attempted_at IS NOT NULL AS attempted FROM community_event_participation_notices WHERE event_id=$1',[eventId])).rows[0]
     :{status:(await readGuestEventParticipation(pool,eventId,token)).waitlist?.delivery_status,attempted:false};
-  const trace=traceAfterResponse(pool);
-  let mails=0,claims=0,held=false,rolledBack=false;
-  const intercepted={query:trace.pool.query,async connect(){
-    const client=await trace.pool.connect();
-    return {on:client.on.bind(client),removeListener:client.removeListener.bind(client),release:client.release.bind(client),async query(sql:string,args?:unknown[]){
-      const result=await client.query(sql,args);
-      if(held&&sql==='ROLLBACK')rolledBack=true;
-      if(sql.startsWith('UPDATE')&&/SET (delivery_)?status='unknown'/.test(sql)&&result.rowCount)claims++;
-      if(!held&&claims&&(hold==='claim'||sql==='COMMIT')){
-        held=true;await trace.held; // Hold the row lock or the COMMIT reply across the timeout.
-      }
-      return result;
-    }};
-  }} as unknown as Pool;
-  const send=async()=>{trace.record('send');mails++;};
-  const run=(canSend?:()=>boolean)=>notice?processEventNotices(intercepted,send,'https://example.test',eventId,0,0,getAfterResponseSignal(),canSend)
-    :processEventWaitlist(intercepted,send,'https://example.test',undefined,eventId,getAfterResponseSignal(),canSend);
-  await trace.expire(()=>run());
-  assert.ok(held);
+  let mails=0,claims=0;
+  const trace=traceAfterResponse(pool,sql=>{
+    const claim=sql.startsWith('UPDATE')&&/SET (delivery_)?status='unknown'/.test(sql);
+    if(claim)claims++;
+    const lock=sql.startsWith('SELECT * FROM community_events')&&sql.includes('FOR UPDATE');
+    switch(hold){
+      case 'checkout':return sql==='connect';
+      case 'first lock':return lock;
+      case 'claim read':return sql.startsWith('SELECT * FROM community_event_waitlist WHERE entry_id=')&&!claims;
+      case 'claim':return claim;
+      case 'commit':return claims>0&&sql==='COMMIT';
+      case 'delivery lock':return claims>0&&lock;
+      default:return false;
+    }
+  });
+  const send=async()=>{trace.record('send');mails++;if(hold==='send')await trace.hold();};
+  const run=(canSend?:()=>boolean)=>notice?processEventNotices(trace.pool,send,'https://example.test',eventId,0,0,getAfterResponseSignal(),canSend)
+    :processEventWaitlist(trace.pool,send,'https://example.test',undefined,eventId,getAfterResponseSignal(),canSend);
+  if(hold==='send'){
+    const outcome=notice?'UPDATE community_event_participation_notices SET status=$2 WHERE notice_id=$1'
+      :'UPDATE community_event_waitlist SET delivery_status=$2 WHERE entry_id=$1 AND invitation_id=$3';
+    await trace.expire(()=>run(),[outcome,'COMMIT','release']);
+    assert.equal((await state()).status,'provider_accepted');
+    await run();
+    assert.equal(mails,1);assert.equal(claims,1);
+    return;
+  }
+  if(hold==='delivery lock'){
+    // Nothing reached the provider, so the held client takes this exact claim back for the next run.
+    const takeBack=notice?"UPDATE community_event_participation_notices SET status=$2,attempted_at=$3 WHERE notice_id=$1 AND status='unknown'"
+      :"UPDATE community_event_waitlist SET delivery_status='pending' WHERE entry_id=$1 AND invitation_id=$2 AND status='invited' AND delivery_status='unknown'";
+    await trace.expire(()=>run(),[takeBack,'COMMIT','release']);
+    assert.equal(mails,0);assert.deepEqual(await state(),{status:'pending',attempted:false});
+    await run();
+    assert.equal(mails,1);assert.equal(claims,2);assert.equal((await state()).status,'provider_accepted');
+    return;
+  }
+  await trace.expire(()=>run(),hold==='checkout'||hold==='commit'?['release']:['ROLLBACK','release']);
   if(hold==='commit'){
     assert.equal(mails,0);assert.deepEqual(await state(),{status:'unknown',attempted:notice});
     await run();
     assert.equal(mails,0);assert.deepEqual(await state(),{status:'unknown',attempted:notice});
     return;
   }
-  assert.ok(rolledBack);
   assert.equal(mails,0);assert.deepEqual(await state(),{status:'pending',attempted:false});
+  if(hold!=='claim'){assert.equal(claims,0);return;}
   await runAfterResponseWork(async()=>{await run(canSendAfterResponse);},MAIL_SEND_LIMIT_MS+2_999);
   assert.equal(claims,1);
   assert.equal(mails,0);assert.deepEqual(await state(),{status:'pending',attempted:false});
@@ -899,3 +919,4 @@ for(const notice of [false,true])for(const hold of ['claim','commit'])test(`afte
   await runAfterResponseWork(async()=>{await run(canSendAfterResponse);});await run();
   assert.equal(mails,1);assert.equal((await state()).status,'provider_accepted');
 });
+}

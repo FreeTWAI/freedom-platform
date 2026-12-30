@@ -98,9 +98,19 @@ describe('due-work database executor',()=>{
     const rows=(await f.x.h.pool.query("SELECT * FROM commerce_due_work WHERE kind='payment_query' ORDER BY due_work_id")).rows;
     assert(rows.every(r=>!r.lease_until));assert.equal(rows.reduce((n,r)=>n+r.attempts,0),1);
   });
+  for(const phase of ['lease','apply','window'])test(`after-response payment stops inside the ${phase} transaction`,async()=>{
+    const p=await due(),target=p.payment.attempt_ref;
+    const kind=phase==='window'?'payment_window_end':'payment_query';
+    if(phase==='window')await f.x.h.pool.query("UPDATE commerce_due_work SET due_at=clock_timestamp()-interval '1 second' WHERE target_id=$1 AND kind='payment_window_end'",[target]);
+    let sent=0;
+    const trace=traceAfterResponse(f.x.runtime,sql=>sql.startsWith('SELECT * FROM commerce_payment_attempts')&&(phase!=='apply'||sent===1));
+    const transport=await fixture([p],async()=>{trace.record('transport');sent++;});
+    await trace.expire(()=>runDueCommerceWork(trace.pool,{transport,keyring:f.ring,freedomEnv:'local'},{kinds:[kind],targets:[target]}),['ROLLBACK','release']);
+    assert.equal(sent,phase==='apply'?1:0);
+  });
   test('after-response abort leaves unstarted leases for ordinary recovery',async()=>{
     const ps=[await due(),await due()],trace=traceAfterResponse(f.x.runtime),calls:string[]=[];
-    const transport=await fixture(ps,async p=>{trace.record('transport');calls.push(p.payment.attempt_ref);await trace.held;});
+    const transport=await fixture(ps,async p=>{trace.record('transport');calls.push(p.payment.attempt_ref);await trace.hold();});
     const run=()=>runDueCommerceWork(trace.pool,{transport,keyring:f.ring,freedomEnv:'local'},{kinds:['payment_query']});
     await trace.expire(run);
     assert.deepEqual(calls,[ps[0].payment.attempt_ref]);

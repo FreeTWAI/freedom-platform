@@ -963,7 +963,7 @@ test('expired confirmation query does not check out a client to look for queued 
     await f.x.h.pool.query('UPDATE commerce_payment_attempts SET journaled_at=clock_timestamp(),handed_off_at=clock_timestamp(),version=version+1 WHERE attempt_id=$1',[p.payment.attempt_ref]);
     let job!:()=>Promise<void>;
     f.install({afterResponse:work=>{job=work;},commerceEmailSender:sender,commerceQueryTransport:createFixtureQueryTransport(async()=>{
-      trace.record('transport');await trace.held;return {kind:'error',code:'network'};
+      trace.record('transport');await trace.hold();return {kind:'error',code:'network'};
     },'local')});
     assert.equal((await post(returnPath(p),await body(p))).status,303);
     const queries=t.mock.method(f.x.runtime,'query');

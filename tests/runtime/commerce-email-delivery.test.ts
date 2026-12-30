@@ -225,7 +225,7 @@ describe('commerce email delivery, executor integration, sweep and worker sender
     const id = await queueTemplate(await freshPlaced(), 'order_access');
     const trace = traceAfterResponse(f.x.runtime);
     const journal = createR2EffectJournal('local', {
-      async put() { trace.record('put'); await trace.held; return null; },
+      async put() { trace.record('put'); await trace.hold(); return null; },
       async get() { trace.record('get'); return null; },
     } as unknown as CommerceJournalBucket);
     const sender = new FixtureEmailSender();

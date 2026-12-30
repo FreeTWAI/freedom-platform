@@ -1197,7 +1197,7 @@ for(const hold of [1,5])test(`after-response refresh stops at GitHub read ${hold
  let calls=0,held:AbortSignal|null|undefined;
  const fixture:typeof fetch=async(input,init)=>{
    trace.record('fetch');
-   if(++calls===hold){held=init?.signal;await trace.held;}
+   if(++calls===hold){held=init?.signal;await trace.hold();}
    if(/\/(readme|latest)$/.test(String(input)))return new Response(null,{status:404});
    return Response.json({...original,id,full_name:name});
  };
@@ -1210,4 +1210,17 @@ for(const hold of [1,5])test(`after-response refresh stops at GitHub read ${hold
  await pool.query('UPDATE canonical_repositories SET refresh_after=now() WHERE repo_id=$1',[repoId]);
  await refresh();await refresh();
  assert.equal((await state()).fetch_state,'ready');assert.equal(calls,hold+5);
+});
+
+test('after-response refresh rolls back when its recovery update crosses expiry',async()=>{
+ const {refreshRepository}=await import('../../modules/shares/repository-cache.js');
+ const {getAfterResponseSignal}=await import('../../modules/agent-commerce/operations/due-work.js');
+ const repoId=randomUUID(),trace=traceAfterResponse(pool,sql=>sql.startsWith('UPDATE canonical_repositories SET fetch_state='));
+ await pool.query(`INSERT INTO canonical_repositories(repo_id,provider,provider_repo_id,full_name,current_url,refresh_after)
+   VALUES($1,'github','9988210','fixture/recovery','https://github.com/fixture/recovery',now())`,[repoId]);
+ await trace.expire(async()=>{
+   const signal=getAfterResponseSignal()!;
+   await assert.rejects(refreshRepository(trace.pool,repoId,{signal,fetcher:async()=>new Response(null,{status:503})}),error=>error===signal.reason);
+ },['ROLLBACK','release']);
+ assert.equal((await pool.query('SELECT fetch_state FROM canonical_repositories WHERE repo_id=$1',[repoId])).rows[0].fetch_state,'pending');
 });

@@ -89,5 +89,5 @@ export async function endPaymentWindow(pool:Pool, attemptId:string, options:{now
     }
     await q.query('DELETE FROM commerce_due_work WHERE due_work_id=$1',[row.due_work_id]);
     return 'completed' as const;
-  });
+  },options.signal?.throwIfAborted.bind(options.signal));
 }

@@ -174,5 +174,5 @@ export async function attachMemberRepositoryShare(
     community:project.community_id,
     facts,
     sources:[projectSource(project),...(submission?[submissionSource(submission)]:[])],
-  }));
+  }),signal?.throwIfAborted.bind(signal));
 }
