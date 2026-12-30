@@ -1,4 +1,5 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
+import type {MessageUnread} from '../../../../packages/shared/message-unread';
 import type {PortalClient} from '../api';
 import {ApiError} from '../api';
 
@@ -51,7 +52,6 @@ export type InboxUnread=number|null|undefined;
 // do not create notifications, so they never double count. Each is a one-item list read: no
 // history is opened here, and one failed source makes the whole total unconfirmed.
 const SOURCES=['/me/notifications?limit=1&offset=0','/me/conversations?limit=1&offset=0','/me/channels?kind=guild&limit=1&offset=0','/me/channels?kind=squad&limit=1&offset=0'];
-const CHAT_SOURCES=[...SOURCES.slice(1),'/me/channels?kind=world&limit=1&offset=0'];
 type UnreadOwner={client:PortalClient;session:number;scope:'inbox'|'messages';preferencesEnabled:boolean|null};
 const sameUnreadOwner=(a:UnreadOwner,b:UnreadOwner)=>a.client===b.client&&a.session===b.session&&a.scope===b.scope&&a.preferencesEnabled===b.preferencesEnabled;
 export function useInboxUnread(client:PortalClient,scope:'inbox'|'messages'='inbox',preferencesEnabled:boolean|null=false){
@@ -71,16 +71,13 @@ export function useInboxUnread(client:PortalClient,scope:'inbox'|'messages'='inb
     // Every later focus/read must stay in this resume epoch, never reuse pre-hide work.
     const options={skipAuthHandler:true,background:true,coalesce:true,coalesceScope:`${readScope.current.id}:${readScope.current.epoch}:${scope}:${preferencesEnabled}`};
     try{
-      if(scope==='messages'&&preferencesEnabled){
-        const [direct,channels]=await Promise.all([
-          client.get<{unread_count:number}>(CHAT_SOURCES[0],options),
-          client.get<{guild:number;squad:number;world:number}>('/me/notification-preferences/channel-reminders',options),
-        ]);
+      if(scope==='messages'){
+        const {direct,guild,squad,world}=await client.get<MessageUnread>('/me/message-unread',options);
         if(!valid())return;
-        const counts=[direct.unread_count,channels.guild,channels.squad,channels.world],sum=counts.reduce((value,count)=>value+count,0);
+        const counts=[direct,guild,squad,world],sum=counts.reduce((value,count)=>value+count,0);
         publish(counts.every(count=>Number.isSafeInteger(count)&&count>=0)&&Number.isSafeInteger(sum)?sum:null);return;
       }
-      const pages=await Promise.all((scope==='messages'?CHAT_SOURCES:SOURCES).map(path=>client.get<{unread_count:number}>(path,options)));
+      const pages=await Promise.all(SOURCES.map(path=>client.get<{unread_count:number}>(path,options)));
       if(!valid())return;
       const sum=pages.reduce((value,page)=>value+page.unread_count,0);
       publish(pages.every(page=>Number.isSafeInteger(page.unread_count)&&page.unread_count>=0)&&Number.isSafeInteger(sum)?sum:null);

@@ -9,7 +9,9 @@ import {lockInteractionPair,assertCanContact} from '../identity-membership/block
 import {assertCurrentSessionClock,lockMemberSession} from '../../packages/db/member-session.js';
 import {DirectMessageInput,messageContents,storedMessageBody} from './content.js';
 import {notificationVisibilitySQL,eventNoticeAccessSql} from './notifications.js';
-import {markAllMemberChannelsRead} from './channels.js';
+import type {MessageUnread} from '../../packages/shared/message-unread.js';
+import {channelReminderCounts} from './notification-preferences.js';
+import {channelSummaries,markAllMemberChannelsRead} from './channels.js';
 import {MessageSearchQuery,messageSearchPattern,boundedMessageSearch,type MessageSearchPage} from './message-search.js';
 import {
   COMMUNICATION_PAGE_DEFAULT_LIMIT,COMMUNICATION_PAGE_MAX_LIMIT,DIRECT_MESSAGE_BODY_MAX,DIRECT_MESSAGE_RECEIPT_BATCH_MAX,
@@ -139,10 +141,26 @@ export async function resolvePeer(q:PoolClient|Pool,actor:Actor,id:string):Promi
       last_seen_at:row.last_seen_at?new Date(row.last_seen_at).toISOString():null,is_online:row.is_online}};
 }
 
+async function directUnread(q:PoolClient,actor:Actor):Promise<number>{
+  return (await q.query('SELECT count(*)::int AS n FROM member_direct_messages WHERE community_id=$1 AND recipient_ref=$2 AND read_at IS NULL AND retracted_at IS NULL',[actor.community_id,actor.user_id])).rows[0].n;
+}
+
+// A null reminder clock selects the raw channel lists. Keep membership locks in guild, squad order.
+export async function readMessageUnread(pool:Pool,actor:Actor,reminderTime:Date|null):Promise<MessageUnread>{
+  return snapshot(pool,actor,async q=>{
+    const direct=await directUnread(q,actor);
+    if(reminderTime)return {direct,...await channelReminderCounts(q,actor,reminderTime)};
+    const guild=await channelSummaries(q,actor,'guild');
+    const squad=await channelSummaries(q,actor,'squad');
+    const world=await channelSummaries(q,actor,'world');
+    return {direct,guild:guild.unread_count,squad:squad.unread_count,world:world.unread_count};
+  });
+}
+
 export async function listConversations(pool:Pool,actor:Actor,raw:unknown):Promise<ConversationPage>{
   const {limit,offset}=CommunicationPageQuery.parse(raw);
   return snapshot(pool,actor,async q=>{
-    const unread=(await q.query('SELECT count(*)::int AS n FROM member_direct_messages WHERE community_id=$1 AND recipient_ref=$2 AND read_at IS NULL AND retracted_at IS NULL',[actor.community_id,actor.user_id])).rows[0].n;
+    const unread=await directUnread(q,actor);
     const viewerReady=(await q.query(`SELECT ${ready('v')} AS ready FROM users v WHERE v.user_id=$1 AND v.community_id=$2`,[actor.user_id,actor.community_id])).rows[0]?.ready===true;
     const rows=(await q.query(`WITH latest AS (
         SELECT DISTINCT ON (peer) peer,message_id,sender_ref,recipient_ref,body,created_at,read_at,sticker_id,reply_to_message_id,retracted_at FROM (

@@ -135,24 +135,29 @@ function message(row:any):ChannelMessage{
   return {message_id:row.message_id,kind:row.kind,channel_key:row.channel_key,sequence:row.sequence,sender_ref:row.sender_ref,sender_name:row.sender_name,body:retracted?'':row.body,created_at:iso(row.created_at),retracted_at:retracted};
 }
 
+export async function channelSummaries(q:PoolClient,actor:Actor,kind:ChannelKind){
+  const rooms=await lockRooms(q,actor,kind);
+  // Counts and last activity only; no message body is read for the list.
+  const stats=new Map((await q.query(`SELECT r.channel_key,${unreadSql} AS unread_count,
+      (SELECT x.created_at FROM member_channel_messages x
+        WHERE x.community_id=$1 AND x.kind=$2 AND x.channel_key=r.channel_key
+          AND ($2<>'world' OR x.sender_ref=$3 OR NOT is_verification_test_account(x.sender_ref))
+        ORDER BY x.sequence DESC LIMIT 1) AS last_message_at
+    FROM unnest($4::text[]) AS r(channel_key)`,[actor.community_id,kind,actor.user_id,rooms.map(r=>r.channel_key)])).rows.map(row=>[row.channel_key as string,row]));
+  const items:ChannelSummary[]=rooms.map(r=>{const s=stats.get(r.channel_key);
+    return {...r,unread_count:s?.unread_count??0,last_message_at:s?.last_message_at?iso(s.last_message_at):null};});
+  return {items,unread_count:items.reduce((n,item)=>n+item.unread_count,0)};
+}
+
 export async function listChannels(pool:Pool,actor:Actor,raw:unknown):Promise<ChannelList>{
   const {kind,limit,offset,search}=ChannelListQuery.parse(raw);
   return snapshot(pool,actor,async q=>{
-    const rooms=await lockRooms(q,actor,kind);
-    // Counts and last activity only; no message body is read for the list.
-    const stats=new Map((await q.query(`SELECT r.channel_key,${unreadSql} AS unread_count,
-        (SELECT x.created_at FROM member_channel_messages x
-          WHERE x.community_id=$1 AND x.kind=$2 AND x.channel_key=r.channel_key
-            AND ($2<>'world' OR x.sender_ref=$3 OR NOT is_verification_test_account(x.sender_ref))
-          ORDER BY x.sequence DESC LIMIT 1) AS last_message_at
-      FROM unnest($4::text[]) AS r(channel_key)`,[actor.community_id,kind,actor.user_id,rooms.map(r=>r.channel_key)])).rows.map(row=>[row.channel_key as string,row]));
-    const items:ChannelSummary[]=rooms.map(r=>{const s=stats.get(r.channel_key);
-      return {...r,unread_count:s?.unread_count??0,last_message_at:s?.last_message_at?iso(s.last_message_at):null};});
+    const {items,unread_count}=await channelSummaries(q,actor,kind);
     items.sort((a,b)=>a.last_message_at!==b.last_message_at
       ?(a.last_message_at===null?1:b.last_message_at===null?-1:a.last_message_at<b.last_message_at?1:-1)
       :a.channel_key<b.channel_key?-1:a.channel_key>b.channel_key?1:0);
     const matches=items.filter(item=>item.name.toLocaleLowerCase().includes(search.toLocaleLowerCase()));
-    return {items:matches.slice(offset,offset+limit),unread_count:items.reduce((n,item)=>n+item.unread_count,0),
+    return {items:matches.slice(offset,offset+limit),unread_count,
       next_offset:matches.length>offset+limit?offset+limit:null};
   });
 }

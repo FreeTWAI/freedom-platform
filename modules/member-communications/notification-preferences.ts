@@ -244,24 +244,26 @@ export async function readFollowingReminders(pool: Pool, actor: Actor, following
   });
 }
 export async function readChannelReminderCounts(pool: Pool, actor: Actor, now: Date): Promise<ChannelReminderCounts> {
-  return snapshot(pool, actor, async q => {
-    const prefs = await load(q, actor, false), result: ChannelReminderCounts = { guild: 0, squad: 0, world: 0 };
-    if (isNotificationQuietHours(prefs, now)) return result;
-    const muted = new Set(prefs.muted_channel_ids);
-    const rooms = (await accessibleRooms(q, actor)).filter(id => !muted.has(id));
-    const counts = await q.query<{kind: ChannelKind; n: number}>(`WITH allowed AS (
-        SELECT DISTINCT split_part(id,':',1) AS kind, substr(id,strpos(id,':')+1) AS channel_key FROM unnest($3::text[]) AS room(id)
-      ), cursors AS MATERIALIZED (
-        SELECT a.kind,a.channel_key,COALESCE(d.last_read_sequence,0) AS last_read
-        FROM allowed a LEFT JOIN member_channel_reads d ON d.community_id=$1 AND d.user_id=$2
-          AND d.kind=a.kind AND d.channel_key=a.channel_key
-      )
-      SELECT x.kind,count(*)::int AS n FROM cursors c JOIN member_channel_messages x
-        ON x.community_id=$1 AND x.kind=c.kind AND x.channel_key=c.channel_key AND x.sequence>c.last_read
-      LEFT JOIN member_account_classification sender ON x.kind='world' AND sender.user_id=x.sender_ref
-      WHERE x.sender_ref<>$2 AND x.retracted_at IS NULL AND sender.is_test_account IS NOT TRUE
-      GROUP BY x.kind`, [actor.community_id, actor.user_id, rooms]);
-    for (const row of counts.rows) result[row.kind] = row.n;
-    return result;
-  });
+  return snapshot(pool, actor, q => channelReminderCounts(q, actor, now));
+}
+
+export async function channelReminderCounts(q: PoolClient, actor: Actor, now: Date): Promise<ChannelReminderCounts> {
+  const prefs = await load(q, actor, false), result: ChannelReminderCounts = { guild: 0, squad: 0, world: 0 };
+  if (isNotificationQuietHours(prefs, now)) return result;
+  const muted = new Set(prefs.muted_channel_ids);
+  const rooms = (await accessibleRooms(q, actor)).filter(id => !muted.has(id));
+  const counts = await q.query<{kind: ChannelKind; n: number}>(`WITH allowed AS (
+      SELECT DISTINCT split_part(id,':',1) AS kind, substr(id,strpos(id,':')+1) AS channel_key FROM unnest($3::text[]) AS room(id)
+    ), cursors AS MATERIALIZED (
+      SELECT a.kind,a.channel_key,COALESCE(d.last_read_sequence,0) AS last_read
+      FROM allowed a LEFT JOIN member_channel_reads d ON d.community_id=$1 AND d.user_id=$2
+        AND d.kind=a.kind AND d.channel_key=a.channel_key
+    )
+    SELECT x.kind,count(*)::int AS n FROM cursors c JOIN member_channel_messages x
+      ON x.community_id=$1 AND x.kind=c.kind AND x.channel_key=c.channel_key AND x.sequence>c.last_read
+    LEFT JOIN member_account_classification sender ON x.kind='world' AND sender.user_id=x.sender_ref
+    WHERE x.sender_ref<>$2 AND x.retracted_at IS NULL AND sender.is_test_account IS NOT TRUE
+    GROUP BY x.kind`, [actor.community_id, actor.user_id, rooms]);
+  for (const row of counts.rows) result[row.kind] = row.n;
+  return result;
 }

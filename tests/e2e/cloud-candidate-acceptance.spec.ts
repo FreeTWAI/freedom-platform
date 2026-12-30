@@ -450,7 +450,7 @@ test('guild-cache cleanup reports restore_failed, never restored, when the membe
 
 test('inbox paths and every descendant are matched, including encoded and doubled-slash forms',()=>{
   for(const path of ['/api/v1/me/notifications','/api/v1/me/notifications/n1/read','/api/v1/me/conversations','/api/v1/me/conversations/c1/messages',
-    '/api/v1/me/channels','/api/v1/me/channels/guild/k/messages','/api/v1//me/channels','/API/v1/me/Conversations','/api/v1/me/%63onversations','/api/v1/me/%E0%A4%A'])
+    '/api/v1/me/message-unread','/api/v1/me/channels','/api/v1/me/channels/guild/k/messages','/api/v1//me/channels','/API/v1/me/Conversations','/api/v1/me/%63onversations','/api/v1/me/%E0%A4%A'])
     expect(isInboxPath(path),path).toBe(true);
   for(const path of ['/api/v1/session','/api/v1/me/notificationsx','/api/v1/me/guild-preferences','/api/v1/me/channel','/'])expect(isInboxPath(path),path).toBe(false);
 });
@@ -690,7 +690,7 @@ test('local harness: real session, CSRF, guild grant/revoke freshness, avatar, b
   test.setTimeout(120000);
   const id=randomUUID(),email=`cloud-candidate-${id}@local.test`;
   // Observes the tool's own browser context: inbox paths only, method and path only.
-  const previews=new Set([...['1','6','20'].map(limit=>`/api/v1/me/notifications?limit=${limit}&offset=0`),'/api/v1/me/conversations?limit=1&offset=0',...['guild','squad','world'].map(kind=>`/api/v1/me/channels?kind=${kind}&limit=1&offset=0`)]);
+  const previews=new Set([...['1','6','20'].map(limit=>`/api/v1/me/notifications?limit=${limit}&offset=0`),'/api/v1/me/message-unread']);
   const inbox={requested:[] as string[],unexpected:[] as string[],responses:0,failed:[] as string[]};
   const observed:BrowserLike={newContext:async options=>{
     const context=await browser.newContext(options);
@@ -721,11 +721,11 @@ test('local harness: real session, CSRF, guild grant/revoke freshness, avatar, b
     expect(healthPhase.checks.map(check=>check.id)).not.toContain('release_sha_matches_expected');
     expect(report.statement).toMatch(/not evidence of any cloud deployment/);
     // Notification pages: unread summary1, bell6, RPG activity feed20; offset0 only.
-    // The chat shortcut requests one-item summaries, never conversation history.
+    // The chat shortcut requests only unread counts.
     // No conversation history or writes are allowed.
     // The harness still aborts every inbox request and receives no private response.
     expect(inbox.requested.some(path=>path==='/api/v1/me/notifications')).toBe(true);
-    expect(inbox.requested.some(path=>path==='/api/v1/me/conversations')).toBe(true);
+    expect(inbox.requested.some(path=>path==='/api/v1/me/message-unread')).toBe(true);
     expect(inbox.unexpected).toEqual([]);
     expect(inbox.responses).toBe(0);
     expect(inbox.failed).toHaveLength(inbox.requested.length);
