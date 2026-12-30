@@ -1,3 +1,4 @@
+import { workerBundle } from './worker-bundle.js';
 import assert from 'node:assert/strict';
 import {before,after,test} from 'node:test';
 import {randomUUID,randomBytes,createHash} from 'node:crypto';
@@ -61,7 +62,7 @@ before(async()=>{
   const bindings={FREEDOM_ENV:'staging',APP_ORIGIN:origin,FREEDOM_RELEASE_SHA:'a'.repeat(40),FREEDOM_DATABASE_NAME:database,FREEDOM_PRIVATE_AI_ENABLED:'true',
     FREEDOM_PRIVATE_AI_PROFILE:JSON.stringify(profile),FREEDOM_PRIVATE_AI_REQUEST_KEY:JSON.stringify(await jwk(requestKeys.privateKey)),FREEDOM_PRIVATE_AI_BOOTSTRAP_KEY:JSON.stringify(await jwk(issuerKeys.privateKey))};
   const unavailable="let calls=0; export default {fetch(request){if(new URL(request.url).pathname==='/counter')return Response.json({calls});calls++;return Response.json({code:'unavailable'},{status:503});}};";
-  mf=new Miniflare(convertV4MiniflareOptions({workers:[{name:'platform-private-ai',modules:true,scriptPath:resolve(process.env.FREEDOM_WORKERD_BUNDLE_DIR??'.wrangler/dry-run/local','worker.js'),compatibilityDate:'2026-09-21',compatibilityFlags:['nodejs_compat'],bindings,
+  mf=new Miniflare(convertV4MiniflareOptions({workers:[{name:'platform-private-ai',...workerBundle(),compatibilityDate:'2026-09-21',compatibilityFlags:['nodejs_compat'],bindings,
     hyperdrives:{HYPERDRIVE:tcp},r2Buckets:{MEDIA:'synthetic-private-assets'},serviceBindings:{MODEL_BROKER:'broker-unavailable',CREDENTIAL_RECOVERY_STATE:'state-unavailable',CREDENTIAL_RECOVERY_FLOOR:'floor-unavailable'},
     assets:{directory:join(directory,'assets'),binding:'ASSETS',routerConfig:{has_user_worker:true,invoke_user_worker_ahead_of_assets:true},assetConfig:{not_found_handling:'none'}}},
     {name:'synthetic-ingress',modules:true,compatibilityDate:'2026-09-21',serviceBindings:{MAIN:'platform-private-ai'},script:"export default {fetch(request,env){const url=new URL(request.url);const headers=new Headers(request.headers);headers.set('Host','platform.test');const origin=headers.get('X-Synthetic-Origin');headers.delete('X-Synthetic-Origin');if(origin)headers.set('Origin',origin);return env.MAIN.fetch(new Request('https://platform.test'+url.pathname+url.search,{method:request.method,headers,body:['GET','HEAD'].includes(request.method)?undefined:request.body,redirect:'manual'}));}};"},

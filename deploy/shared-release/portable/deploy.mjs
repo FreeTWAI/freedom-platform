@@ -103,6 +103,10 @@ export function renderWorkerConfig({ target, source, sourceRoot, sourceSha, befo
   same(env.routes, [{ pattern: spec.origin.slice(8) + '/*', zone_name: 'freetwai.com' }], 'release_deploy_source_routes_changed');
   same(source.compatibility_date, before.runtime.compatibility_date, 'release_deploy_runtime_changed');
   same(source.compatibility_flags, before.runtime.compatibility_flags, 'release_deploy_runtime_changed');
+  if (source.rules !== undefined) {
+    same(source.rules, [{ type: 'Text', globs: ['**/share-introductions/*.json'], fallthrough: true }],
+      'release_deploy_module_rules_invalid');
+  }
   same(source.triggers?.crons, before.crons, 'release_deploy_crons_changed');
   same(env.triggers?.crons, before.crons, 'release_deploy_crons_changed');
   same({ html_handling: source.assets.html_handling, not_found_handling: source.assets.not_found_handling,
@@ -125,6 +129,7 @@ export function renderWorkerConfig({ target, source, sourceRoot, sourceSha, befo
   const config = {
     name: spec.worker, main: join(root, source.main), compatibility_date: source.compatibility_date,
     compatibility_flags: source.compatibility_flags, alias, workers_dev: false, preview_urls: false,
+    ...(source.rules && { rules: source.rules }),
     // Preserve routes already owned by this Worker. Never alter DNS or Access.
     routes: [], triggers: { crons: before.crons }, keep_vars: true,
     observability: disabledObservability(before.observability), logpush: false, tail_consumers: [],

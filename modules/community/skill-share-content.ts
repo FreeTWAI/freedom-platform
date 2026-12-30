@@ -65,7 +65,7 @@ import videoAutopilot from './share-introductions/video-autopilot.json' with {ty
 export const skillShareContentVersion='2026-12-30.1';
 export type SkillShareContent = {introductions:string[];illustration_url:string;illustration_alt:string};
 
-const content:Record<string,string[]> = {
+const content:Record<string,string[]|string> = {
   'hrflow':memberShared0,
   'hdsljp-api':memberShared1,
   'usage':memberShared2,
@@ -131,6 +131,8 @@ const content:Record<string,string[]> = {
 
 export function getSkillShareContent(bookId:string):SkillShareContent|null {
   if(!Object.hasOwn(content,bookId))return null;
+  // Wrangler supplies text. Cache the parsed book here and keep copying it for callers.
+  if(typeof content[bookId]==='string')content[bookId]=JSON.parse(content[bookId]);
   // The share image is rendered from the page content, so its alt text repeats the same words.
   const title=communityCatalog.skill_books.find(book=>book.id===bookId)?.title,page=getSkillPageContent(bookId);
   return {introductions:[...content[bookId]],illustration_url:`/brand/skill-illustrations/${bookId}.webp`,illustration_alt:title&&page?skillShareCardAlt(title,page):''};

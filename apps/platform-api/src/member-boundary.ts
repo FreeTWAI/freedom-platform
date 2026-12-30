@@ -7,7 +7,7 @@ import type { Pool } from 'pg';
 import { authenticate } from '../../../modules/identity-membership/service.js';
 import { requireCondition } from '../../../packages/shared/problem.js';
 import { matchAgentBoundaryOperation } from './agent-boundary.js';
-import { agentBodySchemas } from './agent-schemas.js';
+import { agentBodySchemas } from './agent-body-schemas.js';
 import type { PlatformEnv } from './module-context.js';
 
 /** Shared existing member-cookie/CSRF/onboarding boundary. Origin/Host and

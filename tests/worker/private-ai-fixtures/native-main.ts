@@ -1,3 +1,4 @@
+import { workerBundle } from '../worker-bundle.js';
 import assert from 'node:assert/strict';
 import {randomUUID,createHash} from 'node:crypto';
 import {execFile} from 'node:child_process';
@@ -29,7 +30,7 @@ export async function installNativeMain(context:ExtensionContext,ingestKeys:Cryp
   const outdir=join(directory,'main');
   await promisify(execFile)(process.execPath,['node_modules/wrangler/bin/wrangler.js','deploy','--dry-run','--env','','--outdir',outdir],{maxBuffer:1024*1024});
   const assets=join(directory,'main-assets');await mkdir(assets);await writeFile(join(assets,'index.html'),'<!doctype html><title>Synthetic local private AI integration</title>');
-  workers.push({name:'main',modules:true,scriptPath:join(outdir,'worker.js'),compatibilityDate:'2026-09-21',compatibilityFlags:['nodejs_compat'],
+  workers.push({name:'main',...workerBundle(outdir),compatibilityDate:'2026-09-21',compatibilityFlags:['nodejs_compat'],
     bindings:{FREEDOM_ENV:'staging',APP_ORIGIN:mainOrigin,FREEDOM_RELEASE_SHA:'a'.repeat(40),FREEDOM_DATABASE_NAME:database,FREEDOM_PRIVATE_AI_ENABLED:'true',
       FREEDOM_PRIVATE_AI_PROFILE:JSON.stringify(mainProfile),FREEDOM_PRIVATE_AI_REQUEST_KEY:JSON.stringify(await minimalJwk(requestKeys.privateKey)),
       FREEDOM_PRIVATE_AI_INGEST_KEY:JSON.stringify(await minimalJwk(ingestKeys.privateKey)),FREEDOM_PRIVATE_AI_BOOTSTRAP_KEY:JSON.stringify(await minimalJwk(bootstrapKeys.privateKey))},

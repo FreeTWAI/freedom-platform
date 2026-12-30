@@ -314,14 +314,14 @@ test('contract --check detects a changed allowlist and a changed generated artif
  const {tmpdir}=await import('node:os');const {join,dirname}=await import('node:path');const {spawnSync}=await import('node:child_process');
  const dir=mkdtempSync(join(tmpdir(),'agent-contract-test-'));
  try{
-  const files=['scripts/build-agent-contract.mjs','apps/platform-api/src/agent-allowlist.ts','contracts/agent/v1/openapi.json','apps/portal-web/src/modules/agent-operations.ts','modules/client-connections/agent-contract.ts','apps/portal-web/public/agent/sdk/v1/agent-client.mjs','apps/portal-web/public/agent/sdk/v1/agent-operations.mjs'];
+  const files=['scripts/build-agent-contract.mjs','apps/platform-api/src/agent-allowlist.ts','contracts/agent/v1/openapi.json','apps/portal-web/src/modules/agent-operations.ts','modules/client-connections/agent-contract.ts','apps/portal-web/public/agent/sdk/v1/agent-client.mjs','apps/portal-web/public/agent/sdk/v1/agent-operations.mjs',
+   'apps/platform-api/src/agent-schemas.ts','apps/platform-api/src/agent-body-schemas.ts'];
   for(const file of files){mkdirSync(dirname(join(dir,file)),{recursive:true});copyFileSync(file,join(dir,file));}
   writeFileSync(join(dir,'package.json'),'{"type":"module"}');
   symlinkSync(process.cwd()+'/node_modules',join(dir,'node_modules'));
   symlinkSync(process.cwd()+'/packages',join(dir,'packages'));
   for(const name of readdirSync('modules'))if(name!=='client-connections')symlinkSync(process.cwd()+'/modules/'+name,join(dir,'modules',name));
   for(const name of readdirSync('modules/client-connections'))if(name!=='agent-contract.ts')symlinkSync(process.cwd()+'/modules/client-connections/'+name,join(dir,'modules/client-connections',name));
-  copyFileSync('apps/platform-api/src/agent-schemas.ts',join(dir,'apps/platform-api/src/agent-schemas.ts'));
   const check=()=>spawnSync(process.execPath,['scripts/build-agent-contract.mjs','--check'],{cwd:dir,encoding:'utf8'});
   assert.equal(check().status,0);
   appendFileSync(join(dir,files[2]),' ');assert.equal(check().status,1);

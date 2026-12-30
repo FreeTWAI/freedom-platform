@@ -50,6 +50,7 @@
     "apps/portal-web/src/modules/AgentTokens.css",
     "tests/e2e/agent-door.spec.ts",
     "tests/runtime/security-review-agent.test.ts",
+    "apps/platform-api/src/agent-body-schemas.ts",
     "apps/platform-api/src/agent-schemas.ts",
     "tests/runtime/agent-contract.test.ts",
     "apps/platform-api/src/agent-mcp.ts",
