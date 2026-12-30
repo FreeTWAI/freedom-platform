@@ -1,5 +1,6 @@
 import {test,before,after,beforeEach} from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {randomUUID,createHash} from 'node:crypto';
 import {Pool} from 'pg';
 import {createPool} from '../../packages/db/index.js';
@@ -37,6 +38,21 @@ test('publication requires current owner, exact digest, version and explicit con
 test('agent cookies or skill keys cannot authorize publication or journal submission',async()=>{const s=await editor();assert.equal((await agent('fpk_'+'a'.repeat(43))).status,401);assert.equal((await agent('bad',payload(),randomUUID(),{Cookie:s.cookie})).status,401);const k=await key(s);assert.equal((await agent(k.token,payload(),randomUUID(),{Origin:'https://foreign.invalid'})).status,403);});
 test('strict schema rejects private fields, unknown images, duplicate dates and inconsistent people',()=>{const original=payload();assert.equal(snapshotSchema.safeParse(original).success,true);assert.equal(snapshotSchema.safeParse({...original,authorization:'private'}).success,false);const bad=payload();bad.people[0].avatar.url='/media/private/'+'a'.repeat(64)+'.png';assert.equal(snapshotSchema.safeParse(bad).success,false);const duplicate=payload();duplicate.journals.push(duplicate.journals[0]);assert.equal(snapshotSchema.safeParse(duplicate).success,false);});
 test('body bounds and malformed JSON are rejected before storage',async()=>{const s=await editor(),k=await key(s);assert.equal((await agent(k.token,'{broken')).status,400);assert.equal((await agent(k.token,' '.repeat(2*1024*1024+1))).status,413);assert.equal((await agent(k.token,payload(),randomUUID(),{'Content-Type':'text/plain'})).status,415);assert.equal((await pool.query('SELECT count(*) FROM community_journal_submissions')).rows[0].count,'0');});
+test('journal images reserve space and the welcome illustration loads eagerly',()=>{
+ const root=new URL('../../apps/portal-web/',import.meta.url);
+ const app=readFileSync(new URL('src/journal/App.tsx',root),'utf8');
+ const activity=readFileSync(new URL('src/journal/Activity.tsx',root),'utf8');
+ const css=readFileSync(new URL('public/journal-assets/journal.css',root),'utf8');
+ for(const img of (app+activity).match(/<img [^>]+>/g)??[]){
+  if(img.includes('loading='))assert.match(img,/decoding="async"/);
+  // The two wide illustrations take their box from the stylesheet (checked below).
+  if(!img.includes('shared-workshop.png')){assert.match(img,/width=/);assert.match(img,/height=/);}
+ }
+ assert.match(app,/className="welcome-art"><img [^>]*loading="eager"/);
+ for(const selector of ['.welcome-art > img','.article-figure img']){
+  assert.match(css.split(selector)[1].split('}')[0],/aspect-ratio:/);
+ }
+});
 test('journal deep links use a native same-origin page without an iframe or external host',async()=>{for(const path of ['/journal','/journal/entries/2026-10-22','/journal/people/demo','/journal/manage']){const r=await app.request(origin+path);assert.equal(r.status,200);const html=await r.text();assert.match(html,/\/assets\/journal.js/);assert.equal(html.includes('<iframe'),false);assert.equal(html.includes('freetwai.evitina.tw'),false);}});
 test('null public introductions remain null and invalid Unicode is rejected',()=>{const p=payload() as any;p.people[0].intro=null;p.journals[0].people[0].intro=null;assert.equal(snapshotSchema.parse(p).people[0].intro,null);p.journals[0].excerpt='\ud800';assert.equal(snapshotSchema.safeParse(p).success,false);});
 test('a new snapshot cannot change public content before approval and obsolete drafts can be discarded',async()=>{const s=await editor(),k=await key(s),first=await agent(k.token);await api('/me/community-journal/submissions/'+first.data.submission_id+'/publish',s,{consent_to_publish:true,payload_sha256:first.data.payload_sha256},'1');const next=payload();next.journals[0].title='尚未核准的新版';const draft=await agent(k.token,next);assert.equal((await api('/public/journal')).data.data.journals[0].title,payload().journals[0].title);assert.equal((await api('/me/community-journal/submissions/'+draft.data.submission_id+'/discard',s,{})).status,200);assert.equal((await api('/me/community-journal/submissions/'+draft.data.submission_id+'/publish',s,{consent_to_publish:true,payload_sha256:draft.data.payload_sha256},'2')).status,409);});

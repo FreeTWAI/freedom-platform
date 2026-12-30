@@ -50,7 +50,7 @@ test('OG and Twitter retain the 1200×630 share card while the page uses its rea
  assert.equal(meta(html,'og:image'),image);assert.equal(meta(html,'og:image:width'),'1200');assert.equal(meta(html,'og:image:height'),'630');
  assert.equal(unescape(meta(html,'og:image:alt')!),content.illustration_alt);assert.ok(content.illustration_alt.trim().length>0);
  assert.equal(meta(html,'twitter:card'),'summary_large_image');assert.equal(meta(html,'twitter:image'),image);assert.equal(unescape(meta(html,'twitter:image:alt')!),content.illustration_alt);
- assert.ok(html.includes(`src="${book.cover_url}"`));
+ assert.ok(html.includes(`src="${book.cover_url}" alt="" width="768" height="512" loading="lazy" decoding="async"`));
  assert.ok(html.includes('class="sf-legend"'));assert.doesNotMatch(html,/<figure class="public-skill-illustration"/);
  assert.match(html,/<script src="\/development-share\.js" defer><\/script>/);assert.doesNotMatch(html,/<script(?! src=)|onclick=|onerror=/);
  assert.ok(html.includes('<dialog class="public-share-dialog"'));assert.ok(html.includes('換一句'));assert.ok(html.includes('複製介紹與連結'));
