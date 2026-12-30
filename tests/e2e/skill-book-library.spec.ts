@@ -858,7 +858,7 @@ test('Ted Huang finds all six original works under the same author',async({page}
   const search=shelf.getByLabel('搜尋社群技能書',{exact:true});
   const helpdesk=shelf.locator('article[data-book-id="helpdesk-helper"]');
   await expect(helpdesk).toBeVisible();
-  for(const term of ['Helpdesk Helper','helpdesk-helper','重大事件','報修接線員']){
+  for(const term of ['Helpdesk Helper','helpdesk-system','重大事件','報修接線員']){
     await search.fill(term);
     await expect(helpdesk).toContainText('作者：Ted Huang');
   }
