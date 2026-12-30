@@ -7,33 +7,53 @@ import { useDiscoveryRefresh } from './PublicDiscovery';
 import { PolicyLinks } from './CommunityBrand';
 
 function useWallPage(onDisabled:()=>void){
-  const [data,setData]=useState<WallData|null>(null);
+  // Only the initial read has no settled result. A failed first page is null.
+  const [data,setData]=useState<WallData|null>();
   const [loading,setLoading]=useState(true);
   const request=useRef<AbortController|null>(null);
   const boundary=useRef<string|null>(null);
-  const cancel=useCallback(()=>request.current?.abort(),[]);
-  const load=useCallback((cursor:string|null)=>{
+  const cancel=useCallback(()=>{
+    request.current?.abort();
+    request.current=null;
+  },[]);
+  const read=useCallback(async(cursor:string|null,commit:(page:WallData|null)=>void)=>{
     cancel();
     const controller=new AbortController();
     request.current=controller;
+    const timer=window.setTimeout(()=>controller.abort(),10_000);
+    let page:WallData|null=null;
+    try{
+      const response=await fetch('/api/v1/public/community-discovery/wall'+(cursor?'?cursor='+cursor:''),{
+        cache:'no-store',credentials:'omit',redirect:'error',signal:controller.signal,
+      });
+      if(request.current!==controller)return;
+      if(response.status===404)onDisabled();
+      if(response.ok){
+        page=publicObjectWallSchema.parse(await response.json());
+        page.shares.items=[...new Map(page.shares.items.map(item=>[item.path,item])).values()];
+      }
+    }catch{ /* A failed read has no replacement page. */ }
+    finally{window.clearTimeout(timer);}
+    // Timeout still owns the request. Supersession and cleanup revoke ownership.
+    if(request.current!==controller)return;
+    request.current=null;
+    commit(controller.signal.aborted?null:page);
+    setLoading(false);
+  },[cancel,onDisabled]);
+  const load=useCallback((cursor:string|null)=>{
     boundary.current=cursor;
     setLoading(true);
     setData(old=>cursor&&old?{...old,shares:{state:'unavailable',items:[],next_cursor:null}}:null);
-    void fetch('/api/v1/public/community-discovery/wall'+(cursor?'?cursor='+cursor:''),{
-      cache:'no-store',credentials:'omit',redirect:'error',signal:controller.signal,
-    }).then(async response=>{
-      if(controller.signal.aborted)return;
-      if(response.status===404){onDisabled();return;}
-      if(!response.ok)return;
-      const page=publicObjectWallSchema.parse(await response.json());
-      if(controller.signal.aborted)return;
-      const items=[...new Map(page.shares.items.map(item=>[item.path,item])).values()];
-      setData(old=>({...((cursor&&old)||page),shares:{...page.shares,items}}));
-    }).catch(()=>{}).finally(()=>{if(!controller.signal.aborted)setLoading(false);});
-  },[cancel,onDisabled]);
-  const refresh=useCallback(()=>load(null),[load]);
-  useDiscoveryRefresh(refresh,cancel);
-  return {data,loading,load,refresh,cursor:boundary.current};
+    void read(cursor,page=>{
+      if(page)setData(old=>cursor&&old?{...old,shares:page.shares}:page);
+    });
+  },[read]);
+  const revalidate=useCallback(()=>{
+    if(boundary.current||request.current)return;
+    void read(null,page=>setData(old=>page??old??null));
+  },[read]);
+  useDiscoveryRefresh(revalidate,cancel);
+  return {data,loading,load,cursor:boundary.current};
 }
 
 function WallSection({title,loading,section,retry,children,compact=false}:{
@@ -52,9 +72,10 @@ function WallSection({title,loading,section,retry,children,compact=false}:{
   </section>;
 }
 
-export function PublicObjectWall({onDisabled}:{onDisabled:()=>void}){
+export function PublicObjectWall({onDisabled,children}:{onDisabled:()=>void;children?:ReactNode}){
   const {language,t}=useLanguage();
-  const {data,loading,load,refresh,cursor}=useWallPage(onDisabled);
+  const {data,loading,load,cursor}=useWallPage(onDisabled);
+  const retry=()=>load(null);
   const date=(value:string)=>new Date(value).toLocaleString(language,{dateStyle:'medium',timeStyle:'short'});
   const list=useRef<HTMLDivElement>(null);
   function next(){
@@ -62,14 +83,15 @@ export function PublicObjectWall({onDisabled}:{onDisabled:()=>void}){
     load(data.shares.next_cursor);
     list.current?.focus();
   }
+  if(data===undefined)return <p role="status">{t('wall.loading')}</p>;
   return <>
-    <WallSection compact title={t('wall.events')} loading={loading&&!cursor} section={data?.events} retry={refresh}>
+    <WallSection compact title={t('wall.events')} loading={loading&&!cursor} section={data?.events} retry={retry}>
       {data?.events?.items.map(event=><article className="wall-item" key={event.path}>
         <time dateTime={event.starts_at}>{formatEventTime(event.starts_at)}</time>
         <h3><a href={event.path}>{event.title}</a></h3>
       </article>)}
     </WallSection>
-    <WallSection compact title={t('wall.books')} loading={loading&&!cursor} section={data?.repositories} retry={refresh}>
+    <WallSection compact title={t('wall.books')} loading={loading&&!cursor} section={data?.repositories} retry={retry}>
       {data?.repositories?.items.map(book=><article className="wall-item" key={book.path}>
         <span>{book.guild_name}</span><h3><a href={book.path}>{book.title}</a></h3><span>{book.repository}</span>
       </article>)}
@@ -87,6 +109,7 @@ export function PublicObjectWall({onDisabled}:{onDisabled:()=>void}){
       </WallSection>
       {data?.shares.next_cursor&&<button className="btn btn-small btn-secondary" onClick={next}>{t('wall.next')}</button>}
     </div>
+    {children}
   </>;
 }
 
@@ -120,9 +143,10 @@ export function GuestWallHome({brand,tools,form,more,purpose,links,joinLabel,pen
     </header>
     <h1>{t('auth.headline')}</h1>
     {open&&<div id="wall-login"><button type="button" className="btn btn-small btn-secondary" disabled={pending} onClick={close}>{t('wall.close')}</button>{form}</div>}
-    <PublicObjectWall onDisabled={onDisabled}/>
-    {purpose}
-    {more}
-    <div className="wall-footer">{links}<nav><PolicyLinks context="footer"/></nav></div>
+    <PublicObjectWall onDisabled={onDisabled}>
+      {purpose}
+      {more}
+      <div className="wall-footer">{links}<nav><PolicyLinks context="footer"/></nav></div>
+    </PublicObjectWall>
   </main>;
 }

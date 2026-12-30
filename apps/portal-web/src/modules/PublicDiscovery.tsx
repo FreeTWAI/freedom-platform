@@ -94,9 +94,10 @@ export function useDiscoveryRefresh(refresh:()=>void, cancel:()=>void) {
   useEffect(() => {
     refresh();
     const visible = () => { if (document.visibilityState === 'visible') refresh(); };
+    const restored = (event:PageTransitionEvent) => { if (event.persisted) refresh(); };
     window.addEventListener('focus', refresh);
-    window.addEventListener('pageshow', refresh);
+    window.addEventListener('pageshow', restored);
     document.addEventListener('visibilitychange', visible);
-    return () => { cancel(); window.removeEventListener('focus', refresh); window.removeEventListener('pageshow', refresh); document.removeEventListener('visibilitychange', visible); };
+    return () => { cancel(); window.removeEventListener('focus', refresh); window.removeEventListener('pageshow', restored); document.removeEventListener('visibilitychange', visible); };
   }, [refresh, cancel]);
 }
