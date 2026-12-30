@@ -67,7 +67,7 @@ async function mount(events:CommunityEvent[]=[]){const container=doc.body.append
   const render=async(items:CommunityEvent[])=>{await act(async()=>update(items));};
   await render(events);
   const nodes=()=>all(container),button=(name:string)=>{const found=nodes().find(node=>node.tagName==='BUTTON'&&(node.getAttribute('aria-label')??node.textContent)===name);assert.ok(found,`button ${name} must exist`);return found;};
-  return {container,opened,render,update,nodes,button,month:()=>nodes().find(node=>node.getAttribute('role')==='grid')?.getAttribute('aria-label'),click:async(name:string)=>{await act(async()=>button(name).click());},close:async()=>{await act(async()=>root.unmount());doc.body.removeChild(container);}};
+  return {container,opened,render,update,nodes,button,month:()=>nodes().find(node=>node.getAttribute('role')==='table')?.getAttribute('aria-label'),click:async(name:string)=>{await act(async()=>button(name).click());},close:async()=>{await act(async()=>root.unmount());doc.body.removeChild(container);}};
 }
 
 test('existing navigation takes twelve next-month clicks to return from the empty-list past limit',async()=>{

@@ -39,11 +39,11 @@ for (const width of [390, 1440]) test(`like feedback is immediate but pending, d
     await expect(like).toHaveText('已讚 · 1'); await expect(like).toHaveAttribute('aria-pressed', 'true');
     expect(await like.locator('.social-like-pulse').evaluate(node => getComputedStyle(node).animationName)).toBe('none');
     await expect(like).toHaveAttribute('aria-busy', 'true'); await expect(like).toBeDisabled();
-    await expect(post.getByRole('button', {name: '查看按讚名單', exact: true})).toContainText('0 人按讚');
+    await expect(post.getByRole('button', {name: /^\d+ 人按讚 查看按讚名單$/})).toContainText('0 人按讚');
     await like.dispatchEvent('click'); await page.keyboard.press('Enter'); expect(requests).toBe(1);
     const pending = await like.boundingBox(); expect(pending!.width).toBe(before!.width); expect(pending!.height).toBeGreaterThanOrEqual(44);
     release(); await expect(like).toBeEnabled(); await expect(like).not.toHaveAttribute('aria-busy', 'true');
-    await expect(post.getByRole('button', {name: '查看按讚名單', exact: true})).toContainText('1 人按讚');
+    await expect(post.getByRole('button', {name: /^\d+ 人按讚 查看按讚名單$/})).toContainText('1 人按讚');
     expect((await e2eAuthPool.query('SELECT count(*)::int AS n FROM community_social_likes WHERE post_id=$1', [postId])).rows[0].n).toBe(1);
     await like.click(); await expect(like).toHaveText('讚 · 0'); await expect(like).toBeEnabled();
     await page.reload(); await expect(like).toHaveAttribute('aria-pressed', 'false'); await expect(like).toHaveText('讚 · 0');
@@ -112,7 +112,7 @@ for(const width of [390,1440])for(const initiallyLiked of [false,true])test(`ope
   try{
     await like.focus();await page.keyboard.press('Space');await postSeen.wait;
     await expect(like).toBeDisabled();await expect(like).toHaveAttribute('aria-pressed',String(!initiallyLiked));
-    const trigger=post.getByRole('button',{name:'查看按讚名單',exact:true});await trigger.focus();await page.keyboard.press('Enter');await oldGetSeen.wait;
+    const trigger=post.getByRole('button',{name:/^\d+ 人按讚 查看按讚名單$/});await trigger.focus();await page.keyboard.press('Enter');await oldGetSeen.wait;
     const dialog=post.getByRole('dialog',{name:'按讚名單',exact:true}),close=dialog.getByRole('button',{name:'關閉名單',exact:true});await expect(dialog).toBeVisible();await close.focus();
     postGate.release();await expect(like).toBeEnabled();await expect(trigger).toContainText(`${initiallyLiked?0:1} 人按讚`);
     if(initiallyLiked)await expect(dialog).toContainText('目前沒有可顯示的按讚會員。');else await expect(dialog).toContainText('按讚互動測試會員');
@@ -131,7 +131,7 @@ test('closing a pending people dialog keeps it closed and focused after like ACK
   const handler=trackedPeopleRoute(tasks,async route=>{seen.release();await gate.wait;await route.continue();}),getHandler=trackedPeopleRoute(tasks,async route=>{gets++;await route.continue();});
   await page.route(pattern,handler);await page.route(getPattern,getHandler);
   try{
-    await like.click();await seen.wait;const trigger=post.getByRole('button',{name:'查看按讚名單',exact:true});await trigger.click();
+    await like.click();await seen.wait;const trigger=post.getByRole('button',{name:/^\d+ 人按讚 查看按讚名單$/});await trigger.click();
     const dialog=post.getByRole('dialog',{name:'按讚名單',exact:true});await expect(dialog).toContainText('目前沒有可顯示的按讚會員。');await page.keyboard.press('Escape');await expect(trigger).toBeFocused();
     gate.release();await expect(like).toBeEnabled();await expect(trigger).toContainText('1 人按讚');await expect(dialog).not.toBeVisible();await expect(trigger).toBeFocused();expect(gets).toBe(1);
     await page.keyboard.press('Enter');await expect(dialog).toContainText('按讚互動測試會員');expect(gets).toBe(2);
@@ -148,7 +148,7 @@ test('lost like ACK preserves original retry and refreshes the currently open pe
   }),getHandler=trackedPeopleRoute(tasks,async route=>{gets++;await route.continue();});
   await page.route(pattern,handler);await page.route(getPattern,getHandler);
   try{
-    await like.click();await firstSeen.wait;const trigger=post.getByRole('button',{name:'查看按讚名單',exact:true});await trigger.click();const dialog=post.getByRole('dialog',{name:'按讚名單',exact:true});
+    await like.click();await firstSeen.wait;const trigger=post.getByRole('button',{name:/^\d+ 人按讚 查看按讚名單$/});await trigger.click();const dialog=post.getByRole('dialog',{name:'按讚名單',exact:true});
     await expect(dialog).toContainText('按讚互動測試會員');firstGate.release();await expect(like).toHaveText('重試按讚 · 0');expect(gets).toBe(1);
     await page.keyboard.press('Escape');await like.click();await retrySeen.wait;await trigger.click();await expect(dialog).toContainText('按讚互動測試會員');expect(gets).toBe(2);
     retryGate.release();await expect(like).toBeEnabled();await expect(trigger).toContainText('1 人按讚');await expect.poll(()=>gets).toBe(3);await expect(dialog).toContainText('按讚互動測試會員');expect(attempts).toHaveLength(2);expect(attempts[1]).toEqual(attempts[0]);
@@ -161,7 +161,7 @@ test('failed post-ACK people refresh retains safe snapshot and manual retry with
   const handler=trackedPeopleRoute(tasks,async route=>{posts++;seen.release();await gate.wait;await route.continue();}),getHandler=trackedPeopleRoute(tasks,async route=>{gets++;if(gets===2){await route.fulfill({status:503,contentType:'application/problem+json',body:JSON.stringify({detail:'名單暫時無法讀取'})});return;}await route.continue();});
   await page.route(pattern,handler);await page.route(getPattern,getHandler);
   try{
-    await like.click();await seen.wait;const trigger=post.getByRole('button',{name:'查看按讚名單',exact:true});await trigger.click();const dialog=post.getByRole('dialog',{name:'按讚名單',exact:true});await expect(dialog).toContainText('按讚互動測試會員');
+    await like.click();await seen.wait;const trigger=post.getByRole('button',{name:/^\d+ 人按讚 查看按讚名單$/});await trigger.click();const dialog=post.getByRole('dialog',{name:'按讚名單',exact:true});await expect(dialog).toContainText('按讚互動測試會員');
     gate.release();await expect(like).toBeEnabled();await expect(trigger).toContainText('0 人按讚');await expect(dialog.getByRole('alert')).toBeVisible();await expect(dialog).toContainText('按讚互動測試會員');expect(gets).toBe(2);
     await dialog.getByRole('button',{name:'重試',exact:true}).click();await expect(dialog).toContainText('目前沒有可顯示的按讚會員。');await expect(dialog).not.toContainText('按讚互動測試會員');expect(gets).toBe(3);expect(posts).toBe(1);
   }finally{gate.release();await Promise.all([...tasks]);await page.unroute(pattern,handler);await page.unroute(getPattern,getHandler);}

@@ -11,6 +11,7 @@
 .share-options { display:flex;flex-wrap:wrap;gap:.5rem; }
 .share-image { display:block;margin-block:.5rem; }
 .share-page { max-width:54rem;margin-inline:auto;overflow-wrap:anywhere; }
+.share-page-title { font-size:1.2rem; letter-spacing:-.025em; }
 .share-page pre { overflow:auto;max-width:100%;padding:1rem;background:var(--bg-elev);border:1px solid var(--line);border-radius:12px; }
 .share-readme img { max-width:100%;height:auto; }
 .share-readme table { display:block;max-width:100%;overflow:auto; }
@@ -23,17 +24,19 @@
 .share-result-row > .skill-share > .btn{width:auto}
 .share-result-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;flex:1}
 .share-result-title{overflow-wrap:anywhere}
-a.share-result-title{display:inline-flex;align-items:center;min-height:44px}
+a.share-result-title,.object-list-title{display:inline-flex;align-items:center;min-height:44px}
 .share-result-counts{margin:0;color:var(--muted);font-size:.92rem}
 .share-results-error{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .legacy-promotion{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
 .legacy-promotion > summary{cursor:pointer;color:var(--muted);font-weight:600;min-height:44px;padding:.65rem 0;box-sizing:border-box}
 .share-actions > .btn, .share-page > details > summary { min-height:44px; }
-.share-page > details > summary { cursor:pointer; display:flex; align-items:center; }
+.share-page > details > summary { width:fit-content; cursor:pointer; display:flex; align-items:center; }
 .share-site { margin:.25rem 0 0; }
 /* App shows this line while a share-box entry opens its form (SHARE_TARGETS labels). */
 .share-entry-status{margin:0 0 12px;font-size:.875rem;color:var(--muted);overflow-wrap:anywhere}
 
+.object-list-title { max-width:100%; overflow-wrap:anywhere; }
+.object-list-action { align-self:flex-start; }
 .object-community { border-top:1px solid var(--line); padding-top:1rem; }
 .object-community-panel { border:1px solid var(--line); border-radius:12px; background:var(--bg-elev); color:var(--ink); padding:1rem; min-width:0; }
 .object-community :is(h3,h4,p) { margin-block:0 .5rem; }

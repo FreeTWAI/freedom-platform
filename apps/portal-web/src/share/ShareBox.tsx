@@ -87,7 +87,9 @@ export function ShareBox({listingEnabled,listed,onListed,pending,publishInFlight
     setPreview(null);setError('');const seq=++sequence.current;
     if(!/^https:\/\//i.test(value.trim()))return;
     try{if(!linkType&&/(^|\.)(accupass\.com|meetup\.com|eventbrite\.com|lu\.ma|luma\.com)$/.test(new URL(value.trim()).hostname)){setEventMode(true);return;}}catch{}
-    const timer=setTimeout(()=>{void client.post<Preview>('/shares/preview',{url:value.trim(),...(['repository','link','event'].includes(request.kind??'')?{kind:request.kind}:{}),...typedLink},{idempotencyKey:crypto.randomUUID()}).then(p=>{if(current()&&sequence.current===seq){if(p.kind==='event')setEventMode(true);else setPreview(p);}},e=>{if(current()&&sequence.current===seq){const {normalized,repo}=linkScope(value);if(repo&&gitHubRetryable(e)){setError('GitHub 暫時無法確認，請再試一次。');setRetry('preview');}else if(!repo&&normalized.ok&&e instanceof ApiError&&e.status===422&&!['invalid_share_url','validation_failed'].includes(e.code??'')){setError('無法讀取預覽，填入標題即可分享。');setManual(true);}else{setError(e instanceof Error?e.message:'無法讀取連結。');}}});},400);
+    const timer=setTimeout(()=>{void client.post<Preview>('/shares/preview',{url:value.trim(),...(['repository','link','event'].includes(request.kind??'')?{kind:request.kind}:{}),...typedLink},{idempotencyKey:crypto.randomUUID()}).then(p=>{if(current()&&sequence.current===seq){if(p.kind==='event')setEventMode(true);else setPreview(p);}},e=>{if(current()&&sequence.current===seq){const {normalized,repo}=linkScope(value);if(repo&&gitHubRetryable(e)){setError('GitHub 暫時無法確認，請再試一次。');setRetry('preview');}else if(!repo&&normalized.ok&&e instanceof ApiError&&(e.network||e.status===0||e.status>=500)){
+      setError(e.message);setRetry('preview');
+    }else if(!repo&&normalized.ok&&e instanceof ApiError&&e.status===422&&!['invalid_share_url','validation_failed'].includes(e.code??'')){setError('無法讀取預覽，填入標題即可分享。');setManual(true);}else{setError(e instanceof Error?e.message:'無法讀取連結。');}}});},400);
     return()=>{clearTimeout(timer);sequence.current++;};
   },[value,mode,attempt,linkType]);
   async function publish(){

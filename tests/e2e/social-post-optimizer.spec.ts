@@ -3,7 +3,7 @@ import {test,expect,type Page} from './fixtures.js';
 async function composer(page:Page){
   await page.goto('/');await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');
   await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');await page.getByRole('button',{name:'登入',exact:true}).click();
-  await page.getByRole('button',{name:'建立貼文',exact:true}).click();
+  await page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();
   const dialog=page.getByRole('dialog',{name:'建立貼文',exact:true});
   await expect(dialog.getByRole('button',{name:'✦ Social Post 優化',exact:true})).toBeHidden();
   await dialog.getByRole('button',{name:'文案與分享',exact:true}).click();
@@ -33,7 +33,7 @@ test('optimization is off by default, personal tool handoff previews and restore
   await dialog.getByRole('button',{name:'採用這版文案',exact:true}).click();
   await expect(dialog.getByLabel('貼文內容',{exact:true})).toHaveValue(result);
   await dialog.getByRole('button',{name:'復原原稿',exact:true}).click();await expect(dialog.getByLabel('貼文內容',{exact:true})).toHaveValue(original);
-  await dialog.getByRole('button',{name:'關閉發文',exact:true}).click();await page.getByRole('button',{name:'建立貼文',exact:true}).click();
+  await dialog.getByRole('button',{name:'關閉發文',exact:true}).click();await page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();
   await expect(dialog.getByLabel('貼文內容',{exact:true})).toHaveValue(original);
   expect(requests.filter(value=>value.includes('/social-posts/notes'))).toHaveLength(0);
   const storage=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).concat(Object.entries(sessionStorage))));expect(storage).not.toContain(original);expect(storage).not.toContain(result);
@@ -57,7 +57,7 @@ test('copy edit paste keeps the handoff source across closing, while a fresh exp
   const original='週一在台北舉辦工作坊。',updated='週二改到台中舉辦工作坊。';await source.fill(original);
   await dialog.getByRole('button',{name:'✦ Social Post 優化',exact:true}).click();await dialog.getByRole('button',{name:'到自己的 AI 工具',exact:true}).click();
   await copy.click();await expect(dialog.getByRole('status').filter({hasText:'任務已複製'})).toBeVisible();expect(await page.evaluate(()=>navigator.clipboard.readText())).toContain(original);
-  await source.fill(updated);await dialog.getByRole('button',{name:'關閉發文',exact:true}).click();await page.getByRole('button',{name:'建立貼文',exact:true}).click();
+  await source.fill(updated);await dialog.getByRole('button',{name:'關閉發文',exact:true}).click();await page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();
   await dialog.getByRole('button',{name:'到自己的 AI 工具',exact:true}).click();
   await dialog.getByLabel('貼回 AI 優化結果',{exact:true}).fill('週一，台北見！');
   await expect(dialog.getByRole('alert')).toContainText('原稿已更新');await expect(dialog.getByRole('button',{name:'採用這版文案',exact:true})).toBeDisabled();await expect(source).toHaveValue(updated);

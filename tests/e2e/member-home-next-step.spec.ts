@@ -509,7 +509,7 @@ for (const width of [320, 390]) test(`phone ${width}px keeps the composer in vie
   expect((await toggle.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await expect(disclosure.locator('.home-participation')).toBeHidden();
   await expect(page.locator('.home-next-step')).toBeHidden();
-  const composer = page.getByRole('region', { name: '首頁社群動態', exact: true }).getByRole('button', { name: '建立貼文', exact: true });
+  const composer = page.getByRole('region', { name: '首頁社群動態', exact: true }).getByRole('button', { name: /^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/ });
   await page.evaluate(() => scrollTo(0, 0));
   await expect(composer).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -628,7 +628,7 @@ for (const width of [320, 390]) test(`phone ${width}px keeps posting and all upc
   const events = page.getByRole('region', { name: '近期活動', exact: true });
   const links = events.getByRole('link');
   await expect(links).toHaveCount(items.length);
-  const composer = page.getByRole('button', { name: '建立貼文', exact: true });
+  const composer = page.getByRole('button', { name: /^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/ });
   await page.evaluate(() => scrollTo(0, 0));
   await expect(composer).toBeInViewport();
   await links.first().focus();

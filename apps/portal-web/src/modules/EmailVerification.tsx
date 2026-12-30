@@ -12,7 +12,7 @@ export function EmailVerificationPanel({client,email,verified}:{client:PortalCli
       setError(cause instanceof ApiError&&cause.code==='email_verification_unavailable'?'驗證信郵件服務尚未設定完成。':cause instanceof ApiError&&cause.code==='email_verification_send_failed'?'驗證信寄送失敗，請稍後重試。':cause instanceof Error?cause.message:'寄送未完成，請稍後重試。');
     }finally{setBusy(false);}
   }
-  return <section className="card stack email-settings"><h3>登入信箱驗證</h3><p>{email} · {verified?'已驗證':'尚未驗證'}</p>{!verified&&<div><button className="btn btn-secondary btn-small" disabled={busy} onClick={()=>void send()}>{busy?'寄送中…':notice?'重寄驗證信':'寄送驗證信'}</button></div>}{notice&&<p role="status">{notice}</p>}{error&&<p className="banner banner-error" role="alert">{error}</p>}</section>;
+  return <section className="card stack email-settings"><h2>登入信箱驗證</h2><p>{email} · {verified?'已驗證':'尚未驗證'}</p>{!verified&&<div><button className="btn btn-secondary btn-small" disabled={busy} onClick={()=>void send()}>{busy?'寄送中…':notice?'重寄驗證信':'寄送驗證信'}</button></div>}{notice&&<p role="status">{notice}</p>}{error&&<p className="banner banner-error" role="alert">{error}</p>}</section>;
 }
 
 export function EmailVerificationConfirm({client,token}:{client:PortalClient;token:string}){

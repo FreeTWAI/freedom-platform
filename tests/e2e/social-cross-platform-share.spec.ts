@@ -3,7 +3,7 @@ import {test,expect,type Page} from './fixtures.js';
 
 const image={name:'原始作品.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==','base64')};
 async function login(page:Page){await page.goto('/');await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');await page.getByRole('button',{name:'登入',exact:true}).click();}
-async function composer(page:Page){await login(page);await page.getByRole('button',{name:'建立貼文',exact:true}).click();const dialog=page.getByRole('dialog',{name:'建立貼文',exact:true});await dialog.getByRole('button',{name:'文案與分享',exact:true}).click();return dialog;}
+async function composer(page:Page){await login(page);await page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();const dialog=page.getByRole('dialog',{name:'建立貼文',exact:true});await dialog.getByRole('button',{name:'文案與分享',exact:true}).click();return dialog;}
 async function sharing(page:Page){const dialog=await composer(page);await dialog.getByRole('button',{name:'↗ Social Post 分享',exact:true}).click();const panel=dialog.getByRole('region',{name:'多平台分享',exact:true});await panel.getByRole('button',{name:'了解並開啟',exact:true}).click();for(const name of ['X','Instagram','Facebook','Threads']){const button=panel.getByRole('button',{name,exact:true});await expect(button).toHaveAttribute('aria-pressed','true');await button.click();}return {dialog,panel};}
 function writes(page:Page){const result:string[]=[];page.on('request',request=>{if(request.method()!=='GET'&&request.url().includes('/api/v1/')&&!request.url().includes('/auth/')&&!request.url().endsWith('/read'))result.push(request.url());});return result;}
 
@@ -32,7 +32,7 @@ for(const language of sharingLanguages)test(`${language.id}: browser-selected co
     await form.locator('[name=password]').fill('freedom-local-demo');
     await form.getByRole('button',{name:language.login,exact:true}).click();
     await expect(page.locator('html')).toHaveAttribute('lang',language.id);
-    await page.getByRole('button',{name:language.title,exact:true}).click();
+    await page.getByRole('button',{name:new RegExp(`^.+ ${language.title}$`)}).click();
     const dialog=page.getByRole('dialog',{name:language.title,exact:true}),outbound=writes(page);
     await expect(dialog.getByRole('heading',{name:language.title,exact:true})).toBeVisible();
     await expect(dialog.getByRole('button',{name:language.close,exact:true})).toBeVisible();
@@ -93,7 +93,7 @@ for(const language of sharingLanguages)test(`${language.id}: browser-selected co
     await expect(trigger).toBeFocused();await expect(source).toHaveValue(draft);
     await expect(dialog.getByRole('button',{name:language.publish,exact:true})).toBeEnabled();
     await dialog.getByRole('button',{name:language.close,exact:true}).click();
-    await page.getByRole('button',{name:language.title,exact:true}).click();
+    await page.getByRole('button',{name:new RegExp(`^.+ ${language.title}$`)}).click();
     await expect(source).toHaveValue(draft);await trigger.click();
     await expect(panel.getByRole('button',{name:language.enable,exact:true})).toBeVisible();
     for(const name of ['X','Instagram','Facebook','Threads'])await expect(panel.getByRole('button',{name,exact:true})).toHaveCount(0);
@@ -135,7 +135,7 @@ test('editing a prepared draft and closing the composer preserve the exact origi
   const tools=dialog.getByRole('button',{name:'文案與分享',exact:true});await tools.click();await expect(panel).toBeHidden();
   await expect(source).toHaveValue('週二，台中的新作品。');await tools.click();
   await expect(panel.locator('.social-share-progress')).toHaveText('本人確認完成 1/2');await expect(panel.locator('.social-share-files')).toContainText('原始作品.png');
-  await page.keyboard.press('Escape');await expect(page.getByRole('button',{name:'建立貼文',exact:true})).toBeFocused();await page.getByRole('button',{name:'建立貼文',exact:true}).click();await expect(source).toHaveValue('週二，台中的新作品。');
+  await page.keyboard.press('Escape');await expect(page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/})).toBeFocused();await page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();await expect(source).toHaveValue('週二，台中的新作品。');
   await expect(panel.locator('.social-share-progress')).toHaveText('本人確認完成 1/2');await expect(panel.locator('.social-share-files')).toContainText('原始作品.png');await panel.getByRole('button',{name:'複製文案',exact:true}).click();expect(await page.evaluate(()=>navigator.clipboard.readText())).toBe('週一，台北的原始作品。');
   await panel.getByRole('button',{name:'使用目前內容重新準備',exact:true}).click();await expect(panel.locator('.social-share-progress')).toHaveText('本人確認完成 0/2');await panel.getByRole('button',{name:'複製文案',exact:true}).click();expect(await page.evaluate(()=>navigator.clipboard.readText())).toBe('週二，台中的新作品。');
   const storage=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).concat(Object.entries(sessionStorage))));for(const privateValue of ['週一，台北','週二，台中','原始作品.png'])expect(storage).not.toContain(privateValue);
@@ -199,7 +199,7 @@ test('five sharing languages preserve selected logos and original captions acros
   for(const language of [...sharingLanguages.slice(1),sharingLanguages[0]]){
     await dialog.getByRole('button',{name:current.close,exact:true}).click();await page.locator('.settings-menu-button').click();await openSettingsPanel(page,'language');await page.getByRole('menuitemradio',{name:language.name,exact:true}).click();await closeSettingsMenu(page);
     await expect(page.locator('html')).toHaveAttribute('lang',language.id);
-    await page.getByRole('button',{name:language.title,exact:true}).click();dialog=page.getByRole('dialog',{name:language.title,exact:true});
+    await page.getByRole('button',{name:new RegExp(`^.+ ${language.title}$`)}).click();dialog=page.getByRole('dialog',{name:language.title,exact:true});
     const translated=dialog.getByRole('region',{name:language.panel,exact:true});
     await expect(translated.locator('.social-share-selection')).toHaveText(language.selected);
     await expect(translated.getByRole('button',{name:'X',exact:true})).toHaveAttribute('aria-pressed','true');
@@ -216,7 +216,7 @@ test('five sharing languages preserve selected logos and original captions acros
 test('real logout and another login clear opt-in, prepared private caption, original media and progress',async({page})=>{
   const {dialog,panel}=await sharing(page);await dialog.getByLabel('貼文內容',{exact:true}).fill('PRIVATE-MEMBER-DRAFT-ONLY');await panel.getByRole('button',{name:'Instagram',exact:true}).click();await panel.getByLabel('分享素材',{exact:true}).setInputFiles(image);await panel.getByRole('button',{name:'準備分享',exact:true}).click();
   await dialog.getByRole('button',{name:'關閉發文',exact:true}).click();await page.getByRole('button',{name:'設定',exact:true}).click();await page.getByRole('menuitem',{name:'登出',exact:true}).click();await expect(page.getByRole('button',{name:'登入',exact:true})).toBeVisible();
-  await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');await page.getByRole('button',{name:'登入',exact:true}).click();await page.getByRole('button',{name:'建立貼文',exact:true}).click();await expect(dialog.getByLabel('貼文內容',{exact:true})).toHaveValue('');
+  await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');await page.getByRole('button',{name:'登入',exact:true}).click();await page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();await expect(dialog.getByLabel('貼文內容',{exact:true})).toHaveValue('');
   await expect(dialog.getByRole('button',{name:'文案與分享',exact:true})).toHaveAttribute('aria-expanded','false');
   await dialog.getByRole('button',{name:'文案與分享',exact:true}).click();
   await dialog.getByRole('button',{name:'↗ Social Post 分享',exact:true}).click();await expect(panel.getByRole('button',{name:'了解並開啟',exact:true})).toBeVisible();await expect(panel).not.toContainText('PRIVATE-MEMBER-DRAFT-ONLY');await expect(panel).not.toContainText('原始作品.png');

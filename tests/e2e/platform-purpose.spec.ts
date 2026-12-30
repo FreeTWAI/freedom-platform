@@ -53,7 +53,7 @@ test('existing members reach their chosen entry and all six collaboration destin
     const entry=page.getByRole('navigation',{name:'商品、作品與活動',exact:true});
     await expect(entry).toHaveCount(0);
     await expect(page.getByRole('link',{name:'編輯個人頁',exact:true})).toBeVisible();
-    await expect(page.getByRole('button',{name:'建立貼文',exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/})).toBeVisible();
     // The legacy intent remains reachable through its canonical global entry,
     // rather than duplicating six role-oriented buttons on the member home.
     const navigationLabel = target === 'supplier' ? 'AI 整理供貨商品' : target === 'retail' ? 'AI 製作銷售網站' : heading;

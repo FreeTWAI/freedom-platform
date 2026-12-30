@@ -41,6 +41,11 @@ export default function ObjectCommunity({ client, id, deferred }: { client: Port
   const [readError, setReadError] = useState(''), [reading, setReading] = useState(false), [notice, setNotice] = useState('');
   const { mutate, busy, error, lastFailureUnknown } = useModuleMutation(client);
   const retry = useRef<(() => Promise<void>) | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
+  }, [detail?.post_id]);
   const frozen = busy || reading || lastFailureUnknown;
   const current = () => live.current && generation === client.sessionGeneration;
   const failure = (cause: unknown) => {
@@ -116,7 +121,7 @@ export default function ObjectCommunity({ client, id, deferred }: { client: Port
   }
   if (unavailable) return null;
   return <section className="object-community stack" aria-label="分享社群">
-    {readError && <p role="alert">{readError}</p>}{error && <p role="alert">{error}</p>}
+    {readError && <p role="alert">{readError}</p>}{error && !lastFailureUnknown && <p role="alert">{error}</p>}
     {lastFailureUnknown && <div><p role="status">送出結果尚未確認，請用原內容重試。</p><button className="btn btn-secondary btn-small" disabled={busy || reading} onClick={() => void retry.current?.()}>重試原操作</button></div>}
     {notice && <p role="status">{notice}</p>}
     {!overview ? <><p role="status">正在載入分享社群…</p><button className="btn btn-secondary btn-small" disabled={reading} onClick={() => void load()}>重新載入</button></> : <>
@@ -147,22 +152,16 @@ export default function ObjectCommunity({ client, id, deferred }: { client: Port
       <section className="object-community-panel stack" aria-label="分享討論區">
         <h3>討論區 · {overview.forum.topic_count} 則討論</h3>
         <div className="share-actions"><button className="btn btn-secondary btn-small" disabled={frozen} onClick={() => { setCreating(true); setSelected(null); setDetail(null); }}>新增討論</button>
-          <button className="btn btn-secondary btn-small" disabled={busy || reading} onClick={() => void load()}>重讀討論</button></div>
+          {readError && <button className="btn btn-secondary btn-small" disabled={busy || reading} onClick={() => void load()}>重讀討論</button>}</div>
         {reading && <p role="status">正在載入討論…</p>}
         {topics && !topics.items.length && <p className="muted">目前沒有討論。</p>}
-        <ul className="object-topic-list">{topics?.items.map(topic => <li key={topic.post_id}>
-          <button className="btn btn-secondary btn-small object-topic-select" disabled={frozen} onClick={() => { setCreating(false); setDetail(null); void load(topic.post_id, topicOffset, 0); }}>{topic.title}</button>
-          <span className="muted">{topic.author.display_name} · {date(topic.created_at)} · {topic.reply_count} 則回覆</span>
-        </li>)}</ul>
-        <div className="share-actions">{topicOffset > 0 && <button className="btn btn-secondary btn-small" disabled={frozen} onClick={() => void load(selected, Math.max(0, topicOffset - 20))}>上一頁討論</button>}
-          {topics?.next_offset != null && <button className="btn btn-secondary btn-small" disabled={frozen} onClick={() => void load(selected, topics.next_offset!)}>下一頁討論</button>}</div>
         {creating && <form className="stack" onSubmit={event => { event.preventDefault(); void publish(false); }}>
-          <label>討論標題<input required maxLength={120} value={title} disabled={busy || lastFailureUnknown} onChange={event => setTitle(event.target.value)} /></label>
+          <label>討論標題<input autoFocus required maxLength={120} value={title} disabled={busy || lastFailureUnknown} onChange={event => setTitle(event.target.value)} /></label>
           <label>討論內容<textarea required maxLength={6000} rows={5} value={body} disabled={busy || lastFailureUnknown} onChange={event => setBody(event.target.value)} /></label>
           <div className="share-actions"><button className="btn btn-primary btn-small" disabled={busy || reading}>建立討論</button><button type="button" className="btn btn-secondary btn-small" disabled={frozen} onClick={() => setCreating(false)}>收合，保留草稿</button></div>
         </form>}
         {detail && <article className="object-forum-topic stack" aria-label="討論內容">
-          <h4>{detail.title}</h4><p className="muted">{detail.author.display_name} · {date(detail.created_at)}</p><p className="object-forum-body">{detail.body}</p>
+          <h4 ref={heading} tabIndex={-1}>{detail.title}</h4><p className="muted">{detail.author.display_name} · {date(detail.created_at)}</p><p className="object-forum-body">{detail.body}</p>
           {!deferred && detail.can_remove && <button className="btn btn-secondary btn-small" disabled={frozen} onClick={() => void remove(detail.post_id)}>移除討論</button>}
           {detail.replies.items.map(item => <section className="object-forum-reply" key={item.post_id} aria-label="討論回覆"><p className="muted">{item.author.display_name} · {date(item.created_at)}</p><p className="object-forum-body">{item.body}</p>
             {!deferred && item.can_remove && <button className="btn btn-secondary btn-small" disabled={frozen} onClick={() => void remove(item.post_id)}>移除回覆</button>}</section>)}
@@ -170,8 +169,14 @@ export default function ObjectCommunity({ client, id, deferred }: { client: Port
             {detail.replies.next_offset !== null && <button className="btn btn-secondary btn-small" disabled={frozen} onClick={() => void load(selected, topicOffset, detail.replies.next_offset!)}>下一頁回覆</button>}</div>
           <form className="stack" onSubmit={event => { event.preventDefault(); void publish(true); }}><label>回覆討論<textarea required maxLength={6000} rows={4} value={reply} disabled={busy || lastFailureUnknown} onChange={event => setReply(event.target.value)} /></label>
             <button className="btn btn-primary btn-small" disabled={busy || reading}>送出回覆</button></form>
-          <button className="btn btn-secondary btn-small" disabled={frozen} onClick={() => { setSelected(null); setDetail(null); }}>返回討論列表</button>
+          <button className="btn btn-secondary btn-small object-list-action" disabled={frozen} onClick={() => { setSelected(null); setDetail(null); }}>返回討論列表</button>
         </article>}
+        <ul className="object-topic-list">{topics?.items.map(topic => <li key={topic.post_id}>
+          <button className="btn btn-secondary btn-small object-topic-select" disabled={frozen} onClick={() => { setCreating(false); setDetail(null); void load(topic.post_id, topicOffset, 0); }}>{topic.title}</button>
+          <span className="muted">{topic.author.display_name} · {date(topic.created_at)} · {topic.reply_count} 則回覆</span>
+        </li>)}</ul>
+        <div className="share-actions">{topicOffset > 0 && <button className="btn btn-secondary btn-small" disabled={frozen} onClick={() => void load(selected, Math.max(0, topicOffset - 20))}>上一頁討論</button>}
+          {topics?.next_offset != null && <button className="btn btn-secondary btn-small" disabled={frozen} onClick={() => void load(selected, topics.next_offset!)}>下一頁討論</button>}</div>
       </section>
     </>}
   </section>;

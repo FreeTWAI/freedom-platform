@@ -13,7 +13,7 @@ async function signIn(page: Page, index: number) {
   await page.getByLabel('電子郵件', { exact: true }).fill(DEMO_USERS[index].email);
   await page.getByLabel('密碼', { exact: true }).fill(DEMO_PASSWORD);
   await page.getByRole('button', { name: '登入', exact: true }).click();
-  await expect(page.getByRole('button', { name: '建立貼文', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/ })).toBeVisible();
 }
 
 async function createObject(pool: Pool) {
@@ -157,20 +157,36 @@ test('shared object leader, group and forum work for two members on mobile and d
     await signIn(second, 1);
     await second.goto('/' + hash);
     const group = second.getByRole('region', { name: '分享群組', exact: true });
+    await second.route('**/group/join',route=>route.fulfill({status:503,json:{code:'service_unavailable'}}),{times:1});
     await group.getByRole('button', { name: '加入', exact: true }).click();
+    await expect(second.getByText(/尚未確認/)).toHaveCount(1);
+    await second.getByRole('button', { name: '重試原操作', exact: true }).click();
     await expect(group.getByRole('button', { name: '退出', exact: true })).toBeVisible();
     await expect(group.getByText('成員 2 人', { exact: true })).toBeVisible();
     await group.getByRole('button', { name: '查看成員', exact: true }).click();
     await expect(group.locator('li')).toHaveText([`${DEMO_USERS[0].display_name} · 公會長`, DEMO_USERS[1].display_name]);
     const forum = second.getByRole('region', { name: '分享討論區', exact: true });
     await forum.getByRole('button', { name: '新增討論', exact: true }).click();
-    await forum.getByLabel('討論標題', { exact: true }).fill('一起討論這個分享');
+    const title = forum.getByLabel('討論標題', { exact: true });
+    await expect(title).toBeFocused();
+    await expect(title).toBeInViewport();
+    await title.fill('一起討論這個分享');
+    await forum.getByRole('button', { name: '收合，保留草稿' }).click();
+    await forum.getByRole('button', { name: '新增討論' }).click();
+    await expect(title).toHaveValue('一起討論這個分享');
     await forum.getByLabel('討論內容', { exact: true }).fill('純文字 <b>不執行 HTML</b>');
     await forum.getByRole('button', { name: '建立討論', exact: true }).click();
     await expect(forum.getByRole('article', { name: '討論內容', exact: true })).toContainText('純文字 <b>不執行 HTML</b>');
+    const topicHeading = forum.getByRole('heading', { name: '一起討論這個分享' });
+    await expect(topicHeading).toBeFocused();
+    await expect(forum.getByRole('button',{name:'返回討論列表'})).toHaveCSS('align-self','flex-start');
+    expect((await page.locator('.share-page > details > summary').boundingBox())!.width).toBeLessThan(150);
+    await expect(topicHeading).toBeInViewport();
     expect(await forum.locator('.object-forum-body b').count()).toBe(0);
-    await page.getByRole('button', { name: '重讀討論', exact: true }).click();
+    await expect(community.getByRole('button', { name: '重讀討論', exact: true })).toHaveCount(0);
+    await page.reload();
     await community.getByRole('button', { name: '一起討論這個分享', exact: true }).click();
+    await expect(community.getByRole('heading', { name: '一起討論這個分享' })).toBeFocused();
     await community.getByLabel('回覆討論', { exact: true }).fill('公會長的合成回覆');
     await community.getByRole('button', { name: '送出回覆', exact: true }).click();
     const reply = community.getByRole('region', { name: '討論回覆', exact: true });
@@ -208,12 +224,16 @@ test('shared object leader, group and forum work for two members on mobile and d
     // The leader can also remove a post written by the other member.
     await second.getByLabel('回覆討論', { exact: true }).fill('會員的合成回覆');
     await second.getByRole('button', { name: '送出回覆', exact: true }).click();
-    await page.getByRole('button', { name: '重讀討論', exact: true }).click();
+    await page.reload();
+    await page.getByRole('button', { name: '一起討論這個分享', exact: true }).click();
+    await expect(page.getByRole('article', { name: '討論內容' })).toBeVisible();
     await expect(reply).toContainText('會員的合成回覆');
     page.once('dialog', dialog => dialog.accept());
     await reply.getByRole('button', { name: '移除回覆', exact: true }).click();
     await expect(reply).toHaveCount(0);
-    await second.getByRole('button', { name: '重讀討論', exact: true }).click();
+    await second.reload();
+    await second.getByRole('button', { name: '一起討論這個分享', exact: true }).click();
+    await expect(second.getByRole('article', { name: '討論內容' })).toBeVisible();
     await expect(second.getByRole('region', { name: '討論回覆', exact: true })).toHaveCount(0);
     await group.getByRole('button', { name: '退出', exact: true }).click();
     await expect(group.getByRole('button', { name: '加入', exact: true })).toBeVisible();

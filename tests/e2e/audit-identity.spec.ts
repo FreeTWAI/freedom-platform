@@ -232,7 +232,7 @@ test('a failed member card load keeps quick links, claims nothing and recovers i
   await expect(shortcuts).toHaveCount(0);
   await expect(page.getByRole('link',{name:'編輯個人頁',exact:true})).toBeVisible();
   await expect(page.getByRole('region', {name: '首頁社群動態', exact: true})).toBeVisible();
-  await expect(page.getByRole('button', {name: '建立貼文', exact: true})).toBeVisible();
+  await expect(page.getByRole('button', {name: /^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/})).toBeVisible();
   await pageFits(page, 'phone home error');
   await page.screenshot({ path: `${shots}/phone-home-card-error.png`, fullPage: true });
   // Recovery and the feed stay accessible when the optional guide is closed.

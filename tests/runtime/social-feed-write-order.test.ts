@@ -550,7 +550,7 @@ function fixture(t:TestContext,liked=false){
  const find=(predicate:(n:HostNode)=>boolean)=>descendants(container).find(predicate)!;
  const like=()=>find(n=>n.nodeName==='BUTTON'&&(n.getAttribute('class')??'').split(' ').includes('social-post-like'));
  const dialog=()=>find(n=>n.nodeName==='DIALOG');
- const trigger=()=>find(n=>n.nodeName==='BUTTON'&&n.getAttribute('aria-label')==='查看按讚名單');
+ const trigger=()=>find(n=>n.nodeName==='BUTTON'&&/^\d+ 人按讚 查看按讚名單$/.test(n.getAttribute('aria-label')??''));
  const button=(text:string)=>find(n=>n.nodeName==='BUTTON'&&n.textContent===text);
  const rawClick=(node:HostNode)=>{assert(node,'control exists');node.dispatchEvent({type:'click',button:0});};
  const click=(node:HostNode)=>flush(()=>rawClick(node));

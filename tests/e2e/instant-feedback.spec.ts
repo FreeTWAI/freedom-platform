@@ -8,7 +8,7 @@ async function login(page:Page){
   await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');
   await page.getByRole('button',{name:'登入',exact:true}).click();
   await expect(page.getByRole('heading',{name:'動態',level:1,exact:true})).toBeVisible();
-  await expect(page.getByRole('button',{name:'建立貼文',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/})).toBeVisible();
 }
 
 test('real login ACK can wait while the member gets immediate foreground feedback',async({page},info)=>{
@@ -48,7 +48,7 @@ test('a delayed chat chunk keeps the navigation and shows a page-specific loadin
     await expect(page.getByRole('navigation',{name:'主要工作區'})).toBeVisible();
     await expect.poll(()=>requested).toBe(1);
     await navigate(page,'社群分享');
-    await expect(page.getByRole('button',{name:'建立貼文',exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/})).toBeVisible();
   }finally{release();}
   await openChat(page);
   await expect(page.getByRole('tab',{name:/^私人訊息/})).toBeVisible();
@@ -60,7 +60,7 @@ test('a failed deferred page offers recovery while the shared member shell stays
   await expect(page.getByRole('alert')).toContainText('我的訊息暫時無法開啟');
   await expect(page.getByRole('button',{name:'重新載入頁面',exact:true})).toBeVisible();
   await closeChat(page);await page.getByRole('navigation',{name:'主要工作區'}).getByRole('button',{name:'動態',exact:true}).click();
-  await expect(page.getByRole('button',{name:'建立貼文',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/})).toBeVisible();
 });
 
 test('offline feedback follows all three themes at 320px and leaves local navigation available',async({page})=>{

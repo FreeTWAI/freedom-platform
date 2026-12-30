@@ -10,7 +10,7 @@ async function login(page: Page) {
   await page.getByRole('button', {name: '登入', exact: true}).click();
   await expect(page.locator('.shell')).toBeVisible();
   await navigate(page, '社群分享');
-  await page.getByRole('button', {name: '建立貼文', exact: true}).click();
+  await page.getByRole('button', {name: /^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();
 }
 
 test('a full-size photo is prepared automatically and an unknown publication retries identical image bytes', async ({page, e2eAuthPool}) => {
@@ -82,7 +82,7 @@ test('EXIF orientation, transparent small images, and invalid replacement preser
 
 test('external link thumbnails accept normal photos and replacements use the same automatic preparation', async ({page}) => {
   await login(page); await page.keyboard.press('Escape');
-  await page.locator('.social-composer-start').getByRole('button', {name: '建立貼文', exact: true}).click();
+  await page.locator('.social-composer-start').getByRole('button', {name: /^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();
   await page.getByRole('checkbox', {name: '加入連結預覽（選填）', exact: true}).check();
   const dialog = page.getByRole('dialog', {name: '建立貼文', exact: true});
   const title = `E2E 連結原始照片 ${Date.now()}`;
@@ -118,7 +118,7 @@ test('dense photos are reduced to the upload budget and oversized or animated he
   await composer.getByRole('button', {name: '發布貼文', exact: true}).click();
   expect(Buffer.from((await sent).postDataJSON().image.data_base64, 'base64').length).toBeLessThanOrEqual(512 * 1024);
   await expect(composer).toBeHidden();
-  await page.getByRole('button', {name: '建立貼文', exact: true}).click();
+  await page.getByRole('button', {name: /^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();
   await composer.getByLabel('貼文內容', {exact: true}).fill('細節多的照片也不用自己壓縮');
   const lossless = await sharp({create: {width: 12, height: 18, channels: 3, background: 'white'}}).webp({lossless: true}).toBuffer();
   await picker.setInputFiles({name: 'small.webp', mimeType: 'image/webp', buffer: lossless});

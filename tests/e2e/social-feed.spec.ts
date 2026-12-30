@@ -18,7 +18,7 @@ async function login(page: Page, email = 'maker@local.test') {
   await page.getByRole('button', {name: '登入', exact: true}).click();
   await expect(page.locator('.shell')).toBeVisible();
   await navigate(page, '社群分享');
-  await page.getByRole('button',{name:'建立貼文',exact:true}).click();
+  await page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();
 }
 function card(page: Page, text: string) { return page.locator('.social-card').filter({has: page.locator('.social-note').filter({hasText: text})}); }
 
@@ -49,7 +49,7 @@ test('the phone homepage starts with member posts and one clear composer, with e
     await expect(feed.locator('details.social-composer')).toHaveCount(0);
     await expect(post.locator('.social-platform-badge')).toHaveCount(0);
     await expect(post.getByRole('button',{name:'刪除',exact:true})).toBeHidden();
-    const trigger=feed.getByRole('button',{name:'建立貼文',exact:true}),options=feed.getByRole('button',{name:'動態選項',exact:true});
+    const trigger=feed.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}),options=feed.getByRole('button',{name:'動態選項',exact:true});
     await expect(trigger).toContainText('想分享什麼？');
     for(const theme of ['light','dark','versefolk'])for(const width of [320,390]){
       await page.evaluate(value=>document.documentElement.dataset.theme=value,theme);
@@ -207,7 +207,7 @@ test('mobile native feed uses readable text, 44px controls and no horizontal ove
   await post.getByRole('button', {name: '送出留言', exact: true}).click();
   await expect(post.locator('.social-comment')).toContainText('手機也能直接留言');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  for (const control of [page.getByRole('button', {name: '建立貼文', exact: true}), post.getByRole('button', {name: '讚 · 0', exact: true})]) expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  for (const control of [page.getByRole('button', {name: /^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}), post.getByRole('button', {name: '讚 · 0', exact: true})]) expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await page.screenshot({path: 'test-results/social-feed-mobile.png', fullPage: true});
 });
 
@@ -216,7 +216,7 @@ test('home shows the timeline immediately and the composer keeps a draft when cl
   await page.goto('/');await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');await page.getByRole('button',{name:'登入',exact:true}).click();
   const feed=page.getByRole('region',{name:'首頁社群動態'});
   await expect(feed).toBeVisible();
-  const trigger=feed.getByRole('button',{name:'建立貼文',exact:true});await expect(trigger).toBeInViewport();
+  const trigger=feed.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/});await expect(trigger).toBeInViewport();
   expect(await feed.locator('xpath=ancestor::details').count()).toBe(0);
   const feedBox=(await feed.boundingBox())!,layout=page.locator('.home-layout'),layoutBox=(await layout.boundingBox())!;
   const homeBox=(await layout.locator('..').boundingBox())!;
@@ -281,11 +281,11 @@ test('a late publication ACK preserves the newer filter and focus without hiding
     expect((await e2eAuthPool.query('SELECT count(*)::int AS n FROM community_social_posts WHERE note=$1',[text])).rows[0].n).toBe(1);
 
     // An unchanged external filter still switches to the saved native post.
-    await selectSocialFeed(page,'YouTube');await page.getByRole('button',{name:'建立貼文',exact:true}).click();
+    await selectSocialFeed(page,'YouTube');await page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();
     const next=`E2E 原分類發文 ${Date.now()}`;await page.getByLabel('貼文內容',{exact:true}).fill(next);
     await page.getByRole('button',{name:'發布貼文',exact:true}).click();
     await expect(page.locator('.social-zone')).toHaveAttribute('data-feed','note');await expect(card(page,next)).toHaveCount(1);
-    await expect(page.getByRole('button',{name:'建立貼文',exact:true})).toBeFocused();
+    await expect(page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/})).toBeFocused();
   }finally{release();}
 });
 
@@ -600,13 +600,13 @@ test('visible feed categories keep keyboard focus and drafts while failed reads 
   expect(queries).toEqual(['','']);await expect(all).toHaveAttribute('aria-pressed','true');
   await notes.focus();await page.keyboard.press('Enter');await expect(feed).toHaveAttribute('aria-busy','false');
   await expect(notes).toBeFocused();await expect(notes).toHaveAttribute('aria-pressed','true');expect(queries.at(-1)).toBe('?kind=note');
-  const linkEntry=feed.locator('.social-composer-start').getByRole('button',{name:'建立貼文',exact:true});
+  const linkEntry=feed.locator('.social-composer-start').getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/});
   await linkEntry.focus();await page.keyboard.press('Enter');
   const link=page.getByRole('dialog',{name:'建立貼文',exact:true});
   await expect(link.getByLabel('貼文內容',{exact:true})).toBeFocused();
   await link.getByRole('checkbox',{name:'加入連結預覽（選填）',exact:true}).check();await link.getByLabel('預覽連結',{exact:true}).fill('https://example.com/retained-link');
   await page.keyboard.press('Escape');await expect(linkEntry).toBeFocused();
-  await feed.getByRole('button',{name:'建立貼文',exact:true}).click();await expect(page.getByLabel('貼文內容',{exact:true})).toHaveValue(draft);await page.keyboard.press('Escape');
+  await feed.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();await expect(page.getByLabel('貼文內容',{exact:true})).toHaveValue(draft);await page.keyboard.press('Escape');
   await linkEntry.click();await expect(link.getByLabel('預覽連結',{exact:true})).toHaveValue('https://example.com/retained-link');await page.keyboard.press('Escape');
   expect(writes).toEqual([]);
   releaseReads();await page.unrouteAll({behavior:'wait'});
@@ -658,7 +658,7 @@ for(const language of [
   await login(page);await page.keyboard.press('Escape');
   await openSettingsPanel(page,'language');await page.getByRole('menuitemradio',{name:language.name,exact:true}).click();await closeSettingsMenu(page);
   await expect(page.locator('html')).toHaveAttribute('lang',language.id);
-  const feed=page.locator('.social-zone'),categories=feed.getByRole('group',{name:language.group,exact:true}),linkEntry=feed.locator('.social-composer-start').getByRole('button',{name:language.composer,exact:true});
+  const feed=page.locator('.social-zone'),categories=feed.getByRole('group',{name:language.group,exact:true}),linkEntry=feed.locator('.social-composer-start').getByRole('button',{name:new RegExp(`^.+ ${language.composer}$`)});
   const notes=categories.getByRole('button',{name:language.note,exact:true}),all=categories.getByRole('button',{name:language.all,exact:true});
   await expect(notes).toHaveAttribute('aria-pressed','true');await expect(all).toHaveAttribute('aria-pressed','false');
   expect(await feed.evaluate(element=>{const composer=element.querySelector('.social-composer-start')!,categories=element.querySelector('.social-feed-navigation')!,cards=element.querySelector('.social-grid')!;return Boolean(composer.compareDocumentPosition(categories)&Node.DOCUMENT_POSITION_FOLLOWING)&&Boolean(categories.compareDocumentPosition(cards)&Node.DOCUMENT_POSITION_FOLLOWING);})).toBe(true);
@@ -692,7 +692,7 @@ test('one composer posts a URL and full text without preview, preserving its pho
   await expect(dialog).toContainText('貼文限社群會員，連結縮圖公開');
   await dialog.getByRole('button',{name:'發布貼文',exact:true}).click();
   await expect(dialog.getByRole('alert')).toContainText('請關閉連結預覽後發布');expect(writes).toEqual([]);
-  await page.keyboard.press('Escape');await page.getByRole('button',{name:'建立貼文',exact:true}).click();
+  await page.keyboard.press('Escape');await page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();
   await expect(content).toHaveValue(text);await expect(preview).toBeChecked();await preview.uncheck();
   await expect(dialog).toContainText('社群會員可見');await expect(dialog).not.toContainText('連結縮圖公開');await expect(dialog.getByRole('img',{name:'待發布圖片預覽'})).toBeVisible();
   await dialog.getByRole('button',{name:'發布貼文',exact:true}).click();await expect(dialog).toBeHidden();

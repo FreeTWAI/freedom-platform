@@ -277,13 +277,13 @@ test('a read opening history shares the filtered refresh and cannot undo the nex
     const history=page.locator('[data-notification]');
     await expect(history.first().getByRole('button',{name:'標為已讀'})).toHaveCount(0);
     await expect(history.last().getByRole('button',{name:'標為已讀'})).toBeVisible();
-    await expect(chat).toHaveAccessibleName('開啟聊天室，5 則未讀');
+    await expect(chat).toHaveAccessibleName('訊息 開啟聊天室，5 則未讀');
     await frameBarrier(page);
     await expect(bell).toHaveAccessibleName('通知，3 則未讀');
     expect({previews,reminders}).toEqual({previews:[1],reminders:[1]});
     await history.last().getByRole('button',{name:'標為已讀'}).click();
     await expect(bell).toHaveAccessibleName('通知，1 則未讀');
-    await expect(chat).toHaveAccessibleName('開啟聊天室，6 則未讀');
+    await expect(chat).toHaveAccessibleName('訊息 開啟聊天室，6 則未讀');
     await held.shift()!.fulfill({json:{unread_count:2}});await frameBarrier(page);
     await expect(bell).toHaveAccessibleName('通知，1 則未讀');
     await expect(history.getByRole('button',{name:'標為已讀'})).toHaveCount(0);

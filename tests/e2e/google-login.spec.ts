@@ -133,6 +133,8 @@ test('passwordless recovery remains available while Google is OFF and session li
   await page.route('**/api/v1/me/google',route=>route.fulfill({json:{enabled:false,linked:true,identity_id:IDENTITY}}));
   let requests=0;await page.route('**/api/v1/auth/reset/request',async route=>{requests++;expect(route.request().postDataJSON()).toEqual({email:'client@local.test'});await route.fulfill({json:{requested:true}})});
   await loginAccount(page);await expect(page.getByRole('heading',{name:'設定工坊密碼',exact:true})).toBeVisible();
+  await expect(page.locator('.password-setup')).toContainText('請先設定工坊密碼，才能使用兩步驟驗證、更換登入信箱、解除 Google 連結或停用帳號。');
+  await expect(page.locator('summary').filter({hasText:/^(兩步驟驗證|更換登入信箱|停用帳號)$/})).toHaveCount(0);
   await expect(page.getByRole('form',{name:'修改密碼'})).toHaveCount(0);await expect(page.getByRole('form',{name:'停用帳號'})).toHaveCount(0);await expect(page.getByRole('heading',{name:'變更登入 Email',exact:true})).toHaveCount(0);await expect(page.locator('.totp-settings')).toHaveCount(0);
   await expect(page.locator('.account-security .session-row')).not.toHaveCount(0);await expect(page.getByRole('button',{name:'解除 Google 連結'})).toHaveCount(0);
   await page.getByRole('button',{name:'寄送設定密碼連結'}).click();await expect(page.locator('.password-setup [role=status]')).toContainText('30 分鐘');expect(requests).toBe(1);

@@ -11,7 +11,7 @@ async function composer(page:Page,email='maker@local.test'){
   await page.getByLabel('電子郵件',{exact:true}).fill(email);
   await page.getByLabel('密碼',{exact:true}).fill(DEMO_PASSWORD);
   await page.getByRole('button',{name:'登入',exact:true}).click();
-  await page.getByRole('button',{name:'建立貼文',exact:true}).click();
+  await page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();
   return page.getByRole('dialog',{name:'建立貼文',exact:true});
 }
 
@@ -165,7 +165,7 @@ test('explicit composer language changes preserve text, image, topic, location a
   let dialog=await composer(page);
   await dialog.getByRole('button',{name:'關閉發文',exact:true}).click();
   await selectComposerLanguage(page,composerLanguages[0]);
-  await page.getByRole('button',{name:'Create post',exact:true}).click();
+  await page.getByRole('button',{name:'What would you like to share? Create post',exact:true}).click();
   dialog=page.getByRole('dialog',{name:'Create post',exact:true});
   const original='第一稿：my own words 🎨\nhttps://example.test/?a=1&b=2',revised='第二稿：user-authored text stays verbatim',location='台北松菸 / online';
   await dialog.getByLabel('Post content',{exact:true}).fill(original);
@@ -183,7 +183,7 @@ test('explicit composer language changes preserve text, image, topic, location a
   for(const language of [...composerLanguages.slice(1),composerLanguages[0]]){
     await dialog.getByRole('button',{name:current.close,exact:true}).click();
     await selectComposerLanguage(page,language);
-    await page.getByRole('button',{name:language.title,exact:true}).click();
+    await page.getByRole('button',{name:new RegExp(`^.+ ${language.title}$`)}).click();
     dialog=page.getByRole('dialog',{name:language.title,exact:true});
     await expect(dialog.getByRole('heading',{name:language.title,exact:true})).toBeVisible();
     await expect(dialog.getByLabel(language.content,{exact:true})).toHaveValue(original);
@@ -204,7 +204,7 @@ test('English to Chinese unknown publication keeps the exact key and payload unt
   let dialog=await composer(page);
   await dialog.getByRole('button',{name:'關閉發文',exact:true}).click();
   await selectComposerLanguage(page,composerLanguages[0]);
-  await page.getByRole('button',{name:'Create post',exact:true}).click();
+  await page.getByRole('button',{name:'What would you like to share? Create post',exact:true}).click();
   dialog=page.getByRole('dialog',{name:'Create post',exact:true});
   const text='這是原文，不因語言切換而翻譯。 🎨\nhttps://example.test/?a=1&b=2',location='台北松菸';
   await dialog.getByLabel('Post content',{exact:true}).fill('Previous draft');
@@ -240,7 +240,7 @@ test('English to Chinese unknown publication keeps the exact key and payload unt
     expect(JSON.parse(commands[0].body!)).toMatchObject({text,topic:'event',location_name:location,mention_ids:[],image:{mime_type:expect.stringMatching(/^image\/(webp|png)$/),data_base64:expect.any(String)}});
     await dialog.getByRole('button',{name:'Close composer',exact:true}).click();
     await selectComposerLanguage(page,composerLanguages[1]);
-    await page.getByRole('button',{name:'建立貼文',exact:true}).click();
+    await page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();
     dialog=page.getByRole('dialog',{name:'建立貼文',exact:true});
     await expect(dialog.getByLabel('貼文內容',{exact:true})).toHaveValue(text);
     await expect(dialog.getByLabel('貼文內容',{exact:true})).toBeDisabled();
@@ -258,7 +258,7 @@ test('English to Chinese unknown publication keeps the exact key and payload unt
     expect(commands[1]).toEqual(commands[0]);
     await expect(dialog.getByRole('button',{name:'發布中…',exact:true})).toBeDisabled();
     releaseAcknowledgement();await expect(dialog).not.toBeVisible();
-    await page.getByRole('button',{name:'建立貼文',exact:true}).click();
+    await page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();
     await expect(dialog.getByLabel('貼文內容',{exact:true})).toHaveValue('');
     await expect(dialog.locator('.social-compose-preview')).toHaveCount(0);
     await expect(dialog.getByRole('button',{name:'復原上一步',exact:true})).toHaveCount(0);
@@ -279,7 +279,7 @@ test('buttons and keyboard traverse multiple drafts, close retains history, and 
   await area.press('Control+Shift+z');await expect(area).toHaveValue('第二稿：保留原本的連結與數字 42');
   await redo.click();await expect(area).toHaveValue('第三稿：繁中、emoji 🎨 與換行\n都要保留');
   await dialog.getByRole('button',{name:'關閉發文',exact:true}).click();
-  await page.getByRole('button',{name:'建立貼文',exact:true}).click();
+  await page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();
   await undo.click();await area.fill('新的分支');await expect(redo).toBeDisabled();
   await undo.click();await expect(area).toHaveValue('第二稿：保留原本的連結與數字 42');
 });
@@ -312,7 +312,7 @@ test('unknown publication locks history, retry confirms the original command and
   await expect(dialog.getByRole('button',{name:'重試發布',exact:true})).toBeEnabled();
   await expect(area).toBeDisabled();await expect(dialog.getByRole('button',{name:'復原上一步',exact:true})).toBeDisabled();await expect(dialog.getByRole('button',{name:'重做',exact:true})).toBeDisabled();
   await dialog.getByRole('button',{name:'重試發布',exact:true}).click();await expect(dialog).not.toBeVisible();
-  await page.getByRole('button',{name:'建立貼文',exact:true}).click();await expect(area).toHaveValue('');
+  await page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();await expect(area).toHaveValue('');
   await expect(dialog.getByRole('button',{name:'復原上一步',exact:true})).toHaveCount(0);await area.press('Control+z');await expect(area).toHaveValue('');
 });
 
@@ -372,7 +372,7 @@ test('signing out and signing in again cannot recover the previous session draft
   await dialog.getByLabel('貼文內容',{exact:true}).fill('上一個登入階段的私人草稿');
   await dialog.getByRole('button',{name:'關閉發文',exact:true}).click();await signOut(page);
   await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');await page.getByRole('button',{name:'登入',exact:true}).click();
-  await page.getByRole('button',{name:'建立貼文',exact:true}).click();
+  await page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();
   await expect(dialog.getByLabel('貼文內容',{exact:true})).toHaveValue('');
   await expect(dialog.getByRole('button',{name:'復原上一步',exact:true})).toHaveCount(0);
 });

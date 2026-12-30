@@ -197,7 +197,7 @@ test('authenticated cold launch and in-page guild hashes open the requested chat
 });
 
 test('real offline and reconnect preserve a post draft and reconnect never silently publishes it',async({page,context})=>{
-  await page.setViewportSize({width:390,height:844});await login(page);await page.getByRole('button',{name:'建立貼文',exact:true}).click();
+  await page.setViewportSize({width:390,height:844});await login(page);await page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();
   const text=`PWA 留在此頁 ${Date.now()}`,box=page.getByLabel('貼文內容',{exact:true});await box.fill(text);
   let writes=0;page.on('request',request=>{if(request.method()==='POST'&&new URL(request.url()).pathname==='/api/v1/social-posts/notes')writes++;});
   try{

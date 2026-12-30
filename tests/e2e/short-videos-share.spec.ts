@@ -348,7 +348,7 @@ test.describe('sharing around Short, feature ON', () => {
   test('the link composer says what it recognised before the member shares', async ({page}) => {
     await prepare(page);
     await navigate(page, '社群分享');
-    await page.locator('.social-composer-start').getByRole('button', {name: '建立貼文', exact: true}).click();
+    await page.locator('.social-composer-start').getByRole('button', {name: /^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();
     await page.getByRole('checkbox', {name: '加入連結預覽（選填）', exact: true}).check();
     const dialog = page.getByRole('dialog', {name: '建立貼文', exact: true});
     const field = dialog.getByLabel('預覽連結', {exact: true});
@@ -384,7 +384,7 @@ test.describe('sharing around Short, feature OFF (default)', () => {
       await expect(options.getByRole('button', {name: 'Short', exact: true})).toHaveCount(0);
       await page.keyboard.press('Escape');
       await expect(page.locator('.social-feed-navigation').getByRole('button', {name: 'Short', exact: true})).toHaveCount(0);
-      await page.locator('.social-composer-start').getByRole('button', {name: '建立貼文', exact: true}).click();
+      await page.locator('.social-composer-start').getByRole('button', {name: /^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();
       await page.getByRole('checkbox', {name: '加入連結預覽（選填）', exact: true}).check();
       const dialog = page.getByRole('dialog', {name: '建立貼文', exact: true});
       await dialog.getByLabel('預覽連結', {exact: true}).fill('https://www.youtube.com/shorts/dQw4w9WgXcQ');

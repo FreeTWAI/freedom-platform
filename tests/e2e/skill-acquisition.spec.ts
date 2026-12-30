@@ -24,8 +24,19 @@ async function signIn(page:Page){
 test('external readers can read and reach signup without running JavaScript',async({browser,baseURL})=>{
   const context=await browser.newContext({baseURL,javaScriptEnabled:false,viewport:{width:320,height:844}});
   try{
-    const page=await context.newPage();await page.goto(path+'?intro=7');
-    await expect(page.getByRole('heading',{name:'Hao 社群貼文技能書',exact:true})).toBeVisible();
+    const page=await context.newPage();
+    for(const entry of ['/development',path+'?intro=7']){
+      await page.goto(entry);
+      const main=page.getByRole('main');
+      await expect(main).toHaveCount(1);
+      await page.keyboard.press('Tab');
+      await expect(page.getByRole('link',{name:'跳到主要內容'})).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(main).toBeFocused();
+      await expect(main.getByRole('heading',{level:1})).toBeVisible();
+    }
+    await expect(page.getByRole('main').getByRole('heading',{name:'Hao 社群貼文技能書',exact:true})).toBeVisible();
+    await expect(page.locator('#skill-usage-notes > summary')).toHaveText('使用筆記');
     await page.locator('#skill-usage-notes > summary').click();
     await expect(page.getByRole('heading',{name:'用途與適用範圍',exact:true})).toBeVisible();
     await expect(panel(page).getByRole('link',{name:'免費加入，探索更多資源',exact:true})).toHaveAttribute('href',account());

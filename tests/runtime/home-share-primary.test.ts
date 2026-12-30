@@ -53,7 +53,7 @@ function renderMemberHome() {
     ShareButton: ({label = '分享', buttonClassName = 'btn btn-ghost'}: {label?: string; buttonClassName?: string}) =>
       jsx('div', {className: 'skill-share promotion-share', children: jsx('button', {type: 'button', className: buttonClassName, children: label})}),
     SocialZone: () =>
-      jsx('button', {type: 'button', className: 'social-write-trigger', 'aria-label': '建立貼文', children: '想分享什麼？'}),
+      jsx('button', {type: 'button', className: 'social-write-trigger', 'aria-label': '想分享什麼？ 建立貼文', children: '想分享什麼？'}),
     promotionLink: () => async () => ({path: '/go/synthetic'}),
   };
   const homeCopy: Record<string, string> = {
@@ -110,7 +110,7 @@ test('UX-M-10: #home keeps 分享自由工坊 small and secondary while 建立�
   const primaries = findAll(tree, n => n.type === 'button' && /\bbtn-primary\b/.test(String(n.props?.className ?? '')));
   assert.equal(primaries.length, 0);
 
-  const compose = findAll(tree, n => n.type === 'button' && n.props?.['aria-label'] === '建立貼文');
+  const compose = findAll(tree, n => n.type === 'button' && n.props?.['aria-label'] === '想分享什麼？ 建立貼文');
   assert.equal(compose.length, 1);
   assert.doesNotMatch(String(compose[0].props?.className ?? ''), /\bbtn-primary\b/);
 });
