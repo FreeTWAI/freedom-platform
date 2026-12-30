@@ -205,7 +205,23 @@ export const EVENT_DELIVERY_BATCH_SIZE=10;
 function definitelyRejected(error:unknown){
   return !!error&&typeof error==='object'&&'code' in error&&['E_RATE_LIMIT_EXCEEDED','E_DAILY_LIMIT_EXCEEDED'].includes(String(error.code));
 }
-export async function processEventWaitlist(pool:Pool,send:EventEmailSender,origin:string,now?:Date,eventId?:string,signal?:AbortSignal):Promise<{reconciled:number;provider_accepted:number;failed:number}>{
+// The unknown mark must be durable before the handoff, so the claim and the handoff are two
+// transactions. A bounded run that can no longer send takes its uncommitted claim back.
+async function claimThenDeliver<T>(pool:Pool,signal:AbortSignal|undefined,canSend:()=>boolean,
+  claim:(q:PoolClient)=>Promise<T|null|undefined>,deliver:(q:PoolClient,row:T)=>Promise<void>){
+  const late=Symbol();
+  let row:T|null|undefined;
+  try{
+    row=await transaction(pool,async q=>{
+      const claimed=await claim(q);
+      if(signal?.aborted||!canSend())throw late;
+      return claimed;
+    });
+  }catch(error){if(error===late)return;throw error;}
+  // If COMMIT outlasts the send budget and the run aborts, the claim stays unknown because undo needs a new checkout on the closing pool.
+  if(row&&!signal?.aborted)await transaction(pool,q=>deliver(q,row));
+}
+export async function processEventWaitlist(pool:Pool,send:EventEmailSender,origin:string,now?:Date,eventId?:string,signal?:AbortSignal,canSend=()=>true):Promise<{reconciled:number;provider_accepted:number;failed:number}>{
   if(signal?.aborted)return {reconciled:0,provider_accepted:0,failed:0};
   const clock=()=>now??new Date();
   const ids=(await pool.query("SELECT e.event_id FROM community_events e WHERE ($1::uuid IS NULL OR e.event_id=$1) AND EXISTS(SELECT 1 FROM community_event_waitlist w WHERE w.event_id=e.event_id AND w.status IN ('queued','invited')) ORDER BY e.waitlist_reconciled_at NULLS FIRST,e.event_id LIMIT 100",[eventId??null])).rows;
@@ -219,28 +235,24 @@ export async function processEventWaitlist(pool:Pool,send:EventEmailSender,origi
   let accepted=0,failed=0;
   const candidates=(await pool.query("SELECT entry_id,event_id FROM community_event_waitlist WHERE status='invited' AND guest_email IS NOT NULL AND delivery_status='pending' AND ($1::uuid IS NULL OR event_id=$1) ORDER BY joined_at,entry_id LIMIT $2",[eventId??null,EVENT_DELIVERY_BATCH_SIZE])).rows;
 for(const candidate of candidates){
-  if(signal?.aborted)break;
-  const claim=await transaction(pool,async q=>{
+  if(signal?.aborted||!canSend())break;
+  await claimThenDeliver(pool,signal,canSend,async q=>{
     const event=await eventRow(q,candidate.event_id,true);
     await reconcileEventWaitlist(q,event.event_id,clock());
     const entry=(await q.query("SELECT * FROM community_event_waitlist WHERE entry_id=$1 AND status='invited' AND delivery_status='pending'",[candidate.entry_id])).rows[0];
     if(!event.waitlist_enabled||!entry||!await eligible(q,event,entry))return null;
     await q.query("UPDATE community_event_waitlist SET delivery_status='unknown' WHERE entry_id=$1",[entry.entry_id]);
     return {entry_id:entry.entry_id,event_id:entry.event_id,invitation_id:entry.invitation_id};
-  });
-  if(!claim)continue;
-  // Persist before handoff; ambiguous sends must not be automatically retried.
-  await transaction(pool,async q=>{
+  },async(q,claim)=>{
+    // This exact claim has not reached send; other unknown handoffs stay fenced.
+    const defer=async()=>{await q.query("UPDATE community_event_waitlist SET delivery_status='pending' WHERE entry_id=$1 AND invitation_id=$2 AND status='invited' AND delivery_status='unknown'",[claim.entry_id,claim.invitation_id]);};
+    if(signal?.aborted||!canSend())return defer();
     const event=await eventRow(q,claim.event_id,true);
     const entry=(await q.query("SELECT * FROM community_event_waitlist WHERE entry_id=$1 AND invitation_id=$2 AND status='invited' AND delivery_status='unknown'",[claim.entry_id,claim.invitation_id])).rows[0];
     if(!entry||event.state!=='published'||instant(event.starts_at)<=clock().getTime()||instant(entry.expires_at)<=clock().getTime()||!await eligible(q,event,entry))return;
     const cap=(await q.query('SELECT token_secret FROM community_event_guest_capabilities WHERE event_id=$1 AND email=$2',[event.event_id,entry.guest_email])).rows[0];
     if(!cap||instant(entry.expires_at)<=clock().getTime())return;
-    if(!event.waitlist_enabled){
-      // This exact claim has not reached send; other unknown handoffs stay fenced.
-      await q.query("UPDATE community_event_waitlist SET delivery_status='pending' WHERE entry_id=$1 AND invitation_id=$2 AND status='invited' AND delivery_status='unknown'",[claim.entry_id,claim.invitation_id]);
-      return;
-    }
+    if(!event.waitlist_enabled||signal?.aborted||!canSend())return defer();
     let status='provider_accepted';
     try{
       await send(entry.guest_email,'自由工坊：候補名額可回覆',`你候補的活動有保留名額。請在 ${new Date(entry.expires_at).toISOString()}（UTC）前選擇是否參加。\n${eventGuestManagementLink(origin,entry.event_id,cap.token_secret)}`);
@@ -249,7 +261,7 @@ for(const candidate of candidates){
     await q.query('UPDATE community_event_waitlist SET delivery_status=$2 WHERE entry_id=$1 AND invitation_id=$3',[entry.entry_id,status,entry.invitation_id]);
   });
 }
-return {reconciled,...await processEventNotices(pool,send,origin,eventId,accepted,failed,signal)};
+return {reconciled,...await processEventNotices(pool,send,origin,eventId,accepted,failed,signal,canSend)};
 }
 // A rolling day also bounds every calendar day; unknown attempts consume slots.
 const changeNoticeBudgetSql=`(n.kind<>'event_schedule_changed' OR (
@@ -257,19 +269,19 @@ const changeNoticeBudgetSql=`(n.kind<>'event_schedule_changed' OR (
    AND a.kind='event_schedule_changed' AND a.attempted_at>clock_timestamp()-interval '1 hour')
  AND (SELECT count(*) FROM community_event_participation_notices a WHERE a.event_id=n.event_id AND a.guest_email=n.guest_email AND a.notice_id<>n.notice_id
    AND a.kind='event_schedule_changed' AND a.attempted_at>clock_timestamp()-interval '1 day')<3))`;
-export async function processEventNotices(pool:Pool,send:EventEmailSender,origin:string,eventId?:string,accepted=0,failed=0,signal?:AbortSignal){
+export async function processEventNotices(pool:Pool,send:EventEmailSender,origin:string,eventId?:string,accepted=0,failed=0,signal?:AbortSignal,canSend=()=>true){
 if(signal?.aborted)return {provider_accepted:accepted,failed};
 const notices=(await pool.query(`SELECT notice_id,event_id FROM community_event_participation_notices n WHERE (n.status='pending' OR (n.status='queued' AND n.kind='event_announcement'))
  AND ($1::uuid IS NULL OR event_id=$1) AND ${changeNoticeBudgetSql} ORDER BY event_version,notice_id LIMIT $2`,[eventId??null,Math.max(0,EVENT_DELIVERY_BATCH_SIZE-accepted-failed)])).rows;
 for(const candidate of notices){
-  if(signal?.aborted)break;
-  const claimed=await transaction(pool,async q=>{
+  if(signal?.aborted||!canSend())break;
+  await claimThenDeliver(pool,signal,canSend,async q=>{
     await eventRow(q,candidate.event_id,true);
     return (await q.query(`UPDATE community_event_participation_notices n SET status='unknown',attempted_at=clock_timestamp()
-     WHERE notice_id=$1 AND (n.status='pending' OR (n.status='queued' AND n.kind='event_announcement')) AND ${changeNoticeBudgetSql} RETURNING *`,[candidate.notice_id])).rows[0];
-  });
-  if(!claimed)continue;
-  await transaction(pool,async q=>{
+     WHERE notice_id=$1 AND (n.status='pending' OR (n.status='queued' AND n.kind='event_announcement')) AND ${changeNoticeBudgetSql} RETURNING n.*,old.status AS prior_status,old.attempted_at::text AS prior_attempt`,[candidate.notice_id])).rows[0];
+  },async(q,claimed)=>{
+    const defer=async()=>{await q.query("UPDATE community_event_participation_notices SET status=$2,attempted_at=$3 WHERE notice_id=$1 AND status='unknown'",[claimed.notice_id,claimed.prior_status,claimed.prior_attempt]);};
+    if(signal?.aborted||!canSend())return defer();
     const event=await eventRow(q,claimed.event_id,true);
     // An edit may have superseded this claim while the event lock was released.
     const current=(await q.query("SELECT * FROM community_event_participation_notices WHERE notice_id=$1 AND status='unknown'",[claimed.notice_id])).rows[0];
@@ -282,12 +294,13 @@ for(const candidate of notices){
       else if(!source.going&&(await ownRsvp(q,event.event_id,{guest_email:claimed.guest_email}))?.state!=='going'&&!(await q.query("SELECT 1 FROM community_event_waitlist WHERE event_id=$1 AND guest_email=$2 AND status IN ('queued','invited')",[event.event_id,claimed.guest_email])).rowCount)return skip();
       if(claimed.kind==='event_schedule_changed'&&(await q.query("SELECT 1 FROM community_event_participation_notices WHERE event_id=$1 AND guest_email=$2 AND kind='event_schedule_changed' AND event_version>$3",[event.event_id,claimed.guest_email,claimed.event_version])).rowCount)return skip();
     }catch(error){if(error instanceof Problem&&error.status===404)return skip();throw error;}
+    const noticeBody=claimed.kind==='event_schedule_changed'?eventChangeBody(source.event,source.going)
+      :claimed.kind==='event_announcement'?String(current.body).replace(/[.:@]/g,value=>value+'\u200b'):current.body;
+    // Anchor the next cooldown to the actual handoff, after any event-lock wait.
+    await q.query('UPDATE community_event_participation_notices SET attempted_at=clock_timestamp() WHERE notice_id=$1',[claimed.notice_id]);
+    if(signal?.aborted||!canSend())return defer();
     let status='provider_accepted';
     try{
-      const noticeBody=claimed.kind==='event_schedule_changed'?eventChangeBody(source.event,source.going)
-        :claimed.kind==='event_announcement'?String(current.body).replace(/[.:@]/g,value=>value+'\u200b'):current.body;
-      // Anchor the next cooldown to the actual handoff, after any event-lock wait.
-      await q.query('UPDATE community_event_participation_notices SET attempted_at=clock_timestamp() WHERE notice_id=$1',[claimed.notice_id]);
       await send(claimed.guest_email,'自由工坊：活動參與狀態更新',`${noticeBody??'活動已取消。'}\n${origin}/events/${event.event_id}`);
       accepted++;
     }catch(error){status=definitelyRejected(error)?'pending':'unknown';failed++;}

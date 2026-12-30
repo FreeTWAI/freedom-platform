@@ -38,20 +38,26 @@ export interface DueCommerceWorkDependencies extends OrderNotificationOptions {
   email?:CommerceEmailOutbox;
   emailEnabled?:boolean;
   emailSender?:CommerceEmailSender;
+  canSend?:()=>boolean;
   journal?:EffectJournalPort;
   origin?:string;
   /** Omitted by ordinary business dispatchers: no retention rows are claimed. */
   contactRetention?:ContactRetentionMode;
 }
 export interface DueCommerceWorkOptions {limit?:number;maxExternalCalls?:number;deadlineMs?:number;targets?:readonly string[];signal?:AbortSignal;trigger?:PaymentQueryTrigger;kinds?:readonly CommerceDueWorkKind[]}
-const afterResponseSignal=new AsyncLocalStorage<AbortSignal>();
-export function getAfterResponseSignal():AbortSignal|undefined{return afterResponseSignal.getStore();}
+const afterResponse=new AsyncLocalStorage<{signal:AbortSignal;deadline:number}>();
+export function getAfterResponseSignal():AbortSignal|undefined{return afterResponse.getStore()?.signal;}
+export function getAfterResponseTimeLeft():number{
+  const run=afterResponse.getStore();
+  if(!run)return Infinity;
+  return run.signal.aborted?0:Math.max(0,run.deadline-Date.now());
+}
 /** A single shared timeout wrapper lets a late transport return abandon its
  * lease rather than write after the request host has started closing its pool. */
 export async function runAfterResponseWork(work:()=>Promise<void>,timeoutMs=25_000):Promise<void>{
   const controller=new AbortController();let timer:ReturnType<typeof setTimeout>|undefined;
   try{await Promise.race([
-    afterResponseSignal.run(controller.signal,async()=>{await work();}),
+    afterResponse.run({signal:controller.signal,deadline:Date.now()+timeoutMs},async()=>{await work();}),
     new Promise<void>(resolve=>{timer=setTimeout(()=>{controller.abort();resolve();},timeoutMs);}),
   ]);}finally{if(timer)clearTimeout(timer);}
 }
@@ -66,7 +72,7 @@ export async function runDueCommerceWork(pool:Pool,deps:DueCommerceWorkDependenc
     ||!Number.isFinite(deadlineMs)||deadlineMs<0||deadlineMs>300_000)throw Error('commerce_due_work_limits_invalid');
   const counts={claimed:0,completed:0,failed:0,externalCalls:0,released:0,unknown:0};
   if(deps.quarantine)return counts;
-  const signal=options.signal??afterResponseSignal.getStore(),started=Date.now();
+  const signal=options.signal??getAfterResponseSignal(),started=Date.now();
   const handlers:Record<string,(row:ClaimedWork)=>Promise<{externalCalls:number}>>={};
   if(deps.keyring&&deps.transport){
     const paymentDeps:PaymentQueryDependencies={transport:deps.transport,keyring:deps.keyring,freedomEnv:deps.freedomEnv,now:deps.now,quarantine:deps.quarantine,signal,email:deps.email};
@@ -75,7 +81,7 @@ export async function runDueCommerceWork(pool:Pool,deps:DueCommerceWorkDependenc
   }
   handlers.offline_payment_window_end=async row=>{await endOfflinePaymentWindow(pool,row.target_id,{now:deps.now,leaseToken:row.token,tenantId:row.tenant_id,signal,orderNotifications:deps.orderNotifications});return {externalCalls:0};};
   if(deps.emailEnabled&&deps.emailSender&&deps.journal&&deps.origin){
-    const emailDeps={sender:deps.emailSender,journal:deps.journal,origin:deps.origin,now:deps.now,quarantine:deps.quarantine,signal};
+    const emailDeps={sender:deps.emailSender,canSend:deps.canSend,journal:deps.journal,origin:deps.origin,now:deps.now,quarantine:deps.quarantine,signal};
     handlers.email=row=>deliverCommerceEmail(pool,row.target_id,emailDeps,{dueWorkId:row.due_work_id,leaseToken:row.token,tenantId:row.tenant_id});
   }
   const retentionMode=deps.contactRetention;
@@ -88,14 +94,19 @@ export async function runDueCommerceWork(pool:Pool,deps:DueCommerceWorkDependenc
       WHERE due_at<=coalesce($2::timestamptz,now()) AND (lease_until IS NULL OR lease_until<coalesce($2::timestamptz,now()))
       AND ($3::uuid[] IS NULL OR target_id=ANY($3::uuid[])) AND kind=ANY($4::text[]) ORDER BY due_at,due_work_id FOR UPDATE SKIP LOCKED LIMIT $1`,[limit,now,targets??null,kinds])).rows;
     if(!claimed.length)return [];
-    return (await q.query<ClaimedWork>(`UPDATE commerce_due_work SET lease_until=coalesce($2::timestamptz,clock_timestamp())+interval '2 minutes',
+    const leased=(await q.query<ClaimedWork>(`UPDATE commerce_due_work SET lease_until=coalesce($2::timestamptz,clock_timestamp())+interval '2 minutes',
       updated_at=clock_timestamp() WHERE due_work_id=ANY($1::uuid[]) RETURNING *,lease_until::text AS token`,[claimed.map(r=>r.due_work_id),now])).rows
       .sort((a,b)=>claimed.findIndex(r=>r.due_work_id===a.due_work_id)-claimed.findIndex(r=>r.due_work_id===b.due_work_id));
-  });
+    signal?.throwIfAborted();
+    return leased;
+  }).catch(error=>{if(signal?.aborted&&error===signal.reason)return [];throw error;});
   counts.claimed=rows.length;
   const release=async(remaining:ClaimedWork[])=>{
-    for(const r of remaining)counts.released+=(await pool.query(`UPDATE commerce_due_work SET lease_until=NULL,updated_at=clock_timestamp()
-      WHERE due_work_id=$1 AND lease_until=$2::timestamptz`,[r.due_work_id,r.token])).rowCount??0;
+    for(const r of remaining){
+      if(signal?.aborted)break;
+      counts.released+=(await pool.query(`UPDATE commerce_due_work SET lease_until=NULL,updated_at=clock_timestamp()
+        WHERE due_work_id=$1 AND lease_until=$2::timestamptz`,[r.due_work_id,r.token])).rowCount??0;
+    }
   };
   for(let i=0;i<rows.length;i++){
     if(counts.externalCalls>=maxExternalCalls||Date.now()-started>=deadlineMs||signal?.aborted){await release(rows.slice(i));break;}
@@ -103,6 +114,7 @@ export async function runDueCommerceWork(pool:Pool,deps:DueCommerceWorkDependenc
     if(!handler){console.warn('commerce_due_work_unknown_kind',row.kind);counts.unknown++;continue;}
     try{counts.externalCalls+=(await handler(row)).externalCalls;counts.completed++;}
     catch(error){
+      if(signal?.aborted)break;
       counts.failed++;if(error instanceof PaymentQueryExecutionError)counts.externalCalls+=error.externalCalls;
       console.error(JSON.stringify({event:'commerce_due_work_failed',kind:row.kind,code:'internal'}));
       try{await isolatedTransaction(pool,async q=>{

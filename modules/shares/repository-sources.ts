@@ -5,6 +5,7 @@ import {Problem} from '../../packages/shared/problem.js';
 import type {SkillBook} from '../community/catalog.js';
 import {communitySkillArt} from '../skill-submissions/public.js';
 import {getSkillShareContent} from '../community/skill-share-content.js';
+import {repositoryReadContext} from './github.js';
 import {repositoryFacts} from './adapters/repository.js';
 import {endorseShare} from './credit.js';
 import type {AdapterContext,RepositoryFacts} from './types.js';
@@ -141,10 +142,12 @@ export async function attachMemberRepositoryShare(
   ref:{project_id:string;submission_id?:string},
   context:AdapterContext={}
 ):Promise<string|null>{
+  const {signal}=context;if(signal?.aborted)return null;
   const {project_id,submission_id}=ref;
   const project=(await projectRows(pool,{project_id}))[0];
-  if(!project)return null;
+  if(!project||signal?.aborted)return null;
   const candidate=submission_id?(await submissionRows(pool,{submission_id}))[0]:undefined;
+  if(signal?.aborted)return null;
   const submission=candidate&&candidate.project_id===project.project_id?candidate:undefined;
   if(project.share_id&&(!submission||submission.share_id))return project.share_id as string;
   let facts:RepositoryFacts|undefined;
@@ -158,13 +161,15 @@ export async function attachMemberRepositoryShare(
   }
   if(!facts){
     try{
-      facts=await repositoryFacts(project.repository_url,context);
+      facts=await repositoryFacts(project.repository_url,repositoryReadContext(context));
     }catch(error){
+      if(signal?.aborted)return null;
       const code=error instanceof Problem?error.code:'repository_resolution_failed';
       console.warn(JSON.stringify({event:'share_attach_deferred',project_id,submission_id:submission_id??null,code}));
       return null;
     }
   }
+  if(signal?.aborted)return null;
   return transaction(pool,q=>attachRepositorySources(q,{
     community:project.community_id,
     facts,

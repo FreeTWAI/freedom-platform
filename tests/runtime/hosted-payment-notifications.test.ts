@@ -1,3 +1,4 @@
+import {traceAfterResponse} from '../integration/helpers/request-drain.js';
 import { applyDeferredPaymentEvents } from '../../modules/agent-commerce/payments/events.js';
 import assert from 'node:assert/strict';
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
@@ -954,6 +955,22 @@ test('browser return queues only a committed new hint that scheduled a query',as
   assert.equal((await post(returnPath(p),value)).status,303);assert.equal(pending.length,1);
   assert.equal((await post(returnPath(p),value)).status,303);assert.equal(pending.length,1);
   f.settings.quarantine=true;assert.equal((await post(returnPath(p),value)).status,303);assert.equal(pending.length,1);
+});
+test('expired confirmation query does not check out a client to look for queued mail',async t=>{
+  f.settings.emailEnabled=true;
+  try{
+    const p=await f.placed(),trace=traceAfterResponse(f.x.runtime),sender=new FixtureEmailSender();
+    await f.x.h.pool.query('UPDATE commerce_payment_attempts SET journaled_at=clock_timestamp(),handed_off_at=clock_timestamp(),version=version+1 WHERE attempt_id=$1',[p.payment.attempt_ref]);
+    let job!:()=>Promise<void>;
+    f.install({afterResponse:work=>{job=work;},commerceEmailSender:sender,commerceQueryTransport:createFixtureQueryTransport(async()=>{
+      trace.record('transport');await trace.held;return {kind:'error',code:'network'};
+    },'local')});
+    assert.equal((await post(returnPath(p),await body(p))).status,303);
+    const queries=t.mock.method(f.x.runtime,'query');
+    await trace.expire(job);
+    assert.equal(queries.mock.callCount(),0);
+    assert.ok(trace.calls.some(c=>c.kind==='transport'));assert.equal(sender.messages.length,0);
+  }finally{f.settings.emailEnabled=false;}
 });
 test('after-response work delivers payment emails right after browser-return query, late payment notification, and common notification when email is on, and queues/sends nothing when off',async()=>{
   try {

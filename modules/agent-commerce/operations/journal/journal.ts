@@ -30,7 +30,7 @@ export interface EffectRecord {
 /** The host fixes the namespace once; callers cannot accidentally journal another environment. */
 export interface EffectJournalPort {
   readonly environment: JournalEnvironment;
-  append(record: EffectRecord): Promise<void>;
+  append(record: EffectRecord, signal?: AbortSignal): Promise<void>;
 }
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const detailKeys = ['service_key', 'account_ref', 'merchant_trade_no', 'amount_minor', 'currency', 'attempt_id', 'order_id', 'purpose', 'profile', 'from_state', 'to_state', 'credential_version', 'module_release_ref', 'settings_version', 'methods'];

@@ -1,3 +1,5 @@
+import {traceAfterResponse} from '../integration/helpers/request-drain.js';
+import {getAfterResponseSignal} from '../../modules/agent-commerce/operations/due-work.js';
 import {test,before,after,type TestContext} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomBytes,randomUUID} from 'node:crypto';
@@ -137,6 +139,12 @@ test('a. fork project attaches to one original repository share and credits shar
       consent_to_share:true,
     },
   },{fetcher});
+  const trace=traceAfterResponse(pool);
+  await trace.expire(()=>attachMemberRepositoryShare(trace.pool,{project_id:projectA.project_id},{
+    signal:getAfterResponseSignal(),fetcher:async input=>{trace.record('fetch');await trace.held;return fetcher(input);},
+  }));
+  assert.equal(trace.calls.filter(c=>c.kind==='fetch').length,1);
+  assert.equal((await projectRows(pool,{project_id:projectA.project_id}))[0].share_id,null);
   const attached=await attachMemberRepositoryShare(pool,{project_id:projectA.project_id},{fetcher});
   assert.ok(attached);
   shareAId=attached;

@@ -1,3 +1,4 @@
+import {canSendAfterResponse} from '../mail-send-limit.js';
 import {guestEventInterest} from '../../../../modules/community/event-interest.js';
 import { type Context } from 'hono';
 import { z } from 'zod';
@@ -15,7 +16,7 @@ export function registerPublicEventParticipationRoutes(app: PlatformFeatureApp, 
   const { pool, origin, runtime, authNetwork } = context;
   const dispatchGuest=(eventId:string)=>{
     const send=runtime.eventEmailSender;
-    if(send&&runtime.afterResponse)runtime.afterResponse(async()=>{await processEventWaitlist(pool,send,origin,undefined,eventId,getAfterResponseSignal());});
+    if(send&&runtime.afterResponse)runtime.afterResponse(async()=>{await processEventWaitlist(pool,send,origin,undefined,eventId,getAfterResponseSignal(),canSendAfterResponse);});
   };
   if(runtime.eventParticipationEnabled===true){
     const guestMutation=async(c:Context)=>{
