@@ -92,6 +92,8 @@ export function createJournalPublicRoutes(pool:Pool,origin:string){
   const snapshot=await journal.publicSnapshot(pool);
   return c.json(community?{...snapshot,data:communitySnapshot(snapshot.data,community)}:snapshot);
  });
- app.get('/journal/*',async c=>c.html(await journalDocument(pool,origin,c.req.path.replace(/\/+$/,''))));
+ const page=async(c:Context)=>c.html(await journalDocument(pool,origin,c.req.path.replace(/\/+$/,'')));
+ // Both patterns stay registered, so the pinned route table keeps GET /journal.
+ app.get('/journal',page);app.get('/journal/*',page);
  return app;
 }
