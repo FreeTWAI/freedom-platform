@@ -102,7 +102,9 @@ function PublicMemberContent({client,token,session,onLogin,onReturn,onEdit}:Prop
   // Private member labels can arrive after export starts. Only a changed public
   // snapshot or share URL should replace the download's content and cancel it.
   const downloadCard=useMemo(()=>card?<MemberECard design={card.design??'calm'} nickname={card.nickname} headline={card.headline??null} guildName={card.primary_guild?.name??null} capabilities={card.capabilities} avatarUrl={card.avatar_url} links={card.links??[]} profileLinks={card.profile_links??[]} heading="h1" shareUrl={shareUrl}/>:null,[card,shareUrl]);
-  return <main className="public-member-page" data-design={!loading&&!loadError&&card?design:undefined}><BrandPoster compact/>
+  // The poster's box depends on the card's design, which arrives with the card: size it for the
+  // widest box (loading, error and every design but the narrower editorial) so it loads at once.
+  return <main className="public-member-page" data-design={!loading&&!loadError&&card?design:undefined}><BrandPoster compact slot="card"/>
     {loading&&<p role="status">正在開啟工坊名片…</p>}
     {loadError&&<div className="card stack" role="alert"><h1>暫時無法開啟這張名片</h1><p>{loadError}</p><button type="button" className="btn btn-ghost" onClick={()=>memberCodeFailed?window.location.reload():void load()}>重新載入名片</button><button type="button" className="btn btn-primary" disabled={busy||unknown} onClick={()=>leave(onReturn)}>前往自由工坊</button></div>}
     {!loading&&!loadError&&card&&<>
