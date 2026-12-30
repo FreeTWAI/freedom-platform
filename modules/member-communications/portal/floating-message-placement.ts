@@ -14,6 +14,7 @@ export function parseLauncherPlacement(raw:string|null):LauncherPlacement{
   }catch{/* Missing, corrupt or blocked storage must not hide the launcher. */}
   return {...DEFAULT_LAUNCHER_PLACEMENT};
 }
+// FloatingMessages.css repeats the default (right, bottom) point of these bounds; keep it in step.
 export function launcherBounds(viewport:{left:number;top:number;width:number;height:number},size:number,safe:{left:number;right:number;top:number;bottom:number},statusHeight=0):LauncherBounds{
   // Prefer safe-area margins, but keep the button reachable if zoom/keyboard
   // leaves too little room for all margins. A viewport smaller than the button

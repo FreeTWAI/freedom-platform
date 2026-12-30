@@ -9,6 +9,13 @@ import './MemberSettings.css';
 import './ChatWorkspace.css';
 import './FloatingMessages.css';
 
+function readLauncherBounds(node:HTMLButtonElement){
+  const css=getComputedStyle(node),read=(name:string)=>{const value=parseFloat(css.getPropertyValue(name));return Number.isFinite(value)?Math.max(0,value):0;};
+  const viewport=window.visualViewport;
+  return launcherBounds({left:viewport?.offsetLeft??0,top:viewport?.offsetTop??0,width:viewport?.width??innerWidth,height:viewport?.height??innerHeight},60,
+    {left:read('--launcher-safe-left'),right:read('--launcher-safe-right'),top:read('--launcher-safe-top'),bottom:read('--launcher-safe-bottom')},read('--connection-status-height'));
+}
+
 /** One persistent inbox. Closing only hides it, so drafts and unknown sends survive. */
 export function FloatingMessages({client,open,onToggle,onClose,children,preferencesEnabled=false}:{client:PortalClient;preferencesEnabled?:boolean|null;open:boolean;onToggle:()=>void;onClose:()=>void;children:ReactNode}){
   const {t}=useLanguage(),{total}=useInboxUnread(client,'messages',preferencesEnabled);
@@ -17,7 +24,10 @@ export function FloatingMessages({client,open,onToggle,onClose,children,preferen
   const wasOpen=useRef(false);
   const [sizeOpen,setSizeOpen]=useState(false),[width,setWidth]=useState(760),[height,setHeight]=useState(760);
   const [positionOpen,setPositionOpen]=useState(false);
-  const [placement,setPlacement]=useState(()=>{try{return parseLauncherPlacement(localStorage.getItem(LAUNCHER_PLACEMENT_KEY));}catch{return {...DEFAULT_LAUNCHER_PLACEMENT};}});
+  const [saved,setPlacement]=useState(()=>{
+    try{const raw=localStorage.getItem(LAUNCHER_PLACEMENT_KEY);return raw===null?null:parseLauncherPlacement(raw);}catch{return null;}
+  });
+  const placement=saved??DEFAULT_LAUNCHER_PLACEMENT;
   const [bounds,setBounds]=useState<LauncherBounds|null>(null),[moving,setMoving]=useState<{x:number;y:number}|null>(null);
   const drag=useRef<{id:number;x:number;y:number;pointerX:number;pointerY:number;moved:boolean}|null>(null),suppressClick=useRef(false);
   const savePlacement=(next:LauncherPlacement)=>{
@@ -28,14 +38,15 @@ export function FloatingMessages({client,open,onToggle,onClose,children,preferen
   useLayoutEffect(()=>{
     const update=()=>{
       const node=trigger.current;if(!node)return;
-      const css=getComputedStyle(node),read=(name:string)=>{const value=parseFloat(css.getPropertyValue(name));return Number.isFinite(value)?Math.max(0,value):0;};
-      const viewport=window.visualViewport;
-      setBounds(launcherBounds({left:viewport?.offsetLeft??0,top:viewport?.offsetTop??0,width:viewport?.width??innerWidth,height:viewport?.height??innerHeight},60,
-        {left:read('--launcher-safe-left'),right:read('--launcher-safe-right'),top:read('--launcher-safe-top'),bottom:read('--launcher-safe-bottom')},read('--connection-status-height')));
+      setBounds(readLauncherBounds(node));
       cancelDrag();
     };
-    update();const viewport=window.visualViewport;
-    const insets=new MutationObserver(update);insets.observe(document.documentElement,{attributes:true,attributeFilter:['style']});
+    // CSS handles the default, including native safe areas. Reading even offsetLeft can force layout.
+    const viewport=window.visualViewport,root=document.documentElement;
+    const inset=['--app-safe-left','--app-safe-right','--app-safe-top','--app-safe-bottom','--connection-status-height']
+      .some(name=>parseFloat(root.style.getPropertyValue(name))>0);
+    if(saved||open||wasOpen.current||inset||(viewport?.scale??1)!==1)update();
+    const insets=new MutationObserver(update);insets.observe(root,{attributes:true,attributeFilter:['style']});
     window.addEventListener('resize',update);viewport?.addEventListener('resize',update);viewport?.addEventListener('scroll',update);
     return()=>{insets.disconnect();window.removeEventListener('resize',update);viewport?.removeEventListener('resize',update);viewport?.removeEventListener('scroll',update);};
   },[mobile,open]);
@@ -107,9 +118,11 @@ export function FloatingMessages({client,open,onToggle,onClose,children,preferen
     <button ref={trigger} className="floating-messages" type="button" style={point?{left:point.x,top:point.y,right:'auto',bottom:'auto',insetInlineEnd:'auto'}:undefined}
       data-dragging={moving?true:undefined}
       onPointerDown={event=>{
-        if(!event.isPrimary||event.button!==0||open||!bounds)return;
+        if(!event.isPrimary||event.button!==0||open)return;
+        const current=bounds??readLauncherBounds(event.currentTarget);
+        if(!bounds)setBounds(current);
         suppressClick.current=false;
-        const start=launcherPoint(placement,bounds);
+        const start=launcherPoint(placement,current);
         drag.current={id:event.pointerId,...start,pointerX:event.clientX,pointerY:event.clientY,moved:false};
         event.currentTarget.setPointerCapture(event.pointerId);
       }}

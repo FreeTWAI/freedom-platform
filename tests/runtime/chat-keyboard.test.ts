@@ -31,25 +31,11 @@ function find(tree: any, predicate: (node: Element) => boolean): Element | undef
   return find(tree.props?.children, predicate);
 }
 const untouched = () => ({closed: 0, sent: 0, prevented: 0, stopped: 0, focused: [] as string[]});
-function fixture(mobile: boolean, nestedDialog = false) {
-  let actions = untouched();
-  const control = (name: string) => ({
-    name, tabIndex: 0, matches: () => false, closest: () => null,
-    getClientRects: () => [{}], focus: () => actions.focused.push(name),
-  });
-  const nodes = {first: control('first'), input: control('input'), last: control('last'), heading: control('heading')};
-  const document = {querySelector: () => nestedDialog ? {} : null, activeElement: nodes.input};
-  const hooks = {
-    useState: (initial: any) => [typeof initial === 'function' ? initial() : initial, () => {}],
-    useRef: (initial: any) => ({current: initial}),
-    useEffect() {}, useLayoutEffect() {},
-  };
+function loadChat(hooks: unknown, globals: Record<string, unknown>) {
   function compile(code: string, require: (name: string) => unknown) {
     const module = {exports: {} as any};
     runInNewContext(transformSync(code, {loader: 'tsx', format: 'cjs', jsx: 'automatic', logLevel: 'silent'}).code, {
-      module, exports: module.exports, require, document,
-      window: {matchMedia: () => ({matches: mobile})},
-      localStorage: {getItem: () => null},
+      module, exports: module.exports, require, ...globals,
     });
     return module.exports;
   }
@@ -67,6 +53,85 @@ function fixture(mobile: boolean, nestedDialog = false) {
     if (name === './ChatWorkspace') return workspace;
     if (name === '../../../../modules/member-communications/portal/floating-message-placement') return placement;
     return commonImport(name);
+  });
+  return {workspace, FloatingMessages};
+}
+
+// Commit refs and layout effects before recording the first frame. Passive effects
+// run afterwards so they cannot satisfy the saved-position assertion.
+function mountLauncher(raw: string | null, root: Record<string, string> = {}) {
+  const slots: any[] = [], layout: (() => void)[] = [], passive: (() => void)[] = [];
+  let cursor = 0, reads = 0, mounting = true;
+  const hooks = {
+    useState(initial: any) {
+      const i = cursor++;
+      if (mounting) slots[i] = typeof initial === 'function' ? initial() : initial;
+      return [slots[i], (value: unknown) => { slots[i] = value; }];
+    },
+    useRef(initial: unknown) { return slots[cursor++] ??= {current: initial}; },
+    useLayoutEffect(run: () => void) { if (mounting) layout.push(run); },
+    useEffect(run: () => void) { if (mounting) passive.push(run); },
+  };
+  const style = {getPropertyValue: (name: string) => root[name.replace('--launcher-safe-', '--app-safe-')] ?? ''};
+  const {FloatingMessages} = loadChat(hooks, {
+    document: {documentElement: {style}},
+    window: {
+      matchMedia: () => ({matches: true, addEventListener() {}}), addEventListener() {},
+      visualViewport: {width: 390, height: 844, offsetLeft: 0, offsetTop: 0, scale: 1, addEventListener() {}},
+    },
+    MutationObserver: class { observe() {} },
+    localStorage: {getItem: () => raw},
+    getComputedStyle() { reads++; return style; },
+  });
+  const node = {setPointerCapture() {}};
+  function render() {
+    cursor = 0;
+    const tree = FloatingMessages({client: {}, open: false, onToggle() {}, onClose() {}, children: null});
+    const button = find(tree, child => child.props?.className === 'floating-messages')!;
+    button.props.ref.current = node;
+    return button.props;
+  }
+  render();
+  mounting = false;
+  layout.forEach(run => run());
+  const first = render();
+  passive.forEach(run => run());
+  return {first, reads: () => reads, pointerDown: () => first.onPointerDown({currentTarget: node, isPrimary: true, button: 0, pointerId: 1})};
+}
+
+test('default launcher leaves placement to CSS until pointer down', () => {
+  const launcher = mountLauncher(null);
+  assert.equal(launcher.reads(), 0, 'no getComputedStyle before interaction');
+  assert.equal(launcher.first.style, undefined);
+  launcher.pointerDown();
+  assert.equal(launcher.reads(), 1);
+});
+
+test('saved launcher is at its saved point before the first paint', () => {
+  const {first} = mountLauncher(JSON.stringify({side: 'left', vertical: 0.5}));
+  assert.deepEqual([first.style?.left, first.style?.top], [16, 390]);
+});
+
+test('initial safe-area overrides still position the launcher synchronously', () => {
+  const {first} = mountLauncher(null, {'--app-safe-right': '28px', '--app-safe-bottom': '24px'});
+  assert.deepEqual([first.style?.left, first.style?.top], [294, 744]);
+});
+
+function fixture(mobile: boolean, nestedDialog = false) {
+  let actions = untouched();
+  const control = (name: string) => ({
+    name, tabIndex: 0, matches: () => false, closest: () => null,
+    getClientRects: () => [{}], focus: () => actions.focused.push(name),
+  });
+  const nodes = {first: control('first'), input: control('input'), last: control('last'), heading: control('heading')};
+  const document = {querySelector: () => nestedDialog ? {} : null, activeElement: nodes.input};
+  const hooks = {
+    useState: (initial: any) => [typeof initial === 'function' ? initial() : initial, () => {}],
+    useRef: (initial: any) => ({current: initial}),
+    useEffect() {}, useLayoutEffect() {},
+  };
+  const {workspace, FloatingMessages} = loadChat(hooks, {
+    document, window: {matchMedia: () => ({matches: mobile})}, localStorage: {getItem: () => null},
   });
   const inputTree = workspace.ChatInput({
     id: 'synthetic-compose', label: '在合成公會發言', value: '未完成的中文草稿',

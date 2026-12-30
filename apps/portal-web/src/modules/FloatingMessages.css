@@ -1,4 +1,4 @@
-.floating-messages{position:fixed;z-index:80;inset-inline-end:max(16px,var(--app-safe-right,env(safe-area-inset-right,0px)));bottom:calc(16px + var(--app-safe-bottom,env(safe-area-inset-bottom,0px)));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:60px;height:60px;min-height:44px;padding:6px;border:1px solid var(--line);border-radius:50%;background:var(--bg-elev);color:var(--text);box-shadow:var(--shadow);cursor:pointer;font:inherit}
+.floating-messages{position:fixed;z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:var(--launcher-size);height:var(--launcher-size);min-height:44px;padding:6px;border:1px solid var(--line);border-radius:50%;background:var(--bg-elev);color:var(--text);box-shadow:var(--shadow);cursor:pointer;font:inherit}
 .floating-messages:hover{border-color:var(--focus);background:var(--green-soft)}
 .floating-messages:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
 .floating-messages-label{font-size:12px;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis}
@@ -49,7 +49,17 @@
   html .floating-message-panel .messages-thread[data-chat-open=true] .messages-refresh{top:10px}
 }
 
-@media(max-width:760px){.floating-messages{top:calc(var(--chat-viewport-offset,0px) + var(--chat-viewport-height,100dvh) - 76px - var(--app-safe-bottom,0px));bottom:auto}}
+/* The default right/bottom point, computed in CSS so the first frame needs no layout read.
+   Mirrors launcherBounds + launcherPoint(DEFAULT_LAUNCHER_PLACEMENT) in
+   modules/member-communications/portal/floating-message-placement.ts: change both together
+   (floating-messages.spec checks the first frame and that a press does not move it). */
+.floating-messages{
+  --launcher-size:60px;
+  --launcher-max-x:max(0px,100% - var(--launcher-size));
+  --launcher-max-y:max(0px,var(--chat-viewport-height,100%) - var(--launcher-size));
+  left:min(var(--launcher-max-x),max(16px,var(--launcher-safe-left) + 8px,var(--launcher-max-x) - max(16px,var(--launcher-safe-right) + 8px)));
+  top:calc(var(--chat-viewport-offset,0px) + min(var(--launcher-max-y),max(max(12px,var(--launcher-safe-top) + 8px) + var(--connection-status-height,0px),var(--launcher-max-y) - 16px - var(--launcher-safe-bottom))));
+}
 
 .floating-message-header .floating-message-size-toggle{width:auto;margin-inline-start:auto;padding:8px 12px;font-size:14px}
 .floating-message-size{display:flex;flex-wrap:wrap;gap:8px 12px;padding:8px 12px;border-bottom:1px solid var(--line);flex:none}

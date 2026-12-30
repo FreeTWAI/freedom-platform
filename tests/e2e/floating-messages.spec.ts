@@ -419,6 +419,42 @@ test('launcher placement validates persisted values and clamps drag geometry to 
   expect(launcherBounds({left:5,top:10,width:30,height:30},60,{left:0,right:0,top:0,bottom:0})).toEqual({left:5,right:5,top:10,bottom:10});
 });
 
+for(const viewport of [{width:390,height:844},{width:1440,height:900}])test(`launcher first frame, snap and saved first frame at ${viewport.width}×${viewport.height}`,async({page})=>{
+  await page.setViewportSize(viewport);
+  await page.addInitScript(()=>{
+    // Register before the first layout containing the button, including on reload.
+    const mount=new MutationObserver(()=>{
+      const node=document.querySelector<HTMLButtonElement>('.floating-messages');if(!node)return;
+      mount.disconnect();
+      const first=new IntersectionObserver(([entry])=>{
+        const {x,y,width,height}=entry.boundingClientRect;
+        node.dataset.firstBox=JSON.stringify({x,y,width,height});
+        first.disconnect();
+      });
+      first.observe(node);
+    });
+    mount.observe(document,{childList:true,subtree:true});
+  });
+  await login(page);
+  const bubble=page.locator('.floating-messages');
+  const initial={x:viewport.width-76,y:viewport.height-76,width:60,height:60};
+  const snapped={x:16,y:230,width:60,height:60};
+  await expect(bubble).toHaveAttribute('data-first-box',JSON.stringify(initial));
+  expect(await bubble.boundingBox()).toEqual(initial);
+  const placed=()=>bubble.evaluate(node=>{const {left,top}=getComputedStyle(node);return {left,top,inline:node.style.top!==''};});
+  expect(await placed()).toEqual({left:`${initial.x}px`,top:`${initial.y}px`,inline:false});
+  await page.mouse.move(initial.x+30,initial.y+30);await page.mouse.down();
+  // The press measures the bounds in script; the CSS default must be the same point. Compare the
+  // computed position: the pressed button's 1px translate (RequestFeedback.css) moves its box.
+  expect(await placed()).toEqual({left:`${initial.x}px`,top:`${initial.y}px`,inline:true});
+  await page.mouse.move(110,260,{steps:8});await page.mouse.up();
+  await expect(page.locator('.floating-message-panel')).toBeHidden();
+  await expect.poll(()=>bubble.boundingBox()).toEqual(snapped);
+  await page.reload();
+  await expect(bubble).toHaveAttribute('data-first-box',JSON.stringify(snapped));
+  expect(await bubble.boundingBox()).toEqual(snapped);
+});
+
 test('full-size launcher snaps after dragging, cancels without opening and retains accessible keyboard placement after reload',async({page})=>{
   await page.setViewportSize({width:390,height:844});await login(page);
   const bubble=page.locator('.floating-messages'),panel=page.locator('.floating-message-panel');
