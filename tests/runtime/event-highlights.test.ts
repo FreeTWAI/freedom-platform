@@ -498,6 +498,8 @@ test('public html escapes member text, pages with a cursor, and chooses the og i
   const detail = await call('/highlights/' + eventId);
   assert.equal(detail.status, 200);
   assert.equal(detail.text.includes('<script'), false);
+  assert.ok(detail.text.includes('<img class="hl-logo" src="/brand/freedom-workshop.webp" alt="自由工坊" width="1280" height="720" srcset="'));
+  assert.ok(detail.text.includes('freedom-workshop-660.webp 660w" sizes="min(220px, 70vw)"'));
   assert.match(detail.text, new RegExp(`<link rel="canonical" href="${LIVE}/highlights/${eventId}">`));
   assert.match(detail.text, /property="og:image" content="https:\/\/freetwai\.com\/brand\/freedom-workshop\.webp"/);
   assert.match(detail.text, /加入自由工坊/);
@@ -522,6 +524,12 @@ test('public html escapes member text, pages with a cursor, and chooses the og i
   const banner = await sharp({create: {width: 16, height: 16, channels: 3, background: '#222222'}}).webp().toBuffer();
   await pool.query('INSERT INTO community_event_banners(event_id,image_bytes,orientation) VALUES ($1,$2,\'landscape\')', [eventId, banner]);
   const withBanner = await call('/highlights/' + eventId);
+  assert.equal(withBanner.text.split('<script src="/visible-photos.js" defer></script>').length, 2);
+  assert.equal(withBanner.text.split('<picture data-defer-photo><source media="(scripting: enabled)"').length - 1, 3);
+  for (const [width, height] of [[1200, 675], [1200, 1600], [480, 360]]) {
+    assert.ok(withBanner.text.includes(`width="${width}" height="${height}" loading="eager"></picture>`));
+  }
+  assert.ok(withBanner.text.includes(`<img src="${photo.data.thumb_url}"`));
   assert.match(withBanner.text, new RegExp(`og:image" content="${LIVE}/api/v1/public/event-highlights/${eventId}/banner"`));
   assert.match(withBanner.text, /property="og:image:width" content="1200"/);
   assert.match(withBanner.text, /property="og:image:height" content="675"/);

@@ -3644,6 +3644,8 @@ test('APPEARANCE-E2E-01 owner brands a saved draft, previews and publishes a res
     await expect(pub.locator('.shop-merchant-logo')).toHaveAttribute('src',`/shops/${s.slug}/appearance-media/1/logo`);
     await expect(pub.locator('.shop-featured h3')).toHaveText(['亞麻茶席巾','手作茶杯']);await expect(pub.locator('.shop-catalog:not(.shop-featured) h3')).toHaveText(['手作茶杯','亞麻茶席巾']);
     await expect(pub.locator('meta[property="og:image"]')).toHaveAttribute('content',`${LIVE_PUBLIC_ORIGIN}/shops/${s.slug}/appearance-media/1/cover`);
+    await expect(pub.locator('footer .shop-logo')).toHaveAttribute('loading','lazy');
+    await expect(pub.locator('footer .shop-logo')).toHaveAttribute('sizes','64px');
     await expect(pub.locator('footer .shop-logo')).toHaveAttribute('src','/brand/freedom-workshop.webp');await expect(pub.locator('footer')).toContainText('使用自由工坊開店');
     for(const width of [390,768,1440]){await pub.setViewportSize({width,height:900});const layout=await pub.locator('.shop-hero').evaluate(node=>{
       const text=node.querySelector('.shop-brand-header')!.getBoundingClientRect(),image=node.querySelector('.shop-cover')!.getBoundingClientRect();

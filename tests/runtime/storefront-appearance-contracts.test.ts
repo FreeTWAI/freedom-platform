@@ -40,12 +40,12 @@ test('completion compares bounded decimal versions safely and validates current 
   assert.equal(StorefrontAppearanceDraftSchema.safeParse({...draft,version:'1',logo:image}).success,false);
 });
 test('flag-OFF rendering matches captured base HTML bytes for store, preview and product',()=>{
-  // Captured from the assigned 54540acc base renderer, including its own shell.
+  // Appearance disabled, including the responsive storefront logo.
   const outputs=[storeHtml(projection),storeHtml(projection,'catalog-list-v1',[],{preview:true}),productHtml(projection,'P0001')!];
   assert.deepEqual(outputs.map(html=>createHash('sha256').update(html).digest('hex')),[
-    '6fb09096459fda3aa43f0d9e6f64f7161064b597079b34d679091a4a3d33141f',
-    '48da432deae94ad2304426fb4dea3429e9cb8cd40876546621ba699e4e0e6f96',
-    'a67338c3a10a4c55bb0c98cebe560beffaf7725fc55784a965f3306db54fb59e',
+    '66bdf5806a84227391d0066607cca87128e3429d7de4bfa017f3624fa1d9b6b0',
+    '44b3109656038915dae969033dc989ec1dd7297dbbc7f965f7e255a71e1def0d',
+    '170c9dd36332a6c410359be1fa0484e8d6bfb08f3fd7bcefdd864d86fb48ee88',
   ]);
 });
 test('appearance HTML escapes announcements and excludes stale featured SKUs without an implicit cover',()=>{

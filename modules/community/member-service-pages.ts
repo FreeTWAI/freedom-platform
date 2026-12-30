@@ -1,3 +1,4 @@
+import {publicLogo} from '../../packages/shared/public-images.js';
 import { escapeHtml } from '../development/service.js';
 import { SERVICE_CATEGORIES, SERVICE_CATEGORY_LABELS, SERVICE_MODE_LABELS, type ServiceCategory, type ServiceMode } from '../../packages/shared/member-service.js';
 import { PUBLIC_REVALIDATION_MARKUP } from '../../packages/shared/public-revalidation.js';
@@ -42,7 +43,7 @@ function placeholder(category: ServiceCategory) {
   return `<div class="service-placeholder">${escapeHtml(SERVICE_CATEGORY_LABELS[category])}</div>`;
 }
 function serviceTop() {
-  return `<header class="service-top"><a href="/"><img class="service-logo" src="${BRAND}" alt="自由工坊" width="1280" height="720"></a><a href="/services">社員服務</a></header>`;
+  return `<header class="service-top"><a href="/">${publicLogo.services}</a><a href="/services">社員服務</a></header>`;
 }
 
 export function serviceMissingHtml(origin: string, discoveryEnabled=false) {

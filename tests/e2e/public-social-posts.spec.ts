@@ -248,7 +248,9 @@ test('PUBLIC-POST-10 public resources fit short mobile and desktop viewports in 
       await page.setViewportSize({width,height:420});await page.goto(publicPath(post.post_id));await expect(publicArticle(page)).toContainText(text);
       await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-      await expect(page.locator('img[src="/brand/freedom-workshop.webp"]')).toBeVisible();
+      const logo=page.locator('img[src="/brand/freedom-workshop.webp"]');
+      await expect(logo).toBeVisible();
+      await expect(logo).toHaveJSProperty('currentSrc',e2eOrigin()+'/brand/freedom-workshop-160.webp');
       await expect(page.locator('.catalog-resource-link')).toHaveCount(3);
       const controls=page.locator('a[href*="post_return="]:visible,.catalog-resource-link');expect(await controls.count()).toBeGreaterThan(0);
       for(const control of await controls.all())expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);

@@ -10,7 +10,7 @@ import * as pages from '../../modules/agent-commerce/storefront/pages.js';
 import {frozenPolicyFields,policiesAcknowledgement,holdPoliciesAttempt,heldPoliciesAttempt,restorePoliciesAttempt,releasePoliciesAttempt,reviewPoliciesAttempt,type PoliciesAttempt} from '../../apps/portal-web/src/modules/hosted-store-policies-state.js';
 import {syntheticSeller} from '../helpers/storefront-policies.js';
 import {PublicStoreProjectionSchema} from '../../contracts/guild-launchpad/v1/storefront.js';
-// Captured before changing shared renderers, against the approved appearance head.
+// Seller policies disabled, including the responsive storefront logo.
 const baseline={
   "store": {
     "slug": "synthetic-shop",
@@ -31,17 +31,17 @@ const baseline={
     "transaction_state": "not_enabled"
   },
   "hashes": {
-    "home": "78edbe7351388035de1f95468d9602c7848d73029b61223bdc51104da756e0e2",
-    "product": "556ff4702cc725a097445d338fcec1b1dc14eeb6d43852da4549e9c586465131",
-    "preview": "7a0f8314466d93846adacdd1ac887a5d75f57b89c4093bc1c711b85eb95a259d",
-    "missing": "5fafd27a9f9b2e25e9d060e4009528265763ce8b9a4f1b37edd1275f180f5905",
-    "cart": "fb355c93a8303c257c2ba1ea523d88d64f3e5ebaaa8acd61d00bcfde2f0419ea",
-    "checkout": "8356f8415624c371510e93e587691d90a497f18831ebcd00a995056942ab43a8",
-    "order": "1fb78e04ea1197aa4cafeb59c04d94562ff23fb20811994165b673550411fa70",
-    "orderMissing": "a26cb68d8db1c9d988f8768b33b31c8c015bb8ae2da71109bef84b358666556d",
-    "access": "c8fd67488c92cb4a981bcf62d760c5c6c62d45ccd529713beae7589fbca9cc81",
-    "return": "27a51c2ed9607b7049efb8ab4742314c4c03daa8f9bac1931d9332b80585824a",
-    "returnMissing": "88ca3937288738a350e53a606be99561ece28960d75e2547fee46b11785cd8ef"
+    "home": "e178d7f93c25b2876f38c408e61f41eab3cf2f6793d6df922b591a6006c0c292",
+    "product": "545d8d7136d5e398b754d8de740ce10062025ff7c0833153009ae5685c9a6835",
+    "preview": "26d4cc5eeebc4232091ad6b89216d658ffdc76766eb3ce611d8de00737be5125",
+    "missing": "e3d2272dc6debbc688dd800963e11b1eafbcd8c8a9685befe5a66141bd353d73",
+    "cart": "37fd1f97957def1fc7689828620e0b66e275c8d0c850531c8f03f7cbfee52520",
+    "checkout": "b8230d3877b4025a16f2ad0624fb932b97a49b9161fab2950d3898455056802e",
+    "order": "73ac63f44de7473e6de1c8496e7f4f2b592d9437c7c93f9ec9d4bf0d48ee9981",
+    "orderMissing": "e634ba047b516a464f6791c6a590d63c6aa83f3e7198cd89353b9347ad6b246f",
+    "access": "f5b00a4aa71042518e75f3c6be9666e9c87125d99925a186b5169991010edde6",
+    "return": "fc74dfa3ff90c4c50bd9024ed393ce6bc9f4e0545840c5d2736864e730b42c8e",
+    "returnMissing": "90cc998602fd72e7a46934813e814b0603bad0caf06e469aea3709d74eb728c3"
   }
 };
 const store=PublicStoreProjectionSchema.parse(baseline.store),hash=(v:string)=>createHash('sha256').update(v).digest('hex');
