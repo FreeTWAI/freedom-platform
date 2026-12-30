@@ -38,7 +38,6 @@
 .app-frame.social-layout .card{border-color:var(--line);background:var(--bg-elev);box-shadow:none;border-radius:14px}
 .app-frame.social-layout .freedom-home .home-layout{display:grid;grid-template-columns:minmax(0,680px) minmax(260px,320px);max-width:1040px;gap:24px;align-items:start}
 .app-frame.social-layout .freedom-home .home-main{min-width:0;display:block}
-.app-frame.social-layout .workspace-main:has(.freedom-home) .workspace-topbar{margin-bottom:0}
 .app-frame.social-layout .freedom-home .home-timeline>.social-zone{margin-top:0}
 .app-frame.social-layout .home-feed-title{font-size:.9375rem;font-weight:600;color:var(--muted);margin:0 0 12px}
 .app-frame.social-layout .home-context{display:grid;gap:16px;min-width:0}
@@ -115,7 +114,7 @@
 .app-frame.social-layout .btn-primary{font-weight:700}
 .app-frame.social-layout .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 /* #418: compact workshop navigation occupies the left rail. */
-.app-frame.social-layout .workspace-main:has(.freedom-home){max-width:1440px}
+.app-frame.social-layout[data-seasonal-home="true"] .workspace-main{max-width:1440px}
 .app-frame.social-layout .freedom-home .home-layout{grid-template-columns:260px minmax(0,680px);max-width:none;gap:32px}
 .app-frame.social-layout .home-main{grid-column:2;grid-row:1}
 .app-frame.social-layout .home-context{grid-column:1;grid-row:1}
@@ -185,11 +184,11 @@
 .app-frame.social-layout .home-participation-disclosure:not([open]) > :not(summary) { display:none; }
 .app-frame.social-layout .home-exploration-content { display:grid; gap:16px; padding-top:12px; }
 
-/* Keep the home landmark name without repeating the destination above its content. */
-.app-frame.social-layout .workspace-main:has(.freedom-home) .workspace-topbar{grid-template-columns:minmax(0,1fr) 44px;gap:8px;margin-bottom:0}
-.app-frame.social-layout .workspace-main:has(.freedom-home) .workspace-topbar>div:first-child:has(>#workspace-page-title:only-child){position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.app-frame.social-layout .workspace-main:has(.freedom-home) .workspace-topbar>.topbar-actions{grid-area:1/1;min-width:0;align-items:center}
-.app-frame.social-layout .workspace-main:has(.freedom-home) .workspace-topbar>.topbar-actions .btn{min-height:44px}
+/* The route is known before the lazy home panel mounts. Keep its toolbar in place from the first frame. */
+.app-frame.social-layout[data-seasonal-home="true"] .workspace-main .workspace-topbar{grid-template-columns:minmax(0,1fr) 44px;gap:8px;margin-bottom:0}
+.app-frame.social-layout[data-seasonal-home="true"] .workspace-main .workspace-topbar>div:first-child:has(>#workspace-page-title:only-child){position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.app-frame.social-layout[data-seasonal-home="true"] .workspace-main .workspace-topbar>.topbar-actions{grid-area:1/1;min-width:0;align-items:center}
+.app-frame.social-layout[data-seasonal-home="true"] .workspace-main .workspace-topbar>.topbar-actions .btn{min-height:44px}
 .app-frame.social-layout .home-participation-disclosure>summary{border:0;border-radius:8px;padding:6px 4px;color:var(--muted);font-size:.875rem}
 @media(max-width:860px){
  .app-frame.social-layout .nav-mobile-heading{margin-bottom:4px;padding-left:8px}

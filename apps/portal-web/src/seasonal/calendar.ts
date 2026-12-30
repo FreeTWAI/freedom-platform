@@ -1,11 +1,12 @@
 /** Gregorian seasonal decoration only; no account, entitlement or reward meaning. */
 export type SeasonalDecoration = 'halloween' | 'christmas' | 'newyear';
-const taipeiDate = new Intl.DateTimeFormat('en-US', {
-  timeZone: 'Asia/Taipei', year: 'numeric', month: 'numeric', day: 'numeric',
-});
+let taipeiDate: Intl.DateTimeFormat | undefined;
 
 function calendarParts(now: Date) {
   if (!Number.isFinite(now.getTime())) return null;
+  taipeiDate ??= new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Taipei', year: 'numeric', month: 'numeric', day: 'numeric',
+  });
   const parts = taipeiDate.formatToParts(now);
   const value = (type: string) => Number(parts.find(part => part.type === type)?.value);
   return {year: value('year'), month: value('month'), day: value('day')};

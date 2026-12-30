@@ -8,9 +8,12 @@ export function parseSeasonalPreference(value: unknown): SeasonalPreference {
 export function resolveSeasonalTheme(preference: SeasonalPreference, now: Date): SeasonalDecoration | null {
   return preference === 'off' ? null : preference === 'auto' ? seasonalDecorationAt(now) : preference;
 }
-export function readSeasonalPreference(storage: Pick<Storage,'getItem'>): SeasonalPreference {
-  try {return parseSeasonalPreference(storage.getItem(SEASONAL_STORAGE_KEY));} catch {return 'auto';}
+export function readSeasonalPreference(storage?: Pick<Storage,'getItem'>): SeasonalPreference {
+  try {return parseSeasonalPreference((storage??localStorage).getItem(SEASONAL_STORAGE_KEY));} catch {return 'auto';}
 }
 export function saveSeasonalPreference(preference: SeasonalPreference, storage: Pick<Storage,'setItem'>): void {
   try {storage.setItem(SEASONAL_STORAGE_KEY,preference);} catch {/* Keep the current visit usable when storage is unavailable. */}
+}
+export function seasonalHeroSrc(season: SeasonalDecoration) {
+  return `/art/seasonal/${season}-hero.webp`;
 }

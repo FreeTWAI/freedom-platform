@@ -204,8 +204,16 @@
 .freedom-home .home-published-share .btn-small { min-height: 44px; display: inline-flex; align-items: center; }
 .freedom-home .home-credit-line { display: flex; align-items: center; min-height: 44px; max-width: 100%; font-size: .875rem; overflow-wrap: anywhere; }
 
-/* Keep the composer in reach even when the seasonal banner and a full event list coincide. */
+/* Give the fallback link the same flex line as the contribution summary. */
+.freedom-home .home-credit-line[data-summary="false"] { flex-basis: 25em; }
+
 .home-recent-events:empty { display: none; }
+
+/* Match the empty feed box and keep failures below the filter controls. */
+.home-timeline .social-feed-heading ~ p[role="status"] { min-block-size: calc(1lh + 2rem + 2px); }
+.home-timeline .social-zone:has(> .social-grid:empty) > .banner-error { order: 1; }
+
+/* Keep the composer in reach even when the seasonal banner and a full event list coincide. */
 @media (max-width: 700px) {
   .freedom-home .home-recent-events > .card { padding: 10px 12px; }
   .freedom-home .home-recent-events h2 { margin: 0 0 4px; font-size: 1rem; }
