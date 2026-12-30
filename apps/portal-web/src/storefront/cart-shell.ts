@@ -29,11 +29,22 @@ export function bootCartHeaderLink(): () => void {
 export async function waitForCartItems(container: HTMLElement) {
   const slug = container.dataset.storeSlug ?? '';
   if (!isValidStoreSlug(slug)) return false;
-  const heading = container.querySelector('h1')!;
-  const preview = container.querySelector<HTMLTemplateElement>('#cart-preview')!.content;
+  const heading = container.querySelector('h1');
+  const empty = container.querySelector<HTMLTemplateElement>('template#cart-empty')?.content;
+  const preview = container.querySelector<HTMLTemplateElement>('template#cart-preview')?.content;
+  const section = preview?.querySelector('.shop-cart-preview');
+  const list = section?.querySelector('ul');
+  const count = list?.parentElement?.querySelector('h2');
+  const row = list?.querySelector('li');
+  const label = row?.querySelector('.shop-cart-line-title span');
+  const input = row?.querySelector<HTMLInputElement>('input[type="number"]');
+  // A previous release's HTML can load the current entry. Let React render it directly.
+  if (!heading || !empty?.querySelector('p') || !empty.querySelector('a[href]') ||
+      !preview || !count || !list || !row || !label || !input) return true;
+
   let { lines } = readCart(slug);
   if (!lines.length) {
-    container.replaceChildren(heading, container.querySelector<HTMLTemplateElement>('#cart-empty')!.content);
+    container.replaceChildren(heading, empty);
     container.ariaBusy = 'false';
     await new Promise<void>(resolve => {
       const unsubscribe = subscribe(slug, () => {
@@ -46,14 +57,11 @@ export async function waitForCartItems(container: HTMLElement) {
     container.ariaBusy = 'true';
   }
 
-  preview.querySelector('h2')!.append(`（${lines.length} 項）`);
-  const list = preview.querySelector('ul')!;
-  const row = list.querySelector('li')!;
+  count.append(`（${lines.length} 項）`);
   list.replaceChildren(...lines.map(({ title, quantity }) => {
-    const item = row.cloneNode(true) as HTMLLIElement;
-    item.querySelector('.shop-cart-line-title span')!.textContent = title;
-    item.querySelector('input')!.valueAsNumber = quantity;
-    return item;
+    label.textContent = title;
+    input.valueAsNumber = quantity;
+    return row.cloneNode(true);
   }));
   container.replaceChildren(heading, preview);
   return true;

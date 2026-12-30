@@ -13,6 +13,16 @@ function loadPage(id: string, message: string, boot: (container: HTMLElement) =>
     alert.textContent = message;
     container.querySelector('[role="status"]')?.remove();
     container.append(alert);
+    if (id === 'shop-cart') {
+      container.querySelector('.shop-cart-preview')?.remove();
+      const actions = document.createElement('div');
+      actions.className = 'shop-cart-actions';
+      const link = document.createElement('a');
+      link.href = `/shops/${container.dataset.storeSlug}`;
+      link.textContent = `回到「${container.dataset.storeName}」`;
+      actions.append(link);
+      container.append(actions);
+    }
     container.setAttribute('aria-busy', 'false');
   });
 }

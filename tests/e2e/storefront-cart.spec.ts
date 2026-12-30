@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures.js';
+import { test, expect, type Page } from './fixtures.js';
 import {
   assertCartResponsiveLayout,
   assertExactQuoteInput,
@@ -145,14 +145,95 @@ test('storefront loads only the active handler, including when another tab fills
   }
 });
 
+async function seedTwoItemCart(page: Page, store: Awaited<ReturnType<typeof setupCartFixtureStore>>) {
+  const lines = store.products.slice(0, 2).map(({sku, title, price_minor}, i) =>
+    ({sku, title, price_minor, quantity: i + 1, currency: 'TWD'}));
+  await page.evaluate(({slug, revision, lines}) => {
+    localStorage.setItem(`freedom.shop.cart.v1:${slug}`, JSON.stringify({revision, lines}));
+  }, {slug: store.slug, revision: store.revision, lines});
+  return lines;
+}
+
 for (const width of [390, 1280]) {
+  const phone = width === 390;
+  const device = {
+    viewport: {width, height: phone ? 844 : 960},
+    isMobile: phone, hasTouch: phone, deviceScaleFactor: phone ? 3 : 1,
+  };
+
+  test(`previous cart markup loads the current script at ${width}px`, async ({browser, e2eAuthPool}) => {
+    const store = await setupCartFixtureStore(e2eAuthPool, browser);
+    const context = await browser.newContext({baseURL: store.origin, ...device});
+    try {
+      const page = await context.newPage();
+      const shop = `/shops/${store.slug}`;
+      await page.goto(shop);
+      const [first, second] = await seedTwoItemCart(page, store);
+      await page.route(`${shop}/cart`, async route => {
+        const response = await route.fetch();
+        const body = (await response.text()).replace(/<template id="cart-(?:empty|preview)">[\s\S]*?<\/template>/g, '');
+        await route.fulfill({response, body});
+      });
+      await page.goto(`${shop}/cart`);
+      const cart = page.locator('#shop-cart');
+      await expect(cart).toHaveAttribute('aria-busy', 'false');
+      await expect(cart.getByRole('alert')).toHaveCount(0);
+      await expect(cart.locator('.shop-cart-line-title a')).toHaveText([first.title, second.title]);
+      const totals = cart.locator('dd');
+      const subtotal = first.price_minor + second.price_minor * 2;
+      await expect(totals).toHaveText([
+        formatMinor(subtotal, 'TWD'), '於下一步依配送方式計算', '選擇配送方式後顯示',
+      ]);
+      await expect(cart.getByLabel(`${second.title}數量`, {exact: true})).toHaveValue('2');
+      await cart.getByRole('button', {name: `增加${first.title}數量`}).click();
+      await expect(cart.getByLabel(`${first.title}數量`, {exact: true})).toHaveValue('2');
+      await expect(totals.first()).toHaveText(formatMinor(subtotal + first.price_minor, 'TWD'));
+      await expect(cart.getByRole('link', {name: '前往結帳'})).toHaveAttribute('href', `${shop}/checkout`);
+    } finally {
+      await context.close();
+      await store.close();
+    }
+  });
+
+  test(`failed cart chunk clears the preview, keeps the cart body still and the header count live at ${width}px`, async ({browser, e2eAuthPool}) => {
+    const store = await setupCartFixtureStore(e2eAuthPool, browser);
+    const context = await browser.newContext({baseURL: store.origin, ...device});
+    try {
+      const shop = `/shops/${store.slug}`;
+      const other = await context.newPage();
+      await other.goto(shop);
+      await seedTwoItemCart(other, store);
+      const page = await context.newPage();
+      await page.route('**/assets/cart-page-*.js', route => route.abort());
+      await page.goto(`${shop}/cart`);
+      const cart = page.locator('#shop-cart');
+      await expect(cart.getByRole('alert')).toHaveText('無法取得最新價格，請稍後重試。');
+      await expect(cart.getByRole('heading', {level: 1})).toHaveText('購物車');
+      await expect(cart.locator('.shop-cart-preview, .shop-cart-line, .shop-cart-totals, input, button')).toHaveCount(0);
+      await expect(cart).not.toContainText('計算中…');
+      await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+      const headerCart = page.locator('.shop-cart-link');
+      await expect(headerCart).toHaveText('購物車（3）');
+      const before = await cart.innerHTML();
+      const change = await page.evaluateHandle(() => ({
+        seen: new Promise<void>(resolve => addEventListener('storage', () => resolve(), {once: true})),
+      }));
+      await other.evaluate(slug => localStorage.removeItem(`freedom.shop.cart.v1:${slug}`), store.slug);
+      await change.evaluate(({seen}) => seen);
+      expect(await cart.innerHTML()).toBe(before);
+      await expect(headerCart).toHaveText('購物車');
+      await cart.getByRole('link', {name: `回到「${store.storeName}」`}).click();
+      await expect(page).toHaveURL(shop);
+      await expect(page.getByRole('heading', {level: 1, name: store.storeName})).toBeVisible();
+    } finally {
+      await context.close();
+      await store.close();
+    }
+  });
+
   test(`cart and checkout keep merchant information in place at ${width}px`, async ({browser, e2eAuthPool}) => {
     const store = await setupCartFixtureStore(e2eAuthPool, browser);
-    const phone = width === 390;
-    const context = await browser.newContext({
-      baseURL: store.origin, viewport: {width, height: phone ? 844 : 960},
-      isMobile: phone, hasTouch: phone, deviceScaleFactor: phone ? 3 : 1,
-    });
+    const context = await browser.newContext({baseURL: store.origin, ...device});
     try {
       const page = await context.newPage();
       const shop = `/shops/${store.slug}`;
@@ -176,11 +257,7 @@ for (const width of [390, 1280]) {
       await expect(page.getByRole('link', {name: '回購物車'})).toBeVisible();
       expect(await merchantTop()).toBe(loading);
 
-      const items = store.products.slice(0, 2).map(({sku, title, price_minor}, i) =>
-        ({sku, title, price_minor, quantity: i + 1, currency: 'TWD'}));
-      await page.evaluate(({slug, revision, lines}) => {
-        localStorage.setItem(`freedom.shop.cart.v1:${slug}`, JSON.stringify({revision, lines}));
-      }, {slug: store.slug, revision: store.revision, lines: items});
+      const items = await seedTwoItemCart(page, store);
 
       const releasePage = await hold('**/assets/cart-page-*.js');
       const releaseQuote = await hold('**/cart-quotes');
