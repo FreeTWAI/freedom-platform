@@ -108,7 +108,7 @@ async function eventView(q:Pick<PoolClient,'query'>,actor:Actor,row:any) {
     (SELECT mime_type FROM community_event_videos WHERE event_id=$1) AS video_mime`,[row.event_id])).rows[0];
   const hideOnline=!canReadEventParticipationDetails(row,mine==='going',row.organizer_ref===actor.user_id,Boolean(canReview));
   const cancelledForParticipant=row.state==='cancelled'&&row.organizer_ref!==actor.user_id;
-  return {...row,prize_photos:await eventPrizePhotos(q,row.event_id),location:cancelledForParticipant?null:hideOnline&&(row.mode==='online'||/https?:\/\//i.test(row.location))?privateEventLocationHint(row):row.location,
+  return {...row,prize_photos:await eventPrizePhotos(q,row.event_id,false,row.prize_details),location:cancelledForParticipant?null:hideOnline&&(row.mode==='online'||/https?:\/\//i.test(row.location))?privateEventLocationHint(row):row.location,
     online_url:cancelledForParticipant||hideOnline?null:row.online_url,
     banner_url:media.banner_orientation?`/api/v1/events/${row.event_id}/banner?v=${row.aggregate_version}`:null,banner_orientation:media.banner_orientation,
     video_url:media.video_mime?`/api/v1/events/${row.event_id}/video?v=${row.aggregate_version}`:null,video_mime:media.video_mime,
@@ -309,7 +309,7 @@ export async function publicEvent(pool:Pool|PoolClient,id:string){
   return {source_url:row.source_url,source_host:row.source_host,imported:row.imported,source_organizer:row.source_organizer,source_cover_url:row.source_cover_url,registration_mode:row.registration_mode,external_registration_url:row.external_registration_url,waitlist_enabled:row.waitlist_enabled,event_id:row.event_id,title:row.title,description:row.description,starts_at:row.starts_at,ends_at:row.ends_at,
     mode:row.mode,location:referral&&(row.mode==='online'||/https?:\/\//i.test(row.location))?privateEventLocationHint(row):row.location,
     online_url:referral?null:row.online_url,event_kind:row.event_kind,topic:row.topic,visibility:row.visibility,registration_policy:row.registration_policy,
-    prize_details:row.prize_details,prize_photos:await eventPrizePhotos(pool,id,true),capacity:row.capacity,aggregate_version:Number(row.aggregate_version),organizer_name:row.organizer_name,
+    prize_details:row.prize_details,prize_photos:await eventPrizePhotos(pool,id,true,row.prize_details),capacity:row.capacity,aggregate_version:Number(row.aggregate_version),organizer_name:row.organizer_name,
     attending_count:row.attending_count,banner_orientation:row.banner_orientation,
     banner_url:row.banner_orientation?`/api/v1/public/events/${id}/banner`:null,
     video_url:row.video_mime?`/api/v1/public/events/${id}/video`:null,video_mime:row.video_mime};

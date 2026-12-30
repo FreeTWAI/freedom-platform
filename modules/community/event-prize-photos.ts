@@ -23,7 +23,8 @@ export function eventPrizePhotoTargetId(rawEventId:string,rawPrizeId:string):str
 }
 /** Use only after the caller's ordinary event authorization. Byte reads still
  * repeat current event/session authority around verified object I/O. */
-export async function eventPrizePhotos(q:Pick<Pool,'query'>,eventId:string,publicRead=false):Promise<EventPrizePhoto[]> {
+export async function eventPrizePhotos(q:Pick<Pool,'query'>,eventId:string,publicRead=false,prizeDetails?:readonly unknown[]):Promise<EventPrizePhoto[]> {
+  if(prizeDetails?.length===0)return [];
   const rows=(await q.query(`SELECT t.prize_id,t.linked_at_version::text AS photo_version
     FROM community_event_prize_photo_targets t JOIN community_events e ON e.event_id=t.event_id AND e.community_id=t.community_id AND e.organizer_ref=t.owner_user_id
     JOIN users owner ON owner.user_id=t.owner_user_id AND owner.community_id=t.community_id AND owner.active
