@@ -7,6 +7,8 @@ import {createPool,LOCAL_DATABASE_URL} from '../../packages/db/index.js';
 import {migrate} from '../../scripts/database.js';
 import {seedLocal,DEMO_USERS,DEMO_PASSWORD,DEMO_COMMUNITY} from '../../packages/testing/seed.js';
 import {createApp} from '../../apps/platform-api/src/app.js';
+import {communityCatalog,skillBooksForGuild} from '../../modules/community/catalog.js';
+import {listGuildSkillBooks} from '../../modules/positioning/onboarding.js';
 import {assessmentQuestions,ASSESSMENT_VERSION,ASSESSMENT_SHA256} from '../../modules/positioning/assessment.js';
 const origin='http://127.0.0.1:4310',url=process.env.TEST_DATABASE_URL??LOCAL_DATABASE_URL;
 const schema=`fp_guild_prefs_${process.pid}_${Date.now()}`,admin=createPool(url),pool=new Pool({connectionString:url,options:`-c search_path=${schema} -c application_name=${schema}`,max:12}),app=createApp(pool,origin);
@@ -131,4 +133,24 @@ test('upgrade backfills existing preferences once, including empty choices, with
  assert.deepEqual(saved.find(r=>r.user_id===other.user.user_id).secondary_guild_keys,[]);
  await request('/guilds/guild_ai_field/join',s,{});await request('/guilds/guild_ai_field/join',other,{});
  assert.deepEqual((await pref(s)).secondary_guild_keys,[guilds[1],guilds[2]]);assert.deepEqual((await pref(other)).secondary_guild_keys,[]);
+});
+
+test('directory batches book bindings without changing any guild’s book order',async t=>{
+ const s=await login();
+ const keys=(await pool.query('SELECT guild_key FROM positioning_guild_catalog ORDER BY guild_key')).rows.map(row=>String(row.guild_key));
+ assert.equal(keys.length,20);
+ const guild=keys.find(key=>skillBooksForGuild(key).length)!;
+ const builtIn=skillBooksForGuild(guild);
+ const extra=communityCatalog.skill_books.find(book=>!builtIn.some(item=>item.id===book.id))!;
+ await pool.query(`INSERT INTO guild_skill_book_bindings(community_id,guild_key,book_id)
+   SELECT $1,$2,unnest($3::text[])`,[DEMO_COMMUNITY,guild,[builtIn[0].id,extra.id,'unknown-book']]);
+ const expected=new Map<string,typeof builtIn>();
+ for(const key of keys)expected.set(key,await listGuildSkillBooks(pool,DEMO_COMMUNITY,key));
+ assert.deepEqual(expected.get(guild),[...builtIn,extra]);
+ const calls=t.mock.method(pool,'query');
+ const directory=await request('/guilds/directory',s);
+ assert.equal(directory.status,200);
+ assert.equal(directory.data.items.length,keys.length);
+ for(const row of directory.data.items)assert.deepEqual(row.skill_books,JSON.parse(JSON.stringify(expected.get(row.guild_key))));
+ assert.equal(calls.mock.calls.filter(call=>String(call.arguments[0]).includes('FROM guild_skill_book_bindings')).length,1);
 });
