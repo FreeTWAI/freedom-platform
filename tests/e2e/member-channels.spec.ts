@@ -841,6 +841,98 @@ test('quick start join bar is unobscured without the retired console at 390px',a
 
 test.describe('memoized channel history',()=>{
   test.use({timezoneId:'UTC'});
+async function holdChannelSend(page:Page,count=2){
+  const server=await channelServer(page,{guild:[['builders','合成公會甲',count]]});
+  const channel=server.get('guild','builders'),hold=holder();
+  channel.read=BigInt(channel.messages[0].sequence);
+  server.control.gate=what=>what==='send'?hold.wait():undefined;
+  await open(page,server);await tab(page,'公會閒聊').click();
+  const guild=panel(page,'公會閒聊'),thread=guild.locator('.messages-thread');
+  await guild.getByRole('button',{name:'合成公會甲',exact:true}).click();
+  if(count>20)await thread.getByRole('button',{name:'載入較早訊息'}).click();
+  await expect(thread.locator('[data-message-id]')).toHaveCount(count);
+  const box=thread.getByLabel('在 合成公會甲 發言');
+  await box.fill('待確認的內容');
+  const send=async()=>{
+    await thread.getByRole('button',{name:'送出',exact:true}).click();
+    await expect.poll(()=>hold.held.length).toBe(1);
+    await expect(thread.getByRole('button',{name:'正在送出…'})).toBeDisabled();
+  };
+  return {channel,thread,box,send,release:hold.release};
+}
+
+test('a pending send leaves older and recent channel bubbles idle while disabling replies',async({page})=>{
+  await page.addInitScript(()=>{
+    // Count performed ChatTime and ChatBody renders under history rows only.
+    type Fiber={flags:number;type:unknown;memoizedProps?:{'data-message-id'?:string;message?:{message_id:string}};child:Fiber|null;sibling:Fiber|null;alternate:Fiber|null};
+    const renders={time:0,body:0};
+    function visit(node:Fiber,inRow=false){
+      const row=inRow||Boolean(node.memoizedProps?.['data-message-id']);
+      if(row&&(node.flags&1)&&typeof node.type==='function'){
+        if(node.child?.type==='time')renders.time++;
+        if(node.memoizedProps?.message?.message_id)renders.body++;
+      }
+      if(node.child!==node.alternate?.child)for(let child=node.child;child;child=child.sibling)visit(child,row);
+    }
+    Object.assign(window,{
+      bubbleRenders:()=>renders,
+      __REACT_DEVTOOLS_GLOBAL_HOOK__:{
+        supportsFiber:true,inject:()=>1,onCommitFiberUnmount(){},
+        onCommitFiberRoot(_:number,root:{current:Fiber}){visit(root.current);},
+      },
+    });
+  });
+  const {thread,box,send,release}=await holdChannelSend(page,40);
+  const count=()=>page.evaluate(()=>(window as unknown as {bubbleRenders():{time:number;body:number}}).bubbleRenders());
+  const log=thread.getByRole('log');
+  const top=await log.evaluate(node=>{node.scrollTop=120;return node.scrollTop;});
+  const before=await count();
+  expect(before.time).toBeGreaterThanOrEqual(40);expect(before.body).toBeGreaterThanOrEqual(40);
+  const replies=thread.getByRole('button',{name:'回覆合成夥伴的訊息'});
+  await expect(replies.first()).toBeEnabled();
+  try{
+    await send();
+    await expect(replies.first()).toBeDisabled();await expect(replies.last()).toBeDisabled();
+    await expect(box).not.toBeEditable();
+    expect(await log.evaluate(node=>node.scrollTop)).toBe(top);
+    const after=await count();
+    expect({time:after.time-before.time,body:after.body-before.body},'unchanged history renders during send').toEqual({time:0,body:0});
+  }finally{release();}
+  await expect(box).toHaveValue('');await expect(replies.first()).toBeEnabled();
+});
+
+test('a reread during a pending send replaces only the retracted channel message',async({page})=>{
+  const {channel,thread,send,release}=await holdChannelSend(page);
+  const [target,neighbor]=channel.messages;
+  const row=(message:Message)=>thread.locator(`[data-message-id="${message.message_id}"]`);
+  await expect(row(target)).toContainText(target.body);
+  try{
+    await send();
+    Object.assign(target,{body:'',retracted_at:new Date().toISOString()});
+    await thread.getByRole('button',{name:'重新讀取訊息',exact:true}).click();
+    await expect(row(target).getByRole('note')).toHaveText('這則訊息已收回。');
+    await expect(row(target).getByRole('button',{name:/回覆/})).toHaveCount(0);
+    await expect(row(neighbor)).toContainText(neighbor.body);
+    await expect(row(neighbor).getByRole('button',{name:/回覆/})).toBeDisabled();
+  }finally{release();}
+});
+
+test('channel times roll over on the first render after midnight during a pending send',async({page})=>{
+  await page.clock.setFixedTime(new Date('2026-09-24T23:59:59Z'));
+  const {thread,send,release}=await holdChannelSend(page);
+  const time=thread.locator('.messages-bubbles time').last();
+  try{
+    await send();
+    await expect(time).toHaveText(/^\d\d:\d\d$/);
+    await page.clock.setFixedTime(new Date('2026-09-25T00:00:00Z'));
+    // Trigger a render without replacing the messages or completing the send.
+    await thread.getByRole('button',{name:'搜尋訊息',exact:true}).click();
+    await expect(time).toContainText('9/24');
+    await page.getByRole('button',{name:'關閉搜尋'}).click();
+    await expect(thread.getByRole('button',{name:'正在送出…'})).toBeDisabled();
+  }finally{release();}
+});
+
 for(const count of [200,1000])test(`channel draft typing does not reformat ${count} loaded history rows`,async({page})=>{
   await page.clock.setFixedTime(new Date('2026-10-23T12:00:00Z'));
   const server=await channelServer(page,{guild:[['memo-room','歷史測試頻道',count]]}),channel=server.get('guild','memo-room');

@@ -437,16 +437,23 @@ export function MemberChannels({client,session,kind,onUnread,onNavigate,active=t
   // Keep row handlers fresh so selection still reads the current query and client.
   const channelRows=useMemo(()=>channels.filter(item=>item.name.toLocaleLowerCase().includes(roomQuery.trim().toLocaleLowerCase()))
     .map(item=>({item,lastMessageLabel:item.last_message_at?`最後訊息 ${formatIsoLocal(item.last_message_at)}`:'尚無訊息'})),[channels,roomQuery,calendarKey]);
-  // Only history/control changes invalidate these rows, not the composer draft.
-  // Keep the local calendar key so cached ChatTime labels still roll over.
-  const messageHistory=useMemo(()=>history&&key?(history.items.length===0?<p className="empty">這個頻道還沒有訊息。</p>:<ol className="messages-bubbles" aria-label="頻道訊息">
-            {[...history.items].reverse().map(message=>{const mine=message.sender_ref===me;return <li key={message.message_id} className={mine?'is-mine':undefined} data-message-id={message.message_id}>
-              <p className="messages-meta">{mine?'你':message.sender_name} · <ChatTime value={message.created_at}/>{mine?' · 已送出':''}</p>
-              {message.retracted_at?<ChatRetracted mine={mine}/>:<>{message.reply_to&&<ChatQuote reply={message.reply_to}/>}<ChatBody message={message}/><ReportButton kind="channel_message" id={message.message_id} label="頻道訊息"/>
-              <div className="chat-message-actions"><button className="btn btn-ghost" type="button" aria-label={`回覆${mine?'你':message.sender_name}的訊息`} disabled={Boolean(attempt)} onClick={()=>{if(held.current[key])return;changeRichDraft(key,{reply:quoteMessage(message,mine?'你':message.sender_name)});document.getElementById(`${uid}-compose`)?.focus();}}>回覆</button>{mine&&<button className="btn btn-ghost chat-retract" type="button" aria-label="收回你的訊息" disabled={retracting} onClick={event=>{retractTrigger.current=event.currentTarget;setRetractError('');setRetractTarget({message_id:message.message_id,label:message.sticker?`[貼圖] ${message.sticker.label}`:[...message.body].slice(0,160).join('')});}}>收回</button>}</div></>}
-            </li>;})}
+  // A pending send changes the controls. Keep the bubble contents stable until
+  // the messages, viewer or local calendar used by ChatTime change.
+  const messageRows=useMemo(()=>history?.items.slice().reverse().map(message=>{
+    const mine=message.sender_ref===me;
+    const content=<>
+      <p className="messages-meta">{mine?'你':message.sender_name} · <ChatTime value={message.created_at}/>{mine?' · 已送出':''}</p>
+      {message.retracted_at?<ChatRetracted mine={mine}/>:<>{message.reply_to&&<ChatQuote reply={message.reply_to}/>}<ChatBody message={message}/><ReportButton kind="channel_message" id={message.message_id} label="頻道訊息"/></>}
+    </>;
+    return {message,mine,content};
+  }),[history?.items,me,calendarKey]);
+  const messageHistory=useMemo(()=>messageRows&&key?(messageRows.length===0?<p className="empty">這個頻道還沒有訊息。</p>:<ol className="messages-bubbles" aria-label="頻道訊息">
+            {messageRows.map(({message,mine,content})=><li key={message.message_id} className={mine?'is-mine':undefined} data-message-id={message.message_id}>
+              {content}
+              {!message.retracted_at&&<div className="chat-message-actions"><button className="btn btn-ghost" type="button" aria-label={`回覆${mine?'你':message.sender_name}的訊息`} disabled={Boolean(attempt)} onClick={()=>{if(held.current[key])return;changeRichDraft(key,{reply:quoteMessage(message,mine?'你':message.sender_name)});document.getElementById(`${uid}-compose`)?.focus();}}>回覆</button>{mine&&<button className="btn btn-ghost chat-retract" type="button" aria-label="收回你的訊息" disabled={retracting} onClick={event=>{retractTrigger.current=event.currentTarget;setRetractError('');setRetractTarget({message_id:message.message_id,label:message.sticker?`[貼圖] ${message.sticker.label}`:[...message.body].slice(0,160).join('')});}}>收回</button>}</div>}
+            </li>)}
           </ol>):null,
-    [history,key,me,Boolean(attempt),retracting,changeRichDraft,uid,calendarKey]);
+    [messageRows,key,Boolean(attempt),retracting,changeRichDraft,uid]);
   const ids={list:`${uid}-list`,title:`${uid}-title`,error:`${uid}-send-error`};
   const listSettled=listStatus==='ready'&&listQuery===roomQuery.trim()&&!listRefresh.loading&&!listRefresh.error;
   const emptyList=listSettled&&channels.length===0&&listNext===null;
