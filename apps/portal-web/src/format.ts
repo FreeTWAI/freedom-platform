@@ -1,17 +1,23 @@
 const DATETIME_LOCAL = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?$/
 const MAJOR_MONEY = /^\d+(\.\d{1,2})?$/
 
-export function formatIsoLocal(iso: string | null | undefined): string {
+let localTime: {zone: string; formatter: Intl.DateTimeFormat} | undefined
+
+export function formatIsoLocal(iso: string | null | undefined, timeZone?: string): string {
   if (!iso) return '—'
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return iso
-  return new Intl.DateTimeFormat('zh-TW', {
+  if (timeZone && localTime?.zone === timeZone) return localTime.formatter.format(date)
+  const formatter = new Intl.DateTimeFormat('zh-TW', {
+    timeZone,
     year: 'numeric',
     month: 'short',
     day: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
-  }).format(date)
+  })
+  if (timeZone) localTime = {zone: timeZone, formatter}
+  return formatter.format(date)
 }
 
 export function toLocalInput(isoOrDate: string | Date): string {

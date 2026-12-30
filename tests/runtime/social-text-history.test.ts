@@ -83,17 +83,18 @@ test('optimizer CSS is eager with the composer so a stylesheet download cannot r
 async function gameTextHarness(){
 
  const {readFileSync}=await import('node:fs'),{runInNewContext}=await import('node:vm'),{transformSync}=await import('esbuild');
- let origin:string|undefined,injected=false;
+ const window={location:{origin:undefined as string|undefined}};
  const module={exports:{} as {gameChallengeLink:(token:string,origin:string)=>null|{prefix:string;label:string;suffix:string;href:string};externalShareLink:(token:string,origin:string)=>null|{prefix:string;label:string;suffix:string;href:string};SocialRichText:React.ComponentType<any>;pendingMentionQuery:(text:string,mentions:readonly {user_id:string;display_name:string}[])=>string|undefined}};
- const hooks={...React,useState:(initial:unknown)=>{if(origin!==undefined&&!injected){injected=true;return [origin,()=>{}];}return React.useState(initial);}};
+ const hooks={...React,useSyncExternalStore:(subscribe:()=>()=>void,snapshot:()=>string,server:()=>string)=>
+   window.location.origin===undefined?React.useSyncExternalStore(subscribe,snapshot,server):snapshot()};
  const source=readFileSync(new URL('../../apps/portal-web/src/modules/SocialTools.tsx',import.meta.url),'utf8');
- runInNewContext(transformSync(source,{loader:'tsx',format:'cjs',jsx:'automatic'}).code,{module,exports:module.exports,URL,require:(name:string)=>{
+ runInNewContext(transformSync(source,{loader:'tsx',format:'cjs',jsx:'automatic'}).code,{module,exports:module.exports,URL,window,require:(name:string)=>{
   if(name==='react')return hooks;if(name==='react/jsx-runtime')return requireJsx;
   if(name==='../../../../packages/shared/share-url')return {normalizeShareUrl};
   if(name==='../language')return {useLanguage:()=>({language:'zh-Hant'})};
   if(name==='./MemberAvatar')return {MemberAvatar:()=>null};throw Error('Unexpected import '+name);
  }});
- function render(text:string,hydratedOrigin?:string,mentions:unknown[]=[]){origin=hydratedOrigin;injected=false;return renderToStaticMarkup(React.createElement(module.exports.SocialRichText,{client:{},text,mentions,onTag:()=>{}}));}
+ function render(text:string,hydratedOrigin?:string,mentions:unknown[]=[]){window.location.origin=hydratedOrigin;return renderToStaticMarkup(React.createElement(module.exports.SocialRichText,{client:{},text,mentions,onTag:()=>{}}));}
  return {...module.exports,render};
 }
 import * as requireJsx from 'react/jsx-runtime';

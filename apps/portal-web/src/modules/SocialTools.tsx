@@ -1,4 +1,4 @@
-import {useEffect,useId,useLayoutEffect,useRef,useState,type ReactNode} from 'react';
+import {useEffect,useId,useLayoutEffect,useRef,useState,useSyncExternalStore,type ReactNode} from 'react';
 import type {PortalClient} from '../api';
 import {normalizeShareUrl} from '../../../../packages/shared/share-url';
 import {MemberAvatar} from './MemberAvatar';
@@ -84,11 +84,14 @@ export function externalShareLink(token:string,origin:string){
  }catch{return null;}
  return {prefix:match[1],label,suffix,href:label};
 }
+// Origin is fixed for the document lifetime. Hydration starts with the server snapshot.
+const subscribeOrigin = () => () => {};
+const pageOrigin = () => window.location.origin;
+const serverOrigin = () => '';
+
 export function SocialRichText({client,text,mentions=[],onTag}:{client:PortalClient;text:string;mentions?:Mention[];onTag?:(tag:string)=>void}){
  const {language}=useLanguage();
- // Identical server/first hydration output; no browser globals during SSR.
- const [origin,setOrigin]=useState('');
- useEffect(()=>{setOrigin(window.location.origin);},[]);
+ const origin=useSyncExternalStore(subscribeOrigin,pageOrigin,serverOrigin);
  const names=new Map(mentions.map(item=>[`@${item.display_name}`,item]));
  const escaped=[...names.keys()].sort((a,b)=>b.length-a.length).map(s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
  const pattern=new RegExp(`(${[...escaped,'(?<![\\p{L}\\p{N}_])#[\\p{L}\\p{N}_]{1,50}(?![\\p{L}\\p{N}_])'].join('|')})`,'gu');

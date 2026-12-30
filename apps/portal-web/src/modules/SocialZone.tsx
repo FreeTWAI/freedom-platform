@@ -1,7 +1,7 @@
 import {currentLegacyHash} from '../portal-route';
 import {SocialPostOptions} from './SocialPostBookmark';
 import {SocialIcon,SocialTextTools,SocialRichText,SOCIAL_TOPICS,type Mention} from './SocialTools';
-import {Component,lazy,Suspense,useCallback, useEffect, useId, useMemo, useRef, useState,useSyncExternalStore, type FormEvent,type ReactNode} from 'react';
+import {Component,lazy,memo,Suspense,useCallback, useEffect, useId, useMemo, useRef, useState,useSyncExternalStore, type FormEvent,type ReactNode} from 'react';
 import {accessAwareFetch} from '../access-fetch';
 import {ApiError, type PortalClient} from '../api';
 import {formatIsoLocal} from '../format';
@@ -158,6 +158,10 @@ async function composeImage(file: File) {
   });
   return {mime_type: file.type, data_base64: data};
 }
+
+const FeedCard = memo(function FeedCard({post, renderCard}: {post: Post; renderCard: (post: Post) => ReactNode}) {
+  return renderCard(post);
+});
 
 function sharedPostFromLocation():string|null {
   if(!['#home','#social'].includes(currentLegacyHash()))return null;
@@ -717,11 +721,13 @@ export function SocialZone({client, canReview = false, viewer, focusPost, shortV
     } catch { if (valid()) setActionError('留言操作已確認，但留言數尚未重新確認。請重新載入貼文狀態。'); }
     finally { if (shortCommentReads.current.get(post.post_id) === token) shortCommentReads.current.delete(post.post_id); }
   }
-  // formatIsoLocal uses the browser's current time zone for each card.
+  // Resolve the browser's current zone once for all timestamps in this render.
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const renderCard = (post: Post, view: {inline?: boolean; commentsOpen?: boolean} = {inline: true}) => <article className="card social-card" key={post.post_id} id={`social-post-${post.post_id}`} tabIndex={-1}>
+  // FeedCard re-renders only for a new post object or a new renderCard: list every value the card
+  // reads (other than refs and setters) in these dependencies, or unchanged cards keep the old one.
+  const renderCard = useCallback((post: Post, view: {inline?: boolean; commentsOpen?: boolean} = {inline: true}) => <article className="card social-card" key={post.post_id} id={`social-post-${post.post_id}`} tabIndex={-1}>
         <div className="social-card-body">
-          <div className="social-post-header"><p className="social-byline"><MemberAvatar nickname={post.author.display_name} avatarUrl={post.author.avatar_url} className="social-avatar"/> <span>{post.author.display_name}</span> {post.edited_at ? <small className="social-byline-meta"><time dateTime={post.created_at}>{formatIsoLocal(post.created_at)}</time><small className="social-edited" title={formatIsoLocal(post.edited_at)}>已編輯</small></small> : <time dateTime={post.created_at}>{formatIsoLocal(post.created_at)}</time>}</p>
+          <div className="social-post-header"><p className="social-byline"><MemberAvatar nickname={post.author.display_name} avatarUrl={post.author.avatar_url} className="social-avatar"/> <span>{post.author.display_name}</span> {post.edited_at ? <small className="social-byline-meta"><time dateTime={post.created_at}>{formatIsoLocal(post.created_at, timeZone)}</time><small className="social-edited" title={formatIsoLocal(post.edited_at, timeZone)}>已編輯</small></small> : <time dateTime={post.created_at}>{formatIsoLocal(post.created_at, timeZone)}</time>}</p>
             {(post.mine||canHide||bookmarksEnabled)&&<SocialPostOptions client={client} postId={post.post_id} bookmarksEnabled={bookmarksEnabled}>
                 {post.mine && post.kind !== 'note' && <label className="btn btn-ghost social-file">換縮圖<input aria-label="更換縮圖" type="file" accept="image/jpeg,image/png,image/webp" disabled={saving} onChange={event=>{const next=event.target.files?.[0];if(next)void uploadLinkThumb(post,next);event.target.value='';}}/></label>}
                 {post.mine && <button type="button" className="btn btn-ghost" disabled={saving} aria-haspopup="dialog" onClick={event=>openDelete(post, event.currentTarget.closest('details')?.querySelector('summary') ?? event.currentTarget)}>刪除</button>}
@@ -741,10 +747,12 @@ export function SocialZone({client, canReview = false, viewer, focusPost, shortV
             {post.url && <a className="btn btn-ghost" href={post.url} target="_blank" rel="noopener noreferrer">開啟原文 ↗</a>}
           </div>
         </div>
-      </article>;
+      </article>,
+    [directPost, client, feedSession, canHide, bookmarksEnabled, shortVideos, saving, confirming, timeZone],
+  );
   const cards = useMemo(
-    () => (platform === 'shorts' && !directPost ? [] : items).map(post => renderCard(post)),
-    [items, platform, tag, directPost, client, feedSession, canHide, bookmarksEnabled, shortVideos, saving, confirming, timeZone],
+    () => (platform === 'shorts' && !directPost ? [] : items).map(post => <FeedCard key={post.post_id} post={post} renderCard={renderCard}/>),
+    [items, platform, directPost, renderCard],
   );
   return <section className="social-zone stack" aria-label="社群媒體分享專區" data-feed={platform || 'all'} aria-busy={loading||more}>
     {gameInbox.draft&&<GameDraftNotice draft={gameInbox.draft} busy={preparingImage||publishing||!!pending.current} hasImage={!!composeFile} tooLong={[text.trim(),gameInbox.draft.text].filter(Boolean).join('\n\n').length>2000} error={gameImportError} onImport={()=>void importGame(gameInbox.draft!)} onDiscard={gameInbox.discard}/>}
