@@ -15,6 +15,7 @@
     "apps/portal-web/public/visible-photos.js",
     "apps/portal-web/src/modules/PlatformLogo.tsx",
     "apps/portal-web/src/modules/auth/PasswordField.tsx",
+    "tests/e2e/deferred-photos.ts",
     "tests/e2e/registration-first-use.spec.ts",
     "docs/development/registration-first-use.md",
     "packages/shared/community-discovery.ts",

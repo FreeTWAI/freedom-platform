@@ -1,3 +1,4 @@
+import {holdFirstPhoto} from './deferred-photos.js';
 import {mkdirSync} from 'node:fs';
 import sharp from 'sharp';
 import {test, expect, type BrowserContext, type Page} from './fixtures.js';
@@ -495,7 +496,7 @@ test('signed-out visitors see public pages while guild highlights and private fi
   await guest.close();
 });
 
-test('phone album reserves media slots and requests offscreen photos on scroll or without script', async ({browser}) => {
+test('phone album reserves slots, loads nearby photos after load, distant ones on scroll and all without script', async ({browser}) => {
   for (const javaScriptEnabled of [true, false]) {
     const context = await browser.newContext({javaScriptEnabled, viewport: {width: 390, height: 844},
       isMobile: true, hasTouch: true, deviceScaleFactor: 3});
@@ -507,18 +508,16 @@ test('phone album reserves media slots and requests offscreen photos on scroll o
         const path = new URL(r.url()).pathname;
         if (path.startsWith('/api/v1/public/event-highlights/')) requests.push(path);
       });
-      await page.goto(`/highlights/${ONLINE}`, {waitUntil: 'networkidle'});
+      const checkRequests = javaScriptEnabled && await holdFirstPhoto(page, '**/api/v1/public/event-highlights/**');
+      await page.goto(`/highlights/${ONLINE}`, {waitUntil: javaScriptEnabled ? 'domcontentloaded' : 'load'});
       const slots = page.locator('.hl-posters img, .hl-photos img');
       await expect(slots).toHaveCount(3);
+      // Model a longer list of video links between the posters and the photo grid.
+      await page.locator('.hl-photos').evaluate(grid => { grid.style.marginTop = '100vh'; });
       const paths = await slots.evaluateAll(images => images.map(image => image.getAttribute('src')!));
       const layout = () => page.evaluate(() => [document.documentElement.scrollHeight, document.body.innerText.length, document.links.length]);
       const initial = await layout();
-      if (javaScriptEnabled) {
-        await expect(slots.first()).toBeInViewport();
-        await expect(slots.last()).not.toBeInViewport();
-        expect(requests).toEqual([paths[0]]);
-        for (const slot of await slots.all()) await slot.scrollIntoViewIfNeeded();
-      }
+      if (checkRequests) await checkRequests(slots, requests);
       await expect.poll(() => requests.slice().sort()).toEqual(paths.slice().sort());
       await slots.evaluateAll(images => Promise.all(images.map(image => (image as HTMLImageElement).decode())));
       expect(await layout()).toEqual(initial);
