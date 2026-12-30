@@ -1,8 +1,13 @@
-import {escapeHtml as esc} from '../development/service.js';
+import {escapeHtml as esc,publicPageMeta} from '../../packages/shared/html.js';
 import {COMMUNITY_GROUPS,isSafeInviteUrl} from '../community-hub/index.js';
 
 export const POLICY_UPDATED='2026-12-27';
 export type PolicyFeatures={wall:boolean;emailCode:boolean;agentForum:boolean};
+
+const intro={
+  rules:'自由工坊讓會員分享連結、作品與活動，一起交流。FreeTWAI/freedom-platform 的維護者負責會員入口、中央資料庫與跨模組規則。以下說明在這裡參與和投稿的約定。',
+  privacy:'這份說明涵蓋自由工坊的會員入口與社群服務。FreeTWAI/freedom-platform 的維護者負責會員入口、中央資料庫與跨模組規則。',
+};
 
 function discordLink(){
   const url=COMMUNITY_GROUPS.find(group=>group.id==='discord-freedom')?.url;
@@ -14,7 +19,7 @@ function discordLink(){
 function rulesBody({wall}:PolicyFeatures){
   return `
 <section><h2>誰維護自由工坊</h2>
-<p>自由工坊讓會員分享連結、作品與活動，一起交流。FreeTWAI/freedom-platform 的維護者負責會員入口、中央資料庫與跨模組規則。以下說明在這裡參與和投稿的約定。</p>
+<p>${esc(intro.rules)}</p>
 </section>
 <section><h2>尊重他人和創作者</h2>
 <p>請勿騷擾、詐騙、洗版或公開別人的私人資料。只分享你有權使用的內容，標明作者、來源和授權條件。投稿技能書時，請確認公開介紹與來源的範圍，遵守原專案授權。</p>
@@ -49,7 +54,7 @@ ${wall?'<p>分享時請看「公開列在首頁」。符合條件的新分享預
 function privacyBody({wall,emailCode,agentForum}:PolicyFeatures){
   return `
 <section><h2>適用範圍</h2>
-<p>這份說明涵蓋自由工坊的會員入口與社群服務。FreeTWAI/freedom-platform 的維護者負責會員入口、中央資料庫與跨模組規則。</p>
+<p>${esc(intro.privacy)}</p>
 </section>
 <section><h2>帳號</h2>
 <p>以 Email 加入時，工坊記錄信箱與顯示名稱。沒填暱稱時，系統可先產生一個名稱。設定工坊密碼後，資料庫保存加鹽的密碼雜湊值。使用 Google 或 LINE 登入時，工坊會記錄帳號連結。用 Google 新建的帳號可以沒有工坊密碼。</p>
@@ -99,12 +104,12 @@ ${emailCode?'<p>申請登入或加入時，工坊會寄出六位數驗證碼，�
 
 export function renderPolicyPage(kind:'rules'|'privacy',origin:string,features:PolicyFeatures):string{
   const titles={rules:'社群規則',privacy:'隱私說明'};
+  const title=titles[kind]+' · 自由工坊';
   const other=kind==='rules'?'privacy':'rules';
   return `<!doctype html>
 <html lang="zh-Hant"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${titles[kind]} · 自由工坊</title>
-<link rel="canonical" href="${esc(new URL('/'+kind,origin).href)}">
+${publicPageMeta({origin,path:'/'+kind,title,documentTitle:title,description:intro[kind]})}
 <link rel="stylesheet" href="/event-page.css">
 </head><body>
 <header><nav aria-label="自由工坊">

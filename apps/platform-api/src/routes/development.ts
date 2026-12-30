@@ -37,8 +37,8 @@ export function createDevelopmentRoutes(readMetrics?:(id:string)=>Promise<GitHub
  app.get('/llms.txt',c=>c.text(llmsIndex()));
  app.get('/development.css',c=>{c.header('Content-Type','text/css; charset=utf-8');return c.body(developmentCss+collaborationCss+skillPageCss+githubSocialCss);});
  app.get('/development-share.js',c=>{c.header('Content-Type','text/javascript; charset=utf-8');return c.body(developmentShareJs);});
- app.get('/development',c=>c.html(indexHtml()));
- app.get('/development/',c=>c.html(indexHtml()));
+ app.get('/development',c=>c.html(indexHtml(publicOrigin)));
+ app.get('/development/',c=>c.html(indexHtml(publicOrigin)));
  app.get('/development/skills/:id/SKILL.md',async c=>{
    const id=c.req.param('id');if(!getSkillCollaboration(id))return c.text('找不到這本技能書。',404);
    const [editorial,originalCache]=await Promise.all([readEditorial?.(id),readOriginalCache?.(id).catch(()=>undefined)]);

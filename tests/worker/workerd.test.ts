@@ -226,6 +226,40 @@ test('Node static assets have the same immutable policy and preserve platform se
   await assertBuildAssetHeaders(async (path, init) => app.request(origin + path, init), 'node');
 });
 
+test('Node and workerd serve identical journal previews before the asset shell', async () => {
+  const node = createApp(db, origin, 'local');
+  const snapshot = {
+    journals: [{ date: '2026-10-22', title: 'A & B', excerpt: 'word '.repeat(40), blocks: [] }],
+    people: [{ slug: 'demo', display_name: '測試夥伴' }],
+  };
+  await db.query(`WITH published AS (
+    INSERT INTO community_journal_submissions(submission_id,community_id,owner_ref,idempotency_key,source_revision,payload_sha256,payload,status)
+    SELECT gen_random_uuid(),community_id,user_id,'preview','test','test',$1,'published' FROM users WHERE email=$2
+    RETURNING community_id,owner_ref,submission_id)
+    INSERT INTO community_journal_publisher(community_id,owner_ref,published_submission_id)
+    SELECT community_id,owner_ref,submission_id FROM published`, [snapshot, DEMO_USERS[0].email]);
+  for (const path of ['/journal', '/journal/entries/2026-10-22', '/journal/people', '/journal/people/demo',
+    '/journal/claude', '/journal/codex', '/journal/entries/2099-04-01', '/journal/people/unknown']) {
+    for (const method of ['GET', 'HEAD']) {
+      const local = await node.request(origin + path, { method });
+      const worker = await call(path, { method });
+      assert.equal(local.status, 200, path);
+      assert.equal(worker.status, local.status, path);
+      assert.equal(local.headers.get('cache-control'), 'no-store');
+      assert.equal(worker.headers.get('cache-control'), 'no-store, no-transform');
+      for (const name of ['content-security-policy', 'x-robots-tag']) assert.equal(worker.headers.get(name), local.headers.get(name));
+      const html = await worker.text();
+      assert.equal(html, await local.text(), path);
+      if (method === 'HEAD') assert.equal(html, '');
+      else {
+        assert.ok(html.includes(`<meta property="og:url" content="${origin}${path}">`));
+        if (path.endsWith('2026-10-22')) assert.match(html, /<title>A &amp; B<\/title>/);
+        if (path.endsWith('/demo')) assert.match(html, /<title>測試夥伴/);
+      }
+    }
+  }
+});
+
 test('workerd marks only the member-card page noindex', async () => {
   const token = 'a'.repeat(43);
   for (const path of [`/member-cards/${token}`, `/member-cards/${token}/`]) {

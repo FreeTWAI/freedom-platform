@@ -1,3 +1,4 @@
+import {assertPublicHead} from './public-page-meta.js';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import type {Pool} from 'pg';
@@ -67,6 +68,8 @@ for(const wall of flags)test(`anonymous documents ignore identity and parameters
         assert.match(html,/<html lang="zh-Hant">/);
         assert.equal(html.match(/<h1>/g)?.length,1);
         assert.ok(html.includes(`rel="canonical" href="${origin}${path}"`));
+        const tags=assertPublicHead(html,origin+path);
+        assert.ok(html.includes('<p>'+tags.get('description')+'</p>'));
         assert.match(html,/<time datetime="2026-12-27">/);
         assert.match(html,/本頁依自由工坊 0\.16\.0（2026-12-27）的實際功能撰寫，尚未經法律專業審閱。/);
         assert.ok(html.includes('href="/event-page.css"')&&html.includes('/brand/freedom-workshop-compact-transparent.png'));

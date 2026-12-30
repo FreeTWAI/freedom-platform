@@ -1,3 +1,4 @@
+import {assertPublicHead} from './public-page-meta.js';
 import { test,before,after,beforeEach,type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -158,6 +159,10 @@ test('manual form saves a private draft without credentials, then owner publishe
  const publicItem=(await api('/skill-submissions/published')).data.items[0];
  assert.equal(publicItem.source.commit_sha,sha);assert.equal(publicItem.source.license_spdx,'Apache-2.0');
  assert.equal(publicItem.official,false);assert.equal(publicItem.relationship_verification,'self_declared');
+ const page=await platform.request(origin+publicItem.public_path);
+ const tags=assertPublicHead(await page.text(),'https://freetwai.com'+publicItem.public_path,'article');
+ assert.equal(tags.get('description'),publicItem.description);
+ assert.equal(tags.get('og:image'),'https://freetwai.com/brand/freedom-workshop.webp');
  assert.equal(publicItem.title,'修正版共同筆記');assert.equal(published.data.can_edit,false);
  assert.equal((await api(`/me/skill-submissions/${id}/manual`,owner,body,published.data.aggregate_version)).status,409);
  assert.equal((await api(`/skill-submissions/${id}/share-content`)).data.introductions.length,1);assert.equal(publicItem.owner_ref,undefined);
@@ -436,6 +441,9 @@ test('publish imports real pinned GitHub source once, needs consent and current 
  assert.equal((await readPublishedSkillIllustration(pool,id))?.mime_type,'image/webp');
  const html=await platform.request(origin+`/development/submissions/${id}`);assert.equal(html.status,200);
  const markup=await html.text();assert.equal(markup.includes(maliciousTitle),false);assert.match(markup,/&lt;script&gt;/);
+ const tags=assertPublicHead(markup,'https://freetwai.com'+item.public_path,'article');
+ assert.equal(tags.get('og:image'),'https://freetwai.com'+item.illustration_url);
+ assert.equal(tags.get('twitter:image:alt'),tags.get('og:image:alt'));
  assert.match(markup,/<h2(?: id="skill-use-title")?>開始使用<\/h2>/);assert.ok(markup.includes(payload().use_notes));
  assert.match(markup,/<bdi>github.com\/example\/project<\/bdi>/);assert.ok(markup.includes('到 GitHub 看原始碼'));
  assert.ok(!markup.includes('開啟專案線上示範'));assert.ok(markup.includes(sha));

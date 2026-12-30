@@ -1,3 +1,4 @@
+import {assertPublicHead} from './public-page-meta.js';
 import {test,before,after,beforeEach} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -136,5 +137,8 @@ test('public squad outcome HTML escapes hostile titles',async()=>{
  const html=await publicSquadOutcomeHtml(pool,row.outcome_id,'https://example.com',false);
  assert.ok(html.includes('<img class="hl-logo" src="/brand/freedom-workshop.webp" alt="自由工坊" width="1280" height="720" srcset="'));
  assert.ok(html.includes('freedom-workshop-660.webp 660w" sizes="min(220px, 70vw)"'));
+ const tags=assertPublicHead(html,'https://example.com/squad-outcomes/'+row.outcome_id,'article');
+ assert.equal(tags.get('og:title'),'&lt;script&gt;&quot;&amp;&#39;｜自由工坊小隊成果');
+ assert.equal(tags.get('description'),body.summary);
  assert.ok(html.includes('<h1>&lt;script&gt;&quot;&amp;&#39;</h1>'));
 });

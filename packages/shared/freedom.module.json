@@ -49,6 +49,7 @@
     "packages/shared/event-time.ts",
     "tests/runtime/event-time.test.ts",
     "tests/runtime/html-escape.test.ts",
+    "tests/runtime/public-page-meta.ts",
     "packages/shared/hosted-destination.ts",
     "packages/shared/skill-acquisition.ts",
     "apps/portal-web/src/format.ts",

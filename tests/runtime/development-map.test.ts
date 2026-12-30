@@ -1,3 +1,4 @@
+import {assertPublicHead} from './public-page-meta.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
@@ -55,12 +56,18 @@ test('unauthenticated crawlers get useful HTML, Markdown and JSON without JavaSc
  const index=await app.request(origin+'/development');assert.equal(index.status,200);
  assert.match(index.headers.get('content-type')??'',/text\/html/);
  const html=await index.text();assert.match(html,/href="\/development\/onboarding"/);assert.match(html,/href="\/development\/skills\/security-scanner"/);
+ const base='https://freetwai.com';
+ const indexTags=assertPublicHead(html,base+'/development');
+ assert.ok(html.includes('<p>'+indexTags.get('description')+'</p>'));
+ const upload=await app.request(origin+'/development/skill-upload');
+ assertPublicHead(await upload.text(),base+'/development/skill-upload','article');
  const mapResponse=await app.request(origin+'/api/v1/development-map');assert.equal(mapResponse.status,200);
  const map:any=await mapResponse.json();assert.equal(map.format,'freedom.development-map/v1');
  assert.deepEqual(await (await app.request(origin+'/.well-known/freedom-development.json')).json(),map);
  for(const page of map.pages){
   const response=await app.request(origin+page.guide_url);assert.equal(response.status,200,page.id);
   const body=await response.text();assert.match(body,/href="https:\/\/github.com\/FreeTWAI\/freedom-platform\/fork"/);
+  assert.equal(assertPublicHead(body,base+page.guide_url,'article').get('description'),page.purpose);
   assert.match(body,/AGENTS\.md/);assert.equal(body.includes('<script'),false);
   for(const repo of page.related_repositories)assert.ok(body.includes(`href="https://github.com/${repo}"`),repo);
   const markdown=await app.request(origin+page.markdown_url);assert.equal(markdown.status,200);assert.match(await markdown.text(),/^# /);

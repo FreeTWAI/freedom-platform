@@ -93,6 +93,12 @@ test('assigned editor can issue a key, review, publish and withdraw an API submi
   await expect(page.getByRole('button',{name:'發布這個版本'})).toBeDisabled();await page.getByRole('checkbox').check();await page.getByRole('button',{name:'發布這個版本'}).click();
   await expect(page.getByRole('button',{name:'撤回目前公開版本'})).toBeVisible();
   const published=await page.request.get('/api/v1/public/journal');expect((await published.json()).data.journals).toHaveLength(2);
+  const article=await page.request.get('/journal/entries/2026-10-22');
+  expect(article.status()).toBe(200);
+  const head=(await article.text()).split('</head>')[0];
+  expect(head).toContain(`<meta property="og:title" content="${body.journals[0].title}">`);
+  expect(head).toContain(`<meta name="description" content="${body.journals[0].excerpt}">`);
+  expect(head).toContain('<meta name="twitter:card" content="summary_large_image">');
   await page.getByRole('button',{name:'撤回目前公開版本'}).click();await expect(page.getByRole('button',{name:'撤回目前公開版本'})).toHaveCount(0);
   expect((await (await page.request.get('/api/v1/public/journal')).json()).data.journals).toHaveLength(0);
  }finally{await e2eAuthPool.query('DELETE FROM community_journal_publisher');}

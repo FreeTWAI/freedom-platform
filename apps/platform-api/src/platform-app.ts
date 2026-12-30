@@ -698,7 +698,7 @@ export function createPlatformApp(pool:Pool,origin:string,freedomEnv:FreedomEnv,
   app.route('/client-api/v1',createClientApiRoutes(pool));
   app.route('/shop-api/v1',createShopMachineRoutes(pool,shopHost));
   app.route('/',createPublicShopRoutes(pool));
-  app.route('/',createJournalPublicRoutes(pool));
+  app.route('/',createJournalPublicRoutes(pool,origin));
   app.route('/agent-api/v1',createJournalAgentRoutes(pool,authNetwork));
   app.route('/agent-api/v1',createAgentSkillSubmissionRoutes(pool,origin,authNetwork,runtime));
   app.route('/development-agent/v1',createDevelopmentAgentRoutes(pool,loadSocial,authNetwork));

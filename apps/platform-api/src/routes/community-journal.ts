@@ -1,3 +1,5 @@
+import {parseRoute} from '../../../portal-web/src/journal/routes.js';
+import {PLATFORM_PREVIEW,publicPageMeta} from '../../../../packages/shared/html.js';
 import {journalActivity} from '../../../../modules/community-journal/activity.js';
 import {journalMedia} from '../../../../modules/community-journal/media.js';
 import {createHash} from 'node:crypto';
@@ -8,7 +10,7 @@ import {readWithMemberSession} from '../../../../packages/db/member-session.js';
 import {moduleCommand,type PlatformEnv} from '../module-context.js';
 import {authRateLimit} from '../../../../modules/identity-membership/members.js';
 import {snapshotSchema} from '../../../../modules/community-journal/payload.js';
-import {communitySnapshot,journalCommunities,type JournalCommunity} from '../../../../modules/community-journal/community.js';
+import {communityLabel,communitySnapshot,journalCommunities,type JournalCommunity} from '../../../../modules/community-journal/community.js';
 import * as journal from '../../../../modules/community-journal/service.js';
 const base='/agent-api/v1/journal-submissions';
 const memberSubmitPath='/api/v1/me/community-journal/submissions';
@@ -46,7 +48,30 @@ export function createJournalMemberRoutes(pool:Pool){
  app.post(path+'/submissions/:id/discard',async c=>c.json(await journal.discard(pool,await moduleCommand(c),c.req.param('id')!)));
  app.post(path+'/withdraw',async c=>c.json(await journal.withdraw(pool,await moduleCommand(c))));return app;
 }
-const shell='<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>自由工坊共創誌</title><link rel="stylesheet" href="/journal-assets/journal.css"><script type="module" src="/assets/journal.js"></script></head><body><div id="journal-root"></div></body></html>';
+const journalTitle='自由工坊共創誌';
+const intro='記下那些一起想、一起做的時刻。讓每場討論，都有機會長成下一步。';
+const peopleIntro='有人發現問題，有人動手試試。每一種參與，都在這裡留下自己的顏色。';
+function shell(head:string){
+ return `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${head}<link rel="stylesheet" href="/journal-assets/journal.css"><script type="module" src="/assets/journal.js"></script></head><body><div id="journal-root"></div></body></html>`;
+}
+async function journalDocument(pool:Pool,origin:string,path:string){
+ const route=parseRoute(path);
+ if(route.page==='not-found')return shell(`<title>${journalTitle}</title>`);
+ const community=route.community??'freedom';
+ const name=community==='freedom'?journalTitle:communityLabel(community)+'｜'+journalTitle;
+ const render=(title:string,description:string,type:'website'|'article'='website')=>
+  shell(publicPageMeta({origin,path,title,documentTitle:title,description,type,wholeWords:true,imagePath:PLATFORM_PREVIEW.image}));
+ // The page itself needs no database: if the preview read fails, serve the generic card.
+ const preview=(target:{date:string}|{person:string})=>journal.publicJournalPreview(pool,community,target).catch(()=>undefined);
+ if(route.date){
+  const entry=await preview({date:route.date});
+  if(entry)return render(entry.title,entry.description??intro,'article');
+ }else if(route.person){
+  const person=await preview({person:route.person});
+  if(person)return render(person.title+'｜'+name,peopleIntro);
+ }else if(route.page==='people')return render('共創者｜'+name,peopleIntro);
+ return render(name,intro);
+}
 function publicQuery(c:Context,activity=false){
  const params=new URL(c.req.url).searchParams,community=params.get('community'),period=params.get('period')??'week';
  requireCondition([...params.keys()].every(k=>k==='community'||activity&&k==='period')&&params.getAll('community').length<=1&&params.getAll('period').length<=1,422,'invalid_query','查詢參數不正確。');
@@ -54,7 +79,7 @@ function publicQuery(c:Context,activity=false){
  requireCondition(!activity||period==='week'||period==='month',422,'invalid_period','請選擇近 7 天或近 30 天。');
  return {community:community as JournalCommunity|null,period:period as 'week'|'month'};
 }
-export function createJournalPublicRoutes(pool:Pool){
+export function createJournalPublicRoutes(pool:Pool,origin:string){
  const app=new Hono();
  app.get('/api/v1/public/journal/media-manifest',c=>c.json({filenames:[...journalMedia],communities:journalCommunities}));
  app.get('/api/v1/public/journal/activity',async c=>{
@@ -67,5 +92,6 @@ export function createJournalPublicRoutes(pool:Pool){
   const snapshot=await journal.publicSnapshot(pool);
   return c.json(community?{...snapshot,data:communitySnapshot(snapshot.data,community)}:snapshot);
  });
- app.get('/journal',c=>c.html(shell));app.get('/journal/*',c=>c.html(shell));return app;
+ app.get('/journal/*',async c=>c.html(await journalDocument(pool,origin,c.req.path.replace(/\/+$/,''))));
+ return app;
 }

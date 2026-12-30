@@ -1,3 +1,4 @@
+import {assertPublicHead} from './public-page-meta.js';
 import {test,before,after,beforeEach} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -53,6 +54,87 @@ test('journal images reserve space and the welcome illustration loads eagerly',(
   assert.match(css.split(selector)[1].split('}')[0],/aspect-ratio:/);
  }
 });
+test('journal previews read one published entry and never reveal draft or withdrawn text',async()=>{
+ const s=await editor(),k=await key(s),data=payload();
+ const entry=data.journals[0],path='/journal/entries/'+entry.date;
+ entry.title='A "quote" < B & C 🛠️';
+ const prefix='📖 '+'word '.repeat(30)+'end';
+ entry.excerpt=prefix+' unfinishedlongword';
+ data.journals.push({...entry,date:'2026-10-21',title:'Without summary',excerpt:' \n ',blocks:[{type:'paragraph',text:' '},...entry.blocks]});
+ const draft=await agent(k.token,data);
+ assert.equal(draft.status,201);
+ const statements:string[]=[];
+ const recorded=createApp({async query(sql:string,params:unknown[]){
+  statements.push(sql);
+  return pool.query(sql,params);
+ }} as unknown as Pool,origin);
+ async function read(url:string){
+  statements.length=0;
+  const response=await recorded.request(origin+url+'?via=ignored');
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get('cache-control'),'no-store');
+  assert.equal(statements.length,1);
+  const html=await response.text();
+  assert.doesNotMatch(html,/name="robots"|<script>not executable/);
+  return html;
+ }
+ const generic='自由工坊共創誌';
+ const before=await read(path);
+ const genericTags=assertPublicHead(before,origin+path);
+ assert.equal(genericTags.get('og:title'),generic);
+ assert.doesNotMatch(before,/quote|unfinishedlongword|📖/);
+ assert.equal(assertPublicHead(await read('/journal/people/demo'),origin+'/journal/people/demo').get('og:title'),generic);
+ const published=await api('/me/community-journal/submissions/'+draft.data.submission_id+'/publish',s,
+  {consent_to_publish:true,payload_sha256:draft.data.payload_sha256},'1');
+ assert.equal(published.status,200);
+ const html=await read(path);
+ const tags=assertPublicHead(html,origin+path,'article');
+ const escaped='A &quot;quote&quot; &lt; B &amp; C 🛠️';
+ assert.ok(html.includes('<title>'+escaped+'</title>'));
+ assert.equal(tags.get('og:title'),escaped);
+ assert.equal(tags.get('description'),prefix);
+ assert.equal(tags.get('og:image'),origin+'/brand/og-freedom-workshop-20261030.jpg');
+ assert.equal(tags.get('og:image:width'),'1200');
+ assert.equal(tags.get('og:image:height'),'628');
+ assert.equal(tags.get('og:image:type'),'image/jpeg');
+ const fallback='/journal/entries/2026-10-21';
+ assert.equal(assertPublicHead(await read(fallback),origin+fallback,'article').get('description'),'&lt;script&gt;not executable&lt;/script&gt;');
+ const person='/journal/people/demo';
+ assert.equal(assertPublicHead(await read(person),origin+person).get('og:title'),data.people[0].display_name+'｜'+generic);
+ for(const missing of ['/journal/entries/2099-04-01','/journal/people/missing','/journal/claude/people/demo']){
+  const unknown=assertPublicHead(await read(missing),origin+missing);
+  assert.ok(unknown.get('og:title')?.endsWith(generic));
+  assert.equal(unknown.get('description'),genericTags.get('description'));
+ }
+ const withdrawn=await api('/me/community-journal/withdraw',s,{},published.data.aggregate_version);
+ assert.equal(withdrawn.status,200);
+ assert.equal(await read(path),before);
+ assert.equal(assertPublicHead(await read(person),origin+person).get('og:title'),generic);
+ // Even a stale publisher pointer cannot turn a withdrawn snapshot back into a public one.
+ await pool.query('UPDATE community_journal_publisher SET published_submission_id=$1',[draft.data.submission_id]);
+ assert.equal((await read(path)).match(/<title>(.*?)<\/title>/)?.[1],generic);
+});
+
+test('journal indexes carry their own social cards without reading a snapshot',async()=>{
+ const offline=createApp({query(){throw Error('unexpected SQL');}} as unknown as Pool,origin);
+ for(const path of ['/journal','/journal/people','/journal/claude','/journal/codex']){
+  const response=await offline.request(origin+path);
+  assert.equal(response.status,200);
+  const tags=assertPublicHead(await response.text(),origin+path);
+  assert.ok(tags.get('og:title')?.includes('自由工坊共創誌'));
+  assert.equal(tags.get('og:image'),origin+'/brand/og-freedom-workshop-20261030.jpg');
+ }
+});
+
+test('a failed preview read still serves the journal page with the generic card',async()=>{
+ const failing=createApp({query(){return Promise.reject(Error('database unavailable'));}} as unknown as Pool,origin);
+ for(const path of ['/journal/entries/2026-10-20','/journal/people/demo']){
+  const response=await failing.request(origin+path);
+  assert.equal(response.status,200);
+  assert.equal(assertPublicHead(await response.text(),origin+path).get('og:title'),'自由工坊共創誌');
+ }
+});
+
 test('journal deep links use a native same-origin page without an iframe or external host',async()=>{for(const path of ['/journal','/journal/entries/2026-10-22','/journal/people/demo','/journal/manage']){const r=await app.request(origin+path);assert.equal(r.status,200);const html=await r.text();assert.match(html,/\/assets\/journal.js/);assert.equal(html.includes('<iframe'),false);assert.equal(html.includes('freetwai.evitina.tw'),false);}});
 test('null public introductions remain null and invalid Unicode is rejected',()=>{const p=payload() as any;p.people[0].intro=null;p.journals[0].people[0].intro=null;assert.equal(snapshotSchema.parse(p).people[0].intro,null);p.journals[0].excerpt='\ud800';assert.equal(snapshotSchema.safeParse(p).success,false);});
 test('a new snapshot cannot change public content before approval and obsolete drafts can be discarded',async()=>{const s=await editor(),k=await key(s),first=await agent(k.token);await api('/me/community-journal/submissions/'+first.data.submission_id+'/publish',s,{consent_to_publish:true,payload_sha256:first.data.payload_sha256},'1');const next=payload();next.journals[0].title='尚未核准的新版';const draft=await agent(k.token,next);assert.equal((await api('/public/journal')).data.data.journals[0].title,payload().journals[0].title);assert.equal((await api('/me/community-journal/submissions/'+draft.data.submission_id+'/discard',s,{})).status,200);assert.equal((await api('/me/community-journal/submissions/'+draft.data.submission_id+'/publish',s,{consent_to_publish:true,payload_sha256:draft.data.payload_sha256},'2')).status,409);});
@@ -199,6 +281,11 @@ test('multi-community immutable snapshot submits, reviews and publishes atomical
  assert.deepEqual((await api('/public/journal')).data.data,p);
  for(const community of ['freedom','claude','codex'] as const){
   const read=await api('/public/journal?community='+community);assert.equal(read.status,200);assert.deepEqual(read.data.data,communitySnapshot(p,community));assert.equal(read.data.payload_sha256,draft.data.payload_sha256);
+  const article=journalUrl(day,'',community),person=personUrl('demo',community);
+  const entryTags=assertPublicHead(await (await app.request(origin+article)).text(),origin+article,'article');
+  assert.equal(entryTags.get('og:title'),community+' 合成日誌');
+  const personTags=assertPublicHead(await (await app.request(origin+person)).text(),origin+person);
+  assert.ok(personTags.get('og:title')?.startsWith(community+' 合成人物｜'));
   const active=await api('/public/journal/activity?period=week&community='+community);assert.equal(active.status,200);assert.equal(active.data.data.messages.length,1);assert.equal(active.data.data.messages[0].text,community+' 合成原話');
  }
  assert.equal((await api('/public/journal/activity')).data.data.messages[0].text,'freedom 合成原話');
