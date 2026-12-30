@@ -247,5 +247,11 @@ test('public card static dependency graph keeps the member directory lazy',()=>{
  visit(entry);
  assert(visited.has('apps/portal-web/src/modules/MemberECard.tsx'),'public card rendering must stay eager');
  assert(visited.has('apps/portal-web/src/modules/MemberCardDownload.tsx'),'public export must stay eager');
+ assert(visited.has('apps/portal-web/src/modules/MemberConnections.css'),'public grid styles must stay eager');
+ // The owner's contact inbox is an account-settings disclosure and brings that sheet itself.
+ assert(visited.has('apps/portal-web/src/modules/AccountSettings.css'),'owner disclosure styles must stay eager');
+ for(const sheet of ['ProfilePublication','MemberDirectory','ModuleDiscovery']){
+  assert(!visited.has(`apps/portal-web/src/modules/${sheet}.css`),`public card statically imports ${sheet}.css`);
+ }
  assert(!visited.has('apps/portal-web/src/modules/Membership.tsx'),'public card must not load the member directory statically');
 });

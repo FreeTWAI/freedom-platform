@@ -7,12 +7,7 @@ import {MemberCardDownload} from './MemberCardDownload';
 import {MemberECard,type CardDesign,type CardLink,type CardProfileLink} from './MemberECard';
 import type {MemberCardData} from './Membership';
 import {announceInboxChange} from './member-inbox';
-// Keep the public card's existing stylesheet graph when deferring member-only JavaScript.
-import './ProfilePublication.css';
-import './MemberDirectory.css';
-import './ModuleDiscovery.css';
 import './MemberConnections.css';
-import './AccountSettings.css';
 type PublicCard={nickname:string;primary_guild:{name:string;guild_key:string}|null;capabilities:string[];avatar_url:string|null;design?:CardDesign;headline?:string|null;links?:CardLink[];profile_links?:CardProfileLink[]};
 type Props={client:PortalClient;token:string;session?:SessionPayload;onLogin:()=>void;onReturn:()=>void;onEdit?:()=>void};
 type FriendCommand={action:'request'|'accept';path:string;body:Record<string,never>;version:number|undefined;key:string;peer:string;uncertain:boolean};

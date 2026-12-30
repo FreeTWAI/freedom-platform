@@ -38,3 +38,33 @@ test('account send error and one-use confirmation work on desktop and phone',asy
   await page.getByRole('button',{name:'確認驗證信箱'}).click();
   await expect(page.getByText('驗證連結無效或已過期，請回帳號頁重新寄送。',{exact:true})).toBeVisible();
 });
+
+for(const [hash,chunk,title] of [
+  ['verify-email','EmailVerification','驗證登入信箱'],
+  ['change-email','EmailChange','確認變更登入 Email'],
+]){
+  test(`${hash} waits for its own view and a failed import leaves the home route usable`,async({page})=>{
+    const url='/#'+hash+'/'+'x'.repeat(43);
+    const asset=new RegExp('/assets/'+chunk+'-[^/]+\\.js$');
+    let release!:()=>void;
+    const held=new Promise<void>(done=>{release=done;});
+    let requested=false;
+    await page.route(asset,async route=>{requested=true;await held;await route.continue();});
+    try{
+      await page.goto(url,{waitUntil:'commit'});
+      await expect(page.getByRole('status',{name:`正在開啟${title}…`})).toBeVisible();
+      expect(requested).toBe(true);
+      await expect(page.locator('body')).toBeFocused();
+    }finally{release();}
+    await expect(page.getByRole('heading',{name:title,exact:true})).toBeVisible();
+    await expect(page.locator('body')).toBeFocused();
+    await page.unroute(asset);
+    await page.route(asset,route=>route.abort('failed'));
+    await page.reload();
+    const alert=page.getByRole('alert');
+    await expect(alert).toContainText(title+'暫時無法開啟。');
+    await expect(alert.getByRole('button',{name:'重新載入頁面'})).toBeVisible();
+    await alert.getByRole('link').click();
+    await expect(page.getByRole('button',{name:'登入',exact:true})).toBeVisible();
+  });
+}

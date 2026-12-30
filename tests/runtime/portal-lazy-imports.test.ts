@@ -90,3 +90,10 @@ test('PERF-12: ShareBox.tsx keeps EventComposer out of static graph and wraps la
   assert.equal(/const EventComposer\s*=\s*(?:React\.)?lazy\(/.test(shareBox), true, 'EventComposer must be lazy');
   assert.equal(/<Suspense[^>]*>[\s\S]*<EventComposer\b/.test(shareBox), true, 'EventComposer must be wrapped in Suspense');
 });
+
+test('guest portal defers both email confirmation views', () => {
+  const portal = staticModuleInputs('Portal.tsx');
+  for (const view of ['EmailChange', 'EmailVerification']) {
+    assert.equal(hasSuffix(portal, '/modules/' + view + '.tsx'), false, `Portal.tsx statically imports ${view}`);
+  }
+});
