@@ -57,6 +57,13 @@ export function createMemberHelperBridge({controller,isCurrent,isBlocked,publish
 export function PlatformHelperHost(props:PlatformHelperHostProps){
   const root=useRef<HTMLDivElement>(null);
   const [surfaceBlocked,setSurfaceBlocked]=useState(false);
+  // Inspections and click capture can both run before React commits the pending state.
+  const lastBlocker=useRef(false);
+  function reportBlocker(next:boolean){
+    if(lastBlocker.current===next)return;
+    lastBlocker.current=next;
+    setSurfaceBlocked(next);
+  }
   const [controller,setController]=useState<HelperDialogController|null>(null);
   const bridge=useRef<ReturnType<typeof createMemberHelperBridge>|null>(null);
   const latest=useRef(props);latest.current=props;
@@ -78,7 +85,7 @@ export function PlatformHelperHost(props:PlatformHelperHostProps){
     const inspect=()=>{
       if(!active)return;
       if(frame!==null){view.cancelAnimationFrame(frame);frame=null;}
-      setSurfaceBlocked(hasForeignHelperBlocker(element));
+      reportBlocker(hasForeignHelperBlocker(element));
     };
     // Keep every mutation trigger: ancestor and sibling CSS can change a
     // blocker's visibility. Only combine deliveries within the same frame.
@@ -98,7 +105,7 @@ export function PlatformHelperHost(props:PlatformHelperHostProps){
     if(!launcher||!event.currentTarget.contains(launcher)||!launcher.contains(event.target as Node))return;
     const foreignBlocked=hasForeignHelperBlocker(event.currentTarget);
     if(memberHelperBlocked(latest.current)||foreignBlocked){
-      event.preventDefault();event.stopPropagation();setSurfaceBlocked(foreignBlocked);
+      event.preventDefault();event.stopPropagation();reportBlocker(foreignBlocked);
     }
   }}>
     <PlatformHelper key={JSON.stringify([props.sessionGeneration,props.routeIdentity])} pageId={props.pageId}

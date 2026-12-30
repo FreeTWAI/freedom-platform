@@ -347,17 +347,18 @@ function MemberApp({initialGoogleCallback,storefront}:PortalEntry) {
 
   // A request owned by an unmounted workspace may finish after re-login.
   const renderedSessionGeneration = sessionGeneration.current
-  const leaveCurrentSession = (notice?: string) => {
+  const leaveCurrentSession = useCallback((notice?: string) => {
     if (sessionGeneration.current === renderedSessionGeneration) toLogin(notice)
-  }
+  }, [renderedSessionGeneration, toLogin])
+  const onSessionExpired = useCallback(() => leaveCurrentSession('登入已過期，請重新登入。'), [leaveCurrentSession])
   // Explicit sign-out scrubs the pending return ref, URL hash, and top-level hash state so the next member lands on home.
   // Session expiry keeps leaveCurrentSession directly so the same member can re-authenticate and return to their page.
-  const finishExplicitSignOut = () => {
+  const finishExplicitSignOut = useCallback(() => {
     pendingMemberReturnRef.current = null
     window.history.replaceState(null, '', window.location.pathname + window.location.search)
     setLocationHash('')
     leaveCurrentSession()
-  }
+  }, [leaveCurrentSession])
   const eventLogin=(mode:'login'|'register'='login')=>{
     const destination=eventReturnPath();if(!destination)return;
     // Scrub unallowlisted query/fragment data before creating any auth history entry.
@@ -469,8 +470,8 @@ function MemberApp({initialGoogleCallback,storefront}:PortalEntry) {
     <MemberWorkspace key={`${session.user.user_id}:${client.sessionGeneration}`}
       site={site}
       session={session}
-      onLoggedOut={() => finishExplicitSignOut()}
-      onSessionExpired={() => leaveCurrentSession('登入已過期，請重新登入。')}
+      onLoggedOut={finishExplicitSignOut}
+      onSessionExpired={onSessionExpired}
     />
     </>}
     </MemberProviders>

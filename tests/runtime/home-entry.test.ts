@@ -106,6 +106,7 @@ function navigationHistoryHarness(initialHash='#stores/supply') {
     launchpadEnabled:true,TAB_TITLES,parseProfileRoute,eventIdFromLocation:()=>null,isMessagesHash:(hash:string)=>hash.split('?')[0]==='#messages',isMessagesHistoryEntry:()=>false,
     acceptedHash:{current:initialHash},messageLocation:{current:{href,state:null}},messageHistoryTransition:{current:null},pageLeaveGuard:{current:()=>!state.blocked},previousTab:{current:'stores'},tab:'stores',locationHash:initialHash,
     mainContent:{current:{focus(){state.focus='main';state.focused++;}}},workspaceTopbar:{current:{scrollIntoView(){state.scrolled++;}}},
+    get mobileOpen(){return state.mobileOpen;},notificationTarget:null,
     setMobileOpen:(value:boolean)=>{state.mobileOpen=value;},setLocationHash:(value:string)=>{context.locationHash=value;},setTab:(value:string)=>{context.tab=value;},setNotificationTarget:()=>{},setMessagesOpen:()=>{},openMessages:()=>{},consoleChannel:(x:string)=>x,tabTitle:(x:string)=>x,TAB_GUIDANCE:{},logConsoleEvent:()=>{state.logs++;},
     useEffect:(effect:()=>void)=>effect(),
   };
