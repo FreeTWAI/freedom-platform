@@ -245,6 +245,14 @@ test('member-card labels are optional, self-selected, versioned and clearable wh
   assert.equal(cleared.data.login_email,DEMO_USERS[0].email);
 });
 
+test('site flags are identical for a guest and a signed-in member',async()=>{
+  const guest=await request('/site/flags');
+  const member=await request('/site/flags',await signIn());
+  assert.equal(guest.status,200);
+  assert.equal(member.status,200);
+  assert.deepEqual(member.data,guest.data);
+});
+
 test('real TCP clients cannot bypass network registration budget by spoofing proxy headers',async()=>{
   const {serve}=await import('@hono/node-server');
   const previousTrust=process.env.FREEDOM_TRUST_CF;delete process.env.FREEDOM_TRUST_CF;

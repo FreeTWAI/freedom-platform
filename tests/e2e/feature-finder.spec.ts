@@ -74,7 +74,7 @@ for (const width of [320, 1280]) {
 }
 
 test('disabled capabilities stay absent, even when searching for an alias', async ({page}) => {
-  await page.route('**/api/v1/site', async route => {
+  await page.route('**/api/v1/site/flags', async route => {
     const response = await route.fetch();
     await route.fulfill({response,json:{...await response.json(),community_search_enabled:false,
       community_relations_enabled:false,private_ai_enabled:false,personal_content_enabled:false,guild_launchpad_enabled:false}});
@@ -271,7 +271,7 @@ test('late notification settings reveal once when site flags arrive', async ({pa
   await loginToHome(page);
   let release!: () => void;
   const held = new Promise<void>(resolve => { release = resolve; });
-  await page.route('**/api/v1/site', async route => {
+  await page.route('**/api/v1/site/flags', async route => {
     const response = await route.fetch();
     await held;
     await route.fulfill({response,json:{...await response.json(),notification_preferences_enabled:true}});

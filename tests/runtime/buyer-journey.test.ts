@@ -78,7 +78,7 @@ const json = (value: unknown, status = 200) => Response.json(value, {status});
 test('successful auth checks its cookie before and after current public store validation', async () => {
   const r = replies([json(session), json({commerce_checkout_enabled: true}), json(store), json(session)]);
   assert.equal(await successfulStorefrontReturn(path, session, r.fetcher), true);
-  assert.deepEqual(r.calls.map(c => c.path), ['/api/v1/session', '/api/v1/site', '/api/v1/public/stores/synthetic-buyer-shop', '/api/v1/session']);
+  assert.deepEqual(r.calls.map(c => c.path), ['/api/v1/session', '/api/v1/site/flags', '/api/v1/public/stores/synthetic-buyer-shop', '/api/v1/session']);
   assert.deepEqual(r.calls.map(c => c.options?.credentials), ['same-origin', 'omit', 'omit', 'same-origin']);
   assert(r.calls.every(c => c.options?.cache === 'no-store' && c.options.redirect === 'error'));
   const none = replies([]);

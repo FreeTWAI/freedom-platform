@@ -528,7 +528,7 @@ test.describe('isolated authored outcomes',()=>{
     await expect(section.getByRole('status')).toContainText('摘要草稿已儲存');
     await publishRecap(section);
     const reads:number[]=[], scopes:string[]=[];
-    await page.route('**/api/v1/site',async route=>{
+    await page.route('**/api/v1/site/flags',async route=>{
       const response=await route.fetch(),raw=await response.text(),json=JSON.parse(raw);
       reads.push(Buffer.byteLength(raw));
       if(flag===undefined){if(reads.length===1)delete json.event_outcomes_enabled;}else json.event_outcomes_enabled=flag;
@@ -562,7 +562,7 @@ test.describe('isolated authored outcomes',()=>{
     const name=`成果小隊 ${randomUUID().slice(0,8)}`,source=`作者成果 ${randomUUID().slice(0,8)}`,title=`引用精華 ${randomUUID().slice(0,8)}`;
     await page.setViewportSize({width:390,height:844});
     const siteReads:number[]=[], scopedReads:string[]=[];
-    await page.route('**/api/v1/site',async route=>{const response=await route.fetch();siteReads.push(Buffer.byteLength(await response.text()));await route.fulfill({response});});
+    await page.route('**/api/v1/site/flags',async route=>{const response=await route.fetch();siteReads.push(Buffer.byteLength(await response.text()));await route.fulfill({response});});
     page.on('request',request=>{const path=new URL(request.url()).pathname;if(path.includes('/event-outcome-backlinks/squad_outcome/'))scopedReads.push(path);});
     await login(page,author);await expect.poll(()=>siteReads.length).toBeGreaterThan(0);const boot=siteReads.length;
     await navigate(page,'小隊集合');
