@@ -97,6 +97,15 @@ test('replacement session blocks stale read revalidation',async()=>{
   h.requests[0].resolve(page([h.initial]));await read;assert.equal(h.requests.length,1);assert.equal(h.state.items[0].revision,2);
 });
 
+test('only an accepted platform change starts loading before the feed effect',()=>{
+  const {c,state}=harness();
+  c.selectPlatform('note');
+  assert.equal(state.loading,false);
+  c.selectPlatform('');
+  assert.equal(state.loading,true);
+  assert.equal(c.selection.current.version,1);
+});
+
 for(const change of ['tag','platform','directPost'])test(`changed ${change} prevents a stale read from starting another transport`,async()=>{
   const h=harness(),read=h.c.load('note');await mutate(h,'edit');h.c.feedScope.current[change]=change==='platform'?'link':'new-target';
   h.requests[0].resolve(page([h.initial]));await read;assert.equal(h.requests.length,1);assert.equal(h.state.items[0].revision,2);

@@ -747,10 +747,115 @@ test('a confirmed publication thumbnail appears after the composer closes and th
   }finally{release();if(started)await done;await page.unroute(matchesUpload,handleUpload);}
 });
 
+const makePost=(post_id:string,note:string)=>({post_id,kind:'note',url:null,platform:'other',platform_label:'其他',title:note,note,created_at:'2026-10-25T00:00:00Z',edited_at:null,revision:1,author:{user_id:'10000000-0000-4000-8000-000000000009',display_name:'分頁合成案例',avatar_url:null},thumbnail_url:null,total_points:0,my_points:0,mine:false,like_count:0,comment_count:0,liked:false,tags:[],mentions:[]});
+
+test('ten composer keys leave all 24 unchanged feed cards idle',async({page})=>{
+  await page.addInitScript(()=>{
+    // React's production commit hook. Identify SocialInteractions by props, independent of minified names.
+    type Fiber={flags:number;memoizedProps:Record<string,unknown>|null;child:Fiber|null;sibling:Fiber|null;alternate:Fiber|null};
+    let renders=0;
+    function visit(node:Fiber){
+      const props=node.memoizedProps;
+      if((node.flags&1) && props?.post && props.onUpdate && 'canHide' in props)renders++;
+      if(node.child!==node.alternate?.child)for(let child=node.child;child;child=child.sibling)visit(child);
+    }
+    Object.assign(window,{
+      cardRenders:()=>renders,
+      __REACT_DEVTOOLS_GLOBAL_HOOK__:{
+        supportsFiber:true,inject:()=>1,onCommitFiberUnmount(){},
+        onCommitFiberRoot(_:number,root:{current:Fiber}){visit(root.current);},
+      },
+    });
+  });
+  const items=Array.from({length:24},(_,i)=>makePost(randomUUID(),`卡片 ${i}`));
+  await page.route('**/api/v1/social-posts?kind=note',route=>route.fulfill({json:{items,next_cursor:null,can_hide:false}}));
+  // A read receipt would legitimately change the cards during the draft.
+  await page.route('**/api/v1/social-posts/*/read',route=>route.abort());
+  await login(page);
+  await expect(page.locator('.social-card')).toHaveCount(items.length);
+  const count=()=>page.evaluate(()=>(window as unknown as {cardRenders():number}).cardRenders());
+  const before=await count();
+  expect(before).toBeGreaterThanOrEqual(items.length);
+  const editor=page.getByLabel('貼文內容',{exact:true});
+  await editor.pressSequentially('0123456789');
+  await expect(editor).toHaveValue('0123456789');
+  await expect(editor).toBeFocused();
+  expect(await count()-before,'SocialInteractions renders during ten keystrokes').toBe(0);
+});
+
+test('after typing, refreshed post permissions govern like and delete on the same card',async({page,e2eAuthPool})=>{
+  const id=randomUUID(),text=`更新貼文權限 ${id}`;
+  await e2eAuthPool.query(`INSERT INTO community_social_posts(post_id,community_id,author_user_id,kind,platform,title,note,state)
+    SELECT $1,community_id,user_id,'note','other',$2,$2,'active' FROM users WHERE email='maker@local.test'`,[id,text]);
+  // Simulate a moderation view until refresh returns the real author's permissions.
+  let reviewing=true;
+  await page.route('**/api/v1/social-posts?kind=note',async route=>{
+    if(!reviewing)return route.continue();
+    await route.fulfill({json:{items:[makePost(id,text)],next_cursor:null,can_hide:true}});
+  });
+  await login(page);
+  const post=card(page,text),menu=post.getByLabel('貼文選項',{exact:true});
+  await expect(post.getByText('隱藏',{exact:true})).toHaveCount(1);
+  await expect(post.getByText('刪除',{exact:true})).toHaveCount(0);
+  await page.getByLabel('貼文內容',{exact:true}).pressSequentially('draft');
+  await page.keyboard.press('Escape');
+  reviewing=false;
+  await page.getByRole('button',{name:'更新動態',exact:true}).click();
+  await expect(post.getByText('刪除',{exact:true})).toHaveCount(1);
+  await expect(post.getByText('隱藏',{exact:true})).toHaveCount(0);
+  await post.getByRole('button',{name:'讚 · 0',exact:true}).click();
+  await expect(post.getByRole('button',{name:'已讚 · 1',exact:true})).toBeEnabled();
+  await menu.click();
+  await post.getByRole('button',{name:'刪除',exact:true}).click();
+  const confirmation=page.getByRole('dialog',{name:'刪除貼文？',exact:true});
+  await expect(confirmation).toBeVisible();
+  await confirmation.getByRole('button',{name:'確定刪除',exact:true}).click();
+  await expect(post).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'繼續編輯你的貼文… 建立貼文'})).toBeFocused();
+});
+
+test('switching back to notes keeps previous cards and allows retry while All is still pending',async({page})=>{
+  const original=makePost(randomUUID(),'原來的貼文'),fresh=makePost(randomUUID(),'重試後的貼文');
+  await page.route('**/api/v1/social-posts?kind=note',route=>route.fulfill({json:{items:[original],next_cursor:null,can_hide:false}}));
+  await login(page);
+  await page.keyboard.press('Escape');
+  const feed=page.locator('.social-zone'),notes=feed.getByRole('button',{name:'社群貼文',exact:true});
+  await expect(card(page,original.note)).toBeVisible();
+  const queries:string[]=[];
+  let release!:()=>void;
+  const hold=new Promise<void>(resolve=>release=resolve);
+  await page.route('**/api/v1/social-posts*',async route=>{
+    const query=new URL(route.request().url()).search;
+    queries.push(query);
+    if(!query)await hold;
+    else if(queries.length===2){
+      return route.fulfill({status:503,json:{status:503,title:'Service unavailable'}});
+    }
+    await route.fulfill({json:{items:query?[fresh]:[],next_cursor:null,can_hide:false}});
+  });
+  try{
+    await feed.getByRole('button',{name:'全部動態',exact:true}).press('Enter');
+    await expect.poll(()=>queries.length).toBe(1);
+    await expect(feed).toHaveAttribute('aria-busy','true');
+    await expect(card(page,original.note)).toBeVisible();
+    await notes.press('Space');
+    const retry=feed.getByRole('alert').getByRole('button',{name:'重試',exact:true});
+    await expect(retry).toBeEnabled();
+    await expect(notes).toBeFocused();
+    await expect(card(page,original.note)).toBeVisible();
+    await retry.click();
+    await expect(card(page,fresh.note)).toBeVisible();
+    expect(queries).toEqual(['','?kind=note','?kind=note']);
+  }finally{release();await page.unrouteAll({behavior:'wait'});}
+  await expect(notes).toHaveAttribute('aria-pressed','true');
+  await expect(feed).toHaveAttribute('aria-busy','false');
+  await expect(feed.getByRole('alert')).toHaveCount(0);
+  await expect(card(page,fresh.note)).toBeVisible();
+});
+
 test('failed feed pagination retries the same cursor, keeps existing card nodes and deduplicates the next page',async({page})=>{
   await login(page);await page.keyboard.press('Escape');
   const feed=page.locator('.social-zone');await expect(feed).toHaveAttribute('aria-busy','false');
-  const makePost=(post_id:string,note:string)=>({post_id,kind:'note',url:null,platform:'other',platform_label:'其他',title:note,note,created_at:'2026-10-25T00:00:00Z',edited_at:null,revision:1,author:{user_id:'10000000-0000-4000-8000-000000000009',display_name:'分頁合成案例',avatar_url:null},thumbnail_url:null,total_points:0,my_points:0,mine:false,like_count:0,comment_count:0,liked:false,tags:[],mentions:[]});
   const a=makePost('10000000-0000-4000-8000-000000000001','保留第一頁卡片'),b=makePost('10000000-0000-4000-8000-000000000002','成功續讀第二頁卡片');
   const cursors:(string|null)[]=[];let attempts=0;
   await page.route('**/api/v1/social-posts*',async route=>{
