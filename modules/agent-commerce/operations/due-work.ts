@@ -73,6 +73,7 @@ export async function runDueCommerceWork(pool:Pool,deps:DueCommerceWorkDependenc
   const counts={claimed:0,completed:0,failed:0,externalCalls:0,released:0,unknown:0};
   if(deps.quarantine)return counts;
   const signal=options.signal??getAfterResponseSignal(),started=Date.now();
+  const check=signal?.throwIfAborted.bind(signal);
   const handlers:Record<string,(row:ClaimedWork)=>Promise<{externalCalls:number;releaseToken?:string}>>={};
   if(deps.keyring&&deps.transport){
     const paymentDeps:PaymentQueryDependencies={transport:deps.transport,keyring:deps.keyring,freedomEnv:deps.freedomEnv,now:deps.now,quarantine:deps.quarantine,signal,email:deps.email};
@@ -81,7 +82,7 @@ export async function runDueCommerceWork(pool:Pool,deps:DueCommerceWorkDependenc
   }
   handlers.offline_payment_window_end=async row=>{await endOfflinePaymentWindow(pool,row.target_id,{now:deps.now,leaseToken:row.token,tenantId:row.tenant_id,signal,orderNotifications:deps.orderNotifications});return {externalCalls:0};};
   if(deps.emailEnabled&&deps.emailSender&&deps.journal&&deps.origin&&deps.canSend?.()!==false){
-    const emailDeps={sender:deps.emailSender,canSend:deps.canSend,journal:deps.journal,origin:deps.origin,now:deps.now,quarantine:deps.quarantine,signal};
+    const emailDeps={sender:deps.emailSender,canSend:deps.canSend,timeLeft:getAfterResponseTimeLeft,journal:deps.journal,origin:deps.origin,now:deps.now,quarantine:deps.quarantine,signal};
     handlers.email=row=>deliverCommerceEmail(pool,row.target_id,emailDeps,{dueWorkId:row.due_work_id,leaseToken:row.token,tenantId:row.tenant_id});
   }
   const retentionMode=deps.contactRetention;
@@ -95,12 +96,10 @@ export async function runDueCommerceWork(pool:Pool,deps:DueCommerceWorkDependenc
       WHERE due_at<=coalesce($2::timestamptz,now()) AND (lease_until IS NULL OR lease_until<coalesce($2::timestamptz,now()))
       AND ($3::uuid[] IS NULL OR target_id=ANY($3::uuid[])) AND kind=ANY($4::text[]) ORDER BY due_at,due_work_id FOR UPDATE SKIP LOCKED LIMIT $1`,[limit,now,targets??null,kinds])).rows;
     if(!claimed.length)return [];
-    const leased=(await q.query<ClaimedWork>(`UPDATE commerce_due_work SET lease_until=coalesce($2::timestamptz,clock_timestamp())+interval '2 minutes',
+    return (await q.query<ClaimedWork>(`UPDATE commerce_due_work SET lease_until=coalesce($2::timestamptz,clock_timestamp())+interval '2 minutes',
       updated_at=clock_timestamp() WHERE due_work_id=ANY($1::uuid[]) RETURNING *,lease_until::text AS token`,[claimed.map(r=>r.due_work_id),now])).rows
       .sort((a,b)=>claimed.findIndex(r=>r.due_work_id===a.due_work_id)-claimed.findIndex(r=>r.due_work_id===b.due_work_id));
-    signal?.throwIfAborted();
-    return leased;
-  }).catch(error=>{if(signal?.aborted&&error===signal.reason)return [];throw error;});
+  },check).catch(error=>{if(signal?.aborted&&error===signal.reason)return [];throw error;});
   counts.claimed=rows.length;
   const release=async(remaining:ClaimedWork[])=>{
     for(const r of remaining){
@@ -116,6 +115,7 @@ export async function runDueCommerceWork(pool:Pool,deps:DueCommerceWorkDependenc
     try{
       const result=await handler(row);
       counts.externalCalls+=result.externalCalls;
+      if(!result.externalCalls&&expired())break;
       if(result.releaseToken)await release([{...row,token:result.releaseToken}]);
       else counts.completed++;
     }
@@ -141,7 +141,7 @@ export async function runDueCommerceWork(pool:Pool,deps:DueCommerceWorkDependenc
         const due=await paymentQueryDueAt(q,a,now,failure);
         if(due)await q.query(`UPDATE commerce_due_work SET due_at=$2,lease_until=NULL,last_error='internal',failure_count=$3,
           updated_at=clock_timestamp() WHERE due_work_id=$1`,[row.due_work_id,due,failure]);
-      });}catch{console.error(JSON.stringify({event:'commerce_due_work_failed',kind:row.kind,code:'internal'}));}
+      },check);}catch{if(!expired())console.error(JSON.stringify({event:'commerce_due_work_failed',kind:row.kind,code:'internal'}));}
     }
   }
   return counts;

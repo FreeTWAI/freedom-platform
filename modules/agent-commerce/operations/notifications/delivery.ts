@@ -3,12 +3,13 @@ import {clearTenantContext,isolatedTransaction} from '../../../../packages/resou
 import {createAccessLink} from '../../checkout/access.js';
 import {bindStore} from '../../checkout/authority.js';
 import {hashKey, type CheckoutTerms} from '../../checkout/terms.js';
-import {getAfterResponseTimeLeft} from '../due-work.js';
 import type {EffectJournalPort} from '../journal/journal.js';
 import {
+  CommerceEmailSendError,
   isPermanentCommerceEmailError,
   mapCommerceEmailErrorCode,
   type CommerceEmailErrorCode,
+  type CommerceEmailMessage,
   type CommerceEmailSender,
   type CommerceOutboundEmailTemplate,
 } from './email-port.js';
@@ -56,6 +57,7 @@ export interface CommerceEmailDeliveryDependencies {
   quarantine?: boolean;
   signal?: AbortSignal;
   canSend?: () => boolean;
+  timeLeft?: () => number;
 }
 
 export interface CommerceEmailClaim {
@@ -114,18 +116,10 @@ async function deleteDueWork(q: PoolClient, dueWorkId: string): Promise<void> {
 // If COMMIT itself consumes the send budget, the link is already append-only.
 // Revoke only this preparation's link, while we still own the send lease.
 async function revokeUnsentLink(
-  pool: Pool, claim: CommerceEmailClaim, email: OutboundEmailRow, accessToken: string, signal?: AbortSignal,
+  pool: Pool, claim: CommerceEmailClaim, email: OutboundEmailRow, accessToken: string, expired: () => boolean,
 ): Promise<void> {
-  const expired = () => signal?.aborted || getAfterResponseTimeLeft() === 0;
   if (expired()) return;
-  await isolatedTransaction(pool, async client => {
-    // Binding the store takes several statements. Check before each one, too.
-    const q = {
-      query(sql: string, values?: unknown[]) {
-        if (expired()) throw Error('commerce_email_cleanup_expired');
-        return client.query(sql, values);
-      },
-    } as PoolClient;
+  await isolatedTransaction(pool, async q => {
     await clearTenantContext(q);
     await bindStore(q, claim.tenantId);
     const work = await lockDueWork(q, claim.dueWorkId, email.email_id);
@@ -136,6 +130,8 @@ async function revokeUnsentLink(
          AND redeemed_at IS NULL AND revoked_at IS NULL`,
       [claim.tenantId, email.order_id, hashKey(accessToken)],
     );
+  }, () => {
+    if (expired()) throw Error('commerce_email_cleanup_expired');
   });
 }
 
@@ -164,8 +160,26 @@ async function rescheduleTransientFailure(
   );
 }
 
-/** Delivers one leased email row across three short transactions so neither the
- * effect journal write nor the email send ever holds a database connection. */
+type SendOutcome = 'sent' | 'unknown' | CommerceEmailErrorCode;
+
+async function sendEmail(deps: CommerceEmailDeliveryDependencies, message: CommerceEmailMessage): Promise<SendOutcome> {
+  try {
+    await deps.sender.send(message);
+    return 'sent';
+  } catch (error) {
+    const code = mapCommerceEmailErrorCode(error);
+    // A timeout or lost response across expiry is not a confirmed rejection.
+    // Leave the existing send lease and grant intact in that case.
+    if (deps.signal?.aborted && (code === 'mail_send_timeout' ||
+        (code === 'send_failed' && !(error instanceof CommerceEmailSendError)))) {
+      return 'unknown';
+    }
+    return code;
+  }
+}
+
+/** Journal and send both run outside transactions. Only bounded sends retain
+ * a client for the outcome while the request pool may be closing. */
 export async function deliverCommerceEmail(
   pool: Pool,
   emailId: string,
@@ -177,6 +191,8 @@ export async function deliverCommerceEmail(
   }
   const deferred = {externalCalls: 0, releaseToken: claim.leaseToken} as const;
   if (deps.canSend?.() === false) return deferred;
+  const check = deps.signal?.throwIfAborted.bind(deps.signal);
+  const expired = () => deps.signal?.aborted || deps.timeLeft?.() === 0;
 
   // 1. Check (transaction, tenant bound)
   const checked = await isolatedTransaction(pool, async q => {
@@ -229,7 +245,7 @@ export async function deliverCommerceEmail(
       return {action: 'stop' as const};
     }
     return {action: 'continue' as const, email};
-  });
+  }, check);
 
   if (checked.action === 'stop' || deps.signal?.aborted) {
     return {externalCalls: 0};
@@ -269,7 +285,7 @@ export async function deliverCommerceEmail(
           return;
         }
         await rescheduleTransientFailure(q, work, email, now, 'journal_unavailable');
-      });
+      }, check);
       return {externalCalls: 0};
     }
 
@@ -295,7 +311,7 @@ export async function deliverCommerceEmail(
         );
       }
       return isLeaseOurs(work, claim.leaseToken, now);
-    });
+    }, check);
 
     if (!marked || deps.signal?.aborted) {
       return {externalCalls: 0};
@@ -403,7 +419,7 @@ export async function deliverCommerceEmail(
       accessToken,
       sendLeaseToken: leased.token,
     };
-  }).catch((error): typeof shortBudget => {
+  }, check).catch((error): typeof shortBudget => {
     if (error === shortBudget) return shortBudget;
     throw error;
   });
@@ -446,33 +462,45 @@ export async function deliverCommerceEmail(
             template: 'order_access',
           });
 
-  // 4. Send with no transaction open
-  if (deps.signal?.aborted || getAfterResponseTimeLeft() === 0) return {externalCalls: 0};
-  if (deps.canSend?.() === false) {
-    await revokeUnsentLink(pool, {...claim, leaseToken: prepared.sendLeaseToken}, prepared.email, prepared.accessToken, deps.signal);
+  // 4. A bounded run reserves the outcome client before the handoff, without
+  // opening a transaction. Checkout itself can consume the remaining budget.
+  if (expired()) return {externalCalls: 0};
+  const held = deps.signal ? await pool.connect() : undefined;
+  const absorbDisconnect = () => undefined;
+  held?.on('error', absorbDisconnect);
+  let outcome: SendOutcome | undefined;
+  try {
+    if (expired()) return {externalCalls: 0};
+    if (deps.canSend?.() !== false) {
+      outcome = await sendEmail(deps, {
+        to: prepared.recipient,
+        subject: rendered.subject,
+        text: rendered.text,
+        replyTo: rendered.replyTo,
+      });
+    }
+  } finally {
+    held?.removeListener('error', absorbDisconnect);
+    if (!outcome || outcome === 'unknown') held?.release();
+  }
+  if (!outcome) {
+    await revokeUnsentLink(pool, {...claim, leaseToken: prepared.sendLeaseToken}, prepared.email, prepared.accessToken, expired);
     return {externalCalls: 0, releaseToken: prepared.sendLeaseToken};
   }
-  let sendError: unknown = null;
-  try {
-    await deps.sender.send({
-      to: prepared.recipient,
-      subject: rendered.subject,
-      text: rendered.text,
-      replyTo: rendered.replyTo,
-    });
-  } catch (error) {
-    sendError = error;
-  }
+  if (outcome === 'unknown') return {externalCalls: 1};
+  const code = outcome === 'sent' ? null : outcome;
+  if (code) console.error(JSON.stringify({event: 'commerce_email_failed', template: prepared.email.template, code}));
 
-  // 5. Record (transaction)
-  if (deps.signal?.aborted) return {externalCalls: 1};
-  if (sendError === null) {
-    await isolatedTransaction(pool, async q => {
-      await clearTenantContext(q);
-      await bindStore(q, claim.tenantId);
-      const now = await timestamp(q, deps);
-      const work = await lockDueWork(q, claim.dueWorkId, emailId);
-      const email = await lockOutboundEmail(q, emailId);
+  // 5. Give the transaction ownership of the held client, including release
+  // on rollback. Never ask the closing pool for another connection.
+  const outcomePool = held ? {connect: async () => held} as Pool : pool;
+  await isolatedTransaction(outcomePool, async q => {
+    await clearTenantContext(q);
+    await bindStore(q, claim.tenantId);
+    const now = await timestamp(q, deps);
+    const work = await lockDueWork(q, claim.dueWorkId, emailId);
+    const email = await lockOutboundEmail(q, emailId);
+    if (!code) {
       if (email && email.state === 'queued') {
         await q.query(
           `UPDATE commerce_outbound_emails
@@ -484,24 +512,9 @@ export async function deliverCommerceEmail(
       if (work && work.token === prepared.sendLeaseToken) {
         await deleteDueWork(q, claim.dueWorkId);
       }
-    });
-    return {externalCalls: 1};
-  }
+      return;
+    }
 
-  const code = mapCommerceEmailErrorCode(sendError);
-  console.error(
-    JSON.stringify({
-      event: 'commerce_email_failed',
-      template: prepared.email.template,
-      code,
-    }),
-  );
-  await isolatedTransaction(pool, async q => {
-    await clearTenantContext(q);
-    await bindStore(q, claim.tenantId);
-    const now = await timestamp(q, deps);
-    const work = await lockDueWork(q, claim.dueWorkId, emailId);
-    const email = await lockOutboundEmail(q, emailId);
     if (!isLeaseOurs(work, prepared.sendLeaseToken, now) || !email || email.state !== 'queued') {
       return;
     }

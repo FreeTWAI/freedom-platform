@@ -221,6 +221,80 @@ describe('commerce email delivery, executor integration, sweep and worker sender
     }
   });
 
+  for (const [phase, statement] of [
+    ['work lock', 'SELECT *, lease_until::text AS token'],
+    ['mail lock', 'SELECT * FROM commerce_outbound_emails'],
+    ['journal failure', 'UPDATE commerce_outbound_emails SET attempts ='],
+    ['journal mark', 'UPDATE commerce_outbound_emails SET journaled_at ='],
+    ['Prepare', 'INSERT INTO commerce_order_access_grants'],
+  ]) test(`after-response email expires at ${phase} before sending`, async () => {
+    const p = await freshPlaced(), id = await queueTemplate(p, 'order_access');
+    const trace = traceAfterResponse(f.x.runtime, sql => sql.replace(/\s+/g, ' ').startsWith(statement));
+    const sender = new FixtureEmailSender(), journal = new MemoryEffectJournal('local');
+    const deps = {freedomEnv: 'local' as const, origin: f.origin, emailEnabled: true, emailSender: sender, journal};
+    const failing = {environment: journal.environment, async append() { throw Error('journal unavailable'); }};
+    const grants = async () => (await f.x.h.pool.query(
+      "SELECT 1 FROM commerce_order_access_grants WHERE order_id=$1 AND kind='link'", [p.order.order_ref],
+    )).rowCount;
+    let counts;
+    await trace.expire(async () => {
+      counts = await runDueCommerceWork(trace.pool, phase === 'journal failure' ? {...deps, journal: failing} : deps, {targets: [id]});
+    }, ['ROLLBACK', 'release']);
+    assert.deepEqual(counts, {claimed: 1, completed: 0, failed: 0, externalCalls: 0, released: 0, unknown: 0});
+    assert.equal(sender.messages.length, 0);
+    assert.equal(await grants(), 0);
+    assert.deepEqual((await f.x.h.pool.query(
+      'SELECT state, attempts, journaled_at IS NOT NULL AS marked FROM commerce_outbound_emails WHERE email_id=$1', [id],
+    )).rows[0], {state: 'queued', attempts: 0, marked: phase === 'Prepare'});
+    const retry = {...deps, now: () => new Date(Date.now() + 121_000)};
+    assert.equal((await runDueCommerceWork(f.x.runtime, retry, {targets: [id]})).externalCalls, 1);
+    assert.equal(sender.messages.length, 1);
+    assert.equal(await grants(), 1);
+  });
+
+  for (const outcome of ['sent', 'recipient_not_allowed', 'rate_limited'] as const) {
+    test(`after-response email records ${outcome} on the client held across expiry`, async () => {
+      const p = await freshPlaced();
+      const deps = {freedomEnv: 'local' as const, origin: f.origin, emailEnabled: true, journal: new MemoryEffectJournal('local')};
+      const run = (trace: ReturnType<typeof traceAfterResponse>, id: string, pause: boolean) => {
+        const emailSender = {async send() {
+          trace.record('send');
+          if (pause) await trace.hold();
+          if (outcome !== 'sent') throw new CommerceEmailSendError(outcome);
+        }};
+        return runDueCommerceWork(trace.pool, {...deps, emailSender}, {targets: [id]});
+      };
+
+      // The only allowed late work is the exact ordinary outcome transaction, without its checkout.
+      const normal = traceAfterResponse(f.x.runtime);
+      await run(normal, await queueTemplate(p, 'order_access'), false);
+      const operations = normal.calls.map(call => call.kind);
+      const record = operations.slice(operations.indexOf('send') + 1);
+      assert.equal(record.shift(), 'connect');
+      assert.equal(record[0], 'BEGIN');
+      assert.deepEqual(record.slice(-2), ['COMMIT', 'release']);
+
+      const trace = traceAfterResponse(f.x.runtime), id = await queueTemplate(p, 'order_access');
+      await trace.expire(async () => {
+        const counts = await run(trace, id, true);
+        assert.equal(counts.externalCalls, 1);
+        assert.equal(counts.completed, 1);
+      }, record);
+      assert.deepEqual(trace.calls.filter(c => !c.aborted).slice(-2).map(c => c.kind), ['connect', 'send']);
+      assert.equal(trace.calls.filter(c => c.kind.includes("SET state = 'sent'")).length, outcome === 'sent' ? 1 : 0);
+      const row = (await f.x.h.pool.query(
+        'SELECT state, sent_at IS NOT NULL AS sent, attempts, last_error FROM commerce_outbound_emails WHERE email_id=$1', [id],
+      )).rows[0];
+      const sent = outcome === 'sent', retry = outcome === 'rate_limited';
+      assert.deepEqual(row, {state: sent ? 'sent' : retry ? 'queued' : 'failed', sent, attempts: sent ? 0 : 1, last_error: sent ? null : outcome});
+      assert.deepEqual((await f.x.h.pool.query(
+        'SELECT lease_until, failure_count FROM commerce_due_work WHERE target_id=$1', [id],
+      )).rows, retry ? [{lease_until: null, failure_count: 1}] : []);
+      assert.equal((await run(trace, id, false)).claimed, 0);
+      assert.equal(trace.calls.filter(c => c.kind === 'send').length, 1);
+    });
+  }
+
   test('after-response email stops at journal expiry and leaves the claim for ordinary recovery', async () => {
     const id = await queueTemplate(await freshPlaced(), 'order_access');
     const trace = traceAfterResponse(f.x.runtime);

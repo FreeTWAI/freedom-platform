@@ -108,6 +108,25 @@ describe('due-work database executor',()=>{
     const rows=(await f.x.h.pool.query("SELECT * FROM commerce_due_work WHERE kind='payment_query' ORDER BY due_work_id")).rows;
     assert(rows.every(r=>!r.lease_until));assert.equal(rows.reduce((n,r)=>n+r.attempts,0),1);
   });
+  for(const phase of ['claim','recovery'])test(`after-response due work expires at the ${phase} lock`,async()=>{
+    const target=(await due()).payment.attempt_ref;
+    const trace=traceAfterResponse(f.x.runtime,sql=>phase==='claim'
+      ?sql.startsWith('SELECT w.* FROM commerce_due_work')&&sql.includes('FOR UPDATE SKIP LOCKED')
+      :sql.startsWith('SELECT *,lease_until::text AS token FROM commerce_due_work WHERE due_work_id=$1 FOR UPDATE'));
+    let reads=0;
+    const now=()=>{
+      if(++reads===2)throw Error('fail the handler after claim');
+      return new Date();
+    };
+    await trace.expire(async()=>{
+      const counts=await runDueCommerceWork(trace.pool,{transport,keyring:f.ring,freedomEnv:'local',now},
+        {kinds:['payment_query'],targets:[target]});
+      const claimed=phase==='claim'?0:1;
+      assert.deepEqual(counts,{claimed,completed:0,failed:claimed,externalCalls:0,released:0,unknown:0});
+    },['ROLLBACK','release']);
+    const row=(await f.x.h.pool.query("SELECT lease_until IS NULL AS free,failure_count FROM commerce_due_work WHERE kind='payment_query' AND target_id=$1",[target])).rows[0];
+    assert.deepEqual(row,{free:phase==='claim',failure_count:0});
+  });
   for(const phase of ['lease','apply','window'])test(`after-response payment stops inside the ${phase} transaction`,async()=>{
     const p=await due(),target=p.payment.attempt_ref;
     const kind=phase==='window'?'payment_window_end':'payment_query';
