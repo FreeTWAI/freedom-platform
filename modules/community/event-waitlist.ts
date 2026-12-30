@@ -206,20 +206,29 @@ function definitelyRejected(error:unknown){
   return !!error&&typeof error==='object'&&'code' in error&&['E_RATE_LIMIT_EXCEEDED','E_DAILY_LIMIT_EXCEEDED'].includes(String(error.code));
 }
 // The unknown mark must be durable before the handoff, so the claim and the handoff are two
-// transactions. A bounded run that can no longer send takes its uncommitted claim back.
+// transactions. A run that can no longer send takes this exact claim back before the handoff.
 async function claimThenDeliver<T>(pool:Pool,signal:AbortSignal|undefined,canSend:()=>boolean,
-  claim:(q:PoolClient)=>Promise<T|null|undefined>,deliver:(q:PoolClient,row:T)=>Promise<void>){
+  claim:(q:PoolClient)=>Promise<T|null|undefined>,
+  deliver:(q:PoolClient,row:T,handoff:()=>void,takeBack:()=>Promise<void>)=>Promise<void>,
+  takeBack:(q:PoolClient,row:T)=>Promise<void>){
   const late=Symbol();
-  let row:T|null|undefined;
+  // After expiry only one write and COMMIT may finish, on the client already held: the outcome
+  // of a provider handoff, or taking back a claim that never reached the provider.
+  let open=true;
+  const check=()=>{if(open&&signal?.aborted)throw late;};
+  const handoff=()=>{check();open=false;};
   try{
-    row=await transaction(pool,async q=>{
+    const row=await transaction(pool,async q=>{
       const claimed=await claim(q);
-      if(signal?.aborted||!canSend())throw late;
+      if(!canSend())throw late;
       return claimed;
-    });
+    },signal&&check);
+    // A claim committed across expiry stays unknown. Never reopen the closing pool to undo it.
+    if(row&&!signal?.aborted)await transaction(pool,async q=>{
+      const undo=async()=>{open=false;await takeBack(q,row);};
+      try{await deliver(q,row,handoff,undo);}catch(error){if(error!==late)throw error;await undo();}
+    },signal&&check);
   }catch(error){if(error===late)return;throw error;}
-  // If COMMIT outlasts the send budget and the run aborts, the claim stays unknown because undo needs a new checkout on the closing pool.
-  if(row&&!signal?.aborted)await transaction(pool,q=>deliver(q,row));
 }
 export async function processEventWaitlist(pool:Pool,send:EventEmailSender,origin:string,now?:Date,eventId?:string,signal?:AbortSignal,canSend=()=>true):Promise<{reconciled:number;provider_accepted:number;failed:number}>{
   if(signal?.aborted)return {reconciled:0,provider_accepted:0,failed:0};
@@ -228,7 +237,13 @@ export async function processEventWaitlist(pool:Pool,send:EventEmailSender,origi
   let reconciled=0;
   for(const row of ids){
     if(signal?.aborted)return {reconciled,provider_accepted:0,failed:0};
-    await transaction(pool,async q=>{const checkedAt=clock();await reconcileEventWaitlist(q,row.event_id,checkedAt);await q.query('UPDATE community_events SET waitlist_reconciled_at=$2 WHERE event_id=$1',[row.event_id,checkedAt]);});
+    try{
+      await transaction(pool,async q=>{
+        const checkedAt=clock();
+        await reconcileEventWaitlist(q,row.event_id,checkedAt);
+        await q.query('UPDATE community_events SET waitlist_reconciled_at=$2 WHERE event_id=$1',[row.event_id,checkedAt]);
+      },signal?.throwIfAborted.bind(signal));
+    }catch(error){if(signal?.aborted&&error===signal.reason)break;throw error;}
     reconciled++;
   }
   if(signal?.aborted)return {reconciled,provider_accepted:0,failed:0};
@@ -243,22 +258,24 @@ for(const candidate of candidates){
     if(!event.waitlist_enabled||!entry||!await eligible(q,event,entry))return null;
     await q.query("UPDATE community_event_waitlist SET delivery_status='unknown' WHERE entry_id=$1",[entry.entry_id]);
     return {entry_id:entry.entry_id,event_id:entry.event_id,invitation_id:entry.invitation_id};
-  },async(q,claim)=>{
-    // This exact claim has not reached send; other unknown handoffs stay fenced.
-    const defer=async()=>{await q.query("UPDATE community_event_waitlist SET delivery_status='pending' WHERE entry_id=$1 AND invitation_id=$2 AND status='invited' AND delivery_status='unknown'",[claim.entry_id,claim.invitation_id]);};
-    if(signal?.aborted||!canSend())return defer();
+  },async(q,claim,handoff,defer)=>{
+    if(!canSend())return defer();
     const event=await eventRow(q,claim.event_id,true);
     const entry=(await q.query("SELECT * FROM community_event_waitlist WHERE entry_id=$1 AND invitation_id=$2 AND status='invited' AND delivery_status='unknown'",[claim.entry_id,claim.invitation_id])).rows[0];
     if(!entry||event.state!=='published'||instant(event.starts_at)<=clock().getTime()||instant(entry.expires_at)<=clock().getTime()||!await eligible(q,event,entry))return;
     const cap=(await q.query('SELECT token_secret FROM community_event_guest_capabilities WHERE event_id=$1 AND email=$2',[event.event_id,entry.guest_email])).rows[0];
     if(!cap||instant(entry.expires_at)<=clock().getTime())return;
-    if(!event.waitlist_enabled||signal?.aborted||!canSend())return defer();
+    if(!event.waitlist_enabled||!canSend())return defer();
     let status='provider_accepted';
+    handoff();
     try{
       await send(entry.guest_email,'自由工坊：候補名額可回覆',`你候補的活動有保留名額。請在 ${new Date(entry.expires_at).toISOString()}（UTC）前選擇是否參加。\n${eventGuestManagementLink(origin,entry.event_id,cap.token_secret)}`);
       accepted++;
     }catch(error){status=definitelyRejected(error)?'pending':'unknown';failed++;}
     await q.query('UPDATE community_event_waitlist SET delivery_status=$2 WHERE entry_id=$1 AND invitation_id=$3',[entry.entry_id,status,entry.invitation_id]);
+  },async(q,claim)=>{
+    // This exact claim has not reached send; other unknown handoffs stay fenced.
+    await q.query("UPDATE community_event_waitlist SET delivery_status='pending' WHERE entry_id=$1 AND invitation_id=$2 AND status='invited' AND delivery_status='unknown'",[claim.entry_id,claim.invitation_id]);
   });
 }
 return {reconciled,...await processEventNotices(pool,send,origin,eventId,accepted,failed,signal,canSend)};
@@ -279,9 +296,8 @@ for(const candidate of notices){
     await eventRow(q,candidate.event_id,true);
     return (await q.query(`UPDATE community_event_participation_notices n SET status='unknown',attempted_at=clock_timestamp()
      WHERE notice_id=$1 AND (n.status='pending' OR (n.status='queued' AND n.kind='event_announcement')) AND ${changeNoticeBudgetSql} RETURNING n.*,old.status AS prior_status,old.attempted_at::text AS prior_attempt`,[candidate.notice_id])).rows[0];
-  },async(q,claimed)=>{
-    const defer=async()=>{await q.query("UPDATE community_event_participation_notices SET status=$2,attempted_at=$3 WHERE notice_id=$1 AND status='unknown'",[claimed.notice_id,claimed.prior_status,claimed.prior_attempt]);};
-    if(signal?.aborted||!canSend())return defer();
+  },async(q,claimed,handoff,defer)=>{
+    if(!canSend())return defer();
     const event=await eventRow(q,claimed.event_id,true);
     // An edit may have superseded this claim while the event lock was released.
     const current=(await q.query("SELECT * FROM community_event_participation_notices WHERE notice_id=$1 AND status='unknown'",[claimed.notice_id])).rows[0];
@@ -298,13 +314,16 @@ for(const candidate of notices){
       :claimed.kind==='event_announcement'?String(current.body).replace(/[.:@]/g,value=>value+'\u200b'):current.body;
     // Anchor the next cooldown to the actual handoff, after any event-lock wait.
     await q.query('UPDATE community_event_participation_notices SET attempted_at=clock_timestamp() WHERE notice_id=$1',[claimed.notice_id]);
-    if(signal?.aborted||!canSend())return defer();
+    if(!canSend())return defer();
     let status='provider_accepted';
+    handoff();
     try{
       await send(claimed.guest_email,'自由工坊：活動參與狀態更新',`${noticeBody??'活動已取消。'}\n${origin}/events/${event.event_id}`);
       accepted++;
     }catch(error){status=definitelyRejected(error)?'pending':'unknown';failed++;}
     await q.query('UPDATE community_event_participation_notices SET status=$2 WHERE notice_id=$1',[claimed.notice_id,status]);
+  },async(q,claimed)=>{
+    await q.query("UPDATE community_event_participation_notices SET status=$2,attempted_at=$3 WHERE notice_id=$1 AND status='unknown'",[claimed.notice_id,claimed.prior_status,claimed.prior_attempt]);
   });
 }
 return {provider_accepted:accepted,failed};

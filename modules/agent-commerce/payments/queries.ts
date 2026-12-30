@@ -49,6 +49,7 @@ async function updateSchedule(q:PoolClient,a:MachinePaymentAttempt,row:DueRow,no
 export async function queryAttempt(pool:Pool,attemptId:string,deps:PaymentQueryDependencies,trigger:PaymentQueryTrigger,
   {leaseToken,tenantId}:{leaseToken?:string;tenantId?:string}={}):Promise<PaymentQueryRun> {
   if(deps.quarantine||deps.signal?.aborted)return {status:'skipped',externalCalls:0};
+  const check=deps.signal?.throwIfAborted.bind(deps.signal);
   const lease=await isolatedTransaction(pool,async q=>{
     const a=await lockMachinePaymentAttempt(q,attemptId,tenantId);
     if(!a)return {run:{status:'skipped',externalCalls:0} as PaymentQueryRun};
@@ -83,6 +84,7 @@ export async function queryAttempt(pool:Pool,attemptId:string,deps:PaymentQueryD
       }
       if(!verification.length)error='credential_unavailable';
     } catch(e) {
+      check?.();
       error=e instanceof Problem && ['commerce_credentials_unavailable','provider_account_not_found'].includes(e.code)?'credential_unavailable':'internal';
       if(error==='internal')console.error('commerce_payment_query_internal');
     }
@@ -97,9 +99,8 @@ export async function queryAttempt(pool:Pool,attemptId:string,deps:PaymentQueryD
     }
     const claimed=(await q.query<{token:string}>(`UPDATE commerce_due_work SET lease_until=$2::timestamptz+interval '60 seconds',
       attempts=attempts+1,last_query_at=$2,updated_at=clock_timestamp() WHERE due_work_id=$1 RETURNING lease_until::text AS token`,[row.due_work_id,now])).rows[0];
-    deps.signal?.throwIfAborted();
     return {a,token:claimed.token,signing:signing!,verification};
-  });
+  },check);
   if(lease.run)return lease.run;
   if(deps.signal?.aborted)return {status:'skipped',externalCalls:0};
 
@@ -161,14 +162,14 @@ export async function queryAttempt(pool:Pool,attemptId:string,deps:PaymentQueryD
       }
     }
     return {status:eventId&&!applied?'payment_result_pending':error??result?.kind??'internal',externalCalls:1,...(eventId?{eventId}:{})};
-  });}catch {
-    console.error('commerce_payment_query_internal');
+  },check);}catch {
     if(deps.signal?.aborted)throw new PaymentQueryExecutionError();
+    console.error('commerce_payment_query_internal');
     try{await isolatedTransaction(pool,async q=>{
       const a=await lockMachinePaymentAttempt(q,attemptId,tenantId);if(!a)return;
       await lockEvents(q,attemptId);const row=await dueRow(q,attemptId);
       if(row?.token===lease.token)await updateSchedule(q,a,row,await timestamp(q,deps),'internal',row.failure_count+1);
-    });}catch{console.error('commerce_payment_query_internal');}
+    },check);}catch{if(!deps.signal?.aborted)console.error('commerce_payment_query_internal');}
     throw new PaymentQueryExecutionError();
   }
 }

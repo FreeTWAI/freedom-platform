@@ -141,9 +141,15 @@ test('a. fork project attaches to one original repository share and credits shar
   },{fetcher});
   const trace=traceAfterResponse(pool);
   await trace.expire(()=>attachMemberRepositoryShare(trace.pool,{project_id:projectA.project_id},{
-    signal:getAfterResponseSignal(),fetcher:async input=>{trace.record('fetch');await trace.held;return fetcher(input);},
+    signal:getAfterResponseSignal(),fetcher:async input=>{trace.record('fetch');await trace.hold();return fetcher(input);},
   }));
   assert.equal(trace.calls.filter(c=>c.kind==='fetch').length,1);
+  assert.equal((await projectRows(pool,{project_id:projectA.project_id}))[0].share_id,null);
+  const locked=traceAfterResponse(pool,sql=>sql.startsWith('SELECT pg_advisory_xact_lock'));
+  await locked.expire(async()=>{
+    const signal=getAfterResponseSignal()!;
+    await assert.rejects(attachMemberRepositoryShare(locked.pool,{project_id:projectA.project_id},{signal,fetcher}),error=>error===signal.reason);
+  },['ROLLBACK','release']);
   assert.equal((await projectRows(pool,{project_id:projectA.project_id}))[0].share_id,null);
   const attached=await attachMemberRepositoryShare(pool,{project_id:projectA.project_id},{fetcher});
   assert.ok(attached);

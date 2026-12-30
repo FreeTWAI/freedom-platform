@@ -1,5 +1,18 @@
 import type { Pool, PoolClient } from 'pg';
 
+// Keep the guard on nested helper queries without modifying the pooled client.
+function guardedClient(client: PoolClient, check: () => void): PoolClient {
+  const query = (...args: unknown[]) => {
+    check();
+    return Reflect.apply(client.query, client, args);
+  };
+  return new Proxy(client, {
+    get(target, key) {
+      return key === 'query' ? query : Reflect.get(target, key);
+    },
+  });
+}
+
 /**
  * One transaction on one pooled client: BEGIN, `run`, COMMIT. On failure it
  * rolls back and rethrows the original error.
@@ -15,7 +28,8 @@ import type { Pool, PoolClient } from 'pg';
  * listener stays on a destroyed client: the socket close can arrive after
  * release(error).
  */
-export async function transaction<T>(pool: Pool, run: (q: PoolClient) => Promise<T>): Promise<T> {
+export async function transaction<T>(pool: Pool, run: (q: PoolClient) => Promise<T>, check?: () => void): Promise<T> {
+  check?.();
   const q = await pool.connect();
   const absorbDisconnect = () => undefined;
   q.on('error', absorbDisconnect);
@@ -23,10 +37,13 @@ export async function transaction<T>(pool: Pool, run: (q: PoolClient) => Promise
     q.removeListener('error', absorbDisconnect);
     q.release();
   };
+  // Expiry during checkout leaves no transaction to roll back.
+  try { check?.(); } catch (error) { releaseHealthy(); throw error; }
   try {
     await q.query('BEGIN');
-    const result = await run(q);
-    await q.query('COMMIT');
+    const client = check ? guardedClient(q, check) : q;
+    const result = await run(client);
+    await client.query('COMMIT');
     releaseHealthy();
     return result;
   } catch (error) {

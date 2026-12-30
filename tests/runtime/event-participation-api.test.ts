@@ -16,7 +16,7 @@ import {createPool,transaction} from '../../packages/db/index.js';
 import {migrate} from '../../scripts/database.js';
 import {seedLocal,DEMO_USERS,DEMO_PASSWORD,DEMO_COMMUNITY} from '../../packages/testing/seed.js';
 import {createApp} from '../../apps/platform-api/src/app.js';
-import {runAfterResponseWork} from '../../modules/agent-commerce/operations/due-work.js';
+import {traceAfterResponse} from '../integration/helpers/request-drain.js';
 
 const origin='http://127.0.0.1:4310';
 const databaseUrl=process.env.TEST_DATABASE_URL;
@@ -533,10 +533,8 @@ test('afterResponse passes its deadline AbortSignal so expired waitlist and noti
   const first=await guest(eventId,'deadline-first@local.test',false);
   const work:(()=>Promise<void>)[]=[];let attempts=0;
   const runExpired=async(job:()=>Promise<void>)=>{
-    let done!:()=>void;
-    const finished=new Promise<void>(resolve=>{done=resolve;});
-    await runAfterResponseWork(async()=>{try{await scheduler.wait(20);await job();}finally{done();}},1);
-    await finished;
+    const trace=traceAfterResponse(pool);
+    await trace.expire(async()=>{await trace.hold();await job();});
   };
   const nextVersion=async()=>Number((await pool.query('SELECT aggregate_version FROM community_events WHERE event_id=$1',[eventId])).rows[0].aggregate_version);
   const deferredOn=createApp(pool,origin,'local',{eventParticipationEnabled:true,eventEmailSender:async()=>{attempts++;},afterResponse:job=>work.push(job)});

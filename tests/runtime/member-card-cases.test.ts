@@ -145,8 +145,21 @@ test('after-response card stops on a blocked claim and budgets mail plus the sta
  const lock=await pool.connect();
  try{
   await lock.query('BEGIN');await lock.query('LOCK TABLE member_card_cases IN ACCESS EXCLUSIVE MODE');
-  // Allow the short test run to reach the lock before it aborts.
-  await trace.expire(()=>deliverMemberCardCases(trace.pool,send,origin,1,getAfterResponseSignal()),()=>lock.query('ROLLBACK'));
+  await trace.expire(async()=>{
+   const {pid}=(await lock.query('SELECT pg_backend_pid() AS pid')).rows[0];
+   const delivery=deliverMemberCardCases(trace.pool,send,origin,1,getAfterResponseSignal());
+   try{
+    // Do not release the blocker until PostgreSQL has seen the claim and the run has expired.
+    let waiting=false;
+    for(let i=0;i<200&&!waiting;i++){
+     waiting=(await pool.query('SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE $1=ANY(pg_blocking_pids(pid))) AS waiting',[pid])).rows[0].waiting;
+     if(!waiting)await new Promise(resolve=>setTimeout(resolve,10));
+    }
+    assert.ok(waiting);
+    await trace.hold();
+   }finally{await lock.query('ROLLBACK');}
+   await delivery;
+  },['ROLLBACK','release']);
  }finally{lock.release(true);}
  assert.equal(mails,0);
  assert.deepEqual(await state(),{notification_status:'pending',notification_attempts:0,leased:false});
@@ -162,4 +175,21 @@ test('after-response card stops on a blocked claim and budgets mail plus the sta
  assert.deepEqual(await state(),{notification_status:'pending',notification_attempts:0,leased:false});
  await runAfterResponseWork(job);await job();
  assert.equal(mails,1);assert.equal((await state()).notification_status,'sent');
+});
+
+test('after-response card records a provider acceptance across expiry without another checkout',async()=>{
+ const {owner,path}=await opened(),body=input();
+ assert.equal((await request(path,undefined,body)).status,201);
+ await pool.query('UPDATE users SET email_verified_at=now() WHERE user_id=$1',[owner.id]);
+ await pool.query("UPDATE member_card_cases SET notification_status='pending'");
+ const trace=traceAfterResponse(pool);
+ let mails=0;
+ const send=async()=>{trace.record('send');mails++;await trace.hold();};
+ const run=()=>deliverMemberCardCases(trace.pool,send,origin,1,getAfterResponseSignal());
+ await trace.expire(run,[`UPDATE member_card_cases SET notification_status=$2,notification_after=now()+interval '30 minutes'
+      WHERE case_id=$1 AND notification_status='pending' AND notification_attempts=$3`,'release']);
+ await run();
+ assert.equal(mails,1);
+ const state=(await pool.query('SELECT notification_status,notification_attempts FROM member_card_cases WHERE case_id=$1',[body.request_id])).rows[0];
+ assert.deepEqual(state,{notification_status:'sent',notification_attempts:1});
 });
