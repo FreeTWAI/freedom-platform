@@ -1708,6 +1708,35 @@
       "default_branch": "main",
       "kind": "author_source",
       "contribution_default_branch": "main"
+    },
+    {
+      "purpose": "從日期章、簡報文字框和送件前複掃練習 PDF 處理。",
+      "current_scope": "瀏覽器版頁面工作台可製章、定位用印。本機版提供轉檔、騎縫章和去識別化等 46 項工具。",
+      "future_scope": "特殊字形、掃描件與轉檔結果需另以代表性文件核對。",
+      "upstream": null,
+      "key_paths": [
+        "README.zh-TW.md",
+        "docs/index.html",
+        "lib/doctools/py/pdf_doc.py",
+        "lib/doctools/py/pdf_stamp.py"
+      ],
+      "validation_commands": [
+        "git diff --check"
+      ],
+      "validation_note": "以虛構印文在工作台定位用印，下載後重開核對。安裝版另以測試文件驗證轉檔和去識別化。",
+      "guide_files": [
+        "README.zh-TW.md",
+        "docs/index.html",
+        "lib/doctools/py/pdf_doc.py",
+        "lib/doctools/py/pdf_stamp.py",
+        "UPSTREAMS.md",
+        "LICENSE"
+      ],
+      "contribution_target": "https://github.com/teddashh/pdf-helper",
+      "repository": "teddashh/pdf-helper",
+      "default_branch": "main",
+      "kind": "author_source",
+      "contribution_default_branch": "main"
     }
   ]
 }

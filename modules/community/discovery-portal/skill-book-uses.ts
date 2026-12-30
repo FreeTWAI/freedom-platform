@@ -11,6 +11,7 @@ export const skillBookUseMap: Readonly<Record<string, readonly SkillBookUse[]>> 
   'music-mv': ['影片'],
   'agent-kit': ['系統架構'],
   // community-author-skills.ts: explicit input/output and architecture in each guide.
+  'pdf-helper': ['文字','圖片'],
   'slides-helper': ['文字','圖片','語音'],
   'control-ai-chat': ['文字','系統架構'],
   'ai-manga-translator': ['文字','圖片'],
