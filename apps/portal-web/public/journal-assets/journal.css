@@ -56,7 +56,7 @@ p { line-height: 1.8; }
   position: absolute;
   inset: 34px 0 auto;
   height: 850px;
-  background: url('/journal-assets/mist-background.png') center top / cover no-repeat;
+  background: url('/journal-assets/mist-background.webp') center top / cover no-repeat;
   -webkit-mask-image: linear-gradient(to bottom, #000 50%, transparent 100%);
   mask-image: linear-gradient(to bottom, #000 50%, transparent 100%);
   opacity: .72;

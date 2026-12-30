@@ -47,9 +47,15 @@ test('journal images reserve space and the welcome illustration loads eagerly',(
  for(const img of (app+activity).match(/<img [^>]+>/g)??[]){
   if(img.includes('loading='))assert.match(img,/decoding="async"/);
   // The two wide illustrations take their box from the stylesheet (checked below).
-  if(!img.includes('shared-workshop.png')){assert.match(img,/width=/);assert.match(img,/height=/);}
+  if(!img.includes('workshopSrcSet')){assert.match(img,/width=/);assert.match(img,/height=/);}
  }
  assert.match(app,/className="welcome-art"><img [^>]*loading="eager"/);
+ assert.ok(app.includes("const workshop=asset('shared-workshop-1104.webp')"));
+ assert.ok(app.includes("${workshop} 1104w, ${asset('shared-workshop-1536.webp')} 1536w"));
+ assert.ok(app.includes('src={workshop} srcSet={workshopSrcSet} sizes={welcomeSizes}'));
+ assert.ok(app.includes("const brandMark=asset('freedom-mark-v2-132.png')"));
+ assert.equal(app.match(/src=\{brandMark\}/g)?.length,2);
+ assert.ok(css.includes("url('/journal-assets/mist-background.webp')"));
  for(const selector of ['.welcome-art > img','.article-figure img']){
   assert.match(css.split(selector)[1].split('}')[0],/aspect-ratio:/);
  }

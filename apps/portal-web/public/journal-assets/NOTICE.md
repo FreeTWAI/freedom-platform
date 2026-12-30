@@ -26,6 +26,7 @@ For maintainer verification, the retained authoring-prompt SHA-256 values are: m
 ## Other assets and code
 
 - `freedom-mark-v2.png`, `mist-background.png`, `shared-workshop.png`: existing authored journal design assets, copied unchanged for the requested template. No blanket MIT relicensing or unrelated-use grant is asserted.
+- Journal display derivatives from the above originals (same rights): `freedom-mark-v2-132.png` from `freedom-mark-v2.png`, `mist-background.webp` from `mist-background.png`, and `shared-workshop-1104.webp` and `shared-workshop-1536.webp` from `shared-workshop.png`.
 - Editorial article text is submitted separately through the review API, not bundled as seed data in the repository.
 - Phosphor Icons 2.1.10 regular/light paths used by the UI are MIT-licensed; the full original notice is in `apps/portal-web/src/journal/licenses/phosphor-MIT.txt`.
 
