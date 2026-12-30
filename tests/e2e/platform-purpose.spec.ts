@@ -248,7 +248,7 @@ for (const width of [390, 1280]) test(`visitor resource preview reads only three
   page.on('request', request => {
     const path = new URL(request.url()).pathname;
     if (path === '/api/v1/community/preview') previewReads++;
-    if (path === '/api/v1/community') fullCatalogReads++;
+    if (['/api/v1/community','/api/v1/community/cards','/api/v1/community/book-sources'].includes(path)) fullCatalogReads++;
   });
   await page.goto('/');
   const email = page.getByLabel('電子郵件', { exact: true });

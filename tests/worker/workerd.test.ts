@@ -750,3 +750,23 @@ test('workerd retries a failed build and isolates overlapping queries and waitUn
     assert.deepEqual(events.slice(12), ['5/clean/start', '5/clean/social', '5/clean/job', '5/end']);
   } finally { resume(); await a; await instance.dispose(); }
 });
+
+test('workerd serves the public shelf and single-book detail with no session or browser caching', async () => {
+  const read = async (path: string, status = 200) => {
+    const response = await call('/api/v1/' + path);
+    assert.equal(response.status, status, path);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.equal(response.headers.has('set-cookie'), false);
+    return await response.json() as any;
+  };
+  const {skill_books} = await read('community/cards');
+  const {sources} = await read('community/book-sources');
+  assert.deepEqual(sources.map((item:any) => item.book_id), skill_books.map((book:any) => book.id));
+  const book = skill_books[0];
+  assert.equal('guide' in book, false);
+  assert.equal('readme_html' in sources[0], false);
+  const detail = await read('skills/' + book.id + '/detail');
+  assert.equal(detail.book_id, book.id);
+  assert.deepEqual(detail.guide.beginner, book.card.beginner);
+  assert.deepEqual(await read('skills/unknown/detail', 404), {error:'skill_not_found'});
+});

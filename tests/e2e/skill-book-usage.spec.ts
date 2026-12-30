@@ -16,10 +16,10 @@ const detail = {
   skill_book_refs: ['storefront', 'supplier-client'], license_review_ref: null,
 };
 async function openCatalog(page: Page, release = detail, catalog = app,
-  metadata: (route: Route) => Promise<void> = route => route.fulfill({json: communityCatalog}), others: typeof app[] = []) {
+  metadata: (route: Route) => Promise<void> = route => route.continue(), others: typeof app[] = []) {
   await page.route('**/api/v1/**', route => {
     const pathname = new URL(route.request().url()).pathname;
-    if (pathname === '/api/v1/community') return metadata(route);
+    if (pathname === '/api/v1/community/cards') return metadata(route);
     if (pathname === '/api/v1/session') return route.fulfill({status: 401, json: {code: 'unauthorized'}});
     if (pathname === '/api/v1/site/flags') return route.fulfill({json: {guild_launchpad_enabled: true}});
     if (pathname.endsWith(`/public/guilds/${guildKey}/launchpad`)) return route.fulfill({json: {
@@ -46,11 +46,17 @@ async function openCatalog(page: Page, release = detail, catalog = app,
 }
 
 test('original reading versions stay separate from hosted release and unavailable portable download', async ({page}) => {
+  const reads: string[] = [];
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (/^\/api\/v1\/community($|\/(cards|book-sources)$)/.test(path)) reads.push(path);
+  });
   const catalog = await openCatalog(page);
   await expect(catalog).toContainText('站內應用版本：hosted-store@1.0.0');
   await expect(catalog).toContainText('282c11270971');
   await expect(catalog.getByRole('link', {name: '閱讀《我的第一間商店》原作 ↗'})).toHaveAttribute('href', 'https://github.com/FreeTWAI/freedom-storefront/blob/282c1127097190fec97a1b08f7fcd3811bdffe8a/README.md');
   await expect(catalog.getByRole('link', {name: '閱讀《供應端工作台》原作 ↗'})).toBeVisible();
+  expect(reads).toEqual(['/api/v1/community/cards']);
   await expect(catalog.getByRole('button', {name: '啟動應用', exact: true})).toHaveCount(0);
   await expect(catalog).toContainText('目前沒有已核對的獨立部署發行物可供下載');
   await expect(catalog.getByRole('link', {name: /下載.*營業/})).toHaveCount(0);
@@ -63,8 +69,16 @@ test('original reading versions stay separate from hosted release and unavailabl
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
+test('an invalid reading pin cannot be coerced into a reviewed version', async ({page}) => {
+  const book = communityCatalog.skill_books.find(item => item.id === 'storefront')!;
+  const catalog = await openCatalog(page, {...detail, skill_book_refs: [book.id]}, app, route =>
+    route.fulfill({json: {skill_books: [{id: book.id, title: book.title, upstream_url: book.upstream_url, source_commit: [book.source_commit]}]}}));
+  await expect(catalog.getByRole('link', {name: '閱讀《我的第一間商店》原作 ↗'})).toHaveAttribute('href', book.upstream_url);
+  await expect(catalog).toContainText('閱讀版本未提供');
+});
+
 test('absent and unknown references do not infer books or portable capability from external runtime support', async ({page}) => {
-  let reads = 0; page.on('request', request => {if (new URL(request.url()).pathname === '/api/v1/community') reads++;});
+  let reads = 0; page.on('request', request => {if (new URL(request.url()).pathname === '/api/v1/community/cards') reads++;});
   const external = {...app, runtime_profiles: ['external-supported']};
   const catalog = await openCatalog(page, {...detail, ...external, skill_book_refs: []}, external);
   await expect(catalog).toContainText('此版本尚未登錄技能書參照');
@@ -104,7 +118,7 @@ test('late reading metadata retains edge admission without filling another relea
     expect(headers.cookie).toContain('CF_Authorization=synthetic-edge-admission');
     expect(headers.authorization).toBeUndefined();
     expect(headers['x-csrf-token']).toBeUndefined();
-    if (reads === 1) {firstRead(); await held; return route.fulfill({json: communityCatalog});}
+    if (reads === 1) {firstRead(); await held; return route.continue();}
     if (reads === 2) return route.fulfill({status: 503, json: {}});
     return route.fulfill({json: {skill_books: [{...original, guide: undefined, source_commit: null}]}});
   }, [other]);

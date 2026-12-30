@@ -166,7 +166,7 @@ for (const width of [1280, 390]) {
 
     test('community footprint offers an explicit reload after a failed read', async ({ page }) => {
       let failures = 1;
-      await page.route('**/api/v1/community', route => new URL(page.url()).hash==='#guilds/community'&&failures-- > 0 ? route.fulfill({ status: 503, json: { error: { code: 'unavailable', message: 'unavailable' } } }) : route.fallback());
+      await page.route('**/api/v1/community/cards', route => new URL(page.url()).hash==='#guilds/community'&&failures-- > 0 ? route.fulfill({ status: 503, json: { error: { code: 'unavailable', message: 'unavailable' } } }) : route.fallback());
       await login(page); await navigate(page, '自由工坊社群');
       const failure = page.getByRole('alert').filter({ hasText: '社群資料暫時無法載入。' });
       await expect(failure).toBeVisible();
@@ -321,7 +321,7 @@ for (const width of [1280, 390]) {
 
 async function openQuickstartBook(page: Page) {
   await emptyShelf(page);
-  await page.route('**/api/v1/skills/supplier-client/collaboration', async route => {
+  await page.route('**/api/v1/skills/supplier-client/detail', async route => {
     const response = await route.fetch(), body = await response.json();
     await route.fulfill({ response, json: { ...body, original_cache: { ...body.original_cache, quick_start: 'npm run read -- products' } } });
   });

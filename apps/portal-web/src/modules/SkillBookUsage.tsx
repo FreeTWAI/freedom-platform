@@ -1,5 +1,5 @@
 import {useEffect, useState} from 'react';
-import type {SkillBook} from '../../../../modules/community/catalog';
+import type {BookCard} from './Community';
 import {commerceReadingReferences} from './skill-book-commerce-references';
 
 function publicReadingUrl(value: unknown): string | null {
@@ -46,19 +46,19 @@ export function StorefrontBookUsage({onNavigate}: {onNavigate: () => void}) {
 
 export function ApplicationSkillSources({refs}: {refs: readonly string[]}) {
   const refsKey = JSON.stringify(refs);
-  const [loaded, setLoaded] = useState<{key: string; books: SkillBook[]; error: boolean} | null>(null);
+  const [loaded, setLoaded] = useState<{key: string; books: BookCard[]; error: boolean} | null>(null);
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     if (!refs.length) return;
     const controller = new AbortController();
     setLoaded(null);
     // The public catalog still needs same-origin edge admission on Access-protected hosts.
-    void fetch('/api/v1/community', {credentials: 'same-origin', signal: controller.signal, headers: {Accept: 'application/json'}})
+    void fetch('/api/v1/community/cards', {credentials: 'same-origin', signal: controller.signal, headers: {Accept: 'application/json'}})
       .then(async response => {
         if (!response.ok) throw new Error('catalog_unavailable');
         const data = await response.json();
         if (!Array.isArray(data.skill_books)) throw new Error('catalog_invalid');
-        const books = data.skill_books.filter((book: SkillBook) => book && typeof book.id === 'string' && typeof book.title === 'string' && refs.includes(book.id));
+        const books = data.skill_books.filter((book: BookCard) => book && typeof book.id === 'string' && typeof book.title === 'string' && refs.includes(book.id));
         if (!controller.signal.aborted) setLoaded({key: refsKey, books, error: false});
       }).catch(() => {if (!controller.signal.aborted) setLoaded({key: refsKey, books: [], error: true});});
     return () => controller.abort();
@@ -71,9 +71,9 @@ export function ApplicationSkillSources({refs}: {refs: readonly string[]}) {
       ? <p role="alert">原作閱讀資料暫時無法載入。<button type="button" className="btn btn-ghost btn-small" onClick={() => setRetry(value => value + 1)}>重讀閱讀資料</button></p>
       : refs.length ? <ul>{Array.from(new Set(refs), ref => {
       const book = current?.books.find(item => item.id === ref);
-      const guide = book?.guide;
+      const guide = book?.card;
       const reading = publicReadingUrl(guide?.reading_url) ?? publicReadingUrl(book?.upstream_url) ?? publicReadingUrl(book?.repository_url);
-      const sourceCommit = [guide?.source_commit, book?.source_commit].find(value => typeof value === 'string' && /^[0-9a-f]{40}$/.test(value));
+      const sourceCommit = typeof book?.source_commit === 'string' && /^[0-9a-f]{40}$/.test(book.source_commit) ? book.source_commit : null;
       return <li key={ref}>{book
         ? <>{reading ? <a href={reading} target="_blank" rel="noopener noreferrer">閱讀《{book.title}》原作 ↗</a> : <span>{book.title}（來源閱讀連結尚未提供）</span>}
           {guide?.author_name && <p className="field-hint">來源標示的{guide.credit_role??'作者'}：{guide.author_name}</p>}

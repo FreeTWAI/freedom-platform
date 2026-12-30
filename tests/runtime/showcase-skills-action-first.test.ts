@@ -206,7 +206,8 @@ test('UX-M-08: ShowcasePanel puts primary action before paragraphs and SkillsPan
     sessionGeneration: 1,
     async get(path: string) {
       if (path === '/me/skill-books') return { items: [] };
-      if (path === '/community') return { name: '自由工坊', tagline: '', metrics: [], featured_projects: [], skill_books: [], project_links: [] };
+      if (path === '/community/book-sources') return { sources: [] };
+      if (path === '/community/cards') return { name: '自由工坊', tagline: '', metrics: [], featured_projects: [], skill_books: [], project_links: [] };
       if (path.startsWith('/skills/submissions')) return { items: [] };
       if (path === '/skills/discovery') return { books: [] };
       if (path === '/me/github') return { configured: false, connected: false, github_user: null };

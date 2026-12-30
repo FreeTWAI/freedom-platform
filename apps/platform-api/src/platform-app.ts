@@ -220,6 +220,26 @@ export function platformContentSecurityPolicy(path:string,brokerFormOrigin?:stri
 export function platformResponseHeaders(path:string,brokerFormOrigin?:string,paymentFormOrigin?:string,shortVideosEnabled=false,toolOrigins?:string[],lineEnabled=false){
   return {'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':platformContentSecurityPolicy(path,brokerFormOrigin,paymentFormOrigin,shortVideosEnabled,toolOrigins,lineEnabled)};
 }
+// Materialized once, independent of the request, runtime switches and live repository facts.
+const communityCards = {
+  metrics: communityCatalog.metrics,
+  project_links: communityCatalog.project_links,
+  skill_books: communityCatalog.skill_books.map(book => {
+    const {id,title,description,repository_url,upstream_url,fork_url,license_status,source_commit,
+      introduction_url,cover_url,star_url,official_guild_keys,guide} = book;
+    const card = guide && {
+      beginner: {
+        category:guide.beginner.category, purpose:guide.beginner.purpose, for_whom:guide.beginner.for_whom,
+        make:guide.beginner.make, workshop_use:guide.beginner.workshop_use, next_step:guide.beginner.next_step,
+      },
+      author_name:guide.author_name, credit_role:guide.credit_role, first_result:guide.first_result,
+      reviewed_at:guide.reviewed_at, reading_url:guide.reading_url,
+    };
+    return {id,title,description,repository_url,upstream_url,fork_url,license_status,source_commit,
+      introduction_url,cover_url,star_url,official_guild_keys,card};
+  }),
+};
+
 /** Runtime-neutral platform app. Host adapters: app.ts (Node) and worker.ts (Cloudflare). */
 export function createPlatformApp(pool:Pool,origin:string,freedomEnv:FreedomEnv,runtime:PlatformRuntime,options:{githubSocial?:GitHubSocialOptions;coCreationGitHub?:CollaborationGitHub;requestPool?:()=>Pool}={}) {
   assertQueryTransportInstallation(runtime.commerceQueryTransport,freedomEnv);
@@ -662,6 +682,16 @@ export function createPlatformApp(pool:Pool,origin:string,freedomEnv:FreedomEnv,
     return c.json(operation_id?{...page,operation_id}:page);
   });
   app.get('/api/v1/community',async c=>c.json({...communityCatalog,skill_books:await catalogWithOriginalCache()}));
+  app.get('/api/v1/community/cards',c=>c.json(communityCards));
+  app.get('/api/v1/community/book-sources',async c=>{
+    const caches=await readBookOriginalCaches(pool,communityCatalog.skill_books.map(toCacheInput),{includeReadme:false});
+    const sources=Array.from(caches,([book_id,cache])=>{
+      const {url,full_name,description,original_author,stars,ahead_of_pin,latest_release,social_metrics,stale,fetched_at}=cache;
+      return {book_id,url,full_name,description,original_author,stars,ahead_of_pin,
+        release_tag:latest_release?.tag_name,social_metrics,stale,fetched_at};
+    });
+    return c.json({sources});
+  });
   // Same public book objects as the catalog; avoid downloading all guides for three entry cards.
   app.get('/api/v1/community/preview',async c=>c.json({skill_books:await catalogWithOriginalCache(3)}));
   if(runtime.arEnabled===true&&runtime.arAssetStore)app.route('/api/v1',createPublicArRoutes(pool,runtime.arAssetStore));

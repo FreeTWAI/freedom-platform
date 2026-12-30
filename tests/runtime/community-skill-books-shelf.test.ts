@@ -222,9 +222,11 @@ function makeBooks(count: number) {
       repository_url: `https://github.com/example/community-skill-${n}`,
       fork_url: null,
       license_status: 'verified',
-      guide: {
+      card: {
+        author_name: `Writer ${n}`,
         beginner: {
           category: '文字創作',
+          next_step: `研究實例 ${n}`,
           purpose: `協助完成任務 ${n}`,
         },
       },
@@ -286,7 +288,8 @@ test('CommunitySkillBooks shows 20 cards initially, expands on 更多, and reset
     const client = {
       csrfToken: 'test-csrf',
       get: async (url: string) => {
-        if (url === '/community') {
+        if (url === '/community/book-sources') return { sources: books.map(book => ({book_id: book.id})) };
+        if (url === '/community/cards') {
           return {
             name: '自由工坊',
             tagline: '測試',
@@ -355,6 +358,15 @@ test('CommunitySkillBooks shows 20 cards initially, expands on 更多, and reset
     assert.equal(countLine().includes('顯示 1 / 25'), true, 'expected count line to count 1 match');
     assert.equal(cards().length, 1, 'expected 1 matching card');
     assert.equal(moreButtons().length, 0, 'expected no 更多 button when 1 card matches');
+
+    for (const [query, title] of [['研究實例 25','社群技能書 25'], ['WRITER 22','社群技能書 22']]) {
+      await act(async () => {
+        searchInput.value = query;
+        searchInput.dispatchEvent({ type: 'input', bubbles: true });
+      });
+      assert.equal(cards().length, 1, query);
+      assert.ok(cards()[0].textContent.includes(title), query);
+    }
 
     const clearButton = walk(container).find((n) => n.nodeName === 'BUTTON' && n.textContent.trim() === '清除篩選');
     assert.ok(clearButton, 'expected 清除篩選 button');

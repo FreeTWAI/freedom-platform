@@ -224,3 +224,76 @@ test('UX-M-10: SkillBookIntro hides duplicate 前往 GitHub 加星 ↗ link wher
   const standalone = walk(container).find((n) => (n.attributes.class ?? '').includes('standalone-social'))!;
   assert.equal(standalone.textContent.includes('前往 GitHub 加星 ↗'), true, 'standalone GitHubBookSocial still offers fallback on account error');
 });
+
+test('detail is open-only, rejects a mismatched response and ignores stale reads across ID changes', async (t) => {
+  const { container, root, teardown, SkillBookIntro } = setupEnv(t);
+  const {communityCatalog} = await import('../../modules/community/catalog.js');
+  const [first, second] = communityCatalog.skill_books;
+  const original = globalThis.fetch;
+  teardown.onRestore(() => { globalThis.fetch = original; });
+  const requests: {path: string; signal: AbortSignal; resolve: (response: Response) => void}[] = [];
+  globalThis.fetch = async (input, options) => {
+    const path = String(input);
+    if (!path.endsWith('/detail')) return new Response('{}', {status:404});
+    assert.equal(options?.credentials, 'omit');
+    return new Promise(resolve => requests.push({path, signal:options!.signal!, resolve}));
+  };
+  const render = (book: typeof first) => root.render(React.createElement(SkillBookIntro, {
+    book: {book_id:book.id,title:book.title,description:book.description,repository_url:book.repository_url},
+  }));
+  const click = (label:string) => walk(container).find(node => node.nodeName === 'BUTTON' && node.textContent === label)!.click();
+  await React.act(async () => render(first));
+  assert.equal(requests.length, 0);
+  await React.act(async () => click('閱讀技能書'));
+  assert.deepEqual(requests.map(r => r.path), [`/api/v1/skills/${first.id}/detail`]);
+  await React.act(async () => render(second));
+  assert.ok(requests[0].signal.aborted);
+  assert.equal(requests[1].path, `/api/v1/skills/${second.id}/detail`);
+  const data = (book:typeof first) => Response.json({book_id:book.id,guide:{...book.guide,format:'format-'+book.id},original_cache:null});
+  await React.act(async () => requests[1].resolve(data(first)));
+  assert.match(container.textContent, /技能書說明暫時無法載入/);
+  await React.act(async () => click('重新載入說明'));
+  for (const invalid of [
+    {guide:{...second.guide,first_steps:null}},
+    {original_cache:{readme_html:[]}},
+    {purpose:'incomplete editorial'},
+  ]) {
+    await React.act(async () => requests.at(-1)!.resolve(Response.json({
+      book_id:second.id,guide:second.guide,original_cache:null,...invalid,
+    })));
+    assert.match(container.textContent, /技能書說明暫時無法載入/);
+    await React.act(async () => click('重新載入說明'));
+  }
+  await React.act(async () => requests.at(-1)!.resolve(data(second)));
+  assert.ok(container.textContent.includes('format-'+second.id));
+  await React.act(async () => requests[0].resolve(data(first)));
+  assert.ok(container.textContent.includes('format-'+second.id));
+  assert.ok(!container.textContent.includes('format-'+first.id));
+  assert.doesNotMatch(container.textContent, /技能書說明暫時無法載入/);
+});
+
+test('the dialog keeps the card description while loading and the book cache when the detail has none', async (t) => {
+  const { container, root, teardown, SkillBookIntro } = setupEnv(t);
+  const {communityCatalog} = await import('../../modules/community/catalog.js');
+  const book = communityCatalog.skill_books.find(item => item.guide && item.guide.beginner.purpose !== item.description)!;
+  const original = globalThis.fetch;
+  teardown.onRestore(() => { globalThis.fetch = original; });
+  const pending: ((response: Response) => void)[] = [];
+  globalThis.fetch = async input => String(input).endsWith('/detail')
+    ? new Promise<Response>(resolve => pending.push(resolve)) : new Response('{}', {status:404});
+  const readme = '<p>Cached README</p>';
+  const cache = {url:null,full_name:null,description:null,original_author:null,stars:null,quick_start:null,readme_html:readme,
+    latest_release:null,social_metrics:null,head_sha:null,ahead_of_pin:false,latest_version_url:null,latest_version_label:null,
+    fetched_at:null,fetch_state:null,stale:false};
+  await React.act(async () => root.render(React.createElement(SkillBookIntro, {book:{
+    id:book.id,title:book.title,description:book.description,repository_url:book.repository_url,
+    card:{beginner:book.guide!.beginner},original_cache:cache,
+  }})));
+  await React.act(async () => walk(container).find(node => node.nodeName === 'BUTTON' && node.textContent === '閱讀技能書')!.click());
+  const purpose = () => walk(container).find(node => node.attributes.id?.endsWith('-purpose'))!.textContent;
+  assert.equal(purpose(), book.description, 'the start section does not switch text when the detail arrives');
+  await React.act(async () => pending[0](Response.json({book_id:book.id,guide:book.guide,original_cache:null})));
+  assert.equal(purpose(), book.description);
+  assert.equal(walk(container).find(node => node.attributes.class === 'skill-intro-readme')?.innerHTML, readme,
+    'a detail without original metadata (a failed cache read) keeps the cache the book arrived with');
+});

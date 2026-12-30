@@ -193,7 +193,8 @@ function makeFakeClient(books: any[], configured = false) {
     sessionGeneration: 1,
     async get(path: string) {
       if (path === '/me/skill-books') return { items: [] };
-      if (path === '/community') return { name: '自由工坊', tagline: '', metrics: [], featured_projects: [], skill_books: books, project_links: [] };
+      if (path === '/community/book-sources') return { sources: [] };
+      if (path === '/community/cards') return { name: '自由工坊', tagline: '', metrics: [], featured_projects: [], skill_books: books, project_links: [] };
       if (path.startsWith('/skills/submissions')) return { items: [] };
       if (path === '/skills/discovery') return { books: [] };
       if (path === '/github/account') return { configured, connected: false, github_user: null };

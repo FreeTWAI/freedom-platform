@@ -187,6 +187,8 @@ flag GET /api/v1/community-relations/updates
 flag GET /api/v1/community-search
 flag GET /api/v1/community-search/mine
 default GET /api/v1/community/accepted-work
+default GET /api/v1/community/book-sources
+default GET /api/v1/community/cards
 default GET /api/v1/community/github-history/items
 default GET /api/v1/community/github-history/leaderboards
 default GET /api/v1/community/github-history/repositories
@@ -410,6 +412,7 @@ default GET /api/v1/skill-submissions/published
 default GET /api/v1/skills/:id/author-card
 default GET /api/v1/skills/:id/author-claim
 default GET /api/v1/skills/:id/collaboration
+default GET /api/v1/skills/:id/detail
 default GET /api/v1/skills/:id/install-bundle
 default GET /api/v1/skills/:id/share-content
 default GET /api/v1/skills/author-claims

@@ -8,6 +8,8 @@ GitHub 數據存在 `github_repository_metrics`，附核對時間；讀取失敗
 
 Star／取消 Star 在 token refresh、原作 barrier 與實際 provider 併發佇列等待後，沿用同一會員交易的 `assertCurrentSessionClock()` 重驗工坊 session。期限已過且尚未 dispatch 時回 `401 session_expired`，不送出 GitHub 寫入；queue 名額仍釋放。已換發的加密憑證照常保存。若寫入已在有效授權下 dispatch，只是 GitHub 回應較晚，不因後續自然到期回滾憑證或否定 GitHub 已確認的結果。
 
+技能書架同時讀取 `GET /api/v1/community/cards` 和 `GET /api/v1/community/book-sources`。兩區共用同一批原作資料，依 `book_id` 配對並沿用 `stale` 和 `fetched_at`。等候期間暫緩載入個別 GitHub 元件。批次讀取失敗時仍可閱讀技能書，按「重讀原作資料」可單獨重試。會員連結與加星狀態仍分開讀取。
+
 ## 公開介紹頁的操作入口
 
 公開 `/development/skills/:id` 的 Stars、Forks、Watch 數字都是操作入口，會員介紹視窗也保留 Fork 連結。登入且已連結 GitHub 的會員可直接在介紹頁 Star／取消 Star；尚未連結時走原有 OAuth，完成後回到同一本書，再由本人按 Star。允許的返回值只有原有工坊 hash 或目錄中精確的技能書路徑，外部網址、查詢參數、未知書目與路徑穿越都拒絕。

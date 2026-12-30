@@ -30,6 +30,7 @@
 
 - 每本技能書：`/development/skills/:id/SKILL.md`。
 - 每個平台頁面：`/development/:pageId/SKILL.md`。
+- 技能書視窗開啟時讀取 `/api/v1/skills/:id/detail`，一次取得導讀、原作快取與協作摘要。協作摘要暫時讀不到時仍可閱讀導讀。
 - 結構化協作資料：`/api/v1/skills/:id/collaboration`。
 - 全站索引：`/llms.txt`、`/api/v1/development-map`。
 

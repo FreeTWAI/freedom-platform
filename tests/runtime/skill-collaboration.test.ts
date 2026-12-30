@@ -140,3 +140,50 @@ test('public HTML escapes authored editorial text and omits unknown or unavailab
 });
 
 // Share preview, dice, clipboard and native cancellation behavior are covered in skill-sharing.test.ts.
+
+test('a catalog entry without a guide is missing before either detail reader runs',async()=>{
+ const book=communityCatalog.skill_books[0],guide=book.guide;
+ let reads=0;
+ const app=createDevelopmentRoutes(undefined,async()=>{reads++;return null;},undefined,undefined,undefined,false,undefined,async()=>{reads++;return undefined;});
+ try{
+  delete book.guide;
+  const response=await app.request(origin+'/api/v1/skills/'+book.id+'/detail');
+  assert.equal(response.status,404);
+  assert.deepEqual(await response.json(),{error:'skill_not_found'});
+  assert.equal(reads,0);
+ }finally{book.guide=guide;}
+});
+
+test('detail joins one full original and published editorial concurrently, keeping legacy bytes',async()=>{
+ const id='video-autopilot',book=communityCatalog.skill_books.find(item=>item.id===id)!;
+ const {buildBookOriginalCache}=await import('../../modules/shares/repository-cache.js');
+ const original_cache={...buildBookOriginalCache({id,repository_url:book.repository_url}),readme_html:'<p>Reviewed README</p>'};
+ const calls:string[]=[];
+ const app=createDevelopmentRoutes(undefined,async key=>{
+   calls.push('editorial:'+key);
+   await Promise.resolve();
+   assert.ok(calls.includes('cache:'+key));
+   return editorial;
+ },undefined,undefined,undefined,false,undefined,async key=>{calls.push('cache:'+key);return original_cache;});
+ const path=origin+'/api/v1/skills/'+id;
+ const response=await app.request(path+'/detail');
+ assert.equal(response.status,200);
+ assert.deepEqual(calls.sort(),['cache:'+id,'editorial:'+id]);
+ assert.deepEqual(await response.json(),{book_id:id,guide:book.guide,original_cache,purpose:editorial.summary,summary:editorial.collaboration_intro});
+ const legacy=await app.request(path+'/collaboration');
+ assert.equal(await legacy.text(),JSON.stringify({...getSkillCollaboration(id,editorial),original_cache}));
+});
+
+test('detail omits both editorial fields on failure and keeps the guide without a cache',async()=>{
+ const id='video-autopilot',guide=communityCatalog.skill_books.find(item=>item.id===id)!.guide;
+ const fail=async()=>{throw Error('private connection details');};
+ const original=console.error,logs:unknown[][]=[];
+ console.error=(...args)=>logs.push(args);
+ try{
+  const app=createDevelopmentRoutes(undefined,fail,undefined,undefined,undefined,false,undefined,fail);
+  const response=await app.request(origin+'/api/v1/skills/'+id+'/detail');
+  assert.equal(response.status,200);
+  assert.deepEqual(await response.json(),{book_id:id,guide,original_cache:null});
+  assert.deepEqual(logs,[['development_optional_read_failed','editorial'],['development_optional_read_failed','original_cache']]);
+ }finally{console.error=original;}
+});

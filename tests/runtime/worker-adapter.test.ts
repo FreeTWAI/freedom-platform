@@ -977,3 +977,30 @@ test('email code readiness requires exact switch, reset mail binding and canonic
     assert.ok(!JSON.stringify(config).includes(ready.TOTP_ENCRYPTION_KEY));
   }
 });
+
+test('shelf and detail reads match on Node and Worker with exactly the intended queries',async()=>{
+  const {PUBLIC_BOOK_SUMMARY_SQL,PUBLIC_BOOK_CACHE_SQL}=await import('../../modules/shares/repository-cache.js');
+  const origin='http://127.0.0.1:8787';
+  const nodePool=fakePool({emptyReads:true}),workerPool=fakePool({emptyReads:true});
+  const node=createApp(nodePool as unknown as Pool,origin);
+  const worker=createWorkerHandler({createPool:()=>workerPool as unknown as Pool});
+  for(const [path,status,count] of [['community/cards',200,0],['community/book-sources',200,1],
+    ['skills/video-autopilot/detail',200,2],['skills/unknown/detail',404,0]] as const){
+    const url=origin+'/api/v1/'+path,pending:Promise<unknown>[]=[];
+    const response=await worker.fetch(new Request(url),env(),{waitUntil:p=>pending.push(p)});
+    assert.equal(response.status,status);
+    assert.equal(response.headers.get('cache-control'),'no-store');
+    assert.equal(response.headers.has('set-cookie'),false);
+    assert.ok(await response.text()===await (await node.request(url)).text(),path);
+    await Promise.all(pending);
+    for(const pool of [nodePool,workerPool]){
+      const queries=pool.state.queries.splice(0);
+      assert.equal(queries.length,count,path);
+      if(count===1)assert.equal(queries[0],PUBLIC_BOOK_SUMMARY_SQL);
+      if(count===2){
+        assert.ok(queries.includes(PUBLIC_BOOK_CACHE_SQL));
+        assert.ok(queries.some(sql=>sql.includes('FROM skill_book_editorial')));
+      }
+    }
+  }
+});
