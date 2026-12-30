@@ -81,7 +81,11 @@ function historySource(kind:'direct'|'channel'){
  const path=kind==='direct'?'MemberMessages':'MemberChannels',file=hostFile(kind);
  const ast=ts.createSourceFile(path+'.tsx',file,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
  const component=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text===(kind==='direct'?'DirectMessages':'MemberChannels'));assert(component&&ts.isFunctionDeclaration(component)&&component.body);
- const history=component.body.statements.find(n=>ts.isVariableStatement(n)&&n.declarationList.declarations.some(d=>ts.isIdentifier(d.name)&&d.name.text==='messageHistory'));assert(history);return file.slice(history.getStart(ast),history.end);
+ const names=kind==='channel'?['messageRows','messageHistory']:['messageHistory'];
+ return names.map(name=>{
+  const statement=component.body!.statements.find(n=>ts.isVariableStatement(n)&&n.declarationList.declarations.some(d=>ts.isIdentifier(d.name)&&d.name.text===name));
+  assert(statement,name);return file.slice(statement.getStart(ast),statement.end);
+ }).join('\n');
 }
 function fixture(t:TestContext,kind:'direct'|'channel'='direct',id:string=supplied.id){
  const sticker=stickers.findChatSticker(id);const state={items:[{message_id:messageId,sender_ref:peer,sender_name:'Synthetic peer',recipient_ref:me,body:sticker?`[貼圖] ${sticker.label}`:'legacy text',created_at:'2026-11-04T00:00:00Z',read_at:'2026-11-04T00:01:00Z',sticker:sticker?{id,label:sticker.label}:undefined}] as any[],submits:0};
@@ -108,7 +112,7 @@ for(const kind of ['direct','channel'] as const)for(const sticker of [supplied,l
 });
 for(const kind of ['direct','channel'] as const){
  test(`${kind} retry is explicit, repeatable and preserves its row, sibling and composer draft`,t=>{
-  const h=fixture(t,kind);h.state.items.push({...h.state.items[0],message_id:'another-message'});h.render();
+  const h=fixture(t,kind);h.state.items=[...h.state.items,{...h.state.items[0],message_id:'another-message'}];h.render();
   const row=h.find(n=>n.getAttribute('data-message-id')==='another-message'),sibling=descendants(h.container).filter(n=>n.nodeName==='IMG')[1],input=h.find(n=>n.nodeName==='TEXTAREA')!;
   flush(()=>props(input).onChange({target:{value:'retained draft'}}));const url=h.image()!.src;
   for(let i=0;i<3;i++){h.error();h.render(true);h.render(false);assert.equal(Boolean(h.find(n=>n.nodeName==='IMG'&&n!==sibling)),false);assert(h.retry());h.clickRetry();assert.equal(h.image()!.src,url);assert.equal(h.state.submits,0);}
@@ -121,7 +125,7 @@ for(const kind of ['direct','channel'] as const){
   const h=fixture(t,kind);h.error();assert(h.retry());h.state.items=h.state.items.map(item=>({...item,retracted_at:'2026-11-04T01:00:00Z',body:''}));h.render();assert.equal(Boolean(h.image()),false);assert.equal(Boolean(h.retry()),false);assert(h.container.textContent.includes('這則訊息已收回'));
  });
  test(`${kind} removing the message removes retry without affecting another sticker`,t=>{
-  const h=fixture(t,kind);h.state.items.push({...h.state.items[0],message_id:'another-message'});h.render();const other=descendants(h.container).filter(n=>n.nodeName==='IMG')[1];h.error();h.state.items=h.state.items.slice(0,1);h.render();assert.equal(Boolean(h.retry()),false);assert.equal(h.image()===other,true);
+  const h=fixture(t,kind);h.state.items=[...h.state.items,{...h.state.items[0],message_id:'another-message'}];h.render();const other=descendants(h.container).filter(n=>n.nodeName==='IMG')[1];h.error();h.state.items=h.state.items.slice(0,1);h.render();assert.equal(Boolean(h.retry()),false);assert.equal(h.image()===other,true);
  });
  test(`${kind} an unknown pending send keeps its command, status and draft when only its picture is retried`,t=>{
   const h=fixture(t,kind);const attempt={body:'',payload:{sticker_id:supplied.id},status:'unknown',key:'retained-send-key'};h.ctx.attempt=attempt;h.render();const pending=h.find(n=>n.getAttribute('aria-label')==='傳送狀態')!;
