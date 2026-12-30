@@ -46,7 +46,7 @@ function WelcomePreviewContent({client,name,entryLabel,onStart,onCompleted,onLog
   const current=()=>mounted.current&&session.current===client.sessionGeneration;
   const [error,setError]=useState(''),[draft,setDraft]=useState<EventDraft>(blankEvent),[showForm,setShowForm]=useState(false),[saving,setSaving]=useState(false),[notice,setNotice]=useState('');
   async function submit(event:FormEvent){event.preventDefault();setSaving(true);setError('');try{await client.post<{event_id:string}>('/events',eventPayload(draft),{idempotencyKey:crypto.randomUUID()});if(!current())return;setNotice('活動已發布。');setDraft(blankEvent());setShowForm(false);announceInboxChange();}catch(cause){if(current())setError(cause instanceof Error?cause.message:'活動未能送出，請重試。');}finally{if(current())setSaving(false);}}
-  return <main className="welcome-preview"><div className="welcome-preview-top"><BrandPoster compact/><div className="experience-actions"><PreviewProfileMenu client={client} name={name} onLogout={onLogout}/></div></div>
+  return <main className="welcome-preview"><div className="welcome-preview-top"><BrandPoster compact slot="welcome"/><div className="experience-actions"><PreviewProfileMenu client={client} name={name} onLogout={onLogout}/></div></div>
     <section className="welcome-hero"><p className="eyebrow">{t('welcome.next')}</p><h1>{t('welcome.title',{name})}</h1>{entryLabel&&<p className="field-hint">{t('welcome.destination',{destination:entryLabel})}</p>}</section>
     <QuickStart client={client} onCompleted={onCompleted} directory={{
       items:guilds,loading:guildRead.state.status==='idle'||guildRead.state.status==='loading',

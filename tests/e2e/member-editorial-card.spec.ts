@@ -22,12 +22,37 @@ async function signup(page:Page){
   await quickJoin(page);await navigate(page,'我的名片');
 }
 
-test('a dense public QR stays decodable and contained at phone and desktop widths',async({page})=>{
+async function openEditorialCard(page:Page,held:Promise<void>=Promise.resolve()){
   const token='wrElEDlgHqLipHAn7e_0ckLhHVK6iN-oMUHfmoE8tzA';
-  await page.route(`**/api/v1/public/member-cards/${token}`,route=>route.fulfill({json:{
+  await page.route(`**/api/v1/public/member-cards/${token}`,async route=>{await held;await route.fulfill({json:{
     nickname:'QR 測試夥伴',primary_guild:null,capabilities:['開源共創'],avatar_url:null,design:'editorial',links:[],profile_links:[],
-  }}));
+  }});});
   await page.goto(`/member-cards/${token}`);
+}
+
+test.describe('public card poster',()=>{
+  test.use({viewport:{width:390,height:844},deviceScaleFactor:2});
+  test('starts the 660px poster before the card arrives and downloads only that file',async({page})=>{
+    const requests:string[]=[];
+    page.on('request',request=>{
+      const path=new URL(request.url()).pathname;
+      if(/^\/brand\/freedom-workshop(?:-\d+)?\.webp$/.test(path))requests.push(path);
+    });
+    let release!:()=>void;
+    await openEditorialCard(page,new Promise<void>(resolve=>{release=resolve;}));
+    const expected='/brand/freedom-workshop-660.webp';
+    // The poster must not wait for the card's design: it is the page's largest image.
+    await expect.poll(()=>requests).toEqual([expected]);
+    release();
+    const poster=page.locator('.public-member-page[data-design=editorial] .brand-poster img');
+    await poster.evaluate((image:HTMLImageElement)=>image.decode());
+    await expect(poster).toHaveJSProperty('currentSrc',new URL(expected,page.url()).href);
+    expect(requests).toEqual([expected]);
+  });
+});
+
+test('a dense public QR stays decodable and contained at phone and desktop widths',async({page})=>{
+  await openEditorialCard(page);
   const url=page.url(),card=page.locator('.ecard'),qr=card.locator('.ecard-qr svg');
   for(const width of [320,390,1280]){
     await page.setViewportSize({width,height:900});await expect(qr).toBeVisible();

@@ -62,7 +62,7 @@ export default function LiffEntry(){
   }}finally{locked.current=false;if(live.current)setBusy(false);}
  }
  const form=phase==='link'||phase==='password-totp'||phase==='line-totp';
- return <main className="centered"><section className="card stack login-card" aria-labelledby="line-entry-title"><BrandPoster compact/><h1 id="line-entry-title">LINE 開啟自由工坊</h1>
+ return <main className="centered"><section className="card stack login-card" aria-labelledby="line-entry-title"><BrandPoster compact slot="liff"/><h1 id="line-entry-title">LINE 開啟自由工坊</h1>
   {phase==='loading'&&<p role="status">正在連線到 LINE，請稍候…</p>}
   {phase==='ready'&&<p role="status">已登入，正在開啟自由工坊…</p>}
   {phase==='off'&&<p>LINE 入口尚未啟用。</p>}
