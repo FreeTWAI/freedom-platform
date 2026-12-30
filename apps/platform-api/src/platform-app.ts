@@ -1,3 +1,5 @@
+import {getAfterResponseSignal} from '../../../modules/agent-commerce/operations/due-work.js';
+import {canSendAfterResponse} from './mail-send-limit.js';
 import { createPublicIndexRoutes } from './routes/public-index.js';
 import { publicObjectWall } from '../../../modules/shares/public-wall.js';
 import {openMemberCardCase,deliverMemberCardCases} from '../../../modules/identity-membership/member-card-cases.js';
@@ -508,7 +510,7 @@ export function createPlatformApp(pool:Pool,origin:string,freedomEnv:FreedomEnv,
     const result=await openMemberCardCase(pool,c.req.param('token'),body,Boolean(runtime.eventEmailSender),authNetwork(c));
     if(runtime.eventEmailSender&&runtime.afterResponse){
       const send=runtime.eventEmailSender;
-      runtime.afterResponse(async()=>{await deliverMemberCardCases(pool,send,origin,1);});
+      runtime.afterResponse(async()=>{await deliverMemberCardCases(pool,send,origin,1,getAfterResponseSignal(),canSendAfterResponse);});
     }
     return c.json(result,201);
   });

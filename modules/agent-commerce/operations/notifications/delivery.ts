@@ -54,6 +54,7 @@ export interface CommerceEmailDeliveryDependencies {
   now?: () => Date;
   quarantine?: boolean;
   signal?: AbortSignal;
+  canSend?: () => boolean;
 }
 
 export interface CommerceEmailClaim {
@@ -142,7 +143,7 @@ export async function deliverCommerceEmail(
   deps: CommerceEmailDeliveryDependencies,
   claim: CommerceEmailClaim,
 ): Promise<{externalCalls: 0 | 1}> {
-  if (deps.quarantine || deps.signal?.aborted) {
+  if (deps.quarantine || deps.signal?.aborted || deps.canSend?.() === false) {
     return {externalCalls: 0};
   }
 
@@ -217,8 +218,9 @@ export async function deliverCommerceEmail(
           order_id: checked.email.order_id,
           purpose: checked.email.template,
         },
-      });
+      }, deps.signal);
     } catch {
+      if (deps.signal?.aborted) return {externalCalls: 0};
       console.error(
         JSON.stringify({
           event: 'commerce_email_failed',
@@ -240,6 +242,7 @@ export async function deliverCommerceEmail(
       return {externalCalls: 0};
     }
 
+    if (deps.signal?.aborted) return {externalCalls: 0};
     const marked = await isolatedTransaction(pool, async q => {
       await clearTenantContext(q);
       await bindStore(q, claim.tenantId);
@@ -355,6 +358,7 @@ export async function deliverCommerceEmail(
         [work.due_work_id, now],
       )
     ).rows[0];
+    deps.signal?.throwIfAborted();
     return {
       email,
       recipient: row.contact_email,
@@ -405,6 +409,7 @@ export async function deliverCommerceEmail(
           });
 
   // 4. Send with no transaction open
+  if (deps.signal?.aborted || deps.canSend?.() === false) return {externalCalls: 0};
   let sendError: unknown = null;
   try {
     await deps.sender.send({
@@ -418,6 +423,7 @@ export async function deliverCommerceEmail(
   }
 
   // 5. Record (transaction)
+  if (deps.signal?.aborted) return {externalCalls: 1};
   if (sendError === null) {
     await isolatedTransaction(pool, async q => {
       await clearTenantContext(q);

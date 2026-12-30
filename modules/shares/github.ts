@@ -1,5 +1,17 @@
+import type { AdapterContext } from './types.js';
 import { publicRepositoryJson } from '../opensource-marketing/github.js';
 import { Problem } from '../../packages/shared/problem.js';
+
+// Keep the per-read timeout across redirects and anonymous retries, and stop
+// even an injected fetcher from starting the next request after cancellation.
+export function repositoryReadContext(context:AdapterContext):AdapterContext {
+  const {signal,fetcher=fetch}=context;
+  if(!signal)return context;
+  return {...context,fetcher:(input,init)=>{
+    signal.throwIfAborted();
+    return fetcher(input,{...init,signal:init?.signal?AbortSignal.any([signal,init.signal]):signal});
+  }};
+}
 
 const origin = 'https://api.github.com';
 const moved = () => new Problem(422, 'github_repository_moved', '這個儲存庫已搬移，請貼上新的網址。');

@@ -3,13 +3,14 @@ import { encodeEffectRecord, type EffectJournalPort, type EffectRecord, type Jou
 export type CommerceJournalBucket = Pick<R2Bucket, 'put' | 'get'>;
 export function createR2EffectJournal(environment: JournalEnvironment, bucket: CommerceJournalBucket): EffectJournalPort {
   return {
-    environment, async append(record: EffectRecord) {
+    environment, async append(record: EffectRecord, signal?: AbortSignal) {
       const { key, body } = encodeEffectRecord(record, environment);
       let existing: Uint8Array;
       try {
         const created = await bucket.put(key, body, { onlyIf: { etagDoesNotMatch: '*' }, httpMetadata: { contentType: 'application/json' } });
         if (created !== null)
           return;
+        signal?.throwIfAborted();
         const object = await bucket.get(key);
         if (!object)
           throw Error();

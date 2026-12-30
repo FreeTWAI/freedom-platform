@@ -1,3 +1,4 @@
+import {traceAfterResponse} from '../integration/helpers/request-drain.js';
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
 import {test,describe,before,beforeEach,after} from 'node:test';
@@ -5,7 +6,7 @@ import type {Pool} from 'pg';
 import {Hono} from 'hono';
 import type {PlatformEnv} from '../../apps/platform-api/src/module-context.js';
 import {hostedPaymentHarness} from '../e2e/hosted-payment-fixture.js';
-import {runDueCommerceWork,runAfterResponseWork,detachAfterResponse} from '../../modules/agent-commerce/operations/due-work.js';
+import {getAfterResponseSignal,getAfterResponseTimeLeft,runDueCommerceWork,runAfterResponseWork,detachAfterResponse} from '../../modules/agent-commerce/operations/due-work.js';
 import {createFixtureQueryTransport} from '../../modules/agent-commerce/payments/query-transport.js';
 import {CommerceCredentialKeyring} from '../../modules/agent-commerce/payments/credentials.js';
 import {EcpayKeyPair,encodeForm,signFields} from '../../modules/agent-commerce/providers/ecpay/index.js';
@@ -48,6 +49,19 @@ test('Node after-response work runs detached and logs only a fixed error',async(
   console.error=(...args)=>{logs.push(args);};
   try{assert.equal(detachAfterResponse(async()=>{started=true;await waiting;throw Error('private');}),undefined);assert(started);release();await new Promise<void>(resolve=>setImmediate(resolve));assert.deepEqual(logs,[['commerce_after_response_failed']]);assert.equal(typeof nodeRuntime('local','http://127.0.0.1:4310').afterResponse,'function');}finally{console.error=original;}
 });
+test('after-response time left and abort are scoped to the running job',async()=>{
+  assert.equal(getAfterResponseTimeLeft(),Infinity);
+  let signal:AbortSignal|undefined;
+  await runAfterResponseWork(async()=>{
+    signal=getAfterResponseSignal();assert.ok(signal&&!signal.aborted);
+    const left=getAfterResponseTimeLeft();
+    assert.ok(left>0&&left<=50);
+    await new Promise<void>(resolve=>signal!.addEventListener('abort',()=>resolve(),{once:true}));
+  },50);
+  assert.equal(signal?.aborted,true);
+  assert.equal(getAfterResponseSignal(),undefined);
+  assert.equal(getAfterResponseTimeLeft(),Infinity);
+});
 test('after-response work has a bounded timeout and still handles late rejection',async()=>{
   let reject!:(error:Error)=>void;const pending=new Promise<void>((_r,no)=>{reject=no;});
   await runAfterResponseWork(()=>pending,1);reject(Error('private'));await Promise.resolve();
@@ -83,6 +97,20 @@ describe('due-work database executor',()=>{
     assert.equal(result.claimed,2);assert.equal(result.externalCalls,1);assert.equal(result.released,1);
     const rows=(await f.x.h.pool.query("SELECT * FROM commerce_due_work WHERE kind='payment_query' ORDER BY due_work_id")).rows;
     assert(rows.every(r=>!r.lease_until));assert.equal(rows.reduce((n,r)=>n+r.attempts,0),1);
+  });
+  test('after-response abort leaves unstarted leases for ordinary recovery',async()=>{
+    const ps=[await due(),await due()],trace=traceAfterResponse(f.x.runtime),calls:string[]=[];
+    const transport=await fixture(ps,async p=>{trace.record('transport');calls.push(p.payment.attempt_ref);await trace.held;});
+    const run=()=>runDueCommerceWork(trace.pool,{transport,keyring:f.ring,freedomEnv:'local'},{kinds:['payment_query']});
+    await trace.expire(run);
+    assert.deepEqual(calls,[ps[0].payment.attempt_ref]);
+    const target=ps[1].payment.attempt_ref;
+    const state=async()=>(await f.x.h.pool.query("SELECT attempts,lease_until>clock_timestamp()+interval '1 minute' AS leased FROM commerce_due_work WHERE kind='payment_query' AND target_id=$1",[target])).rows[0];
+    assert.deepEqual(await state(),{attempts:0,leased:true});
+    await f.x.h.pool.query("UPDATE commerce_due_work SET lease_until=clock_timestamp()-interval '1 second' WHERE kind='payment_query' AND target_id=$1",[target]);
+    assert.equal((await run()).externalCalls,1);
+    assert.equal((await run()).externalCalls,0);
+    assert.equal((await state()).attempts,1);assert.deepEqual(calls,ps.map(p=>p.payment.attempt_ref));
   });
   test('deadline releases unstarted work without advancing its attempt count',async()=>{
     const ps=[await due(),await due()],original=Date.now;let elapsed=0;

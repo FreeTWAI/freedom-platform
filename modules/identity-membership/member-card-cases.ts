@@ -47,8 +47,9 @@ export async function closeMemberCardCase(pool:Pool,actor:Actor,id:string){
   });
 }
 /** Durable at-least-once delivery. Claim briefly, then release every DB lock before mail I/O. */
-export async function deliverMemberCardCases(pool:Pool,send:EventEmailSender,origin:string,limit=10){
+export async function deliverMemberCardCases(pool:Pool,send:EventEmailSender,origin:string,limit=10,signal?:AbortSignal,canSend=()=>true){
   for(let index=0;index<limit;index++){
+    if(signal?.aborted||!canSend())return;
     const q=await pool.connect();let row:{case_id:string;email:string;share_token:string|null;attempt:number}|undefined;
     try{
       await q.query('BEGIN');
@@ -60,12 +61,14 @@ export async function deliverMemberCardCases(pool:Pool,send:EventEmailSender,ori
         row={...candidate,attempt:candidate.notification_attempts+1};
         await q.query("UPDATE member_card_cases SET notification_status='pending',notification_attempts=notification_attempts+1,notification_after=now()+interval '5 minutes' WHERE case_id=$1",[candidate.case_id]);
       }
+      if(signal?.aborted||!canSend()){await q.query('ROLLBACK');return;}
       await q.query('COMMIT');
     }catch(error){await q.query('ROLLBACK');throw error;}finally{q.release();}
-    if(!row)return;
+    if(!row||signal?.aborted||!canSend())return;
     const link=row.share_token?`${origin}/member-cards/${row.share_token}#help`:`${origin}/#account`;
     let sent=false;
     try{await send(row.email,'自由工坊：名片收到一筆聯絡',`你的名片收到一筆聯絡。登入本人帳號後即可查看及回覆。\n${link}\n若名片連結已關閉，請到「設定」查看「名片收到的聯絡」。\n案件編號：${row.case_id}`);sent=true;}catch{/* Persist retry without provider payload or requester data. */}
+    if(signal?.aborted)return;
     await pool.query(`UPDATE member_card_cases SET notification_status=$2,notification_after=now()+interval '30 minutes'
       WHERE case_id=$1 AND notification_status='pending' AND notification_attempts=$3`,[row.case_id,sent?'sent':'pending',row.attempt]);
   }

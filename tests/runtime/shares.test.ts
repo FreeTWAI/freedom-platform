@@ -1,3 +1,4 @@
+import {traceAfterResponse} from '../integration/helpers/request-drain.js';
 import { test,before,after } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -1184,4 +1185,29 @@ test('member summary nets all readable objects in one query without exposing the
   assert.equal(originalPage.credits,undefined);
   const second=await (await get('offset=50')).json();
   assert.ok([...originalPage.items,...second.items].some(row=>row.title==='已停止分享'&&row.count===0));
+});
+
+for(const hold of [1,5])test(`after-response refresh stops at GitHub read ${hold} and retries after its lease`,async()=>{
+ const {refreshRepository}=await import('../../modules/shares/repository-cache.js');
+ const {getAfterResponseSignal}=await import('../../modules/agent-commerce/operations/due-work.js');
+ const trace=traceAfterResponse(pool);
+ const id=9988200+hold,repoId=randomUUID(),name='fixture/deadline'+hold;
+ await pool.query(`INSERT INTO canonical_repositories(repo_id,provider,provider_repo_id,full_name,current_url,refresh_after)
+   VALUES($1,'github',$2,$3,$4,now())`,[repoId,id,name,'https://github.com/'+name]);
+ let calls=0,held:AbortSignal|null|undefined;
+ const fixture:typeof fetch=async(input,init)=>{
+   trace.record('fetch');
+   if(++calls===hold){held=init?.signal;await trace.held;}
+   if(/\/(readme|latest)$/.test(String(input)))return new Response(null,{status:404});
+   return Response.json({...original,id,full_name:name});
+ };
+ const refresh=()=>refreshRepository(trace.pool,repoId,{fetcher:fixture,signal:getAfterResponseSignal()});
+ await trace.expire(refresh);
+ assert.equal(held?.aborted,true);
+ assert.equal(calls,hold);
+ const state=async()=>(await pool.query("SELECT fetch_state,refresh_after>now()+interval '9 minutes' AS leased FROM canonical_repositories WHERE repo_id=$1",[repoId])).rows[0];
+ assert.deepEqual(await state(),{fetch_state:'pending',leased:true});
+ await pool.query('UPDATE canonical_repositories SET refresh_after=now() WHERE repo_id=$1',[repoId]);
+ await refresh();await refresh();
+ assert.equal((await state()).fetch_state,'ready');assert.equal(calls,hold+5);
 });

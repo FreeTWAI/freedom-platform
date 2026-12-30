@@ -97,6 +97,7 @@ export async function queryAttempt(pool:Pool,attemptId:string,deps:PaymentQueryD
     }
     const claimed=(await q.query<{token:string}>(`UPDATE commerce_due_work SET lease_until=$2::timestamptz+interval '60 seconds',
       attempts=attempts+1,last_query_at=$2,updated_at=clock_timestamp() WHERE due_work_id=$1 RETURNING lease_until::text AS token`,[row.due_work_id,now])).rows[0];
+    deps.signal?.throwIfAborted();
     return {a,token:claimed.token,signing:signing!,verification};
   });
   if(lease.run)return lease.run;
@@ -162,6 +163,7 @@ export async function queryAttempt(pool:Pool,attemptId:string,deps:PaymentQueryD
     return {status:eventId&&!applied?'payment_result_pending':error??result?.kind??'internal',externalCalls:1,...(eventId?{eventId}:{})};
   });}catch {
     console.error('commerce_payment_query_internal');
+    if(deps.signal?.aborted)throw new PaymentQueryExecutionError();
     try{await isolatedTransaction(pool,async q=>{
       const a=await lockMachinePaymentAttempt(q,attemptId,tenantId);if(!a)return;
       await lockEvents(q,attemptId);const row=await dueRow(q,attemptId);

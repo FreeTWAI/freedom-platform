@@ -1,3 +1,6 @@
+import {traceAfterResponse} from '../integration/helpers/request-drain.js';
+import {getAfterResponseSignal,runAfterResponseWork} from '../../modules/agent-commerce/operations/due-work.js';
+import {canSendAfterResponse,MAIL_SEND_LIMIT_MS} from '../../apps/platform-api/src/mail-send-limit.js';
 import {test,before,after,beforeEach} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -849,4 +852,50 @@ test('processEventWaitlist and processEventNotices claim no new rows once AbortS
   assert.equal(afterOne.provider_accepted,1);
   assert.equal((await readGuestEventParticipation(pool,eventId,first)).waitlist?.delivery_status,'provider_accepted');
   assert.equal((await pool.query("SELECT status FROM community_event_participation_notices WHERE event_id=$1 AND guest_email=$2",[eventId,'abort-first@local.test'])).rows[0].status,'pending');
+});
+
+for(const notice of [false,true])for(const hold of ['claim','commit'])test(`after-response ${notice?'notice':'invitation'} ${hold==='commit'?'leaves a late commit unknown without a second checkout':'rolls back an expired claim and only hands off with time to record'}`,async()=>{
+  const token=await capability('deadline@local.test');await action(token,'join');
+  if(notice){
+    const current=await readEventParticipation(pool,actor(0),eventId);
+    await updateEventSchedule(pool,memberCommand(0,`PATCH /events/${eventId}/schedule`,{starts_at:new Date(start.getTime()+60_000).toISOString(),ends_at:new Date(start.getTime()+3_660_000).toISOString(),capacity:1},current.event_version),eventId);
+  }
+  const state=async()=>notice?(await pool.query('SELECT status,attempted_at IS NOT NULL AS attempted FROM community_event_participation_notices WHERE event_id=$1',[eventId])).rows[0]
+    :{status:(await readGuestEventParticipation(pool,eventId,token)).waitlist?.delivery_status,attempted:false};
+  const trace=traceAfterResponse(pool);
+  let mails=0,claims=0,held=false,rolledBack=false;
+  const intercepted={query:trace.pool.query,async connect(){
+    const client=await trace.pool.connect();
+    return {on:client.on.bind(client),removeListener:client.removeListener.bind(client),release:client.release.bind(client),async query(sql:string,args?:unknown[]){
+      const result=await client.query(sql,args);
+      if(held&&sql==='ROLLBACK')rolledBack=true;
+      if(sql.startsWith('UPDATE')&&/SET (delivery_)?status='unknown'/.test(sql)&&result.rowCount)claims++;
+      if(!held&&claims&&(hold==='claim'||sql==='COMMIT')){
+        held=true;await trace.held; // Hold the row lock or the COMMIT reply across the timeout.
+      }
+      return result;
+    }};
+  }} as unknown as Pool;
+  const send=async()=>{trace.record('send');mails++;};
+  const run=(canSend?:()=>boolean)=>notice?processEventNotices(intercepted,send,'https://example.test',eventId,0,0,getAfterResponseSignal(),canSend)
+    :processEventWaitlist(intercepted,send,'https://example.test',undefined,eventId,getAfterResponseSignal(),canSend);
+  await trace.expire(()=>run());
+  assert.ok(held);
+  if(hold==='commit'){
+    assert.equal(mails,0);assert.deepEqual(await state(),{status:'unknown',attempted:notice});
+    await run();
+    assert.equal(mails,0);assert.deepEqual(await state(),{status:'unknown',attempted:notice});
+    return;
+  }
+  assert.ok(rolledBack);
+  assert.equal(mails,0);assert.deepEqual(await state(),{status:'pending',attempted:false});
+  await runAfterResponseWork(async()=>{await run(canSendAfterResponse);},MAIL_SEND_LIMIT_MS+2_999);
+  assert.equal(claims,1);
+  assert.equal(mails,0);assert.deepEqual(await state(),{status:'pending',attempted:false});
+  let checks=0;
+  await runAfterResponseWork(async()=>{await run(()=>++checks<=2);}); // Lose the budget at delivery entry.
+  assert.equal(claims,2);assert.equal(checks,3);
+  assert.equal(mails,0);assert.deepEqual(await state(),{status:'pending',attempted:false});
+  await runAfterResponseWork(async()=>{await run(canSendAfterResponse);});await run();
+  assert.equal(mails,1);assert.equal((await state()).status,'provider_accepted');
 });

@@ -1,3 +1,4 @@
+import {canSendAfterResponse} from '../mail-send-limit.js';
 import {claimEventOrganizer} from '../../../../modules/community/event-claims.js';
 import {eventInterest} from '../../../../modules/community/event-interest.js';
 import {shareEvent} from '../../../../modules/community/event-sharing.js';
@@ -78,8 +79,8 @@ export function createCommunityEventRoutes(pool:Pool,emailSender?:EventEmailSend
     if(!emailSender||!runtime?.afterResponse)return;
     runtime.afterResponse(async()=>{
       const signal=getAfterResponseSignal();
-      if(runtime.eventParticipationEnabled===true)await processEventWaitlist(pool,emailSender,origin,undefined,eventId,signal);
-      else await processEventNotices(pool,emailSender,origin,eventId,0,0,signal);
+      if(runtime.eventParticipationEnabled===true)await processEventWaitlist(pool,emailSender,origin,undefined,eventId,signal,canSendAfterResponse);
+      else await processEventNotices(pool,emailSender,origin,eventId,0,0,signal,canSendAfterResponse);
     });
   };
   if(runtime?.eventParticipationEnabled===true){

@@ -1,3 +1,5 @@
+import { traceAfterResponse } from '../integration/helpers/request-drain.js';
+import { createR2EffectJournal, type CommerceJournalBucket } from '../../modules/agent-commerce/operations/journal/r2.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import {setTimeout as delay} from 'node:timers/promises';
@@ -23,7 +25,7 @@ import {
 } from '../../modules/agent-commerce/operations/notifications/email-port.js';
 import { withSendLimit } from '../../apps/platform-api/src/mail-send-limit.js';
 import { renderCommerceEmail } from '../../modules/agent-commerce/operations/notifications/templates.js';
-import { runDueCommerceWork } from '../../modules/agent-commerce/operations/due-work.js';
+import { runAfterResponseWork, runDueCommerceWork } from '../../modules/agent-commerce/operations/due-work.js';
 import { MemoryEffectJournal } from '../../modules/agent-commerce/operations/journal/memory.js';
 import type { EffectJournalPort, EffectRecord } from '../../modules/agent-commerce/operations/journal/journal.js';
 
@@ -217,6 +219,30 @@ describe('commerce email delivery, executor integration, sweep and worker sender
       assert.equal(msg.text, expectedRender.text);
       assert.equal(msg.replyTo, null);
     }
+  });
+
+  test('after-response email stops at journal expiry and defers a send that no longer fits', async () => {
+    const id = await queueTemplate(await freshPlaced(), 'order_access');
+    const trace = traceAfterResponse(f.x.runtime);
+    const journal = createR2EffectJournal('local', {
+      async put() { trace.record('put'); await trace.held; return null; },
+      async get() { trace.record('get'); return null; },
+    } as unknown as CommerceJournalBucket);
+    const sender = new FixtureEmailSender();
+    const deps = {freedomEnv: 'local' as const, origin: f.origin, emailEnabled: true, emailSender: sender};
+    const retry = () => f.x.h.pool.query('UPDATE commerce_due_work SET lease_until=NULL WHERE target_id=$1',[id]);
+    await trace.expire(() => runDueCommerceWork(trace.pool, {...deps, journal}, {targets: [id]}));
+    assert.ok(trace.calls.some(c => c.kind === 'put'));
+    const normal = new MemoryEffectJournal('local');
+    const run = (canSend?: () => boolean) => runDueCommerceWork(trace.pool, {...deps, journal: normal, canSend}, {targets: [id]});
+    await retry();
+    let checks = 0;
+    await runAfterResponseWork(async () => { await run(() => ++checks === 1); });
+    assert.equal(sender.messages.length, 0);
+    assert.equal((await f.x.h.pool.query('SELECT state FROM commerce_outbound_emails WHERE email_id=$1',[id])).rows[0].state, 'queued');
+    await retry(); await run(); await run();
+    assert.equal(sender.messages.length, 1);
+    assert.equal((await f.x.h.pool.query('SELECT state FROM commerce_outbound_emails WHERE email_id=$1',[id])).rows[0].state, 'sent');
   });
 
   test('journal failure does not send, backs off with journal_unavailable, and a subsequent run sends', async () => {

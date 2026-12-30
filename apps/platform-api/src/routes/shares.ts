@@ -1,3 +1,4 @@
+import { getAfterResponseSignal } from '../../../../modules/agent-commerce/operations/due-work.js';
 import { robotsPolicy } from '../../../../packages/shared/html.js';
 import { readListing, setListing, readListingPrompt, decideListingPrompt } from '../../../../modules/shares/listing.js';
 import { categorizeObject,objectCommunity,joinObjectGroup,leaveObjectGroup,objectGroupMembers } from '../../../../modules/shares/object-community.js';
@@ -15,6 +16,7 @@ import { starShare,claimShareAuthor } from '../../../../modules/shares/repositor
 import { attachMemberRepositoryShare } from '../../../../modules/shares/repository-sources.js';
 import type { socialLoader } from './github-social.js';
 import type { AdapterContext,RepositoryFacts } from '../../../../modules/shares/types.js';
+const refreshContext=(context:AdapterContext):AdapterContext=>({...context,signal:getAfterResponseSignal()});
 export function createShareRoutes(pool:Pool,context:AdapterContext={},loadSocial?:ReturnType<typeof socialLoader>,afterResponse?:(work:()=>Promise<void>)=>void) {
   const app=new Hono<PlatformEnv>();
   app.use('*',async(c,next)=>{c.header('Cache-Control','private, no-store');await next();});
@@ -29,13 +31,13 @@ export function createShareRoutes(pool:Pool,context:AdapterContext={},loadSocial
     let preparedFacts:RepositoryFacts|undefined;
     const result=await createShare(pool,await moduleCommand(c),context,facts=>{preparedFacts=facts;});
     const repo=(await pool.query('SELECT repo_id FROM shares WHERE share_id=$1',[result.share_id])).rows[0]?.repo_id;
-    if(repo){const refresh=()=>refreshRepository(pool,repo,context,false,preparedFacts);if(afterResponse)afterResponse(refresh);else void refresh().catch(()=>{});}
+    if(repo){const refresh=()=>refreshRepository(pool,repo,refreshContext(context),false,preparedFacts);if(afterResponse)afterResponse(refresh);else void refresh().catch(()=>{});}
     return c.json(result);
   });
   app.get('/shares',async c=>c.json(await readWithMemberSession(pool,c.get('actor'),q=>listShares(q,c.get('actor'),c.req.query()))));
   app.get('/shares/:share_id',async c=>{
     const result=await readWithMemberSession(pool,c.get('actor'),q=>sharePage(q,c.get('actor'),z.uuid().parse(c.req.param('share_id'))));
-    if(result.repo_id&&result.repository?.stale){const refresh=()=>refreshRepository(pool,result.repo_id!,context);if(afterResponse)afterResponse(refresh);else void refresh().catch(()=>{});}
+    if(result.repo_id&&result.repository?.stale){const refresh=()=>refreshRepository(pool,result.repo_id!,refreshContext(context));if(afterResponse)afterResponse(refresh);else void refresh().catch(()=>{});}
     return c.json(result);
   });
   app.post('/shares/:share_id/retract',async c=>c.json(await retractShare(pool,await moduleCommand(c),z.uuid().parse(c.req.param('share_id')))));
@@ -69,7 +71,7 @@ export function createShareRoutes(pool:Pool,context:AdapterContext={},loadSocial
 // Any attach deferred because GitHub resolution failed or raced is completed later by the repository-share backfill.
 export function registerShareAttachments(app:Hono<any>,pool:Pool,context:AdapterContext={},afterResponse?:(work:()=>Promise<void>)=>void){
   const schedule=(ref:{project_id:string;submission_id?:string})=>{
-    const work=()=>attachMemberRepositoryShare(pool,ref,context).then(()=>{});
+    const work=()=>attachMemberRepositoryShare(pool,ref,refreshContext(context)).then(()=>{});
     if(afterResponse)afterResponse(work);else void work().catch(()=>{});
   };
   const readJson=async(res:Response):Promise<Record<string,unknown>|null>=>{
@@ -120,7 +122,7 @@ export function createPublicShareRoutes(pool:Pool,origin:string,context:AdapterC
    if(err instanceof Problem)throw err;
    throw new Problem(503,'unavailable','分享暫時無法讀取。',60);
   }
-  if(page.repo_id&&page.stale){const refresh=()=>refreshRepository(pool,page.repo_id,context);if(afterResponse)afterResponse(refresh);else void refresh().catch(()=>{});}
+  if(page.repo_id&&page.stale){const refresh=()=>refreshRepository(pool,page.repo_id,refreshContext(context));if(afterResponse)afterResponse(refresh);else void refresh().catch(()=>{});}
   c.header('X-Robots-Tag',robotsPolicy(page.indexable));
   return c.html(page.html);
  });

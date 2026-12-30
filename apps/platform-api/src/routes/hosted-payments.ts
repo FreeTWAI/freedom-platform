@@ -1,5 +1,6 @@
+import {canSendAfterResponse} from '../mail-send-limit.js';
 import type {PaymentAttemptOptions} from '../../../../modules/agent-commerce/payments/attempts.js';
-import {runDueCommerceWork} from '../../../../modules/agent-commerce/operations/due-work.js';
+import {getAfterResponseSignal,runDueCommerceWork} from '../../../../modules/agent-commerce/operations/due-work.js';
 import { OpaqueId } from '../../../../contracts/guild-launchpad/v1/primitives.js';
 import { resolveReturnedAttempt, recordPaymentBrowserReturn, paymentBackLocation } from '../../../../modules/agent-commerce/payments/browser-return.js';
 import { Problem } from '../../../../packages/shared/problem.js';
@@ -34,9 +35,10 @@ export function createHostedPaymentRoutes(pool: Pool, runtime: PlatformRuntime, 
       const {email}=hostedCheckoutOptions(origin,runtime,environment);
       if(scheduled.attemptId&&transport&&keyring)
         await runDueCommerceWork(pool,{transport,keyring,freedomEnv:environment,email},{targets:[scheduled.attemptId],limit:1,trigger});
+      if(getAfterResponseSignal()?.aborted)return;
       if(scheduled.orderId&&runtime.commerceSettings?.emailEnabled&&runtime.commerceEmailSender&&journal&&origin){
         const emails=(await pool.query<{email_id:string}>("SELECT email_id FROM commerce_outbound_emails WHERE order_id=$1 AND state='queued' ORDER BY created_at LIMIT 10",[scheduled.orderId])).rows.map(r=>r.email_id);
-        if(emails.length)await runDueCommerceWork(pool,{freedomEnv:environment,emailEnabled:true,emailSender:runtime.commerceEmailSender,journal,origin},{targets:emails,limit:emails.length,trigger});
+        if(emails.length)await runDueCommerceWork(pool,{freedomEnv:environment,emailEnabled:true,emailSender:runtime.commerceEmailSender,canSend:canSendAfterResponse,journal,origin},{targets:emails,limit:emails.length,trigger});
       }
     });}
     catch{console.error('commerce_after_response_failed');}

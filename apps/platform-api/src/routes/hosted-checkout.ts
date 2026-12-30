@@ -1,3 +1,4 @@
+import {canSendAfterResponse} from '../mail-send-limit.js';
 import {variantBuyerLabels} from '../../../../modules/agent-commerce/storefront/variants/checkout.js';
 import {storeVariantsInstalled} from './hosted-store-variants.js';
 import {storePoliciesOptions} from './hosted-store-policies.js';
@@ -128,7 +129,7 @@ export function createHostedCheckoutRoutes(pool:Pool,origin:string,runtime:Platf
     const queued=await commands.requestPublicOrderAccess(pool,c.req.param('slug')!,input,access(c),options);
     const journal=runtime.commercePayments?.journal??runtime.commerceJournal;
     if(queued&&runtime.afterResponse&&!runtime.commerceSettings?.quarantine&&runtime.commerceSettings?.emailEnabled&&runtime.commerceEmailSender&&journal){
-      try{runtime.afterResponse(async()=>{await runDueCommerceWork(pool,{transport:runtime.commerceQueryTransport,keyring:runtime.commerceCredentialKeyring??null,freedomEnv:environment,email:options.email,emailEnabled:true,emailSender:runtime.commerceEmailSender,journal,origin},{targets:[queued.emailId],limit:1});});}
+      try{runtime.afterResponse(async()=>{await runDueCommerceWork(pool,{transport:runtime.commerceQueryTransport,keyring:runtime.commerceCredentialKeyring??null,freedomEnv:environment,email:options.email,emailEnabled:true,emailSender:runtime.commerceEmailSender,canSend:canSendAfterResponse,journal,origin},{targets:[queued.emailId],limit:1});});}
       catch{console.error('commerce_after_response_failed');}
     }
     wire.EmptyResponseSchema.parse(undefined);return c.body(null,202);

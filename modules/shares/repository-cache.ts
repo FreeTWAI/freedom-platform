@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { transaction } from '../../packages/db/index.js';
 import { Problem,requireCondition } from '../../packages/shared/problem.js';
 import { concealedRepository, githubCoordinate, publicRepositoryJson } from '../opensource-marketing/github.js';
-import { repositoryRedirectReader,shareRepositoryJson } from './github.js';
+import { repositoryReadContext,repositoryRedirectReader,shareRepositoryJson } from './github.js';
 import { repositoryFacts } from './adapters/repository.js';
 import { sanitizeReadme,readmeQuickStart } from './sanitize.js';
 import type { AdapterContext,RepositoryFacts } from './types.js';
@@ -104,6 +104,8 @@ export async function currentRepositoryLocation(providerRepoId:string,context:Ad
   }
 }
 export async function refreshRepository(pool:Pool,repoId:string,context:AdapterContext={},force=false,preparedFacts?:RepositoryFacts) {
+  const {signal}=context;if(signal?.aborted)return;
+  context=repositoryReadContext(context);
   // A DB lease prevents each viewer/worker from issuing its own fetch. It also bounds failure retries.
   const prior=(await pool.query(`UPDATE canonical_repositories SET refresh_after=now()+interval '10 minutes'
     WHERE repo_id=$1 AND ($2 OR refresh_after<=now()) RETURNING *`,[repoId,force])).rows[0];if(!prior)return;
@@ -118,6 +120,7 @@ export async function refreshRepository(pool:Pool,repoId:string,context:AdapterC
       facts=await repositoryFacts(location.url,context);
     }
     requireCondition(facts.id===prior.provider_repo_id,422,'repository_identity_changed','原作身分已變更。');
+    if(signal?.aborted)return;
     if(facts.metrics)await saveRepositoryMetrics(pool,facts.full_name.toLowerCase(),facts.metrics);
     const html=await readme(facts,context,prior.etag);
     const rawRelease=await shareRepositoryJson(`/repos/${facts.full_name}/releases/latest`,AbortSignal.timeout(8000),context.fetcher??fetch,true,196608,context.token);
@@ -128,13 +131,18 @@ export async function refreshRepository(pool:Pool,repoId:string,context:AdapterC
     const oldQuickStart=prior.facts?.quick_start;
     const quickStart=html.status===304&&prior.facts?.full_name===facts.full_name&&typeof oldQuickStart==='string'?oldQuickStart:readmeQuickStart(cachedHtml,facts.full_name);
     const storedFacts:RepositoryFacts&{quick_start:string}={...facts,...(headSha?{head_sha:headSha}:{}),quick_start:quickStart};
+    if(signal?.aborted)return;
     await pool.query(`UPDATE canonical_repositories SET full_name=$2,current_url=$3,description=$4,topics=$5,homepage=$6,license_spdx=$7,
       readme_html=$8,readme_sha=$9,latest_release=$10,etag=$11,facts=$12,fetched_at=now(),observed_at=now(),fetch_state='ready',refresh_after=now()+interval '24 hours' WHERE repo_id=$1`,[repoId,facts.full_name,facts.url,facts.description,facts.topics,facts.homepage,facts.license_spdx,html.status===304?prior.readme_html:html.html,html.status===304?prior.readme_sha:createHash('sha256').update(html.html).digest('hex'),release?JSON.stringify(release):null,html.status===304?prior.etag:html.etag,JSON.stringify(storedFacts)]);
+    if(signal?.aborted)return;
     await pool.query("UPDATE shares SET title=$2,canonical_url=$3 WHERE repo_id=$1",[repoId,facts.full_name,facts.url]);
   }catch(error){
+    if(signal?.aborted)return;
     const unavailable=error instanceof Problem&&['github_repository_unavailable','repository_identity_changed'].includes(error.code);
     await transaction(pool,async q=>{
+      signal?.throwIfAborted();
       await q.query("UPDATE canonical_repositories SET fetch_state=$2,refresh_after=now()+interval '1 hour' WHERE repo_id=$1",[repoId,unavailable?'unavailable':'error']);
+      signal?.throwIfAborted();
       if(unavailable)await q.query("UPDATE shares SET state='hidden' WHERE repo_id=$1 AND state='published'",[repoId]);
     });
     if(force&&!unavailable)throw error;

@@ -1,3 +1,6 @@
+import {traceAfterResponse} from '../integration/helpers/request-drain.js';
+import {getAfterResponseSignal,runAfterResponseWork} from '../../modules/agent-commerce/operations/due-work.js';
+import {MAIL_SEND_LIMIT_MS} from '../../apps/platform-api/src/mail-send-limit.js';
 import {test,before,after,beforeEach} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -129,3 +132,34 @@ test('inbox paginates without leaking another owner records',async()=>{
  await deliverMemberCardCases(pool,async()=>{assert.fail('unverified mail recipient');},origin);
  assert.equal((await pool.query('SELECT notification_status FROM member_card_cases')).rows[0].notification_status,'unavailable');
  });
+
+test('after-response card stops on a blocked claim and budgets mail plus the status write',async()=>{
+ const {owner,path}=await opened(),body=input(),trace=traceAfterResponse(pool);
+ await pool.query('UPDATE users SET email_verified_at=now() WHERE user_id=$1',[owner.id]);
+ let mails=0,job!:()=>Promise<void>;
+ const send=async()=>{trace.record('send');mails++;};
+ const runtime=createApp(trace.pool,origin,'local',{afterResponse:work=>{job=work;},eventEmailSender:send});
+ const response=await runtime.request(origin+'/api/v1'+path,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ assert.equal(response.status,201);
+ const state=async()=>(await pool.query(`SELECT notification_status,notification_attempts,notification_after>now()+interval '4 minutes' AS leased FROM member_card_cases WHERE case_id=$1`,[body.request_id])).rows[0];
+ const lock=await pool.connect();
+ try{
+  await lock.query('BEGIN');await lock.query('LOCK TABLE member_card_cases IN ACCESS EXCLUSIVE MODE');
+  // Allow the short test run to reach the lock before it aborts.
+  await trace.expire(()=>deliverMemberCardCases(trace.pool,send,origin,1,getAfterResponseSignal()),()=>lock.query('ROLLBACK'));
+ }finally{lock.release(true);}
+ assert.equal(mails,0);
+ assert.deepEqual(await state(),{notification_status:'pending',notification_attempts:0,leased:false});
+ let checks=0;
+ await deliverMemberCardCases(trace.pool,send,origin,1,undefined,()=>++checks===1);
+ assert.equal(mails,0);
+ assert.deepEqual(await state(),{notification_status:'pending',notification_attempts:0,leased:false});
+ assert.equal(checks,2);
+ const calls=trace.calls.length;
+ await runAfterResponseWork(job,MAIL_SEND_LIMIT_MS+2_999);
+ assert.equal(mails,0);
+ assert.equal(trace.calls.length,calls);
+ assert.deepEqual(await state(),{notification_status:'pending',notification_attempts:0,leased:false});
+ await runAfterResponseWork(job);await job();
+ assert.equal(mails,1);assert.equal((await state()).notification_status,'sent');
+});
