@@ -2,7 +2,7 @@ import {lazy,useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react'
 import type {PortalClient} from '../api';
 import {formatIsoLocal} from '../format';
 import {useLanguage} from '../language';
-import {INBOX_UPDATED,announceInboxChange,useReadAllInbox,type InboxUnread} from './member-inbox';
+import {INBOX_UPDATED,announceInboxChange,notificationPreview,useReadAllInbox,type InboxUnread,type InboxUpdate} from './member-inbox';
 import {PageLoadBoundary} from '../LazyPage';
 import {isOrderNotificationAction,type OrderNotificationAction} from '../../../../modules/member-communications/types';
 const Notifications=lazy(()=>import('./MemberMessages').then(module=>({default:module.Notifications})));
@@ -33,7 +33,7 @@ export function NotificationBell({client,onNavigate,preferencesEnabled=false}:{c
   // A changed filtering policy invalidates only badge evidence, never an in-flight read command.
   useLayoutEffect(()=>{readScope.current.epoch++;badgeGeneration.current++;setUnread(undefined);},[preferencesEnabled]);
   const all=useReadAllInbox(client,'notifications'),generation=useRef(0),alive=useRef(false),root=useRef<HTMLDivElement>(null),trigger=useRef<HTMLButtonElement>(null),readError=useRef<HTMLDivElement>(null);
-  const refresh=useCallback(async(fresh=false)=>{
+  const refresh=useCallback(async(fresh=false,update?:InboxUpdate)=>{
     if(!alive.current)return;
     const current=++generation.current,badgeRequest=++badgeGeneration.current,readRequest=++readGeneration.current,session=client.sessionGeneration,epoch=lifetime.current;
     const valid=()=>alive.current&&epoch===lifetime.current&&current===generation.current&&scope.current.preferencesEnabled===preferencesEnabled&&scope.current.client===client&&session===scope.current.session&&session===client.sessionGeneration;
@@ -44,8 +44,9 @@ export function NotificationBell({client,onNavigate,preferencesEnabled=false}:{c
       // Keep PortalClient's write/auth invalidation; only partition preview snapshot epochs.
       if(fresh||keys.current.size>0)readScope.current.epoch++;
       const coalesceScope=`${readScope.current.id}:${readScope.current.epoch}`;
-      const [history,reminders]=await Promise.all([client.get<Page>('/me/notifications?limit=6&offset=0',{background:true,coalesce:true,coalesceScope}),preferencesEnabled?client.get<{unread_count:number}>('/me/notification-preferences/reminders',{background:true,coalesce:true,coalesceScope}):Promise.resolve(null)]);
-      if(valid()){reconcileRead(history.items,readRequest);setPage(history);setError(false);if(badgeRequest===badgeGeneration.current)setUnread(reminders?.unread_count??history.unread_count);}
+      if(update)update.previewScope=coalesceScope;
+      const [history,reminders]=await Promise.all([notificationPreview<Page>(client,coalesceScope),preferencesEnabled?client.get<{unread_count:number}>('/me/notification-preferences/reminders',{background:true,coalesce:true,coalesceScope}):Promise.resolve(null)]);
+      if(valid()){reconcileRead(history.items,readRequest);setPage(history);setError(false);if(badgeRequest===badgeGeneration.current)setUnread(preferencesEnabled?reminders?.unread_count??null:history.unread_count);}
     }catch{if(valid()){setPage(null);setError(true);if(badgeRequest===badgeGeneration.current)setUnread(null);}}
     finally{if(valid())setLoading(false);}
   },[client,preferencesEnabled,sessionGeneration]);
@@ -65,7 +66,8 @@ export function NotificationBell({client,onNavigate,preferencesEnabled=false}:{c
     };
   },[client,preferencesEnabled,refresh]);
   useEffect(()=>{
-    alive.current=true;void refresh();const update=(event:Event)=>void refresh(event.type===INBOX_UPDATED||event.type==='freedom-notification-preferences-updated');
+    alive.current=true;void refresh();
+    const update=(event:Event)=>event.type===INBOX_UPDATED?void refresh(true,event):void refresh(event.type==='freedom-notification-preferences-updated');
     const events=['focus','online',INBOX_UPDATED,'freedom-notification-preferences-updated'];
     for(const event of events)window.addEventListener(event,update);
     // A PWA may resume without focus. Do not join a preview started before suspension.

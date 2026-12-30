@@ -6,7 +6,19 @@ import {ApiError} from '../api';
 export const INBOX_UPDATED='freedom-inbox-updated';
 export const INBOX_ALL_READ='freedom-inbox-all-read';
 export const NOTIFICATIONS_READ='freedom-notifications-read';
-export const announceInboxChange=()=>window.dispatchEvent(new Event(INBOX_UPDATED));
+
+export function notificationPreview<T>(client:PortalClient,coalesceScope:string){
+  return client.get<T>('/me/notifications?limit=6&offset=0',{background:true,coalesce:true,coalesceScope});
+}
+
+// The bell can return the scope of its in-flight preview during synchronous dispatch.
+// Only PortalClient shares the response, under its normal session and write fences.
+export type InboxUpdate=Event & {previewScope?:string};
+export function announceInboxChange(){
+  const event:InboxUpdate=new Event(INBOX_UPDATED);
+  window.dispatchEvent(event);
+  return event.previewScope;
+}
 
 export function useReadAllInbox(client:PortalClient,scope:'inbox'|'notifications'='inbox'){
   const [busy,setBusy]=useState(false),[error,setError]=useState('');

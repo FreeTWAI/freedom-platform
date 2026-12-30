@@ -248,22 +248,64 @@ test('a fresh server record resolves a lost read acknowledgement without another
   await expect(page.locator('.notification-bell-read-error')).toHaveCount(0);await expect(page.locator('.notification-bell-trigger')).toHaveAccessibleName('通知');expect(writes).toBe(1);
 });
 
+test('a confirmed history read uses one preview and one filtered badge refresh',async({page})=>{
+  const target={...notice,notification_id:'10000000-0000-4000-8000-000000000007',kind:'guild_approved'};
+  const readPath=`/me/notifications/${target.notification_id}/read`,requests:string[]=[];
+  let readAt:string|null=null,held:Route|undefined;
+  await page.route('**/api/v1/site',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),notification_preferences_enabled:true}});});
+  await page.route('**/api/v1/me/notifications?*',route=>route.fulfill({json:{items:[{...target,read_at:readAt}],unread_count:readAt?98:99,next_offset:null}}));
+  await page.route('**/api/v1/me/notification-preferences/reminders',route=>{
+    if(readAt){held=route;return;}
+    return route.fulfill({json:{unread_count:2}});
+  });
+  await page.route('**/api/v1/me/notification-preferences/channel-reminders',route=>route.fulfill({json:{guild:0,squad:0,world:0}}));
+  await page.route('**/api/v1'+readPath,route=>{
+    readAt='2026-01-02T00:00:00Z';
+    return route.fulfill({json:{notification_id:target.notification_id,read_at:readAt}});
+  });
+  await login(page);const bell=page.locator('.notification-bell-trigger');
+  await expect(bell).toHaveAccessibleName('通知，2 則未讀');
+  await bell.click();await page.getByRole('button',{name:'查看所有通知',exact:true}).click();
+  const row=page.locator(`[data-notification="${target.notification_id}"]`);
+  await expect(row).toHaveClass(/is-unread/);
+  page.on('request',request=>{
+    const {pathname,search}=new URL(request.url());
+    if(requests.length===0&&!pathname.endsWith(readPath))return;
+    if(/^\/api\/v1\/me\/(notifications|notification-preferences|conversations)/.test(pathname))requests.push(request.method()+' '+pathname.slice('/api/v1'.length)+search);
+  });
+  try{
+    const previewRead=page.waitForResponse(response=>readAt!==null&&response.url().endsWith('/me/notifications?limit=6&offset=0'));
+    await row.getByRole('button',{name:'標為已讀',exact:true}).click();
+    expect(await (await previewRead).finished()).toBeNull();
+    await expect.poll(()=>Boolean(held)).toBe(true);
+    await expect(row.locator('.messages-meta')).toContainText('已讀');
+    await expect(row.getByRole('button',{name:'標為已讀',exact:true})).toHaveCount(0);
+    await frameBarrier(page);await expect(bell).toHaveAccessibleName('通知，2 則未讀');
+    await held!.fulfill({json:{unread_count:1}});held=undefined;
+    await expect(bell).toHaveAccessibleName('通知，1 則未讀');await frameBarrier(page);
+    expect(requests.sort()).toEqual([
+      'POST '+readPath,'GET /me/notifications?limit=6&offset=0','GET /me/notification-preferences/reminders',
+      'GET /me/conversations?limit=1&offset=0','GET /me/notification-preferences/channel-reminders',
+    ].sort());
+  }finally{if(held)await held.abort();}
+});
+
 test('opening a full-history notification keeps the shell count producer after the list closes',async({page})=>{
   const target={...notice,notification_id:'10000000-0000-4000-8000-000000000005',kind:'guild_approved',action:{tab:'guilds',resource_id:null}};
-  let committed=false,writes=0,shell:Route|undefined,history:Route|undefined;
+  let committed=false,writes=0,countReads=0,shell:Route|undefined;
   await page.route(preview,route=>{if(committed){shell=route;return;}return route.fulfill({json:{items:[target],unread_count:1}});});
   await page.route('**/api/v1/me/notifications?limit=20&offset=0',route=>route.fulfill({json:{items:[target],unread_count:1,next_offset:null}}));
-  await page.route('**/api/v1/me/notifications?limit=1&offset=0',route=>{history=route;});
+  await page.route('**/api/v1/me/notifications?limit=1&offset=0',route=>{countReads++;return route.fulfill({json:{items:[],unread_count:99,next_offset:null}});});
   await page.route(`**/api/v1/me/notifications/${target.notification_id}/read`,route=>{writes++;committed=true;return route.fulfill({json:{notification_id:target.notification_id,read_at:'2026-01-02T00:00:00Z'}});});
   await login(page);await page.locator('.notification-bell-trigger').click();await page.getByRole('button',{name:'查看所有通知',exact:true}).click();
   try{
     await page.getByRole('button',{name:'前往職業公會',exact:true}).click();await expect(page).toHaveURL(/#guilds$/);
-    await expect(page.getByRole('region',{name:'最近通知'})).toBeHidden();await expect.poll(()=>Boolean(shell)&&Boolean(history)).toBe(true);
+    await expect(page.getByRole('region',{name:'最近通知'})).toBeHidden();await expect.poll(()=>Boolean(shell)).toBe(true);
     await shell!.fulfill({json:{items:[{...target,read_at:'2026-01-02T00:00:00Z'}],unread_count:0}});shell=undefined;
     await expect(page.locator('.notification-bell-trigger')).toHaveAccessibleName('通知');
-    await history!.fulfill({json:{items:[],unread_count:99,next_offset:null}});history=undefined;await frameBarrier(page);
+    await frameBarrier(page);expect(countReads).toBe(0);
     await expect(page.locator('.notification-bell-trigger')).toHaveAccessibleName('通知');expect(writes).toBe(1);
-  }finally{if(shell)await shell.fulfill({json:{items:[],unread_count:0}});if(history)await history.fulfill({json:{items:[],unread_count:0,next_offset:null}});}
+  }finally{if(shell)await shell.fulfill({json:{items:[],unread_count:0}});}
 });
 
 for(const recovery of ['refresh','pending retry'] as const)test(`full history clears a confirmed read error through ${recovery} without an extra write`,async({page})=>{
