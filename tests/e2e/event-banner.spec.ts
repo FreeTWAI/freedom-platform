@@ -1,6 +1,7 @@
+import {randomUUID} from 'node:crypto';
 import sharp from 'sharp';
 import {test, expect, type Page} from './fixtures.js';
-import {navigate,openEventOptions} from './navigation.js';
+import {loginToHome,navigate,openEventOptions} from './navigation.js';
 
 async function createDraft(page: Page) {
   await page.goto('/');
@@ -30,6 +31,39 @@ async function holdDecoder(page: Page) {
     Object.assign(window, {restorePosterDecoder: () => {window.createImageBitmap = decode;}});
   });
 }
+
+test('a distant event poster waits for keyboard scrolling and opens eagerly in detail', async ({page,e2eAuthPool}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  const ids = Array.from({length: 24}, () => randomUUID());
+  const far = ids.at(-1)!;
+  const banner = await sharp({create: {width: 1200, height: 675, channels: 3, background: '#366177'}}).webp().toBuffer();
+  await e2eAuthPool.query(`INSERT INTO community_events(event_id,community_id,organizer_ref,title,description,starts_at,ends_at,mode,location,state,visibility,event_kind)
+    SELECT id,community_id,user_id,'海報活動 '||n,'活動說明',now()+n*interval '1 day',now()+n*interval '1 day'+interval '1 hour',
+      'in_person','合成場地','published','workshop','meetup'
+    FROM users CROSS JOIN unnest($1::uuid[]) WITH ORDINALITY AS events(id,n) WHERE email='maker@local.test'`, [ids]);
+  try {
+    await e2eAuthPool.query(`INSERT INTO community_event_banners(event_id,image_bytes) VALUES ($1,$3),($2,$3)`, [ids[0],far,banner]);
+    await loginToHome(page);
+    const requests: string[] = [];
+    page.on('request', request => {
+      const path = new URL(request.url()).pathname;
+      if (path === `/api/v1/events/${far}/banner`) requests.push(path);
+    });
+    await navigate(page, '社群活動');
+    const poster = (id: string) => page.locator(`img[src^="/api/v1/events/${id}/banner"]`);
+    await poster(ids[0]).scrollIntoViewIfNeeded();
+    await poster(ids[0]).evaluate((image: HTMLImageElement) => image.decode());
+    await expect(poster(far)).not.toBeInViewport();
+    expect(requests).toHaveLength(0);
+    await page.keyboard.press('End');
+    await expect.poll(() => requests.length).toBe(1);
+    await poster(far).evaluate((image: HTMLImageElement) => image.decode());
+    await page.locator(`a[href="#explore/events/${far}"]`).click();
+    await expect(page.getByRole('region', {name: '活動專頁'}).getByAltText('活動海報')).toHaveJSProperty('loading', 'eager');
+  } finally {
+    await e2eAuthPool.query('DELETE FROM community_events WHERE event_id=ANY($1::uuid[])', [ids]);
+  }
+});
 
 test('large event posters are prepared on create and edit, preserving orientation and a usable draft after invalid input', async ({page,e2eAuthPool}, testInfo) => {
   const {form, title} = await createDraft(page);

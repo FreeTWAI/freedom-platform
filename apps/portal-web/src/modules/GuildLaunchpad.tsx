@@ -9,6 +9,7 @@ import {LaunchpadApplicationSchema, type LaunchpadApplication} from '../../../..
 import {ApiError, type PortalClient} from '../api';
 import {useLocalAction} from '../useLocalAction';
 import type {GuildSummary} from './Onboarding';
+import {compactSources} from './CommunityBrand';
 import {useModuleMutation} from './shared';
 import {legacyPrimaryLabel, legacyPrimaryVisible, legacyWorkNavigationGuard} from '../../../../modules/guild-workspace/LegacyLaunchpadPrimary';
 import './GuildLaunchpad.css';
@@ -100,7 +101,7 @@ function GuildPublicEntry({guildKey, publicMode, onReadBooks, contactUrl}: {
 
 export function PublicGuildLaunchpad({client, guildKey, onLogin, pageTools, entryAction, blockLoaders = EMPTY_BLOCK_LOADERS}: {client: PortalClient; guildKey: string; onLogin: () => void; pageTools?: ReactNode; entryAction?: GuildEntryAction; blockLoaders?: GuildBlockLoaders}) {
   return <div className="guild-launchpad-public">
-    <header><img src="/brand/freedom-workshop.webp" alt="自由工坊" width={1280} height={720}/><div className="guild-launchpad-public-tools">{pageTools}<button type="button" className="btn btn-ghost" onClick={onLogin}>會員登入</button></div></header>
+    <header><img src="/brand/freedom-workshop.webp" srcSet={compactSources} sizes="min(220px, 55vw)" alt="自由工坊" width={1280} height={720}/><div className="guild-launchpad-public-tools">{pageTools}<button type="button" className="btn btn-ghost" onClick={onLogin}>會員登入</button></div></header>
     <main><GuildLaunchpad key={guildKey} client={client} guildKey={guildKey} mode="public" onLogin={onLogin} entryAction={entryAction} blockLoaders={blockLoaders}/></main>
   </div>;
 }

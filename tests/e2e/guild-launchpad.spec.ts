@@ -86,6 +86,27 @@ async function finishGuildCopy(page: Page, index: number, denied = false) {
   }, {index, denied});
 }
 
+test('the guest launchpad downloads one poster sized for its DPR 3 logo', async ({browser, baseURL}) => {
+  const context = await browser.newContext({baseURL, viewport: {width: 390, height: 844}, deviceScaleFactor: 3});
+  try {
+    await context.route(url => !['127.0.0.1', 'localhost'].includes(url.hostname), route => route.abort());
+    const page = await context.newPage();
+    const requests: string[] = [];
+    page.on('request', request => {
+      const path = new URL(request.url()).pathname;
+      if (/^\/brand\/freedom-workshop(?:-\d+)?\.webp$/.test(path)) requests.push(path);
+    });
+    await page.goto(`/#guilds/${music}/start`);
+    const logo = page.getByRole('img', {name: '自由工坊', exact: true});
+    await logo.evaluate((image: HTMLImageElement) => image.decode());
+    const expected = '/brand/freedom-workshop-660.webp';
+    await expect(logo).toHaveJSProperty('currentSrc', new URL(expected, page.url()).href);
+    expect(requests).toEqual([expected]);
+  } finally {
+    await context.close();
+  }
+});
+
 test('a visitor can read a guild launchpad without a session', async ({browser, baseURL}) => {
   test.setTimeout(120_000);
   const context = await browser.newContext({baseURL, viewport: {width: 360, height: 800}});
