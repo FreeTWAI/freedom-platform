@@ -9,6 +9,22 @@ import type {SkillBookGuide} from './skill-book-guides.js';
 // Pinned upstream documentation reviewed on each source's `reviewed` date; site demos do not certify self-hosted deployments.
 type AuthorSource={author:string;screenshots?:{file:string;width:number;height:number;caption:string}[];showByline?:boolean;previousSubmissionCommit?:string;relationship?:'author'|'maintainer'|'curator';repo:string;sha:string;title:string;reading:string;evidence:string[];guilds:string[];license:string;reviewed:string};
 const communityAuthorSourceList = {
+  'helpdesk-helper':{
+    author:'Ted Huang',showByline:true,relationship:'author',repo:'teddashh/helpdesk-system',
+    sha:'3daaf6ca1d46e576e7117d04c07e51987397ba10',title:'Helpdesk Helper：跨部門服務台與設備報修',
+    reading:'README.zh-TW.md',evidence:['README.zh-TW.md','site/index.html','site/site.js','docs/demo.md','docs/mcp.md','docs/migration.md','docs/workspaces.md','LICENSE'],
+    guilds:[],license:'MIT',reviewed:'2026-12-30',
+    screenshots:[
+      {file:'evidence',width:1491,height:699,caption:'01｜Kai 搜尋「Wi-Fi 斷線」，找到 KB-014 第 3 版。先確認是否連到 Staff，再記下地點和最後斷線時間。'},
+      {file:'handoff',width:1491,height:674,caption:'02｜換成「螢幕閃爍」再查一次。畫面顯示「找不到相關文章」，可以開始草擬工單。'},
+      {file:'draft',width:1491,height:828,caption:'03｜選 IT-2418 擴充座，補上「今天上午九點開始。拔掉擴充座，直接接螢幕就正常。」'},
+      {file:'review',width:1491,height:744,caption:'04｜客服 Jo 核對 DEMO-104，改寫草稿，告訴 Kai 先直連螢幕工作，接著會安排替換擴充座。'},
+      {file:'posted',width:1491,height:554,caption:'05｜回到申請人畫面，確認 Kai 看得到 Jo 核准的文字。按重設可清掉這次練習。'},
+      {file:'history',width:1440,height:900,caption:'圖庫｜另一台設備 IT-2406 有兩張相關工單。對照筆電的保固日期和歷次報修紀錄。'},
+      {file:'incident',width:1920,height:1200,caption:'圖庫｜會議室、接待區和二樓都報修 Wi-Fi。客服在重大事件中記錄診斷，再核對收到公開進度的工單編號。'},
+      {file:'workspaces',width:1440,height:900,caption:'圖庫｜另開人資工作區，先確認兩份服務表單的用途，再決定哪些同事需要存取。'},
+    ],
+  },
   'pdf-helper':{
     author:'Ted Huang',showByline:true,relationship:'author',repo:'teddashh/pdf-helper',
     sha:'6f4f5c895ddb2a7f98eeee87e2bf4ed4ffd17ed8',title:'PDF Helper：PDF 轉簡報、用印與去識別化',
@@ -230,6 +246,29 @@ const details:Record<Id,Details>={
     first_result:'一份「暫定答案 → 讀論證後的選擇 → 揭曉回看」練習紀錄，附選用提示層與單次樣本的限制。',
     contribution:'沿啪哩啪啦策展的原作 Issues 回饋可查證題目、誤導線索或螢幕閱讀器問題，附遊戲 seed 與重現步驟；保留原作作者與 MIT 資訊，不把遊玩比例寫成人格評分。',
     beginner:{category:'定位與社群',purpose:'先選自己的答案，再看主持人的論證；用遊玩紀錄挑適合自己的五階提示。',for_whom:'想練習辨識流暢卻錯誤論證的人、希望 AI 先提示、仍能隨時要完整答案的學習者。',make:'一份「暫定答案 → 讀論證後的選擇 → 揭曉回看」練習紀錄，附選用提示層與單次樣本的限制。',workshop_use:'和夥伴比較同一題中哪段論證影響選擇，討論提示層是否有幫助；回饋題目與可及性，不替彼此貼能力標籤。',next_step:'先讀 skill/README.md 的五階說明，挑一題寫下自己的暫定答案；不想裝遊戲可先閱讀繁中 dist 指引。'},
+  },
+  'helpdesk-helper':{
+    format:'報修接線員 Helpdesk Helper v0.4.2，含圖文導覽、互動示範和本機練習環境',
+    summary:'同事傳來一句「我的也不能用」，你會先問什麼？跟著「報修接線員」Helpdesk Helper，查會議室 Wi-Fi 斷線的處理方法，再把螢幕閃爍的時間、設備和試過的做法寫成工單。多人遇到同一個問題時，再用重大事件整理進度。',
+    audience:['常替同事排除問題的 IT、行政和人資同仁','想練習寫報修單、回覆申請人或整理知識庫的小隊'],
+    status:'官網有圖文導覽與免登入的瀏覽器互動示範。示範使用虛構資料和關鍵字比對，僅在分頁內模擬，不開真工單、不寄信、不呼叫模型。本機示範要用 Docker Compose 啟動獨立資料庫。正式自架可不用 AI，啟用生成後會把問題及相關內容送至你指定的端點。',
+    features:[
+      '開單前先查知識庫。自架版可核對已發布文章的版本及行號，找不到合適的解法就補充細節，交給客服。',
+      '報修可選名下設備。從設備履歷查看先前的工單、維修紀錄與保固日期，避免讓同事重述已試過的步驟。',
+      '重大事件最多連結 100 張處理中的非匯入工單。診斷筆記只有客服看得到。發送公開進度前先核對工單編號，再逐單回覆。解決事件會保留各張工單的狀態。',
+      'AI 透過 MCP 依授權讀取或提出變更。每筆寫入都要由本人在瀏覽器核准並套用。知識庫生成可選用 OpenAI 相容端點，另設每日與每月額度。',
+      '從 Snipe-IT 匯入資產前先核對預覽。執行時會重新計算指紋，結果不符便停止。Entra 登入、Teams 機器人和電子郵件串接須另行設定。',
+    ],
+    prerequisites:['開啟作者網站，切換繁體中文。互動示範免帳號、免金鑰，請只用虛構資料。','想試實際的角色權限與資料保存，再依原作說明用 Docker Compose 啟動本機示範，分開登入申請人和客服帳號。'],
+    first_steps:[
+      '選「Wi-Fi 斷線」，按「搜尋知識庫」。找到 KB-014 第 3 版，確認網路名稱、地點和最後一次斷線時間。',
+      '換選「螢幕閃爍」再搜尋。按「草擬工單」，選 IT-2418 擴充座，寫下「今天上午九點開始。拔掉擴充座，直接接螢幕就正常。」按「模擬轉交 IT」。',
+      '以客服 Jo 的身分核對 DEMO-104。回覆「Kai 您好，請先直連螢幕。我會安排替換擴充座，再跟您確認畫面是否穩定。」按「核准示範回覆」，回到申請人畫面核對。',
+    ],
+    first_result:'一張包含設備、發生時間和測試結果的示範工單，以及一則讓申請人知道現在怎麼工作、接下來由誰處理的回覆。',
+    contribution:'用虛構案例補一篇知識庫文章或測試工作區範本。回報時附上版本、操作順序、預期與實際畫面，移除真實員工及設備資料。',
+    beginner:{category:'小隊與協作',purpose:'把一句「螢幕一直閃」寫成客服接手就能處理的工單。',for_whom:'需要報修、回覆同事或輪值服務台的人。',make:'一張有設備編號和排查結果的工單，附一則經客服核准的示範回覆。',workshop_use:'兩人輪流當 Kai 和 Jo，讀完對方的工單後，試著說出還缺哪一條線索。',next_step:'開啟互動示範，選「Wi-Fi 斷線」，按「搜尋知識庫」。'},
+    website_url:'https://teddashh.github.io/helpdesk-system/#demo',
   },
   'pdf-helper':{
     format:'PDF 小幫手 v1.6.1，含瀏覽器版 Page Studio 與 46 項本機工具',

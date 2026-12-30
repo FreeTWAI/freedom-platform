@@ -1737,6 +1737,37 @@
       "default_branch": "main",
       "kind": "author_source",
       "contribution_default_branch": "main"
+    },
+    {
+      "purpose": "從查知識庫、報修設備到客服覆核，練習跨部門服務台的工單交接。",
+      "current_scope": "瀏覽器可模擬查詢、轉交與核准回覆。本機版可管理資產、工作區、重大事件與 MCP 提案。",
+      "future_scope": "部署前以測試環境核對部門權限、資產來源與通知對象。",
+      "upstream": null,
+      "key_paths": [
+        "README.zh-TW.md",
+        "site/index.html",
+        "site/site.js",
+        "docs/demo.md"
+      ],
+      "validation_commands": [
+        "git diff --check"
+      ],
+      "validation_note": "在示範切換 Wi-Fi 斷線與螢幕閃爍，以虛構設備轉交工單，核對申請人可見的回覆。",
+      "guide_files": [
+        "README.zh-TW.md",
+        "site/index.html",
+        "site/site.js",
+        "docs/demo.md",
+        "docs/mcp.md",
+        "docs/migration.md",
+        "docs/workspaces.md",
+        "LICENSE"
+      ],
+      "contribution_target": "https://github.com/teddashh/helpdesk-system",
+      "repository": "teddashh/helpdesk-system",
+      "default_branch": "main",
+      "kind": "author_source",
+      "contribution_default_branch": "main"
     }
   ]
 }
