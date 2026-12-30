@@ -462,3 +462,16 @@ test('account and avatar projections reject expiry after final SQL waits without
     await pool.query('DROP FUNCTION pause_account_avatar(boolean)');
   }
 });
+
+test('public shelf and detail bodies are independent of the signed-in session',async()=>{
+  const signedIn=await signIn();
+  for(const path of ['/community/cards','/community/book-sources','/skills/video-autopilot/detail']){
+    const guest=await request(path),member=await request(path,signedIn);
+    for(const {response} of [guest,member]){
+      assert.equal(response.status,200,path);
+      assert.equal(response.headers.get('set-cookie'),null);
+      assert.equal(response.headers.get('cache-control'),'no-store');
+    }
+    assert.ok(JSON.stringify(guest.data)===JSON.stringify(member.data),path);
+  }
+});

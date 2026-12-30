@@ -154,3 +154,50 @@ test('anonymous resource preview preserves the first three complete public books
   assert.equal(JSON.stringify({...community, skill_books: withoutCache(community.skill_books)}), JSON.stringify(communityCatalog));
   assert.equal(databaseCalls(), 3, 'each public projection attempts one cache lookup');
 });
+
+test('public shelf cards preserve every search input in order without reading the database', async () => {
+  const {app, databaseCalls} = isolatedApp();
+  const cards = await (await app.request(origin + '/api/v1/community/cards')).json();
+  assert.equal(databaseCalls(), 0);
+  assert.deepEqual(Object.keys(cards), ['metrics','project_links','skill_books']);
+  assert.deepEqual(cards.metrics, communityCatalog.metrics);
+  assert.deepEqual(cards.project_links, communityCatalog.project_links);
+  assert.equal(cards.skill_books.length, communityCatalog.skill_books.length);
+  for (const [i, book] of communityCatalog.skill_books.entries()) {
+    const {id,title,description,repository_url,upstream_url,fork_url,license_status,source_commit,
+      introduction_url,cover_url,star_url,official_guild_keys,guide} = book;
+    assert.ok(guide);
+    const {beginner,author_name,credit_role,first_result,reviewed_at,reading_url} = guide;
+    const card = {beginner,author_name,credit_role,first_result,reviewed_at,reading_url};
+    assert.equal(source_commit, guide.source_commit);
+    assert.equal(JSON.stringify(cards.skill_books[i]), JSON.stringify({id,title,description,repository_url,
+      upstream_url,fork_url,license_status,source_commit,introduction_url,cover_url,star_url,official_guild_keys,card}));
+    const row = cards.skill_books[i];
+    assert.deepEqual([row.title,row.description,row.card.author_name,row.upstream_url,...Object.values(row.card.beginner)],
+      [title,description,author_name,upstream_url,...Object.values(beginner)]);
+  }
+  const missing = await app.request(origin + '/api/v1/skills/missing-book/detail');
+  assert.equal(missing.status, 404);
+  assert.deepEqual(await missing.json(), {error:'skill_not_found'});
+  assert.equal(missing.headers.get('cache-control'), 'no-store');
+  assert.equal(databaseCalls(), 0);
+
+  for (const path of ['community/cards','community/book-sources','skills/video-autopilot/detail']) {
+    const rejected = await app.request(origin + '/api/v1/' + path, {
+      headers: {Cookie:'freedom_local_session=a; freedom_local_session=b'},
+    });
+    assert.equal(rejected.status, 403, path);
+    assert.equal(rejected.headers.get('cache-control'), 'no-store');
+    assert.equal(databaseCalls(), 0);
+  }
+
+  const batch = await (await app.request(origin + '/api/v1/community/book-sources')).json();
+  assert.equal(databaseCalls(), 1);
+  const legacy = await (await app.request(origin + '/api/v1/community')).json();
+  assert.equal(databaseCalls(), 2);
+  assert.equal(JSON.stringify(batch), JSON.stringify({sources:legacy.skill_books.map(({id,original_cache}:any) => {
+    const {url,full_name,description,original_author,stars,ahead_of_pin,latest_release,social_metrics,stale,fetched_at} = original_cache;
+    return {book_id:id,url,full_name,description,original_author,stars,ahead_of_pin,
+      release_tag:latest_release?.tag_name,social_metrics,stale,fetched_at};
+  })}));
+});

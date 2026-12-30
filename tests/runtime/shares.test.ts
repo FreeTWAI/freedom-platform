@@ -219,7 +219,7 @@ test('repository list cache selects no README and returns the stored quick start
  assert.equal(detail.readme_html,row.readme_html);
  const {createApp}=await import('../../apps/platform-api/src/app.js');
  const app=createApp(spy,'http://127.0.0.1:46496','local');
- for(const path of ['/api/v1/site','/api/v1/community']){
+ for(const path of ['/api/v1/site','/api/v1/community','/api/v1/community/book-sources']){
   queries.length=0;assert.equal((await app.request(path)).status,200);
   const cacheQueries=queries.filter(sql=>sql.includes('FROM catalog_repo_observations'));
   assert.equal(cacheQueries.length,1);assert.doesNotMatch(cacheQueries[0],/\bcr\.readme_html\b/);

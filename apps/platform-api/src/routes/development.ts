@@ -4,6 +4,7 @@ import {agentGuide} from '../../../../modules/client-connections/agent-guide.js'
 import {agentContract} from '../../../../modules/client-connections/agent-contract.js';
 import {Hono,type Context} from 'hono';
 import {LIVE_SITE_ORIGIN,developmentMap,developmentPage,pageMarkdown,skillMarkdown,llmsIndex,developmentCss,collaborationCss,skillPageCss,developmentShareJs,pageHtml,indexHtml,skillAgentMarkdown,pageAgentMarkdown} from '../../../../modules/development/service.js';
+import {communityCatalog} from '../../../../modules/community/catalog.js';
 import {getSkillCollaboration,type SkillEditorial} from '../../../../modules/community/skill-collaboration.js';
 import type {SkillDiscoveryBook} from '../../../../modules/community/discovery.js';
 import type {GitHubMetrics} from '../../../../modules/github-social/service.js';
@@ -11,7 +12,7 @@ import type {BookOriginalCache} from '../../../../modules/shares/repository-cach
 import {getSkillShareContent,skillShareContentVersion} from '../../../../modules/community/skill-share-content.js';
 import {githubSocialCss} from '../generated/runtime-text.js';
 import type {PublicAuthorClaim} from '../../../../modules/community/repo-author-claims.js';
-function optionalReadFailed(reader:'original_cache'|'metrics'|'discovery'|'author_claim'){
+function optionalReadFailed(reader:'editorial'|'original_cache'|'metrics'|'discovery'|'author_claim'){
  console.error('development_optional_read_failed',reader);
  return undefined;
 }
@@ -24,6 +25,19 @@ export function createDevelopmentRoutes(readMetrics?:(id:string)=>Promise<GitHub
  app.get('/api/v1/development-map',c=>c.json(developmentMap()));
  app.get('/.well-known/freedom-development.json',c=>c.json(developmentMap()));
  app.get('/.well-known/freedom-agent.json',c=>c.json(agentDiscovery(new URL(c.req.url).origin)));
+ app.get('/api/v1/skills/:id/detail',async c=>{
+   const id=c.req.param('id');
+   const book=communityCatalog.skill_books.find(item=>item.id===id);
+   if(!book?.guide)return c.json({error:'skill_not_found'},404);
+   const [editorial,original_cache]=await Promise.all([
+     readEditorial?readEditorial(id).catch(()=>optionalReadFailed('editorial')):null,
+     readOriginalCache?.(id).catch(()=>optionalReadFailed('original_cache')),
+   ]);
+   // A missing row (null) uses the catalog defaults. An unavailable reader omits both strings.
+   const collaboration=editorial===undefined?null:getSkillCollaboration(id,editorial);
+   return c.json({book_id:id,guide:book.guide,original_cache:original_cache??null,
+     purpose:collaboration?.purpose,summary:collaboration?.intent.summary});
+ });
  app.get('/api/v1/skills/:id/collaboration',async c=>{
    const id=c.req.param('id');const editorial=await readEditorial?.(id);
    const data=getSkillCollaboration(id,editorial);

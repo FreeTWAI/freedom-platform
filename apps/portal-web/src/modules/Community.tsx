@@ -1,8 +1,8 @@
 import {matchesSkillBookUse,skillBookUses} from '../../../../modules/community/discovery-portal/skill-book-uses';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { PortalClient } from '../api';
 import type { TabId } from '../types';
-import { SkillBookCard, type IntroBook } from './SkillBookIntro';
+import { SkillBookCard, bookCardFields, type CardSource, type IntroBook } from './SkillBookIntro';
 import { distinctOriginalRepoCount } from './SkillBookCover';
 import {SkillDiscoveryFilters,type SkillDiscoveryView} from './SkillDiscovery';
 import {useSkillDiscovery,type SkillDiscoveryBook} from './skill-discovery-client';
@@ -11,20 +11,82 @@ import { BrandPoster, CommunityLinks } from './CommunityBrand';
 
 export type SiteConfig = { agent_object_community_enabled?: boolean; line_enabled?:boolean; private_ai_enabled?: boolean; community_certification_enabled?:boolean;social_achievements_enabled?:boolean; commerce_drop_ship_enabled?:boolean; commerce_self_ship_enabled?:boolean;commerce_checkout_enabled?: boolean; ar_enabled?:boolean; short_videos_enabled?:boolean; registration_enabled: boolean; email_code_login_enabled?:boolean; password_recovery_enabled?: boolean; demo_accounts_enabled: boolean; public_mode: boolean; guild_launchpad_enabled?: boolean; supplier_console_enabled?: boolean; commerce_console_enabled?: boolean; distribution_photos_enabled?: boolean; supply_offer_photos_enabled?: boolean; store_appearance_enabled?: boolean; store_policies_enabled?: boolean; store_gallery_enabled?: boolean; store_variants_enabled?: boolean; store_categories_enabled?: boolean; supply_material_media_enabled?: boolean; supply_material_uploads_enabled?: boolean; hosted_store_photos_enabled?:boolean; hosted_store_photo_uploads_enabled?:boolean; community_discovery_enabled?: boolean; message_images_enabled?:boolean; member_blocking_enabled: boolean; member_reporting_enabled?: boolean; community_search_enabled?: boolean; community_relations_enabled?: boolean; personal_content_enabled?: boolean; notification_preferences_enabled?: boolean; first_participation_enabled?: boolean; squad_outcomes_enabled?: boolean; event_outcomes_enabled?: boolean; event_participation_enabled?: boolean; skill_book_star_gate_enabled?: boolean };
 
-export type CatalogBook = IntroBook & { id: string; fork_url: string | null; license_status: string };
-type CommunityCatalog = { name: string; tagline: string; metrics: { label: string; value: number; as_of: string; note: string }[]; featured_projects: CatalogBook[]; skill_books: CatalogBook[]; project_links?: { title: string; url: string; description: string }[] };
+export type BookCard = Omit<IntroBook, 'guide' | 'original_cache' | 'source'> & { id: string; fork_url: string | null; license_status: string };
+export type CatalogBook = BookCard & { source?: CardSource };
+type CommunityCatalog = { metrics: { label: string; value: number; as_of: string; note: string }[]; skill_books: BookCard[]; project_links?: { title: string; url: string; description: string }[] };
 
 // Both shelves read one catalog request; a failed request is forgotten so the next read retries.
 const catalogs = new WeakMap<PortalClient, Promise<CommunityCatalog>>();
 export function loadCommunityCatalog(client: PortalClient) {
   let request = catalogs.get(client);
   if (!request) {
-    const next = client.get<CommunityCatalog>('/community');
+    const next = client.get<CommunityCatalog>('/community/cards');
     catalogs.set(client, next); request = next;
     next.catch(() => { if (catalogs.get(client) === next) catalogs.delete(client); });
   }
   return request;
 }
+// A retry updates both shelves without reloading cards, submissions or member grants.
+function sourceStore(client: PortalClient) {
+  const listeners = new Set<() => void>();
+  let snapshot: Map<string, CardSource> | 'failed' | undefined;
+  let pending: Promise<void> | undefined;
+  function publish(next: typeof snapshot) {
+    snapshot = next;
+    for (const listener of listeners) listener();
+  }
+  function load() {
+    if (snapshot instanceof Map || pending) return;
+    publish(undefined);
+    pending = client.get<{sources: CardSource[]}>('/community/book-sources')
+      .then(({sources}) => publish(new Map(sources.map(source => [source.book_id, source]))))
+      .catch(() => publish('failed'))
+      .finally(() => { pending = undefined; });
+  }
+  return {
+    load, getSnapshot: () => snapshot,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
+  };
+}
+const sourceStores = new WeakMap<PortalClient, ReturnType<typeof sourceStore>>();
+
+export function useShelfBooks(client: PortalClient, reload: number) {
+  const [cards, setCards] = useState<BookCard[] | null>(null);
+  const [error, setError] = useState(false);
+  const generation = client.sessionGeneration;
+  let store = sourceStores.get(client);
+  if (!store) {
+    store = sourceStore(client);
+    sourceStores.set(client, store);
+  }
+  const sources = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  useEffect(() => {
+    let active = true;
+    setError(false);
+    void loadCommunityCatalog(client).then(data => {
+      if (active && client.sessionGeneration === generation) setCards(data.skill_books);
+    }).catch(() => {
+      if (active && client.sessionGeneration === generation) setError(true);
+    });
+    store.load();
+    return () => { active = false; };
+  }, [client, generation, reload, store]);
+  const books = useMemo(() => cards && sources instanceof Map
+    ? cards.map(book => ({...book, source: sources.get(book.id)})) : cards, [cards, sources]);
+  const sourceRetry = cards && sources === 'failed' && <p className="field-hint" role="alert">
+    原作資料暫時無法載入。<button type="button" className="btn btn-ghost btn-small" onClick={store.load}>重讀原作資料</button>
+  </p>;
+  return {books, error, sourceRetry};
+}
+
+export function matchesBookSearch(term: string, book: IntroBook) {
+  const card = bookCardFields(book);
+  return matchesSkillSearch(term, [book.title, book.description, card?.author_name, book.upstream_url, ...Object.values(card?.beginner ?? {})]);
+}
+
 /** A guild designates the book (statically or by an approved binding), or the member already holds it. The rest are 社群技能書. */
 export function isGuildBook(book: CatalogBook, discovery: SkillDiscoveryBook | undefined, unlocked: readonly string[] = []) {
   return Boolean(book.official_guild_keys?.length || discovery?.official_guild_keys.length) || unlocked.includes(book.id);
@@ -42,21 +104,15 @@ export function SkillBookPurposeFilters({category,onCategory,use,onUse,categorie
 
 export function RepositoryLibrary({ client, ids, excludeIds, access, title = '社群技能書', compact = false, shelf, headingLevel, eventLinksEnabled }: { client: PortalClient; ids?: string[]; excludeIds?:string[]; access?:'unlocked'|'locked'; title?: string; compact?: boolean; shelf?: 'guild'; headingLevel?: 2|3|4; eventLinksEnabled?:boolean }) {
   const searchInput=useRef<HTMLInputElement>(null);
-  const [catalog, setCatalog] = useState<CommunityCatalog | null>(null), [error, setError] = useState('');
   const [search,setSearch]=useState(''),[category,setCategory]=useState(''),[use,setUse]=useState(''),[reload,setReload]=useState(0),[view,setView]=useState<SkillDiscoveryView>('all'),[limit,setLimit]=useState(20);
   const scopeKey=`${access??''}:${(ids??[]).join(',')}:${(excludeIds??[]).join(',')}`;
   useEffect(()=>{setLimit(20);},[search,category,use,view,scopeKey]);
   const discovery=useSkillDiscovery();
-  useEffect(() => {
-    let active = true;
-    setError('');setCatalog(null);
-    void loadCommunityCatalog(client).then(data => { if (active) setCatalog(data); }).catch(() => { if (active) setError('社群技能書暫時無法載入。'); });
-    return () => { active = false; };
-  }, [client,reload]);
+  const {books:catalog,error,sourceRetry}=useShelfBooks(client,reload);
   const bookMeta=new Map(discovery.data?.books.map(book=>[book.book_id,book]));
   // The guild shelf holds only guild-designated books; 社群技能書 have their own shelf.
-  const available=(catalog?.skill_books??[]).filter(book=>(!ids||ids.includes(book.id))&&(!excludeIds||!excludeIds.includes(book.id))&&(shelf!=='guild'||ids!==undefined||isGuildBook(book,bookMeta.get(book.id))));
-  const categories=[...new Set(available.map(book=>book.guide?.beginner?.category).filter((value):value is NonNullable<typeof value>=>!!value))];
+  const available=(catalog??[]).filter(book=>(!ids||ids.includes(book.id))&&(!excludeIds||!excludeIds.includes(book.id))&&(shelf!=='guild'||ids!==undefined||isGuildBook(book,bookMeta.get(book.id))));
+  const categories=[...new Set(available.map(book=>bookCardFields(book)?.beginner?.category).filter((value):value is NonNullable<typeof value>=>!!value))];
   const discovered=available.filter(book=>{
     if(view==='all')return true;
     if(discovery.error)return false;
@@ -65,13 +121,14 @@ export function RepositoryLibrary({ client, ids, excludeIds, access, title = '�
     return view==='official'?meta.official_guild_keys.length>0:view==='today'?meta.is_new_today:view==='week'?meta.week_rank!==null:meta.month_rank!==null;
   });
   if(view==='week'||view==='month')discovered.sort((a,b)=>(view==='week'?bookMeta.get(a.id)!.week_rank!:bookMeta.get(a.id)!.month_rank!)-(view==='week'?bookMeta.get(b.id)!.week_rank!:bookMeta.get(b.id)!.month_rank!));
-  const books=discovered.filter(book=>matchesSkillBookUse(book.id,use)&&(!category||book.guide?.beginner?.category===category)&&matchesSkillSearch(search,[book.title,book.description,book.guide?.author_name,book.upstream_url,...Object.values(book.guide?.beginner??{})]));
+  const books=discovered.filter(book=>matchesSkillBookUse(book.id,use)&&(!category||bookCardFields(book)?.beginner?.category===category)&&matchesBookSearch(search,book));
   return <section className="stack community-library" aria-label={title}>
     {!compact && <header className="community-library-heading">
       <div><p className="home-eyebrow">共享資源庫</p><h3>{title}</h3></div>
       <img src="/art/rpg/skill-codex.webp" alt="" width="360" height="240" loading="lazy"/>
     </header>}
-    {error && <div role="alert"><p>{error}</p><button type="button" className="btn btn-ghost" onClick={()=>setReload(value=>value+1)}>重新載入技能書</button></div>}
+    {error && <div role="alert"><p>社群技能書暫時無法載入。</p><button type="button" className="btn btn-ghost" onClick={()=>setReload(value=>value+1)}>重新載入技能書</button></div>}
+    {sourceRetry}
     {!catalog && !error && <p role="status">正在載入技能書…</p>}
     {catalog&&available.length===0&&<p className="muted">目前沒有可顯示的技能書。</p>}
     {catalog&&available.length>0&&<><div className="skill-library-filters"><label className="field">搜尋技能書<input ref={searchInput} type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="例如：貼文、商店、剪輯、找方向…"/></label><details className="skill-library-filter-drawer"><summary>篩選</summary><div className="stack skill-library-filter-body"><SkillDiscoveryFilters value={view} onChange={setView} official={shelf!=='guild'}/><SkillBookPurposeFilters category={category} onCategory={setCategory} use={use} onUse={setUse} categories={categories}/>{(search||category||use||view!=='all')&&<button type="button" className="btn btn-ghost" onClick={()=>{setSearch('');setCategory('');setUse('');setView('all');searchInput.current?.focus();}}>清除篩選</button>}</div></details></div><p className="skill-library-count" role="status">顯示 {distinctOriginalRepoCount(books)} / {distinctOriginalRepoCount(available)} 個原作資源</p></>}
@@ -95,7 +152,7 @@ export function CommunityPanel({ client, onNavigate }: { client: PortalClient; o
   useEffect(() => {
     let active = true;
     setError('');
-    void client.get<CommunityCatalog>('/community').then(value => { if (active) setData(value); }).catch(() => { if (active) setError('社群資料暫時無法載入。'); });
+    void loadCommunityCatalog(client).then(value => { if (active) setData(value); }).catch(() => { if (active) setError('社群資料暫時無法載入。'); });
     return () => { active = false; };
   }, [client, reload]);
   const visibleProjects = (data?.project_links ?? []).filter(project => { try { return new URL(project.url).protocol === 'https:'; } catch { return false; } });

@@ -27,7 +27,7 @@ test('published submission is readable before the catalog, and stays open when c
   await login(page);
   let release!:()=>void, held=false;
   const barrier=new Promise<void>(resolve=>{release=resolve;});
-  await page.route(url=>url.pathname==='/api/v1/community',async route=>{
+  await page.route(url=>url.pathname==='/api/v1/community/cards',async route=>{
     const response=await route.fetch();held=true;await barrier;await route.fulfill({response});
   });
   await page.route('**/api/v1/skill-submissions/published',route=>route.fulfill({json:{items:[item]}}));
@@ -67,7 +67,7 @@ test('catalog-first response waits for published prefix, keeping the existing or
   await login(page);
   let release!:()=>void, catalogReady=false;
   const barrier=new Promise<void>(resolve=>{release=resolve;});
-  await page.route(url=>url.pathname==='/api/v1/community',async route=>{
+  await page.route(url=>url.pathname==='/api/v1/community/cards',async route=>{
     const response=await route.fetch();await route.fulfill({response});catalogReady=true;
   });
   await page.route('**/api/v1/skill-submissions/published',async route=>{await barrier;await route.fulfill({json:{items:[item]}});});
@@ -111,7 +111,7 @@ test('discovery holds only catalog classification and does not reset expanded pu
 test('a failed catalog response leaves published work readable and a retry fills the shelf',async({page})=>{
   await login(page);
   let catalogReads=0;
-  await page.route(url=>url.pathname==='/api/v1/community',async route=>{
+  await page.route(url=>url.pathname==='/api/v1/community/cards',async route=>{
     if(++catalogReads===1)await route.fulfill({status:503,json:{error:'unavailable'}});
     else await route.continue();
   });

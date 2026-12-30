@@ -61,7 +61,7 @@ test('newcomer sections arrive independently and reuse one guild-directory read'
   await page.route(url=>url.pathname==='/api/v1/guilds/directory',async route=>{directories++;await held.promise;return route.continue();});
   await page.route(url=>url.pathname==='/api/v1/events',route=>{if(route.request().method()==='GET')events++;return route.continue();});
   await page.route(url=>url.pathname==='/api/v1/task-board/preview',route=>{if(route.request().method()==='GET')tasks++;return route.continue();});
-  await page.route(url=>url.pathname==='/api/v1/community',route=>{if(route.request().method()==='GET')books++;return route.continue();});
+  await page.route(url=>['/api/v1/community','/api/v1/community/cards','/api/v1/community/book-sources'].includes(url.pathname),route=>{if(route.request().method()==='GET')books++;return route.continue();});
   try{
     await createAccount(page);const preview=page.locator('.welcome-preview'),quick=preview.getByRole('region',{name:'快速加入公會',exact:true});
     await expect(quick.getByRole('status')).toHaveText('正在載入全部公會…');
@@ -86,7 +86,7 @@ test('a guild directory failure can retry without refetching confirmed resource 
   });
   await page.route(url=>url.pathname==='/api/v1/events',route=>{if(route.request().method()==='GET')events++;return route.continue();});
   await page.route(url=>url.pathname==='/api/v1/task-board/preview',route=>{if(route.request().method()==='GET')tasks++;return route.continue();});
-  await page.route(url=>url.pathname==='/api/v1/community',route=>{if(route.request().method()==='GET')books++;return route.continue();});
+  await page.route(url=>['/api/v1/community','/api/v1/community/cards','/api/v1/community/book-sources'].includes(url.pathname),route=>{if(route.request().method()==='GET')books++;return route.continue();});
   await createAccount(page);const preview=page.locator('.welcome-preview'),quick=preview.getByRole('region',{name:'快速加入公會',exact:true});
   await expect(quick.getByRole('alert')).toBeVisible();
   for(const title of ['近期活動','可參與的工作','免費技能書'])await expect(preview.getByRole('region',{name:title,exact:true})).toHaveCount(0);
@@ -162,7 +162,7 @@ test('checking a committed join after a lost reply continues without a second wr
 for(const malformed of ['null-row','non-text-title'] as const){
   test(`malformed guild directory is a local retryable error: ${malformed}`,async({page})=>{
     await page.setViewportSize({width:390,height:844});
-    const paths=['/api/v1/events','/api/v1/task-board/preview','/api/v1/community','/api/v1/guilds/directory'];
+    const paths=['/api/v1/events','/api/v1/task-board/preview','/api/v1/community','/api/v1/community/cards','/api/v1/community/book-sources','/api/v1/guilds/directory'];
     const reads=new Map<string,number>(),pageErrors:string[]=[];let invalid=true;
     page.on('pageerror',error=>pageErrors.push(error.message));
     await page.route(url=>paths.includes(url.pathname),async route=>{
@@ -188,7 +188,7 @@ for(const malformed of ['null-row','non-text-title'] as const){
     await expect(quick.getByRole('alert')).toHaveCount(0);
     await expect(quick.locator('.quick-guild-option').first()).toBeVisible();
     expect(reads.get('/api/v1/guilds/directory')??0,'read budget: /api/v1/guilds/directory').toBe((before.get('/api/v1/guilds/directory')??0)+1);
-    for(const path of ['/api/v1/events','/api/v1/task-board/preview','/api/v1/community'])expect(reads.get(path)??0,`read budget: ${path}`).toBe(0);
+    for(const path of ['/api/v1/events','/api/v1/task-board/preview','/api/v1/community','/api/v1/community/cards','/api/v1/community/book-sources'])expect(reads.get(path)??0,`read budget: ${path}`).toBe(0);
     expect(pageErrors).toEqual([]);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   });

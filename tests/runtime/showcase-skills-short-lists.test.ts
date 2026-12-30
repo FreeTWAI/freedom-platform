@@ -286,7 +286,8 @@ test('UX-M-06: RepositoryLibrary collapses secondary filters behind 篩選 and S
     sessionGeneration: 1,
     async get(path: string) {
       if (path === '/me/skill-books') return { items: [] };
-      if (path === '/community') return { name: '自由工坊', tagline: '', metrics: [], featured_projects: [], skill_books: books, project_links: [] };
+      if (path === '/community/book-sources') return { sources: [] };
+      if (path === '/community/cards') return { name: '自由工坊', tagline: '', metrics: [], featured_projects: [], skill_books: books, project_links: [] };
       if (path.startsWith('/skills/submissions')) return { items: [] };
       if (path === '/skills/discovery') return { books: [] };
       if (path === '/github/account') return { configured: false, connected: false, github_user: null };
@@ -336,7 +337,7 @@ test('UX-M-06: CommunityPanel keeps first view <= 8 controls and <= 120 static C
   }));
   const fakeClient: any = teardown.trackClient({
     async get(path: string) {
-      if (path === '/community') {
+      if (path === '/community/cards') {
         return {
           name: '自由工坊',
           tagline: '',

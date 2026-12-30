@@ -323,6 +323,31 @@ permissions, feature flag or mail provider. Node does not acquire an automatic s
 - `GET /api/v1/site`: brand, registration_enabled, demo_accounts_enabled, community.
 - `GET /api/v1/site/flags`: public, no-store. Returns the same brand and feature flags
   as `GET /api/v1/site` without the `community` catalog.
+- `GET /api/v1/community/cards` returns `{metrics, project_links, skill_books}` from
+  the deployed catalog without a database read. Each book has `id`, `title`,
+  `description`, `repository_url`, `upstream_url`, `fork_url`, `license_status`,
+  `source_commit`, `introduction_url`, `cover_url`, `star_url`, `official_guild_keys`
+  and `card`. The card carries `author_name`, `credit_role`, `first_result`,
+  `reviewed_at`, `reading_url` and the searchable beginner fields in order
+  (`category`, `purpose`, `for_whom`, `make`, `workshop_use`, `next_step`).
+  Optional catalog fields may be absent. Application references need only this list.
+- `GET /api/v1/community/book-sources` returns `{sources}` in one summary read.
+  Join each `book_id` to the card ID. Fields are `url`, `full_name`, `description`,
+  `original_author`, `stars`, `ahead_of_pin`, optional `release_tag` and
+  `social_metrics`, `stale` and `fetched_at`. The batch excludes README and raw facts.
+  Both shelves share the two public reads per portal client. A failed batch can
+  be retried while the cards remain readable.
+- `GET /api/v1/skills/:id/detail` returns `{book_id, guide, original_cache, purpose, summary}`
+  on opening a book. The cache includes nullable sanitized `readme_html`. Missing
+  repository evidence retains the reviewed fallback. An unavailable cache reader
+  yields `null`. The last two fields match collaboration's `purpose` and `intent.summary`.
+  A missing editorial row uses catalog defaults. An editorial read failure omits
+  both fields. An unknown ID or missing guide returns 404 `{"error":"skill_not_found"}`.
+
+These three public GETs use `Cache-Control: no-store` for guests and members.
+The full `/api/v1/community`, its three-book `/preview`, `/api/v1/site`,
+`/api/v1/skills/:id/collaboration` and `/api/v1/development-map` remain available.
+
 - `POST /auth/register`: `{email,password,nickname?,contacts?}`. Password 12–128
   characters, nickname up to 60. A missing or blank nickname becomes
   `新夥伴 <8 hex characters>`; the email is never used as a display name. Returns the existing session JSON and cookie (201).

@@ -51,7 +51,7 @@ test('OFF keeps the landing and requests no wall',async({page})=>{
   page.on('request',r=>{
     if(r.url().includes('/community-discovery/wall'))requests++;
     const path=new URL(r.url()).pathname;
-    if(['/api/v1/site/flags','/api/v1/site','/api/v1/community'].includes(path))boot.push(path);
+    if(['/api/v1/site/flags','/api/v1/site','/api/v1/community','/api/v1/community/cards','/api/v1/community/book-sources'].includes(path))boot.push(path);
   });
   await page.goto('/');
   await expect(page.locator('.login-layout form')).toBeVisible();

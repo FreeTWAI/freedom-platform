@@ -3,18 +3,19 @@ import {GitHubBookSocial,type OriginalSocialMetadata} from './GitHubSocial';
 import {SkillBookStarGateContext} from './GitHubSocialContext';
 
 type BookIdentity = { id?: string; book_id?: string; cover_url?: string };
-type BookSource = BookIdentity & { original_cache?:OriginalSocialMetadata|null; upstream_url?: string; star_url?: string; repository_url: string; guide?: {credit_role?: '維護'|'策展'} };
+type BookSource = BookIdentity & { source?:OriginalSocialMetadata; card?: {credit_role?: '維護'|'策展'}; original_cache?:OriginalSocialMetadata|null; upstream_url?: string; star_url?: string; repository_url: string; guide?: {credit_role?: '維護'|'策展'} };
 type RepoCountInput = {
   id?: string;
   book_id?: string;
   upstream_url?: string | null;
   star_url?: string | null;
   repository_url?: string | null;
+  source?: { url?: string | null };
   original_cache?: { url?: string | null } | null;
 };
 
 export function originalRepositoryKey(book: RepoCountInput): string {
-  for (const candidate of [book.original_cache?.url, book.upstream_url, book.star_url, book.repository_url]) {
+  for (const candidate of [book.original_cache?.url, book.source?.url, book.upstream_url, book.star_url, book.repository_url]) {
     if (!candidate) continue;
     try {
       const url = new URL(candidate);
@@ -42,7 +43,7 @@ export function skillBookCoverUrl(book: BookIdentity) {
 // Metrics and stars always credit the original author, independently of workshop forks.
 export function skillBookStarUrl(book: BookSource) {
   try {
-    const url = new URL(book.original_cache?.url ?? book.upstream_url ?? book.star_url ?? book.repository_url);
+    const url = new URL(book.original_cache?.url ?? book.source?.url ?? book.upstream_url ?? book.star_url ?? book.repository_url);
     if (url.protocol !== 'https:' || url.hostname !== 'github.com' || url.username || url.password || url.port) return null;
     if (!/^\/[a-z\d][a-z\d-]*\/[a-z\d_.-]+\/?$/i.test(url.pathname)) return null;
     return `https://github.com${url.pathname.replace(/\/$/, '')}`;
@@ -60,8 +61,9 @@ export function SkillBookSourceAccount({book}:{book:BookSource}) {
 }
 
 export function SkillBookStar({ book,compact=false }: { book: BookSource;compact?:boolean }) {
+  if(book.card&&!book.source&&!book.original_cache)return null;
   const url = skillBookStarUrl(book),id=book.id??book.book_id;
-  return url&&id ? <GitHubBookSocial bookId={id} repositoryUrl={url} compact={compact} originalCache={book.original_cache??{url:null,original_author:null,stars:null}} sourceCredit={Boolean(book.guide?.credit_role)}/> : null;
+  return url&&id ? <GitHubBookSocial bookId={id} repositoryUrl={url} compact={compact} originalCache={book.original_cache??book.source??{url:null,original_author:null,stars:null}} sourceCredit={Boolean((book.card??book.guide)?.credit_role)}/> : null;
 }
 
 export function SkillBookStarGate({books}:{books:(BookSource&{title:string})[]}){

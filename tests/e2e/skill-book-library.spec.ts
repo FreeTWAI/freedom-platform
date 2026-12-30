@@ -692,10 +692,10 @@ for(const width of [1280,390])test(`skill introductions defer unvisited content 
   await page.setViewportSize({width,height:844});
   let reads=0,releaseFirst!:()=>void;
   const firstRead=new Promise<void>(resolve=>{releaseFirst=resolve;});
-  await page.route('**/api/v1/skills/supplier-client/collaboration',async route=>{
-    const attempt=++reads;
+  await page.route('**/api/v1/skills/supplier-client/detail',async route=>{
+    const attempt=++reads, response=await route.fetch(), detail=await response.json();
     if(attempt===1)await firstRead;
-    await route.fulfill({json:{purpose:attempt===1?'Late closed introduction':'Fresh reopened introduction',intent:{summary:'Synthetic cooperation guidance'}}}).catch(()=>{});
+    await route.fulfill({json:{...detail,purpose:attempt===1?'Late closed introduction':'Fresh reopened introduction',summary:'Synthetic cooperation guidance'}}).catch(()=>{});
   });
   await page.route('**/api/v1/skills/supplier-client/share-content',route=>route.fulfill({json:{introductions:['Synthetic share introduction'],illustration_url:'',illustration_alt:''}}));
   await page.route('**/api/v1/promotion/links',route=>route.fulfill({json:{path:'/share/synthetic-skill-link',points:{week:0,all:0}}}));
@@ -761,19 +761,27 @@ test('original-first UI displays cached README, ahead-of-pin notice, dated notes
     latest_version_url:'https://github.com/TED-H-com/ai-security-scanner/releases/tag/v2.4.0',
     latest_version_label:'v2.4.0',
   };
-  const updatedBooks=originalCommunity.skill_books.map(book=>book.id==='security-scanner'?{...book,original_cache:cache}:book.id==='social-post'?{...book,upstream_url:baseBook.upstream_url,original_cache:null}:book);
-  await page.route('**/api/v1/site/flags',async route=>{
-    const res=await route.fetch();
-    const body=await res.json();
-    await route.fulfill({response:res,json:{...body,community:{...body.community,skill_books:updatedBooks}}});
+  await page.route('**/api/v1/community/book-sources',async route=>{
+    const {sources}=await (await route.fetch()).json();
+    for(const source of sources){
+      if(source.book_id==='security-scanner')Object.assign(source,{
+        url:cache.url,full_name:cache.full_name,original_author:cache.original_author,description:cache.description,
+        stars:cache.stars,release_tag:cache.latest_release.tag_name,ahead_of_pin:true,
+      });
+      if(source.book_id==='social-post')source.url=cache.url;
+    }
+    await route.fulfill({json:{sources:sources.reverse()}});
   });
-  await page.route('**/api/v1/community',route=>route.fulfill({json:{...originalCommunity,skill_books:updatedBooks}}));
-  await page.route('**/api/v1/skills/security-scanner/collaboration',route=>route.fulfill({json:{purpose:'Note purpose',intent:{summary:'Note summary'},original_cache:cache}}));
+  await page.route('**/api/v1/skills/security-scanner/detail',async route=>{
+    const detail=await (await route.fetch()).json();
+    await route.fulfill({json:{...detail,purpose:'Note purpose',summary:'Note summary',original_cache:{...detail.original_cache,...cache}}});
+  });
   const library=await openLibrary(page);
-  // 29 guild books with 28 distinct original repos (social-post intentionally shares upstream_url with security-scanner in this test).
+  // 29 guild books with 28 distinct original repos (social-post intentionally shares the source URL with security-scanner in this test).
   await expect(library.getByRole('status')).toHaveText('顯示 28 / 28 個原作資源');
   const card=library.locator('article[data-book-id="security-scanner"]');
   await expect(card).toContainText('原作者有新版本');
+  await expect(card).toContainText('★ 321 · v2.4.0');
   await expect(card.locator('.skill-library-purpose')).toHaveText('Cached upstream scanner description.');
   await card.getByRole('button',{name:'預覽技能書',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:baseBook.title,exact:true});
@@ -784,31 +792,11 @@ test('original-first UI displays cached README, ahead-of-pin notice, dated notes
   await dialog.getByRole('button',{name:'關閉技能書介紹',exact:true}).click();
 });
 
-test('guild book with null-full_name original_cache uses live metrics, upstream owner link and collaboration cache in notes',async({page})=>{
+test('guild book with null-full_name original_cache uses live metrics, upstream owner link and detail cache in notes',async({page})=>{
   const communityResponse=await page.request.get('/api/v1/community');
   const originalCommunity=await communityResponse.json() as {skill_books:SkillBook[];guilds:unknown[]};
   const baseBook=originalCommunity.skill_books.find(item=>item.id==='security-scanner')!;
   const upstreamOwner=new URL(baseBook.upstream_url!).pathname.split('/')[1];
-  const uncached={
-    url:baseBook.upstream_url!,
-    full_name:null,
-    original_author:null,
-    description:null,
-    topics:[],
-    license_spdx:null,
-    default_branch:null,
-    stars:null,
-    readme_html:null,
-    quick_start:null,
-    latest_release:null,
-    head_sha:null,
-    ahead_of_pin:false,
-    latest_version_url:null,
-    latest_version_label:null,
-    fetched_at:null,
-    fetch_state:null,
-    stale:false,
-  };
   const collabCache={
     url:baseBook.upstream_url!,
     full_name:`${upstreamOwner}/ai-security-scanner`,
@@ -829,18 +817,18 @@ test('guild book with null-full_name original_cache uses live metrics, upstream 
     fetch_state:'ready',
     stale:false,
   };
-  const updatedBooks=originalCommunity.skill_books.map(book=>book.id==='security-scanner'?{...book,original_cache:uncached}:book);
-  await page.route('**/api/v1/site/flags',async route=>{
-    const res=await route.fetch();
-    const body=await res.json();
-    await route.fulfill({response:res,json:{...body,community:{...body.community,skill_books:updatedBooks}}});
+  await page.route('**/api/v1/community/book-sources',async route=>{
+    const {sources}=await (await route.fetch()).json();
+    for(const source of sources)if(source.book_id==='security-scanner'){
+      Object.assign(source,{url:baseBook.upstream_url,full_name:null,original_author:null,stars:null,description:null});
+    }
+    await route.fulfill({json:{sources}});
   });
-  await page.route('**/api/v1/community',route=>route.fulfill({json:{...originalCommunity,skill_books:updatedBooks}}));
   await page.route('**/api/v1/github/books/security-scanner/metrics',route=>route.fulfill({
     json:{book_id:'security-scanner',repository_url:baseBook.upstream_url,stargazers_count:777,forks_count:12,open_issues_count:3,subscribers_count:4,pushed_at:'2026-10-01T00:00:00Z',language:'TypeScript',archived:false,checked_at:'2026-11-01T00:00:00Z',stale:false,error:null},
   }));
-  await page.route('**/api/v1/skills/security-scanner/collaboration',route=>route.fulfill({
-    json:{purpose:'Note purpose',intent:{summary:'Note summary'},original_cache:collabCache},
+  await page.route('**/api/v1/skills/security-scanner/detail',route=>route.fulfill({
+    json:{book_id:baseBook.id,guide:baseBook.guide,purpose:'Note purpose',summary:'Note summary',original_cache:collabCache},
   }));
   const library=await openLibrary(page);
   const card=library.locator('article[data-book-id="security-scanner"]');
@@ -915,4 +903,69 @@ test('Ted Huang finds all seven original works under the same author',async({pag
   const modal=page.locator('dialog.skill-intro-dialog[data-book-id="web-comfyui"]');
   await expect(modal.getByRole('link',{name:'查看原作 Repo ↗',exact:true})).toHaveAttribute('href','https://github.com/TED-H-com/Web_Comfyui');
   await expect(modal.locator('a[href="https://ted-h-com.github.io/Web_Comfyui/demo/"]').first()).toBeVisible();
+});
+
+test('two shelves share cards and sources, search stays local and only opened IDs read detail',async({page})=>{
+  const reads:string[]=[];
+  page.on('request',request=>{
+    const path=new URL(request.url()).pathname;
+    if(/^\/api\/v1\/(community($|\/(cards|book-sources)$)|skills\/[^/]+\/(detail|collaboration)$)/.test(path))reads.push(path);
+  });
+  const library=await openLibrary(page);
+  const community=page.locator('.community-skill-library');
+  const {skill_books}=await (await page.request.get('/api/v1/community')).json() as {skill_books:SkillBook[]};
+  const search=community.getByLabel('搜尋社群技能書');
+  const books=skill_books.filter(book=>communityBookIds.includes(book.id));
+  const book=books.find(b=>b.guide?.author_name)!;
+  for(const query of [book.guide!.beginner.next_step,book.guide!.author_name!]){
+    const expected=books.filter(b=>[b.title,b.description,b.guide?.author_name,b.upstream_url,...Object.values(b.guide!.beginner)]
+      .join(' ').toLocaleLowerCase().includes(query.toLocaleLowerCase())).map(b=>b.id);
+    await search.fill(query);
+    await expect.poll(()=>community.locator('article[data-book-id]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-book-id')))).toEqual(expected.slice(0,20));
+  }
+  const lists=['/api/v1/community/book-sources','/api/v1/community/cards'];
+  expect([...reads].sort()).toEqual(lists);
+  const opened:string[]=[];
+  for(const [shelf,id] of [[community,book.id],[library,'supplier-client']] as const){
+    const card=shelf.locator(`article[data-book-id="${id}"]`);
+    await card.locator('.skill-intro-trigger').click();
+    const dialog=card.locator('dialog.skill-intro-dialog');
+    await expect(dialog.locator('.skill-intro-usage-notes > summary')).toContainText('核對版本');
+    opened.push(`/api/v1/skills/${id}/detail`);
+    await page.keyboard.press('Escape');
+    await expect(dialog).not.toBeVisible();
+    expect([...reads].sort()).toEqual([...lists,...opened].sort());
+  }
+});
+
+test('pending sources do not fan out metrics, and a failed batch retries across both readable shelves',async({page})=>{
+  let batches=0,cards=0,metrics=0,release!:()=>void;
+  const held=new Promise<void>(resolve=>{release=resolve;});
+  page.on('request',request=>{
+    const path=new URL(request.url()).pathname;
+    if(path==='/api/v1/community/cards')cards++;
+    if(path.endsWith('/metrics')&&path.includes('/github/books/'))metrics++;
+  });
+  await page.route('**/api/v1/community/book-sources',async route=>{
+    if(++batches===1){await held;await route.fulfill({status:503,json:{}});}
+    else await route.continue();
+  });
+  try{
+    const library=await openLibrary(page);
+    const community=page.locator('.community-skill-library');
+    const card=library.locator('article[data-book-id="supplier-client"]');
+    await card.locator('details.skill-card-more > summary').click();
+    await expect(card.locator('.github-book-social')).toHaveCount(0);
+    expect(metrics).toBe(0);
+    release();
+    const retry=community.getByRole('button',{name:'重讀原作資料'});
+    await expect(retry).toBeVisible();
+    await card.locator('.skill-intro-trigger').click();
+    await expect(card.locator('.skill-intro-usage-notes > summary')).toContainText('核對版本');
+    await page.keyboard.press('Escape');
+    await retry.click();
+    await expect(card.locator('.github-book-social')).toBeVisible();
+    await expect(page.getByRole('button',{name:'重讀原作資料'})).toHaveCount(0);
+    expect({cards,batches,metrics}).toEqual({cards:1,batches:2,metrics:0});
+  }finally{release();}
 });

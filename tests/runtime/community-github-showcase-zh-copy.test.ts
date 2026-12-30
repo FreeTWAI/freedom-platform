@@ -207,7 +207,7 @@ test('UX-M-09: CommunityPanel, GitHubSocial, and ShowcasePanel use Traditional C
   const fakeClient: any = teardown.trackClient({
     csrfToken: 'test-csrf',
     async get(path: string) {
-      if (path === '/community') {
+      if (path === '/community/cards') {
         return {
           name: '自由工坊',
           tagline: '',
