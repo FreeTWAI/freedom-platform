@@ -8,6 +8,11 @@ import { workerGuildToolFetch } from './worker-guild-tool-fetch.js';
 import { createAgentPingFetch, sweepAgentPings } from '../../../modules/client-connections/agent-pings.js';
 import { withSendLimit } from './mail-send-limit.js';
 import { refreshDueRepositories } from '../../../modules/shares/repository-cache.js';
+import { sharePageCss } from '../../../modules/shares/public-page.js';
+import { highlightsCss } from '../../../modules/community/event-highlights-page.js';
+import { collaborationCss, developmentCss, developmentShareJs, skillPageCss } from '../../../modules/development/service.js';
+import { githubSocialCss } from './generated/runtime-text.js';
+import { PUBLIC_REVALIDATION_SCRIPT } from '../../../packages/shared/public-revalidation.js';
 import {runContactRetentionWork} from '../../../modules/agent-commerce/operations/contact-retention.js';
 import {createStorefrontGalleryLifecycle} from '../../../modules/assets/storefront-gallery.js';
 import {createStorefrontAppearanceLifecycle} from '../../../modules/assets/storefront-appearance.js';
@@ -453,16 +458,22 @@ function htmlHeaders(request: Request, response: Response, assetPolicy?: string)
   if (!/^text\/html(?:;|$)/i.test(response.headers.get('content-type') ?? '')) return;
   const policy = assetPolicy ?? (response.headers.get('cache-control') || 'no-store');
   const noTransform = policy.split(',').some(part => part.trim().toLowerCase() === 'no-transform');
-  const encoding = response.body && request.method !== 'HEAD' && !response.headers.has('Content-Encoding')
-    ? preferredEncoding(request) : undefined;
-  if (noTransform && !encoding) return;
+  const negotiable = response.status !== 206 && !response.headers.has('Content-Range')
+    && !response.headers.has('Content-Encoding') && (response.body !== null || request.method === 'HEAD' || response.status === 304);
+  if (noTransform && !negotiable) return;
   const headers = new Headers(response.headers);
   if (!noTransform) headers.set('Cache-Control', policy + ', no-transform');
+  if (!negotiable) return headers;
+
+  // Vary even for identity, HEAD and 304. The same HTML has different wire bytes across encodings.
+  const vary = headers.get('Vary')?.toLowerCase().split(',').map(value => value.trim());
+  if (!vary?.includes('*') && !vary?.includes('accept-encoding')) headers.append('Vary', 'Accept-Encoding');
+  const tag = headers.get('ETag');
+  if (tag?.startsWith('"')) headers.set('ETag', 'W/' + tag);
+  const encoding = response.body && request.method !== 'HEAD' ? preferredEncoding(request) : undefined;
   if (encoding) {
     headers.delete('Content-Length');
     headers.set('Content-Encoding', encoding);
-    const vary = headers.get('Vary')?.toLowerCase().split(',').map(value => value.trim());
-    if (!vary?.includes('*') && !vary?.includes('accept-encoding')) headers.append('Vary', 'Accept-Encoding');
   }
   return headers;
 }
@@ -472,21 +483,22 @@ function htmlResponse(request: Request, response: Response) {
   return headers ? new Response(response.body, { status: response.status, statusText: response.statusText, headers }) : response;
 }
 
-// These fixed public files are bundled as strings in app routes, so ASSETS
-// cannot provide their validators. Never infer a public route from its suffix.
-const BUNDLED_PUBLIC_FILES = new Set([
-  '/development.css', '/development-share.js', '/highlights.css', '/share-page.css', '/public-revalidation.js',
-]);
+// Hono strips the body on HEAD. Hash the bundled UTF-8 strings once per isolate for both methods.
+const BUNDLED_PUBLIC_FILES = new Map([
+  ['/development.css', developmentCss + collaborationCss + skillPageCss + githubSocialCss],
+  ['/development-share.js', developmentShareJs],
+  ['/highlights.css', highlightsCss],
+  ['/share-page.css', sharePageCss],
+  ['/public-revalidation.js', PUBLIC_REVALIDATION_SCRIPT],
+].map(([path, body]) => [path, '"' + createHash('sha256').update(body).digest('hex') + '"']));
 
-async function revalidateBundledFile(request: Request, path: string, response: Response) {
-  if (response.status !== 200 || !['GET', 'HEAD'].includes(request.method)) return response;
+function revalidateBundledFile(request: Request, path: string, response: Response) {
+  const tag = BUNDLED_PUBLIC_FILES.get(path);
+  if (!tag || response.status !== 200 || !['GET', 'HEAD'].includes(request.method)) return response;
   const policy = publicAssetCacheControl(path, response.headers.get('content-type'), path, 'worker');
   if (!policy) return response;
   const headers = new Headers(response.headers);
   headers.set('Cache-Control', policy);
-  if (!response.body) return new Response(null, { headers });
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  const tag = '"' + createHash('sha256').update(bytes).digest('hex') + '"';
   headers.set('ETag', 'W/' + tag);
   const matches = request.headers.get('If-None-Match')?.split(',').some(value => {
     const candidate = value.trim();
@@ -496,7 +508,7 @@ async function revalidateBundledFile(request: Request, path: string, response: R
     headers.delete('Content-Length');
     return new Response(null, { status: 304, headers });
   }
-  return new Response(bytes, { headers });
+  return new Response(response.body, { headers });
 }
 
 export function assetHeaders(request:Request,asset:Response,directAsset=false) {
@@ -751,8 +763,7 @@ export function createWorkerHandler(deps: WorkerDependencies = {}) {
         state.privateAi = await workerPrivateAiPorts(pool, env, config);
         const app = await application(env, config, state.privateAi);
         const response = await requests.run(state, () => scope(env, async () => app.fetch(request, env, ctx as never)));
-        const page = htmlResponse(request, response);
-        return BUNDLED_PUBLIC_FILES.has(url.pathname) ? await revalidateBundledFile(request, url.pathname, page) : page;
+        return revalidateBundledFile(request, url.pathname, htmlResponse(request, response));
       } catch (error) {
         console.error('request_failed', error instanceof Error ? error.name : 'unknown');
         return requestFailure(request, 500);

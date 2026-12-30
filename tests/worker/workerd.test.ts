@@ -7,7 +7,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { get, type IncomingHttpHeaders } from 'node:http';
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
@@ -132,30 +132,55 @@ test('workerd: strict host, JSON 404 for machine paths, assets with security hea
 // socket directly and decode the actual HTTP payload, bypassing fetch decoding.
 test('workerd encodes both the HTML shell and rendered pages with no-transform', async () => {
   const socket = await mf.unsafeGetDirectURL('freedom-platform-workerd-test');
-  function read(path: string, encoding: string) {
-    return new Promise<{ headers: IncomingHttpHeaders; body: Buffer }>((resolve, reject) => {
-      get(new URL(path, socket), { headers: { Host: new URL(origin).host, 'Accept-Encoding': encoding } }, res => {
+  function read(path: string, encoding: string, method = 'GET', tag?: string) {
+    return new Promise<{ status: number; headers: IncomingHttpHeaders; body: Buffer }>((resolve, reject) => {
+      const headers = { Host: new URL(origin).host, 'Accept-Encoding': encoding, ...(tag && { 'If-None-Match': tag }) };
+      get(new URL(path, socket), { method, headers }, res => {
         const chunks: Buffer[] = [];
         res.on('data', chunk => chunks.push(chunk));
         res.on('error', reject);
-        res.on('end', () => resolve({ headers: res.headers, body: Buffer.concat(chunks) }));
+        res.on('end', () => resolve({ status: res.statusCode!, headers: res.headers, body: Buffer.concat(chunks) }));
       }).on('error', reject);
     });
   }
-  for (const path of ['/', '/guilds', '/development']) {
+  for (const path of ['/', '/guilds', '/development', '/services']) {
     const plain = await read(path, 'identity');
+    assert.equal(plain.status, 200);
     assert.equal(plain.headers['content-encoding'], undefined);
-    assert.equal(plain.headers['cache-control'], 'no-store, no-transform');
-    if (path !== '/development') assert.equal(plain.body.toString(), SHELL);
+    assert.equal(plain.headers.vary, 'Accept-Encoding');
+    assert.equal(plain.headers['cache-control'], path === '/services' ? 'public, max-age=60, no-transform' : 'no-store, no-transform');
+    if (path === '/' || path === '/guilds') {
+      assert.equal(plain.body.toString(), SHELL);
+      assert.match(plain.headers.etag!, /^W\/"[^"]+"$/);
+    }
     for (const coding of ['br', 'gzip']) {
       const { headers, body } = await read(path, coding);
       assert.equal(headers['content-encoding'], coding);
       assert.equal(headers.vary, 'Accept-Encoding');
+      assert.equal(headers.etag, plain.headers.etag);
       assert.equal(headers['cache-control'], plain.headers['cache-control']);
       assert.equal(headers['content-security-policy'], plain.headers['content-security-policy']);
       assert.ok((coding === 'br' ? brotliDecompressSync(body) : gunzipSync(body)).equals(plain.body));
       if (path === '/development') assert.ok(body.length < plain.body.length);
     }
+    if (path !== '/' && path !== '/services') continue;
+    // /services is rendered without an ETag. A stale condition must still return its public HTML.
+    const tag = plain.headers.etag ?? '"stale"';
+    for (const method of ['GET', 'HEAD']) {
+      const response = await read(path, 'gzip', method, tag);
+      assert.equal(response.status, path === '/' ? 304 : 200);
+      assert.equal(response.headers.vary, 'Accept-Encoding');
+      assert.equal(response.headers.etag, plain.headers.etag);
+      assert.equal(response.headers['cache-control'], plain.headers['cache-control']);
+      if (method === 'HEAD' || response.status === 304) assert.equal(response.body.length, 0);
+      else assert.ok(gunzipSync(response.body).equals(plain.body));
+    }
+    const head = await read(path, 'br', 'HEAD');
+    assert.equal(head.status, 200);
+    assert.equal(head.headers.vary, 'Accept-Encoding');
+    assert.equal(head.headers.etag, plain.headers.etag);
+    assert.equal(head.headers['content-encoding'], undefined);
+    assert.equal(head.body.length, 0);
   }
 });
 
@@ -167,14 +192,23 @@ test('workerd revalidates fixed ASSETS entries and bundled public files with bod
     assert.equal(file.headers.get('cache-control'), 'public, no-cache', path);
     const tag = file.headers.get('etag');
     assert.ok(tag, path);
-    const cached = await call(path, { headers: { 'If-None-Match': tag } });
-    assert.equal(cached.status, 304, path);
-    assert.equal(cached.headers.get('cache-control'), 'public, no-cache', path);
-    assert.equal(cached.headers.get('etag'), tag, path);
-    assert.equal(await cached.text(), '', path);
+    const bytes = Buffer.from(await file.arrayBuffer());
+    if (!path.startsWith('/assets/')) assert.equal(tag, `W/"${createHash('sha256').update(bytes).digest('hex')}"`, path);
+    for (const method of ['GET', 'HEAD']) {
+      const cached = await call(path, { method, headers: { 'If-None-Match': tag } });
+      assert.equal(cached.status, 304, method + ' ' + path);
+      assert.equal(cached.headers.get('cache-control'), 'public, no-cache', path);
+      assert.equal(cached.headers.get('etag'), tag, path);
+      assert.equal(await cached.text(), '', path);
+    }
+    const head = await call(path, { method: 'HEAD' });
+    assert.equal(head.status, 200, path);
+    assert.equal(head.headers.get('etag'), tag, path);
+    assert.equal(head.headers.get('cache-control'), 'public, no-cache', path);
+    assert.equal(await head.text(), '', path);
     const stale = await call(path, { headers: { 'If-None-Match': '"old"' } });
     assert.equal(stale.status, 200, path);
-    assert.ok((await stale.text()) === (await file.text()), path);
+    assert.ok(Buffer.from(await stale.arrayBuffer()).equals(bytes), path);
   }
 });
 

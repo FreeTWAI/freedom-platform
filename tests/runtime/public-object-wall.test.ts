@@ -165,6 +165,37 @@ test('first wall page matches full ranking for diverse and single-sharer prefixe
   assert.ok(next.shares.items.every(item=>!recent.has(item.path)));
 });
 
+test('first wall page ranks at most 64 shares and only falls back for a short page',async t=>{
+  type Plan = {'Node Type':string,'Parent Relationship'?:string,'Actual Rows':number,'Actual Loops':number,Plans?:Plan[]};
+  function rankingInputs(node:Plan):number[]{
+    const children=node.Plans??[];
+    // WindowAgg can discard rows above rank three. Only its outer input feeds the ranking.
+    if(node['Node Type']==='WindowAgg'){
+      const input=children.find(child=>child['Parent Relationship']==='Outer');
+      assert.ok(input);
+      return [input['Actual Rows']*input['Actual Loops']];
+    }
+    return children.flatMap(rankingInputs);
+  }
+  const queries=t.mock.method(pool,'query');
+  async function rankedRows(limit:number){
+    queries.mock.resetCalls();
+    assert.equal((await get(`?limit=${limit}`)).shares.items.length,limit);
+    const reads=queries.mock.calls.filter(call=>String(call.arguments[0]).includes('AS reshare_count'));
+    assert.equal(reads.length,1);
+    const [sql,values]=reads[0].arguments;
+    assert.ok(typeof sql==='string'&&Array.isArray(values));
+    const {rows}=await pool.query('EXPLAIN (ANALYZE, FORMAT JSON) '+sql,values);
+    return rankingInputs(rows[0]['QUERY PLAN'][0].Plan).filter(Boolean).sort((a,b)=>a-b);
+  }
+
+  await listedLinks(pool,80);
+  assert.deepEqual(await rankedRows(12),[64],'diverse prefix');
+  await links(65);
+  assert.deepEqual(await rankedRows(1),[64],'three survivors exactly cover limit + 2');
+  assert.deepEqual(await rankedRows(12),[64,145],'short prefix requires the full ranking');
+});
+
 test('exact keysets preserve microseconds and tied UUIDs across insertion and withdrawal',async()=>{
   await listedLinks(pool,28);
   const ordered=(await pool.query("SELECT share_id FROM shares WHERE public_listed_at IS NOT NULL ORDER BY created_at DESC,share_id DESC")).rows.map(r=>'/s/'+r.share_id);

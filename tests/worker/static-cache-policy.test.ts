@@ -382,19 +382,19 @@ test('Worker negotiates HTML encoding without changing the app policy or other r
     const headers = accept ? { 'Accept-Encoding': accept } : undefined;
     const response = await worker.request('/development', { headers });
     assert.equal(response.headers.get('content-encoding'), expected, accept ?? 'absent');
-    assert.equal(response.headers.get('vary'), expected ? 'Accept-Encoding' : null, accept ?? 'absent');
+    assert.equal(response.headers.get('vary'), 'Accept-Encoding', accept ?? 'absent');
     assert.equal(response.headers.get('cache-control'), 'no-store, no-transform');
   }
   for (const [path, method] of [['/development', 'HEAD'], ['/api/v1/health', 'GET']]) {
     const response = await worker.request(path, { method, headers: { 'Accept-Encoding': 'br' } });
     assert.equal(response.headers.get('content-encoding'), null);
-    assert.equal(response.headers.get('vary'), null);
+    assert.equal(response.headers.get('vary'), method === 'HEAD' ? 'Accept-Encoding' : null);
     assert.equal(response.headers.get('cache-control'), method === 'HEAD' ? 'no-store, no-transform' : 'no-store');
   }
 });
 
 test('mounted HTML shell uses original client encodings and preserves Vary and existing encodings', async () => {
-  const headers = { 'Content-Type': 'text/html', 'Content-Length': '5', Vary: 'Cookie' };
+  const headers = { 'Content-Type': 'text/html', 'Content-Length': '5', Vary: 'Cookie', ETag: '"shell"' };
   const app = mountedAssets({ async fetch(request) {
     if (new URL(request.url).pathname !== '/') return new Response(null, { status: 404 });
     return new Response('shell', { headers });
@@ -406,7 +406,8 @@ test('mounted HTML shell uses original client encodings and preserves Vary and e
     const gzip = clientAcceptEncoding === 'gzip';
     assert.equal(shell.headers.get('content-encoding'), gzip ? 'gzip' : null);
     assert.equal(shell.headers.get('content-length'), gzip ? null : '5');
-    assert.equal(shell.headers.get('vary'), gzip ? 'Cookie, Accept-Encoding' : 'Cookie');
+    assert.equal(shell.headers.get('vary'), 'Cookie, Accept-Encoding');
+    assert.equal(shell.headers.get('etag'), 'W/"shell"');
     assert.equal(shell.headers.get('cache-control'), 'no-store, no-transform');
   }
   for (const status of [200, 204, 304]) {
@@ -417,8 +418,39 @@ test('mounted HTML shell uses original client encodings and preserves Vary and e
     } });
     const response = await existing.request(origin, { headers: { 'Accept-Encoding': 'br' } });
     assert.equal(response.headers.get('content-encoding'), status === 200 ? 'gzip' : null);
-    assert.equal(response.headers.get('vary'), 'Cookie');
+    assert.equal(response.headers.get('vary'), status === 304 ? 'Cookie, Accept-Encoding' : 'Cookie');
+    assert.equal(response.headers.get('etag'), status === 304 ? 'W/"shell"' : '"shell"');
     assert.equal(response.status, status);
+  }
+});
+
+test('HTML negotiation preserves wildcard and existing Vary fields and weakens tags once', async () => {
+  for (const [vary, tag] of [['*', '"shell"'], ['Cookie, accept-encoding', 'W/"shell"']]) {
+    const app = mountedAssets({ async fetch() {
+      return new Response('shell', { headers: { 'Content-Type': 'text/html', Vary: vary, ETag: tag } });
+    } });
+    const response = await app.request(origin, { headers: { 'Accept-Encoding': 'gzip' } });
+    assert.equal(response.headers.get('vary'), vary);
+    assert.equal(response.headers.get('etag'), 'W/"shell"');
+  }
+});
+
+test('Worker never encodes partial HTML or changes its byte validator', async () => {
+  for (const status of [206, 200]) {
+    const range: Record<string, string> = status === 206 ? {} : { 'Content-Range': 'bytes 0-4/100' };
+    const worker = stickerWorker({ async fetch() {
+      return new Response('shell', { status, headers: {
+        'Content-Type': 'text/html', 'Content-Length': '5', Vary: 'Cookie', ETag: '"shell"', ...range,
+      } });
+    } });
+    const response = await worker.request('/', { headers: { 'Accept-Encoding': 'gzip' } });
+    assert.equal(response.status, status);
+    assert.equal(response.headers.get('content-encoding'), null);
+    assert.equal(response.headers.get('content-range'), range['Content-Range'] ?? null);
+    assert.equal(response.headers.get('content-length'), '5');
+    assert.equal(response.headers.get('vary'), 'Cookie');
+    assert.equal(response.headers.get('etag'), '"shell"');
+    assert.equal(await response.text(), 'shell');
   }
 });
 
