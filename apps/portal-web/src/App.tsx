@@ -74,14 +74,36 @@ export function MemberProviders({session,site,children}:{session:SessionPayload;
   )
 }
 
-export function MemberWorkspace(props:React.ComponentProps<typeof Workspace>){
+// The headless console logs each navigation. Only its stable leave guard belongs in Workspace.
+const MemoWorkspace = React.memo(Workspace)
+
+export function MemberWorkspace(props: Omit<React.ComponentProps<typeof Workspace>, 'canEndConsoleSession'>){
+  const {canEndSession} = useGameConsole()
   return <AuthorClaimProvider client={client}><DevelopmentAccessProvider client={client} session={props.session}>
-    <Workspace {...props}/>
+    <MemoWorkspace {...props} canEndConsoleSession={canEndSession}/>
     <AdminReportsEntry client={client}/>
   </DevelopmentAccessProvider></AuthorClaimProvider>
 }
 
+type HelperReceiver = (action: GuideHelperAction | null) => void
+
+// Each accepted route owns its ref, so a late teardown can only clear the old guide.
+function createGuideReceiver() {
+  const ref = React.createRef<HelperReceiver>()
+  const publish: HelperReceiver = action => ref.current?.(action)
+  return {ref, publish}
+}
+
+const WorkspaceGuide = React.memo(function WorkspaceGuide({receiver, ...props}: React.ComponentProps<typeof GuideHost> & {
+  receiver: React.Ref<HelperReceiver>
+}) {
+  const [action, setAction] = useState<GuideHelperAction | null>(null)
+  React.useImperativeHandle(receiver, () => setAction, [])
+  return <GuideHost {...props} helperAction={action ?? undefined}/>
+})
+
 function Workspace({
+  canEndConsoleSession,
   site,
   session,
   onLoggedOut,
@@ -89,6 +111,7 @@ function Workspace({
 }: {
   site: SiteConfig | null
   session: SessionPayload
+  canEndConsoleSession: () => boolean
   onLoggedOut: () => void
   onSessionExpired: () => void
 }) {
@@ -166,18 +189,18 @@ function Workspace({
     return()=>{active=false;sequence++;window.clearInterval(timer);document.removeEventListener('visibilitychange',onVisibility);window.removeEventListener('focus',onFocus);window.removeEventListener('freedom-profile-updated',runHeartbeat)};
   },[session.user.user_id,session.csrf_token]);
   const [tab, setTab] = useState<TabId>(() => tabFromHash(site?.guild_launchpad_enabled === true))
-  const [{locationHash, selection}, setLocation] = useState(() => ({locationHash: window.location.hash, selection: 0}))
+  const [{locationHash, selection, guide}, setLocation] = useState(() => ({
+    locationHash: window.location.hash, selection: 0, guide: createGuideReceiver(),
+  }))
   const setLocationHash = useCallback((locationHash: string, selected = false) => {
     // The hashchange following a selection must not reveal the same editor twice.
     setLocation(current => !selected && current.locationHash === locationHash
-      ? current : {locationHash, selection: current.selection + 1})
+      ? current : {
+        locationHash, selection: current.selection + 1,
+        guide: current.locationHash === locationHash ? current.guide : createGuideReceiver(),
+      })
   }, [])
   const helperScope=JSON.stringify([client.sessionGeneration,locationHash]);
-  const [helperReady,setHelperReady]=useState<{scope:string;action:GuideHelperAction}|null>(null);
-  const receiveHelper=useCallback((action:GuideHelperAction|null)=>{
-    setHelperReady(previous=>action?{scope:helperScope,action}:previous?.scope===helperScope?null:previous);
-  },[helperScope]);
-  const {canEndSession:canEndConsoleSession}=useGameConsole()
   const consoleRoute = tab === 'stores' && site?.supplier_console_enabled === true ? parseSupplierConsoleRoute(legacyHash(locationHash)) : null
   const sellerRoute = tab === 'stores' && site?.commerce_console_enabled === true ? parseSellerConsoleRoute(legacyHash(locationHash)) : null;
   const pageLeaveGuard = useRef<((nextHash: string | null) => boolean) | null>(null)
@@ -243,14 +266,17 @@ function Workspace({
   const helperFocusPending = useRef<string | null>(null)
   const previousTab = useRef(tab)
   useEffect(() => {
-    setMobileOpen(false)
+    // Write state only when it changes: React may render Workspace once to discard a no-op write.
+    if (mobileOpen) setMobileOpen(false)
     if (previousTab.current === tab) {
       // Accepted same-page history changes must not leave focus in hidden navigation.
       if (document.activeElement?.closest('#workspace-navigation')) mainContent.current?.focus({ preventScroll: true })
       return
     }
     previousTab.current = tab
-    if(tab!=='social'&&tab!=='home')setNotificationTarget(current=>current?.tab==='social'?null:current)
+    if (notificationTarget?.tab === 'social' && tab !== 'social' && tab !== 'home') {
+      setNotificationTarget(current => current?.tab === 'social' ? null : current)
+    }
     logConsoleEvent({channel:consoleChannel('guide_navigation'),kind:'guide',source:'導覽',message:`已進入「${tabTitle(tab)}」。${TAB_GUIDANCE[tab]}`})
     mainContent.current?.focus({ preventScroll: true })
     workspaceTopbar.current?.scrollIntoView({ block: 'start', behavior: 'instant' })
@@ -502,11 +528,10 @@ function Workspace({
               <PageTools pageId={consoleRoute ? 'supplier-console' : tab} client={client} compact/>
               <div className="topbar-actions"><PlatformHelperHost pageId={consoleRoute ? 'supplier-console' : tab} routeIdentity={locationHash}
                 sessionGeneration={client.sessionGeneration} availablePageIds={Object.keys(TAB_TITLES)} guildLaunchpadEnabled={site?.guild_launchpad_enabled}
-                mobileOpen={mobileOpen} messagesOpen={messagesOpen} pending={Boolean(pending)} accessExpired={Boolean(error?.accessExpired)} onNavigate={navigateFromHelper} onHelperReady={receiveHelper}/><ShareLauncher listingEnabled={site?.community_discovery_enabled===true} key={session.user.user_id+client.sessionGeneration} client={client} userId={session.user.user_id} onChoose={chooseShare} primary={tab==='home'&&!consoleRoute&&!sellerRoute&&!isShareRoute(locationHash)} disabled={Boolean(pending)} storesEnabled={site?.guild_launchpad_enabled===true}/></div>
+                mobileOpen={mobileOpen} messagesOpen={messagesOpen} pending={Boolean(pending)} accessExpired={Boolean(error?.accessExpired)} onNavigate={navigateFromHelper} onHelperReady={guide.publish}/><ShareLauncher listingEnabled={site?.community_discovery_enabled===true} key={session.user.user_id+client.sessionGeneration} client={client} userId={session.user.user_id} onChoose={chooseShare} primary={tab==='home'&&!consoleRoute&&!sellerRoute&&!isShareRoute(locationHash)} disabled={Boolean(pending)} storesEnabled={site?.guild_launchpad_enabled===true}/></div>
             </header>
             <div className="workspace-content"><ToolShareResume/>{site?.line_enabled===true&&locationHash==='#home?line-share=1'&&<LineShareEntry/>}
-              <GuideHost key={helperScope} pageId={consoleRoute ? 'supplier-console' : tab} scopeKey={session.user.user_id}
-                helperAction={helperReady?.scope===helperScope?helperReady.action:undefined}
+              <WorkspaceGuide key={helperScope} receiver={guide.ref} pageId={consoleRoute ? 'supplier-console' : tab} scopeKey={session.user.user_id}
                 memberAccess={!error?.accessExpired && !mobileOpen && !pending && (tab !== 'guild-workspace' || canManageGuild) && (tab !== 'stores' || site?.guild_launchpad_enabled === true)}/>
               <main ref={mainContent} className="workspace-page" id="main-content" tabIndex={-1} aria-labelledby="workspace-page-title">
             {shareStatus && <p className="share-entry-status" role="status">{shareStatus}</p>}

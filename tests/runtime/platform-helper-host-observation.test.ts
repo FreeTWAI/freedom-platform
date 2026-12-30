@@ -46,6 +46,15 @@ test('100 mutation deliveries within one frame add one scan, not 100; later fram
   for(let i=0;i<3;i++){f.mutate();f.flush();}assert.equal(f.counts.scans,5,'not a claim that changes in separate frames disappear');f.cleanup();
 });
 
+test('unchanged scans skip state writes and capture can be reversed before a render',async()=>{
+  const f=await fixture();
+  f.mutate();f.flush();assert.equal(f.counts.sets,0);
+  f.nodes.push(f.node());f.click();assert.equal(f.counts.sets,1);
+  f.listeners.get('focusin')!();assert.equal(f.counts.sets,1);
+  f.nodes.length=0;f.mutate();f.flush();assert.equal(f.counts.sets,2);assert.equal(f.blocked,false);
+  f.cleanup();
+});
+
 test('all mutation deliveries retain blocker visibility, ancestor and removal semantics',async()=>{
   const f=await fixture();const modal=f.node();f.nodes.push(modal);f.mutate();f.flush();assert.equal(f.blocked,true);
   const blockedChild=f.render().props.children;assert.equal(blockedChild.type(blockedChild.props),null,'actual helper unmounts its session while blocked');
