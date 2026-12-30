@@ -2,6 +2,9 @@
 
 API 主機支援：環境讀取、會員 request context、session cookie、診斷、readiness 與 Node／Worker 共用靜態資產判斷。
 
+同一個 Worker isolate 依 bindings 物件重用 Hono 應用、runtime 與已安裝的資產服務。變更綁定或變數時，主機須提供新的物件。
+每個 API 請求各自建立 PostgreSQL 連線池與回應後工作佇列，按需建立私人 AI 連接埠與 Access 驗證器。共用服務透過請求範圍取得當次連線池，主機等回應後工作結束或逾時再關閉連線池。
+
 ## 負責範圍與相依
 
 以同目錄 `freedom.module.json` 的 `owned_paths` 為來源歸屬清單；現有實作維持原路徑。對外入口列於 `public_exports`，相依模組為 `command-core`, `member-card`, `shared`。

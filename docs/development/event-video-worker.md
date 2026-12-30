@@ -1,7 +1,8 @@
 # Event video Worker installation
 
-`FREEDOM_EVENT_VIDEO_ENABLED=true` installs the genuine request-scoped event video
+`FREEDOM_EVENT_VIDEO_ENABLED=true` installs the event video
 lifecycle and reader on the main Worker using the existing private MEDIA bucket.
+The Worker reuses them with the app and resolves the current request's pool for SQL.
 Only absent, `false` and `true` are accepted. Explicit activation requires native
 MEDIA before SQL or route effects; IMAGES is not required for video. The flag
 defaults to off and is enabled in staging and production (verified

@@ -8,7 +8,8 @@ defaults to off and is enabled in staging and production (verified
 2026-12-27). Cover activation follows the same readiness
 rule; absent flags retain original legacy behavior.
 
-The request-scoped genuine service uses `resolveEventBannerUploadPolicy` and
+The Worker reuses the banner service with the app and resolves the current
+request's pool for SQL. The service uses `resolveEventBannerUploadPolicy` and
 community-owned `community.event-banner` policy, independent of private work
 consent. Nonlegacy mode requires explicit DB persistence permission, revision and
 retained quota. The runtime SQL role cannot modify those policy fields. Original

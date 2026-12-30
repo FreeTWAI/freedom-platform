@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import {keyBytes} from '../../../modules/identity-membership/totp.js';
 import {createEmailCodeLogin} from '../../../modules/identity-membership/email-code.js';
 import {deliverMemberCardCases} from '../../../modules/identity-membership/member-card-cases.js';
@@ -78,8 +79,8 @@ import { workerPreviewFetch } from './worker-preview-fetch.js';
  *   Without it only image mutations answer 503; everything else keeps working.
  * - MEDIA (optional): private native R2 binding for asset-backed avatars. Absence
  *   never enables a legacy fallback or GC; legacy avatars keep their current path.
- * Secrets arrive as bindings and are only passed into explicit per-request
- * options; process.env is never read or written here.
+ * Secrets arrive as bindings and are passed through explicit host options.
+ * This adapter never reads or writes process.env.
  */
 export interface WorkerEnv extends GuildReviewBindings,WorkerPrivateAiBindings,GuildToolSigningBindings {
   COMMERCE_CREDENTIAL_KEYS?:string;
@@ -348,7 +349,7 @@ export function workerRuntime(env: WorkerEnv, config: WorkerConfig,options:{quer
   const maintainerWebhookSecret = env.GITHUB_MAINTAINER_WEBHOOK_SECRET || undefined;
   let avatarAssetStore: PlatformRuntime['avatarAssetStore'];
   // Optional storage failure is scoped to asset operations, not login/health.
-  // This request captures only its own binding. App ports cannot delete objects.
+  // The adapter captures only this environment’s binding. App ports cannot delete objects.
   const platformMail=env.EMAIL?limitedPlatformEmailSender(env.EMAIL):undefined;
   try { if (env.MEDIA) avatarAssetStore = createR2ObjectStore(env.MEDIA); } catch { /* unavailable, no binding diagnostics */ }
   return {
@@ -363,7 +364,8 @@ export function workerRuntime(env: WorkerEnv, config: WorkerConfig,options:{quer
     googleLogin:env.FREEDOM_GOOGLE_LOGIN_ENABLED==='true'&&env.GOOGLE_LOGIN_CLIENT_ID&&env.GOOGLE_LOGIN_CLIENT_SECRET?{enabled:true,clientId:env.GOOGLE_LOGIN_CLIENT_ID,clientSecret:env.GOOGLE_LOGIN_CLIENT_SECRET}:undefined,
     githubMetricsToken: () => metricsToken,
     maintainerWebhookSecret: () => maintainerWebhookSecret,
-    adminVerifier: workerAdminVerifier(env),
+    // Keep the Access verifier's remote key cache and pending fetch request-local.
+    adminVerifier: request => workerAdminVerifier(env)(request),
     sourceNetwork: cloudflareSourceNetwork(config.trustConnectingIp),
     rateLimitNetwork: cloudflareRateLimitNetwork(config.trustConnectingIp),
     allowedHosts: new Set([new URL(config.origin).hostname]),
@@ -520,12 +522,130 @@ async function releaseScheduledLease(pool:Pool,owner:string){
   await pool.query("DELETE FROM github_feed_state WHERE feed_name='worker_scheduled_lease' AND etag=$1",[owner]);
 }
 
+type WorkerRequest = {
+  pool: Pool;
+  afterResponse: (() => Promise<void>)[];
+  privateAi?: Awaited<ReturnType<typeof workerPrivateAiPorts>>;
+};
+const requests = new AsyncLocalStorage<WorkerRequest>();
+
+function currentRequest() {
+  const state = requests.getStore();
+  if (!state) throw new Error('worker_request_scope_missing');
+  return state;
+}
+
+// One identity per app for pool-keyed installation policy. Resolve at call time,
+// including for methods retained by a service. Only the host owns end().
+function scopedPool(): Pool {
+  return {
+    query(...args: unknown[]) {
+      const { pool } = currentRequest();
+      return Reflect.apply(pool.query, pool, args);
+    },
+    connect(...args: unknown[]) {
+      const { pool } = currentRequest();
+      return Reflect.apply(pool.connect, pool, args);
+    },
+  } as Pool;
+}
+
+function installAssetServices(runtime: PlatformRuntime, pool: Pool, env: WorkerEnv) {
+  // Reuse only the installed storage transport. The new purpose has its
+  // own canonical default-OFF policy; no banner/avatar grant is reused.
+  runtime.eventPrizePhotoAssetStore=runtime.avatarAssetStore;
+  runtime.gameSourceAssetStore=runtime.avatarAssetStore;
+  if(env.FREEDOM_SERVICE_COVER_ENABLED==='true'&&runtime.avatarAssetStore){
+    runtime.serviceCoverAssetStore=runtime.avatarAssetStore;
+    runtime.serviceCoverAssets=createServiceCoverAssetService(pool,{store:runtime.avatarAssetStore,resolvePolicy:resolveServiceCoverUploadPolicy});
+  }
+  if(env.FREEDOM_EVENT_BANNER_ENABLED==='true'&&runtime.avatarAssetStore){
+    runtime.eventBannerAssetStore=runtime.avatarAssetStore;
+    runtime.eventBannerAssets=createEventBannerAssetService(pool,{store:runtime.avatarAssetStore,resolvePolicy:resolveEventBannerUploadPolicy});
+  }
+  if(env.FREEDOM_EVENT_VIDEO_ENABLED==='true'&&runtime.avatarAssetStore){
+    runtime.eventVideoAssetStore=runtime.avatarAssetStore;
+    runtime.eventVideoAssets=createEventVideoAssetService(pool,{store:runtime.avatarAssetStore,resolvePolicy:resolveEventVideoUploadPolicy});
+  }
+  if(env.FREEDOM_SKILL_IMAGE_ENABLED==='true'&&runtime.avatarAssetStore){
+    runtime.skillImageAssetStore=runtime.avatarAssetStore;
+    runtime.skillImageAssets=createSkillImageAssetService(pool,{store:runtime.avatarAssetStore});
+  }
+  if(env.FREEDOM_HOSTED_STORE_PHOTOS_ENABLED==='true'&&runtime.avatarAssetStore){
+    runtime.storePhotoAssetStore=runtime.avatarAssetStore;
+    runtime.storePhotoUploadsEnabled=env.FREEDOM_HOSTED_STORE_PHOTO_UPLOADS_ENABLED==='true';
+    // Keep the closed service installed for retained original receipts; admission remains separate.
+    runtime.storePhotoAssets=createStorefrontProductPhotoLifecycle(pool,{store:runtime.avatarAssetStore});
+    if(runtime.storeGalleryEnabled===true)runtime.storeGalleryAssets=createStorefrontGalleryLifecycle(pool,{store:runtime.avatarAssetStore});
+    if(runtime.storeAppearanceEnabled===true)runtime.storeAppearanceAssets=createStorefrontAppearanceLifecycle(pool,{store:runtime.avatarAssetStore});
+  }
+  if(env.FREEDOM_SUPPLY_MATERIAL_MEDIA_ENABLED==='true'&&runtime.avatarAssetStore){
+    runtime.supplyMaterialAssetStore=runtime.avatarAssetStore;
+    runtime.supplyMaterialUploadsEnabled=env.FREEDOM_SUPPLY_MATERIAL_UPLOADS_ENABLED==='true';
+    runtime.supplyMaterialAssets=createSupplyMaterialLifecycle(pool,{store:runtime.avatarAssetStore});
+  }
+  if(env.FREEDOM_MESSAGE_IMAGE_ENABLED==='true'&&runtime.avatarAssetStore){
+    runtime.messageImageAssetStore=runtime.avatarAssetStore;
+    runtime.messageImageAssets=createMessageImageAssetService(pool,{store:runtime.avatarAssetStore});
+  }
+  if(env.FREEDOM_SOCIAL_THUMBNAIL_ENABLED==='true'&&runtime.avatarAssetStore){
+    runtime.socialThumbnailAssetStore=runtime.avatarAssetStore;
+    runtime.socialThumbnailAssets=createSocialThumbnailAssetService(pool,{store:runtime.avatarAssetStore,resolvePolicy:resolveSocialThumbnailUploadPolicy});
+  }
+  if(env.FREEDOM_EVENT_HIGHLIGHT_ENABLED==='true'&&runtime.avatarAssetStore){
+    runtime.eventHighlightAssetStore=runtime.avatarAssetStore;
+    runtime.eventHighlightAssets=createEventHighlightAssetService(pool,{store:runtime.avatarAssetStore,resolvePolicy:resolveEventHighlightUploadPolicy});
+  }
+}
+
 export function createWorkerHandler(deps: WorkerDependencies = {}) {
   const createPool = deps.createPool ?? (env => createRequestPool(env.HYPERDRIVE.connectionString));
   const scope = deps.scope ?? workerScope;
   const syncGitHub = deps.syncGitHub ?? syncGitHubRepositories;
-  // Only a boolean per bindings object: pending I/O is never shared between requests.
-  const verified = new WeakSet<object>();
+  // Never share pending I/O or a real pool between requests.
+  const verified = new WeakSet<WorkerEnv>();
+  // Hosts must replace env when bindings or variables change. Workers uses a new
+  // version and isolate. Mutating the same object won't invalidate the app.
+  // Finish response SQL before returning a body, since delayed pulls run outside the request scope.
+  const apps = new WeakMap<WorkerEnv, {
+    app: ReturnType<typeof createPlatformApp>;
+    guides: PlatformRuntime['publicGuideAssets'];
+    privateAiEnabled: boolean;
+    setupOrigin?: string;
+  }>();
+
+  async function application(env: WorkerEnv, config: WorkerConfig, privateAi: WorkerRequest['privateAi']) {
+    // These installers already cache local work. Guide installation can retry a
+    // partial result. Private AI carries request-local recovery and pool state.
+    const signer = await installWorkerGuildToolSigner(env);
+    const guides = await installWorkerGuideAssets(env);
+    const privateAiEnabled = !!privateAi;
+    const setupOrigin = privateAi?.privateAiSetupOrigin();
+    const cached = apps.get(env);
+    if (cached && cached.guides === guides && cached.privateAiEnabled === privateAiEnabled
+      && cached.setupOrigin === setupOrigin) return cached.app;
+
+    // No await between lookup and publication. A throwing build leaves no entry.
+    const pool = scopedPool();
+    const runtime = (deps.createRuntime ?? workerRuntime)(env, config, {queryTransport: deps.commerceQueryTransport});
+    runtime.guildToolSigner = signer;
+    runtime.afterResponse = work => { currentRequest().afterResponse.push(work); };
+    if (deps.commerceQueryTransport) runtime.commerceQueryTransport = deps.commerceQueryTransport;
+    if (privateAiEnabled) {
+      runtime.privateAiProduct = request => currentRequest().privateAi!.privateAiProduct(request);
+      runtime.privateAiSetupOrigin = () => setupOrigin;
+    }
+    runtime.publicGuideAssets = guides;
+    installAssetServices(runtime, pool, env);
+    const app = (deps.createApp ?? createPlatformApp)(pool, config.origin, config.freedomEnv, runtime, {
+      requestPool: () => currentRequest().pool,
+    });
+    mountAssets(app, env.ASSETS);
+    // A failed optional MEDIA install can serve this request. Retry on the next one without invoking the getter again here.
+    if (!('MEDIA' in env) || runtime.avatarAssetStore) apps.set(env, { app, guides, privateAiEnabled, setupOrigin });
+    return app;
+  }
+
   return {
     async fetch(request: Request, env: WorkerEnv, ctx: WorkerContext): Promise<Response> {
       let config: WorkerConfig;
@@ -540,13 +660,13 @@ export function createWorkerHandler(deps: WorkerDependencies = {}) {
         return problem(403, 'host_rejected', '請從自由工坊網站操作。');
       }
       if(env.FREEDOM_FIRST_PARTICIPATION_ENABLED!=='true'&&(url.pathname==='/api/v1/me/first-participation'||url.pathname.startsWith('/api/v1/first-participation/')))return problem(404,'not_found','找不到這個頁面。');
-      const afterResponse:(()=>Promise<void>)[]=[];
       let pool: Pool;
       // A throwing factory must not escape with its raw error or leave anything to end.
       try { pool = createPool(env); } catch (error) {
         console.error('runtime_not_ready', 'pool_unavailable', error instanceof Error ? error.name : 'unknown');
         return requestFailure(request, 503);
       }
+      const state: WorkerRequest = { pool, afterResponse: [] };
       try {
         if (!verified.has(env)) {
           try { await assertDatabaseReady(pool, config.freedomEnv, { registrationCommunityId: env.FREEDOM_REGISTRATION_COMMUNITY_ID || undefined, databaseName: env.FREEDOM_DATABASE_NAME || undefined }); }
@@ -570,69 +690,18 @@ export function createWorkerHandler(deps: WorkerDependencies = {}) {
             }});
           }
         }
-        const runtime=(deps.createRuntime??workerRuntime)(env,config,{queryTransport:deps.commerceQueryTransport}),privateAi=await workerPrivateAiPorts(pool,env,config);
-        runtime.guildToolSigner=await installWorkerGuildToolSigner(env);
-        runtime.afterResponse=work=>{afterResponse.push(work);};
-        if(deps.commerceQueryTransport)runtime.commerceQueryTransport=deps.commerceQueryTransport;
-        if(privateAi)Object.assign(runtime,privateAi);
-        runtime.publicGuideAssets=await installWorkerGuideAssets(env);
-        // Reuse only the installed storage transport. The new purpose has its
-        // own canonical default-OFF policy; no banner/avatar grant is reused.
-        runtime.eventPrizePhotoAssetStore=runtime.avatarAssetStore;
-        runtime.gameSourceAssetStore=runtime.avatarAssetStore;
-        if(env.FREEDOM_SERVICE_COVER_ENABLED==='true'&&runtime.avatarAssetStore){
-          runtime.serviceCoverAssetStore=runtime.avatarAssetStore;
-          runtime.serviceCoverAssets=createServiceCoverAssetService(pool,{store:runtime.avatarAssetStore,resolvePolicy:resolveServiceCoverUploadPolicy});
-        }
-        if(env.FREEDOM_EVENT_BANNER_ENABLED==='true'&&runtime.avatarAssetStore){
-          runtime.eventBannerAssetStore=runtime.avatarAssetStore;
-          runtime.eventBannerAssets=createEventBannerAssetService(pool,{store:runtime.avatarAssetStore,resolvePolicy:resolveEventBannerUploadPolicy});
-        }
-        if(env.FREEDOM_EVENT_VIDEO_ENABLED==='true'&&runtime.avatarAssetStore){
-          runtime.eventVideoAssetStore=runtime.avatarAssetStore;
-          runtime.eventVideoAssets=createEventVideoAssetService(pool,{store:runtime.avatarAssetStore,resolvePolicy:resolveEventVideoUploadPolicy});
-        }
-        if(env.FREEDOM_SKILL_IMAGE_ENABLED==='true'&&runtime.avatarAssetStore){
-          runtime.skillImageAssetStore=runtime.avatarAssetStore;
-          runtime.skillImageAssets=createSkillImageAssetService(pool,{store:runtime.avatarAssetStore});
-        }
-        if(env.FREEDOM_HOSTED_STORE_PHOTOS_ENABLED==='true'&&runtime.avatarAssetStore){
-          runtime.storePhotoAssetStore=runtime.avatarAssetStore;
-          runtime.storePhotoUploadsEnabled=env.FREEDOM_HOSTED_STORE_PHOTO_UPLOADS_ENABLED==='true';
-          // Keep the closed service installed for retained original receipts; admission remains separate.
-          runtime.storePhotoAssets=createStorefrontProductPhotoLifecycle(pool,{store:runtime.avatarAssetStore});
-          if(runtime.storeGalleryEnabled===true)runtime.storeGalleryAssets=createStorefrontGalleryLifecycle(pool,{store:runtime.avatarAssetStore});
-          if(runtime.storeAppearanceEnabled===true)runtime.storeAppearanceAssets=createStorefrontAppearanceLifecycle(pool,{store:runtime.avatarAssetStore});
-        }
-        if(env.FREEDOM_SUPPLY_MATERIAL_MEDIA_ENABLED==='true'&&runtime.avatarAssetStore){
-          runtime.supplyMaterialAssetStore=runtime.avatarAssetStore;
-          runtime.supplyMaterialUploadsEnabled=env.FREEDOM_SUPPLY_MATERIAL_UPLOADS_ENABLED==='true';
-          runtime.supplyMaterialAssets=createSupplyMaterialLifecycle(pool,{store:runtime.avatarAssetStore});
-        }
-        if(env.FREEDOM_MESSAGE_IMAGE_ENABLED==='true'&&runtime.avatarAssetStore){
-          runtime.messageImageAssetStore=runtime.avatarAssetStore;
-          runtime.messageImageAssets=createMessageImageAssetService(pool,{store:runtime.avatarAssetStore});
-        }
-        if(env.FREEDOM_SOCIAL_THUMBNAIL_ENABLED==='true'&&runtime.avatarAssetStore){
-          runtime.socialThumbnailAssetStore=runtime.avatarAssetStore;
-          runtime.socialThumbnailAssets=createSocialThumbnailAssetService(pool,{store:runtime.avatarAssetStore,resolvePolicy:resolveSocialThumbnailUploadPolicy});
-        }
-        if(env.FREEDOM_EVENT_HIGHLIGHT_ENABLED==='true'&&runtime.avatarAssetStore){
-          runtime.eventHighlightAssetStore=runtime.avatarAssetStore;
-          runtime.eventHighlightAssets=createEventHighlightAssetService(pool,{store:runtime.avatarAssetStore,resolvePolicy:resolveEventHighlightUploadPolicy});
-        }
-        const app = (deps.createApp??createPlatformApp)(pool, config.origin, config.freedomEnv, runtime);
-        mountAssets(app, env.ASSETS);
-        return htmlResponse(await scope(env, async () => app.fetch(request, env, ctx as never)));
+        state.privateAi = await workerPrivateAiPorts(pool, env, config);
+        const app = await application(env, config, state.privateAi);
+        return htmlResponse(await requests.run(state, () => scope(env, async () => app.fetch(request, env, ctx as never))));
       } catch (error) {
         console.error('request_failed', error instanceof Error ? error.name : 'unknown');
         return requestFailure(request, 500);
       } finally {
         // Sockets are request-bound in Workers; always release them, even after errors.
-        ctx.waitUntil((async()=>{
-          await Promise.allSettled(afterResponse.map(work=>runAfterResponseWork(work).catch(()=>console.error('commerce_after_response_failed'))));
+        ctx.waitUntil(requests.run(state, async()=>{
+          await Promise.allSettled(state.afterResponse.map(work=>runAfterResponseWork(work).catch(()=>console.error('commerce_after_response_failed'))));
           await pool.end().catch(()=>console.error('pool_end_failed'));
-        })());
+        }));
       }
     },
     async scheduled(_controller: {readonly cron?: string; readonly scheduledTime?: number}, env: WorkerEnv, ctx: WorkerContext): Promise<void> {
