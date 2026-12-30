@@ -43,6 +43,7 @@ function harness(){
     useState:(initial:any)=>{const i=index++;if(!(i in hooks))hooks[i]=typeof initial==='function'?initial():initial;return [hooks[i],(next:any)=>{const value=typeof next==='function'?next(hooks[i]):next;if(!Object.is(value,hooks[i])){hooks[i]=value;dirty=true;}}];},
     useId:()=>{const i=index++;return hooks[i]??(hooks[i]=`composer-${i}`);},
     useCallback:(fn:unknown,deps:unknown[])=>{const i=index++;if(changed(hooks[i]?.deps,deps))hooks[i]={deps,value:fn};return hooks[i].value;},
+    useMemo:(build:()=>unknown,deps:unknown[])=>{const i=index++;if(changed(hooks[i]?.deps,deps))hooks[i]={deps,value:build()};return hooks[i].value;},
     useEffect:effect,
     // The task store is fixed idle; external subscriptions and optional children
     // are outside this fixture. All SocialZone useEffect callbacks still execute.

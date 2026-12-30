@@ -80,7 +80,7 @@ const compiled = transformSync([
   section('function tone(', 'function SocialBody('),
   section('function Thumb(', 'async function composeImage('),
   section('  async function uploadLinkThumb(', '  async function remove('),
-  `function Card({post, view}) {${section('  const renderCard =', '  return <section className="social-zone')}\nreturn renderCard(post, view);}`,
+  `function Card({post, view}) {${section('  const renderCard =', '  const cards = useMemo(')}\nreturn renderCard(post, view);}`,
   'globalThis.Card = Card; globalThis.upload = uploadLinkThumb;',
 ].join('\n'), {loader: 'tsx', format: 'cjs'}).code;
 const descendants = (node: HostNode): HostNode[] => [node, ...node.childNodes.flatMap(descendants)];

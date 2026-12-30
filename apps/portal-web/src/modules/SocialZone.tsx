@@ -1,7 +1,7 @@
 import {currentLegacyHash} from '../portal-route';
 import {SocialPostOptions} from './SocialPostBookmark';
 import {SocialIcon,SocialTextTools,SocialRichText,SOCIAL_TOPICS,type Mention} from './SocialTools';
-import {Component,lazy,Suspense,useCallback, useEffect, useId, useRef, useState,useSyncExternalStore, type FormEvent,type ReactNode} from 'react';
+import {Component,lazy,Suspense,useCallback, useEffect, useId, useMemo, useRef, useState,useSyncExternalStore, type FormEvent,type ReactNode} from 'react';
 import {accessAwareFetch} from '../access-fetch';
 import {ApiError, type PortalClient} from '../api';
 import {formatIsoLocal} from '../format';
@@ -472,6 +472,7 @@ export function SocialZone({client, canReview = false, viewer, focusPost, shortV
     selection.current = {...selection.current,platform: next, version: selection.current.version + 1};
     ++loadSequence.current;
     feedScope.current={...feedScope.current,platform:next};
+    setLoading(true);
     setPlatform(next);
   }
   function clearDirectPost(){
@@ -716,6 +717,8 @@ export function SocialZone({client, canReview = false, viewer, focusPost, shortV
     } catch { if (valid()) setActionError('留言操作已確認，但留言數尚未重新確認。請重新載入貼文狀態。'); }
     finally { if (shortCommentReads.current.get(post.post_id) === token) shortCommentReads.current.delete(post.post_id); }
   }
+  // formatIsoLocal uses the browser's current time zone for each card.
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const renderCard = (post: Post, view: {inline?: boolean; commentsOpen?: boolean} = {inline: true}) => <article className="card social-card" key={post.post_id} id={`social-post-${post.post_id}`} tabIndex={-1}>
         <div className="social-card-body">
           <div className="social-post-header"><p className="social-byline"><MemberAvatar nickname={post.author.display_name} avatarUrl={post.author.avatar_url} className="social-avatar"/> <span>{post.author.display_name}</span> {post.edited_at ? <small className="social-byline-meta"><time dateTime={post.created_at}>{formatIsoLocal(post.created_at)}</time><small className="social-edited" title={formatIsoLocal(post.edited_at)}>已編輯</small></small> : <time dateTime={post.created_at}>{formatIsoLocal(post.created_at)}</time>}</p>
@@ -739,6 +742,10 @@ export function SocialZone({client, canReview = false, viewer, focusPost, shortV
           </div>
         </div>
       </article>;
+  const cards = useMemo(
+    () => (platform === 'shorts' && !directPost ? [] : items).map(post => renderCard(post)),
+    [items, platform, tag, directPost, client, feedSession, canHide, bookmarksEnabled, shortVideos, saving, confirming, timeZone],
+  );
   return <section className="social-zone stack" aria-label="社群媒體分享專區" data-feed={platform || 'all'} aria-busy={loading||more}>
     {gameInbox.draft&&<GameDraftNotice draft={gameInbox.draft} busy={preparingImage||publishing||!!pending.current} hasImage={!!composeFile} tooLong={[text.trim(),gameInbox.draft.text].filter(Boolean).join('\n\n').length>2000} error={gameImportError} onImport={()=>void importGame(gameInbox.draft!)} onDiscard={gameInbox.discard}/>}
     <div ref={composerStart} className="card social-composer-start" data-guide-anchor="social:composer">
@@ -833,7 +840,7 @@ export function SocialZone({client, canReview = false, viewer, focusPost, shortV
       {renderCard(post, {inline: false, commentsOpen: shortPostId === post.post_id && shortComments})}
     </ShortPostDialog>)}
     <div className="social-grid">
-      {(platform === 'shorts' && !directPost ? [] : items).map(post => renderCard(post))}
+      {cards}
     </div>
     {cursor && !(platform === 'shorts' && !directPost) && <button type="button" className="btn btn-ghost" disabled={loading || more} onClick={() => void load(platform, cursor)}>{more ? '正在載入…' : '載入更多'}</button>}
   </section>;
