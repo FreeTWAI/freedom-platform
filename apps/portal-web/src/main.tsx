@@ -13,7 +13,6 @@ import './GameConsoleThemes.css'
 import './CalmExperience.css'
 
 import {initializeExperienceProfile} from './experience-profiles'
-import {prepareInterfaceLanguage} from './language'
 import './dragon-theme.css'
 import './WorkspaceCompanionLayout.css'
 
@@ -52,7 +51,10 @@ if(location.pathname==='/')beginPortalSession()
 // Resolve the entry before rendering it. An initial Suspense reveal depends on
 // a timer even after its import resolves, and froze clock-controlled journeys.
 async function portal(){
-  const [{preparePortal}]=await Promise.all([import('./Portal'),prepareInterfaceLanguage()])
+  const [{preparePortal}]=await Promise.all([
+    import('./Portal'),
+    import('./language').then(({prepareInterfaceLanguage})=>prepareInterfaceLanguage()),
+  ])
   return preparePortal()
 }
 

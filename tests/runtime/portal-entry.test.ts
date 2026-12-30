@@ -33,11 +33,29 @@ for(const entry of ['main.tsx','Portal.tsx'])test(`${entry} keeps member code ou
   }
 });
 
-test('the production guest graph includes Zod Mini and no classic Zod, even through the CSP initializer',async()=>{
+test('production entries keep language on the portal path and classic Zod out of the guest graph',async()=>{
   const {build}=await import('vite');
-  const result=await build({configFile:'apps/portal-web/vite.config.ts',logLevel:'silent',build:{write:false}});
+  const preloads=new Map<string,string[]>();
+  const result=await build({configFile:'apps/portal-web/vite.config.ts',logLevel:'silent',build:{
+    write:false,
+    modulePreload:{resolveDependencies(file,deps){
+      preloads.set(file,deps);
+      return deps;
+    }},
+  }});
   assert(!Array.isArray(result)&&'output' in result);
   const chunks=result.output.filter(asset=>asset.type==='chunk');
+  const language=chunks.find(c=>c.moduleIds.some(id=>id.endsWith('/portal-web/src/language.tsx')));
+  assert.ok(language);
+  // The standalone arcade needs the document entry, React DOM and AbsurdDaily.
+  for(const name of ['index','client','AbsurdDaily','Portal']){
+    const entry=chunks.find(c=>c.name===name);
+    assert.ok(entry,name);
+    const deps=preloads.get(entry.fileName);
+    assert.ok(deps,`missing preload list for ${name}`);
+    assert.equal(deps.includes(language.fileName),name==='Portal',`${name} preload of ${language.fileName}`);
+  }
+
   const seen=new Set<string>();
   const modules=new Set<string>();
   function visit(name:string){

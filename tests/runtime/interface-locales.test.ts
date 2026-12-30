@@ -61,10 +61,11 @@ function staticDependencyPaths(entry:string){
   return paths;
 }
 
-for(const entry of ['language.tsx','main.tsx','App.tsx','modules/MemberHome.tsx','modules/PublicMemberPage.tsx']){
-  test(`${entry} static graph contains only the default interface locale`,()=>{
+for(const entry of ['main.tsx','Portal.tsx','language.tsx','App.tsx','modules/MemberHome.tsx','modules/PublicMemberPage.tsx']){
+  const needsFallback=entry!=='main.tsx';
+  test(`${entry} static graph contains ${needsFallback?'only the default interface locale':'no interface locale'}`,()=>{
     const paths=staticDependencyPaths(entry);
-    assert.ok(paths.has(portalSource+'interface-locales/zh-Hant.ts'),'Traditional Chinese fallback stays available synchronously');
+    assert.equal(paths.has(portalSource+'interface-locales/zh-Hant.ts'),needsFallback);
     for(const path of paths.keys()){
       const isAuthoringCatalog=path===portalSource+'interface-messages.ts';
       const isOtherLocale=path.startsWith(portalSource+'interface-locales/')&&path!==portalSource+'interface-locales/zh-Hant.ts';
