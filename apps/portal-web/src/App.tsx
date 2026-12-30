@@ -400,9 +400,9 @@ function MemberApp({initialGoogleCallback}:{initialGoogleCallback:GoogleCallback
   const returnToEvent=()=>{if(eventLoginFromLocation())window.history.back();else setEventLoginRequested(false)};
 
   if (phase === 'boot'||googleCallback&&!siteLoaded) {
+    // No demo banner here: the flags can answer before the session, and a banner arriving above this line would push it down.
     return (
       <div className="app-frame">
-        {site?.demo_accounts_enabled && <DemoBanner />}
         <div className="centered">
           <p className="muted" role="status">
             正在確認登入狀態…

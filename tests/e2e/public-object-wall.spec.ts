@@ -30,6 +30,21 @@ async function fits(page:Page){
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 }
 
+// Sum of the layout shifts since navigation that no recent input explains.
+async function shifted(page:Page){
+  return page.evaluate(async()=>{
+    let score=0;
+    const observer=new PerformanceObserver(list=>{
+      for(const entry of list.getEntries() as (PerformanceEntry & {hadRecentInput:boolean;value:number})[])
+        if(!entry.hadRecentInput)score+=entry.value;
+    });
+    observer.observe({type:'layout-shift',buffered:true});
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    observer.disconnect();
+    return score;
+  });
+}
+
 test('OFF keeps the landing and requests no wall',async({page})=>{
   let requests=0;
   const boot:string[]=[];
@@ -151,17 +166,34 @@ test.describe('discovery wall',()=>{
       await expect(home.locator('.wall-item')).toHaveCount(shape==='empty'?0:shape==='current'?7:8);
       expect((await home.boundingBox())?.width).toBe(before!.width);
       await fits(page);
-      expect(await page.evaluate(async()=>{
-        let score=0;
-        const observer=new PerformanceObserver(list=>{
-          for(const entry of list.getEntries() as (PerformanceEntry & {hadRecentInput:boolean;value:number})[])
-            if(!entry.hadRecentInput)score+=entry.value;
-        });
-        observer.observe({type:'layout-shift',buffered:true});
-        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-        observer.disconnect();
-        return score;
-      })).toBe(0);
+      expect(await shifted(page)).toBe(0);
+    });
+  }
+
+  // The banner of a demonstration site must not arrive above a boot line that is already painted.
+  for(const first of ['flags','session'] as const){
+    test(`stable boot at 390px when the ${first} read answers first`,async({page})=>{
+      await page.setViewportSize({width:390,height:844});
+      const hold=async(path:string)=>{
+        let open!:()=>void;
+        const gate=new Promise<void>(resolve=>{open=resolve;});
+        await page.route('**'+path,async route=>{await gate;await route.continue();});
+        return async()=>{
+          const answered=page.waitForResponse(response=>new URL(response.url()).pathname===path);
+          open();
+          await (await answered).finished();
+          await paint(page);
+        };
+      };
+      const release={flags:await hold('/api/v1/site/flags'),session:await hold('/api/v1/session/optional')};
+      await page.goto('/');
+      await expect(page.locator('.centered')).toHaveText('正在確認登入狀態…');
+      await paint(page);
+      await release[first]();
+      await release[first==='flags'?'session':'flags']();
+      await expect(page.locator('.demo-banner')).toBeVisible();
+      await expect(page.locator('.guest-wall .wall-footer')).toBeVisible();
+      expect(await shifted(page)).toBe(0);
     });
   }
 
