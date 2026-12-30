@@ -1121,11 +1121,22 @@ it does not grant publication or bypass the original commands' authorization.
 With no paging parameters the response remains `{items}`. Supply any of `limit`
 (1–99, default 20), `offset` (0–999999999, default 0), `kind` (all, showcase,
 skill_submission, event, social_post) or `status` (all, published, draft) to get
-`{items,total}` in one database snapshot. Filters default to all. Published includes
+`{items,total}`. The inventory rows and total share one database snapshot.
+Filters default to all. Published includes
 active posts. Draft includes draft, awaiting_upload, ready_for_review, pending and
 rejected. Total counts only the owner's matching items before pagination. The
 order is creation time (milliseconds, newest first), then kind and ID ascending.
 Changes between requests can shift page boundaries.
+
+In the paged `{items,total}` response an active `social_post` item may include
+`preview` with `note` (string or null), `created_at` (UTC ISO timestamp) and
+`thumbnail_url` (string or null). Use the item's `id` and `title`. One follow-up
+query in the same transaction rechecks the selected posts against the owner,
+community and active state using the projection of
+`GET /api/v1/social-posts?post_id=<id>`. If a post is no longer readable or the
+server predates previews, clients can use that exact lookup. The unpaged
+`{items}` response never carries `preview` and runs no extra query.
+
 Session/user locking and a final PostgreSQL physical-clock check still surround
 the entire projection: a source lookup that waits beyond session expiry returns
 `401 session_expired` without inventory data. The existing source SQL, ordering,

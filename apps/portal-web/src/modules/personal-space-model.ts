@@ -33,9 +33,16 @@ export async function readPersonalPostPage(client:PortalClient,owner:string,item
   const unique=[...new Map(page.filter(item=>personalPostPath(item)).map(item=>[item.id,item])).values()];
   await Promise.all(unique.map(async item=>{
     try{
-      const rows=requireItems<PersonalPostPreview&{mine:boolean;author:{user_id:string}}>(await client.get(`/social-posts?post_id=${encodeURIComponent(item.id)}`,{signal}),'個人動態');
+      const preview=item.preview;
+      let post:PersonalPostPreview|undefined;
+      if(preview&&typeof preview.created_at==='string'&&Number.isFinite(Date.parse(preview.created_at))&&
+        (preview.note===null||typeof preview.note==='string')&&(preview.thumbnail_url===null||typeof preview.thumbnail_url==='string')){
+        post={...preview,post_id:item.id,title:item.title};
+      }else{
+        const rows=requireItems<PersonalPostPreview&{mine:boolean;author:{user_id:string}}>(await client.get(`/social-posts?post_id=${encodeURIComponent(item.id)}`,{signal}),'個人動態');
+        post=rows.find(row=>row.post_id===item.id&&row.mine===true&&row.author?.user_id===owner);
+      }
       if(!live())return;
-      const post=rows.find(row=>row.post_id===item.id&&row.mine===true&&row.author?.user_id===owner);
       if(!post){onResult(item.id,{state:'unavailable'});return;}
       onResult(item.id,{state:'ready',post:{post_id:post.post_id,title:post.title,note:post.note,created_at:post.created_at,thumbnail_url:post.thumbnail_url===`/api/v1/social-posts/${item.id}/thumbnail`?post.thumbnail_url:null}});
     }catch(error){

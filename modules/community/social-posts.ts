@@ -81,6 +81,20 @@ const LIST = `SELECT to_char(p.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:
   LEFT JOIN member_avatar_presence a ON a.user_id=u.user_id AND a.community_id=p.community_id
   LEFT JOIN community_social_post_thumbnails t ON t.post_id=p.post_id`;
 
+const ACTIVE_LIST = `${LIST} WHERE p.community_id=$1 AND p.state='active'`;
+
+export async function readOwnPostPreviews(q: PoolClient, actor: Actor, ids: string[]) {
+  const previews = new Map<string, Pick<SocialPostView, 'note' | 'created_at' | 'thumbnail_url'>>();
+  if (!ids.length) return previews;
+  const { rows } = await q.query<PostRow>(`${ACTIVE_LIST} AND p.author_user_id=$2 AND p.post_id=ANY($3::uuid[])`,
+    [actor.community_id, actor.user_id, ids]);
+  for (const row of rows) {
+    const { post_id, note, created_at, thumbnail_url } = view(row, actor.user_id);
+    previews.set(post_id, { note, created_at, thumbnail_url });
+  }
+  return previews;
+}
+
 const cursorFields = z.tuple([
   // PostgreSQL has no year zero; otherwise retain the exact UTC ISO text.
   z.iso.datetime().refine(value => !value.startsWith('0000-')),
@@ -106,8 +120,7 @@ export async function listSocialPosts(pool: Pool|PoolClient, actor: Actor, query
   const cursor = cursorOf(query.cursor);
   requireCondition(!query.kind || query.kind === 'note' || query.kind === 'link', 422, 'validation_failed', '貼文分類不正確。');
   const platforms = platform === 'other' ? ['threads', 'tiktok', 'x', 'other'] : platform ? [platform] : null;
-  const rows = (await pool.query(`${LIST}
-    WHERE p.community_id=$1 AND p.state='active'
+  const rows = (await pool.query(`${ACTIVE_LIST}
       AND ($3::text[] IS NULL OR p.platform=ANY($3::text[]))
       AND ($6::text IS NULL OR p.kind=$6) AND ($7::text IS NULL OR p.tags @> ARRAY[$7::text])
       AND ($3::text[] IS NULL OR p.kind='link')
