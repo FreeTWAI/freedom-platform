@@ -4,7 +4,7 @@ import type { Pool, PoolClient } from 'pg';
 import { command, type Command } from '../../packages/db/index.js';
 import { requireCondition } from '../../packages/shared/problem.js';
 import type { Actor } from '../identity-membership/service.js';
-import { notifyForumPost } from '../member-communications/events.js';
+import { notifyForumPost, redactForumNotifications } from '../member-communications/events.js';
 import type { ShareRow } from './types.js';
 import { lockMemberPair } from '../identity-membership/blocks.js';
 import { communityPageInput, communityShare, visibleForumPost } from './object-community.js';
@@ -99,6 +99,7 @@ export async function removeObjectPost(pool: Pool, input: Command, id: string, p
       403, 'forum_remove_forbidden', '只能移除自己的討論或公會長管理的討論。');
   }, async q => {
     await q.query('UPDATE share_forum_posts SET removed_at=now(),removed_by_user_id=$3 WHERE share_id=$1 AND post_id=$2 AND removed_at IS NULL', [id, post, input.actor.user_id]);
+    await redactForumNotifications(q, id, post);
     return { removed: true };
   });
 }

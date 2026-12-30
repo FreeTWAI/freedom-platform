@@ -101,6 +101,8 @@ export async function notifyGuildMasterChange(q:PoolClient,communityId:string,pr
     title:'公會長任命已變更',body:`你在「${guild}」的公會長任命已由另一位會員接任。`,action:{tab:'guilds',resource_id:officer.guild_key}});
 }
 
+const topicSource='share-topic:',replySource='share-reply:';
+
 /** The forum command holds the interaction pair lock for distinct users. */
 export async function notifyForumPost(q:PoolClient,actor:Actor,shareId:string,post:{post_id:string;body:string},
   authorName:string,target:{first_sharer_user_id:string|null;title:string}|{author_user_id:string;title:string|null}){
@@ -111,6 +113,16 @@ export async function notifyForumPost(q:PoolClient,actor:Actor,shareId:string,po
   const title=reply?`${authorName} 回覆了你的討論「${subject}」`:`${authorName} 在你分享的「${subject}」開了新討論`;
   await notifyMember(q,{community_id:actor.community_id,recipient_ref:recipient,
     kind:reply?'share_forum_replied':'share_forum_topic_created',
-    source_key:`${reply?'share-reply':'share-topic'}:${post.post_id}`,
+    source_key:(reply?replySource:topicSource)+post.post_id,
     title:clip(title,160),body:`「${subject}」：${clip(post.body,200)}`,action:{tab:'shares',resource_id:shareId}});
+}
+
+/** Removing a topic also makes all its one-level replies unreadable. */
+export async function redactForumNotifications(q:PoolClient,shareId:string,postId:string){
+  await q.query(`UPDATE member_notifications n SET body='討論已移除。'
+    FROM share_forum_posts p
+    WHERE p.share_id=$1 AND (p.post_id=$2 OR p.parent_post_id=$2)
+      AND n.community_id=p.community_id AND n.kind IN ('share_forum_topic_created','share_forum_replied')
+      AND n.source_key=(CASE WHEN p.parent_post_id IS NULL THEN $3 ELSE $4 END)||p.post_id::text`,
+    [shareId,postId,topicSource,replySource]);
 }
