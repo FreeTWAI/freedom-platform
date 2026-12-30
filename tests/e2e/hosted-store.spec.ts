@@ -1,3 +1,4 @@
+import {holdFirstPhoto} from './deferred-photos.js';
 import {canonicalHash} from '../../apps/portal-web/src/portal-route';
 import {test as memberTest} from './member-feature-fixture.js';
 import {setupCartFixtureStore} from './storefront-cart-fixture.js';
@@ -20,7 +21,7 @@ const flow = (page: Page) => page.getByRole('region', {name: '啟動應用', exa
 const storePage = (page: Page) => page.locator('.hosted-store');
 const slugFor = () => 'Island-' + randomUUID().replaceAll('-', '').slice(0, 8).replace(/[0-9]/g, digit => String.fromCharCode(97 + Number(digit)));
 
-test('phone catalog fetches only the visible product before scroll and all photos without script', async ({browser, baseURL}) => {
+test('phone catalog fetches nearby photos after load, distant photos on scroll and all without script', async ({browser, baseURL}) => {
   const products = [1, 2, 3, 4].map(n => ({sku: 'P000' + n, title: '茶杯' + n, description: '手作茶杯', price_minor: 100}));
   const store = {slug: 'phone-shop', name: '茶器', brand: null, description: '手作', currency: 'TWD', revision: '1',
     published_at: '2026-10-20T00:00:00.000Z', transaction_state: 'not_enabled', products} as const;
@@ -37,21 +38,21 @@ test('phone catalog fetches only the visible product before scroll and all photo
         const response = await route.fetch();
         await route.fulfill({response, status: 200, body: html});
       });
-      await page.route('**/shops/phone-shop/media/1/*', route => route.fulfill({body: image.buffer, contentType: image.mimeType}));
+      const media = '**/shops/phone-shop/media/1/*';
+      await context.route(media, route => route.fulfill({body: image.buffer, contentType: image.mimeType}));
       const requests: string[] = [];
       page.on('request', r => { if (r.resourceType() === 'image') requests.push(new URL(r.url()).pathname); });
-      await page.goto('/shops/phone-shop', {waitUntil: 'networkidle'});
+      const checkRequests = javaScriptEnabled && await holdFirstPhoto(page, media);
+      await page.goto('/shops/phone-shop', {waitUntil: javaScriptEnabled ? 'domcontentloaded' : 'load'});
       const slots = page.locator('.shop-product-photo');
       await expect(slots).toHaveCount(4);
       const height = () => page.evaluate(() => document.documentElement.scrollHeight);
       const initial = await height();
       const paths = photos.map(({photo}) => photo.read_path);
       const logo = '/brand/freedom-workshop-192.webp';
-      if (javaScriptEnabled) {
-        await expect(slots.first()).toBeInViewport();
+      if (checkRequests) {
         await expect(slots.nth(1)).not.toBeInViewport();
-        expect(requests).toEqual([paths[0]]);
-        for (const slot of await slots.all()) await slot.scrollIntoViewIfNeeded();
+        await checkRequests(slots, requests);
         await page.locator('.shop-logo').scrollIntoViewIfNeeded();
       }
       await expect.poll(() => requests.slice().sort()).toEqual([logo, ...paths]);
