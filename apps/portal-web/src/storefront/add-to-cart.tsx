@@ -3,7 +3,8 @@ import { createRoot } from 'react-dom/client';
 import {
   MAX_CART_LINES,
   MAX_LINE_QUANTITY,
-  cartCount,
+  NON_NEGATIVE_INT_PATTERN,
+  parseQuantityInput,
   isValidCurrency,
   isValidPriceMinor,
   isValidProductSku,
@@ -11,12 +12,11 @@ import {
   isValidStoreSlug,
   isValidTitle,
   readCart,
-  subscribe,
   writeCart,
   type CartCurrency,
   type StoredCart,
 } from './cart-store.js';
-import { NON_NEGATIVE_INT_PATTERN, parseQuantityInput } from './order-api.js';
+import { ADD_LOAD_ERROR } from './load-errors.js';
 interface AddToCartProps {
   storeSlug: string;
   sku: string;
@@ -145,7 +145,7 @@ function AddToCart({ storeSlug, sku, title, priceMinor, currency, revision, onCa
       )}
       {alertKind === 'storage_error' && (
         <p role="alert" className="shop-add-alert">
-          這個瀏覽器無法保存購物車。請允許這個網站儲存資料後再試一次。
+          {ADD_LOAD_ERROR}
         </p>
       )}
       <dialog
@@ -191,35 +191,7 @@ function AddToCart({ storeSlug, sku, title, priceMinor, currency, revision, onCa
   );
 }
 
-export function bootCartHeaderLink(): () => void {
-  const link = document.querySelector<HTMLElement>('.shop-cart-link[data-store-slug]');
-  if (!link) return () => {};
-  const targetLink = link;
-  const slug = targetLink.dataset.storeSlug ?? '';
-  if (!isValidStoreSlug(slug)) return () => {};
-
-  let previousCount = cartCount(readCart(slug));
-  targetLink.textContent = previousCount === 0 ? '購物車' : `購物車（${previousCount}）`;
-
-  function syncCount() {
-    const nextCount = cartCount(readCart(slug));
-    targetLink.textContent = nextCount === 0 ? '購物車' : `購物車（${nextCount}）`;
-    if (nextCount !== previousCount) {
-      previousCount = nextCount;
-      const announcer = document.getElementById('shop-cart-status');
-      if (announcer) {
-        announcer.textContent = nextCount === 0 ? '購物車是空的' : `購物車有 ${nextCount} 件商品`;
-      }
-    }
-  }
-
-  subscribe(slug, syncCount);
-  return syncCount;
-}
-
-export function bootAddToCart(notifyHeader: () => void) {
-  const container = document.getElementById('shop-add-to-cart');
-  if (!container) return;
+export function bootAddToCart(container: HTMLElement, notifyHeader: () => void) {
   const storeSlug = container.dataset.storeSlug ?? '';
   const sku = container.dataset.sku ?? '';
   const title = container.dataset.title ?? '';

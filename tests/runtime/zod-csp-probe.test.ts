@@ -13,7 +13,7 @@ const entries={
   index:['src/main.tsx','./zod-csp'],
   journal:['src/journal/main.tsx',null],
   'skill-social':['src/skill-social.tsx',{lazy:'src/skill-social-widget.tsx',initializer:'./zod-csp'}],
-  storefront:['src/storefront/main.tsx','../zod-csp.js'],
+  storefront:['src/storefront/main.tsx',{pages:['add-to-cart','cart-page','checkout-page','order-page','payment-return-page','order-access-page'],initializer:'../zod-csp.js'}],
   'storefront-gallery':['src/storefront/gallery.ts',null],
   'storefront-variants':['src/storefront/variants.ts',null],
 } as const;
@@ -46,7 +46,7 @@ test('every production input is classified and static or deferred Zod entries im
     assert.equal(relative(appRoot,inputs[name]),name==='index'?'index.html':entry);
     const path=resolve(appRoot,entry);
     if(typeof initializer==='string')assertInitializer(path,initializer);
-    else if(initializer){assertLazyBoundary(path,initializer.lazy);assertInitializer(resolve(appRoot,initializer.lazy),initializer.initializer);}
+    else if(initializer && 'lazy' in initializer){assertLazyBoundary(path,initializer.lazy);assertInitializer(resolve(appRoot,initializer.lazy),initializer.initializer);}
     const result=await build({entryPoints:[path],absWorkingDir:root,bundle:true,write:false,metafile:true,loader:{'.css':'empty'},external:['*.webp','*.png','*.svg','*.woff2'],logLevel:'silent'});
     const graph=result.metafile!.inputs,hasZod=(paths:Iterable<string>)=>[...paths].some(path=>path.startsWith('node_modules/zod/'));
     const staticReach=(start:string)=>{
@@ -55,7 +55,17 @@ test('every production input is classified and static or deferred Zod entries im
     };
     assert.equal(hasZod(Object.keys(graph)),initializer!==null,entry);
     const eager=staticReach(relative(root,path));
-    if(initializer&&typeof initializer==='object'){
+    if(initializer && typeof initializer==='object' && 'pages' in initializer){
+      assert.ok(!hasZod(eager),'storefront loads Zod only with a page that needs it');
+      assert.ok(![...eager].some(file=>file.startsWith('node_modules/react')),'empty cart must not load React');
+      const pages=graph[relative(root,path)].imports.filter(edge=>edge.kind==='dynamic-import').map(edge=>edge.path);
+      assert.deepEqual(pages.sort(),initializer.pages.map(page=>relative(root,resolve(dirname(path),page+'.tsx'))).sort());
+      for(const page of pages){
+        const deferred=staticReach(page);
+        assert.equal(hasZod(deferred),!page.endsWith('/add-to-cart.tsx'),page);
+        if(hasZod(deferred))assertInitializer(resolve(root,page),initializer.initializer);
+      }
+    }else if(initializer&&typeof initializer==='object'){
       assert.deepEqual([...eager],[relative(root,path)],'the light entry has no static runtime dependency, including Zod/React');
       const deferred=staticReach(relative(root,resolve(appRoot,initializer.lazy)));
       assert.ok(hasZod(deferred),'the widget still carries the real Zod dependency');

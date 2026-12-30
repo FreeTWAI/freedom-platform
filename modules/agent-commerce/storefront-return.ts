@@ -1,18 +1,14 @@
 import {z} from 'zod';
 import {OpaqueId} from '../../contracts/guild-launchpad/v1/primitives.js';
-import {PublicStoreProjectionSchema} from '../../contracts/guild-launchpad/v1/storefront.js';
-
-export const STORE_SLUG_PATTERN = /^[a-z][a-z0-9-]{1,38}[a-z0-9]$/;
-
-export function isValidStoreSlug(value: string): boolean {
-  return STORE_SLUG_PATTERN.test(value);
-}
+import {PublicStoreProjectionSchema, StoreSlugSchema} from '../../contracts/guild-launchpad/v1/storefront.js';
 
 /** An absolute path, never a URL to normalize or a credential-bearing destination. */
 export function storefrontReturnPath(value: string | null): string | null {
   if (!value || value.length > 160 || /[^\x21-\x7e]|[% .?#\\]|\/\//.test(value)) return null;
   const match = /^\/shops\/([^/]+)\/(checkout|order-access|orders\/([^/]+))$/.exec(value);
-  if (!match || !isValidStoreSlug(match[1]) || (match[3] && !OpaqueId.safeParse(match[3]).success)) return null;
+  // Store setup accepts uppercase slugs, but a public return path must already be canonical.
+  if (!match || match[1] !== match[1].toLowerCase() || !StoreSlugSchema.safeParse(match[1]).success
+    || (match[3] && !OpaqueId.safeParse(match[3]).success)) return null;
   const url = new URL(value, 'https://return.invalid');
   return url.origin === 'https://return.invalid' && url.pathname === value && !url.search && !url.hash ? value : null;
 }
@@ -59,4 +55,9 @@ export async function successfulStorefrontReturn(path: string, authenticated: Re
   try { allowed = await validateStorefrontReturn(path, fetcher); } catch { /* Stay in the portal when public liveness cannot be proved. */ }
   await recheck();
   return allowed;
+}
+
+export function storefrontLoginHref(path: string): string {
+  const valid = storefrontReturnPath(path);
+  return valid ? `/?return_to=${encodeURIComponent(valid)}` : '/';
 }

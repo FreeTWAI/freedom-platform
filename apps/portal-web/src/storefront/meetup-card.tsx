@@ -1,5 +1,5 @@
 import type {PublicOrder} from '../../../../contracts/guild-launchpad/v1/hosted-checkout.js';
-import {DELIVERY_NAMES} from './delivery-copy.js';
+import {DELIVERY_NAMES} from '../../../../modules/agent-commerce/hosted/format.js';
 import {formatCalendarDate} from './format.js';
 
 export function MeetupCard({order}: {order: PublicOrder}) {

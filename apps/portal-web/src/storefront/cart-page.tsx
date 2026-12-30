@@ -1,23 +1,26 @@
-import { useEffect, useRef, useState } from 'react';
+import '../zod-csp.js';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { CartQuoteResponseSchema, type CartDeliveryOptionSchema } from '../../../../contracts/guild-launchpad/v1/hosted-checkout.js';
-import { formatMinor } from '../../../../modules/agent-commerce/hosted/format.js';
+import { cartDeliveryNote, formatMinor } from '../../../../modules/agent-commerce/hosted/format.js';
 import {
   MAX_LINE_QUANTITY,
+  QUOTE_DEBOUNCE_MS,
   isValidCurrency,
   isValidPriceMinor,
   isValidRevision,
   isValidStoreSlug,
   isValidTitle,
+  parseQuantityInput,
   readCart,
   subscribe,
   writeCart,
   type CartCurrency,
   type StoredCart,
 } from './cart-store.js';
-import { cartDeliveryNote } from './delivery-copy.js';
-import { ERROR_COPY, QUOTE_DEBOUNCE_MS, parseQuantityInput, type ErrorKind } from './order-api.js';
-import { storefrontLoginHref } from './return-path.js';
+import { appendEmptyCart } from './cart-shell.js';
+import { CART_LOAD_ERROR } from './load-errors.js';
+
 interface CartQuoteOption {
   name: string;
   value: string;
@@ -61,7 +64,7 @@ type CartQuoteResult =
 const CART_ALERT_COPY: Record<'rate_limited' | 'paused' | 'failed', string> = {
   rate_limited: '更新太頻繁，請稍後再試。',
   paused: '商店服務暫停中，請稍後再試。',
-  failed: '無法取得最新價格，請稍後重試。',
+  failed: CART_LOAD_ERROR,
 };
 
 function cartFullKey(cart: StoredCart): string {
@@ -418,15 +421,16 @@ function CartPage({ container, storeSlug, storeName }: CartPageProps) {
     void executeFetch();
   }
 
-  if (cart.lines.length === 0) {
+  const empty = cart.lines.length === 0;
+  useLayoutEffect(() => {
+    if (empty) return appendEmptyCart(container, storeSlug, storeName);
+  }, [empty, container, storeSlug, storeName]);
+
+  if (empty) {
     return (
       <>
         <h1 id="shop-cart-title" ref={headingRef} tabIndex={-1}>購物車</h1>
         {removalStatus && <p className="shop-sr-only" role="status">{removalStatus}</p>}
-        <p>購物車是空的。</p>
-        <div className="shop-cart-actions">
-          <a href={`/shops/${storeSlug}`}>回到「{storeName}」</a>
-        </div>
       </>
     );
   }
@@ -694,9 +698,7 @@ function CartPage({ container, storeSlug, storeName }: CartPageProps) {
   );
 }
 
-export function bootCartPage() {
-  const container = document.getElementById('shop-cart');
-  if (!container) return;
+export function bootCartPage(container: HTMLElement) {
   const storeSlug = container.dataset.storeSlug ?? '';
   const storeName = container.dataset.storeName ?? '';
   if (!isValidStoreSlug(storeSlug)) return;

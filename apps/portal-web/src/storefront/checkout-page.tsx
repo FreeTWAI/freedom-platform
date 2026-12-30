@@ -1,15 +1,16 @@
+import '../zod-csp.js';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {
   CartQuoteResponseSchema, CheckoutErrorSchema, CheckoutResponseSchema, PlaceOrderInputSchema,
   PlaceOrderResponseSchema, CheckoutBuyerIdentitySchema, type CheckoutBuyerIdentity, type ShippingMethodRef,
 } from '../../../../contracts/guild-launchpad/v1/hosted-checkout.js';
+import {CHECKOUT_LOAD_ERROR} from './load-errors.js';
 import {OpaqueId} from '../../../../contracts/guild-launchpad/v1/primitives.js';
-import {formatMinor} from '../../../../modules/agent-commerce/hosted/format.js';
+import {formatMinor, formatTaipeiDateTime} from '../../../../modules/agent-commerce/hosted/format.js';
 import {isValidStoreSlug, readCart, writeCart} from './cart-store.js';
-import {formatTaipeiDateTime} from './format.js';
 import {DELIVERY_NAMES, SHIPPING_REASON_COPY, deliveryPanels, deliveryAlternatives, deliveryLineTitle, type BlockedDeliveryLine} from './delivery-copy.js';
-import {storefrontLoginHref} from './return-path.js';
+import {storefrontLoginHref} from '../../../../modules/agent-commerce/storefront-return.js';
 import {CheckoutBuyerState, readCheckoutIdentity, IDENTITY_CHANGED_COPY, PREVIOUS_ORDER_COPY} from './buyer-state.js';
 
 type Quote = ReturnType<typeof CartQuoteResponseSchema.parse>;
@@ -57,7 +58,7 @@ function errorCopy(raw: unknown): string {
     case 'checkout_expired': return '這次結帳已到期，請回購物車重新核對。';
     case 'checkout_order_not_found': case 'checkout_not_found': return '目前無法查看這次結帳。請使用原本的瀏覽器或登入下單的會員帳號。';
     case 'payment_method_unavailable': case 'payment_profile_unavailable': return '這個付款方式目前無法使用，請重新核對訂單。';
-    default: return '無法完成這次操作。請保留目前頁面並稍後重試。';
+    default: return CHECKOUT_LOAD_ERROR;
   }
 }
 
@@ -378,8 +379,7 @@ function CheckoutPage({slug, name, container}: {slug: string; name: string; cont
   </>;
 }
 
-export function bootCheckoutPage() {
-  const container = document.getElementById('shop-checkout');
-  if (!container || !isValidStoreSlug(container.dataset.storeSlug ?? '')) return;
+export function bootCheckoutPage(container: HTMLElement) {
+  if (!isValidStoreSlug(container.dataset.storeSlug ?? '')) return;
   createRoot(container).render(<CheckoutPage slug={container.dataset.storeSlug!} name={container.dataset.storeName ?? ''} container={container} />);
 }

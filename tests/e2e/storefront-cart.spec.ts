@@ -94,6 +94,57 @@ test('1. checkout off (main E2E server) serves v1 B01/B03 without scripts or /as
   }
 });
 
+test('storefront loads only the active handler, including when another tab fills the empty cart', async ({browser, e2eAuthPool}) => {
+  const store = await setupCartFixtureStore(e2eAuthPool, browser);
+  const context = await browser.newContext({baseURL: store.origin});
+  try {
+    const shop = `/shops/${store.slug}`;
+    const cart = await context.newPage();
+    const scripts: string[] = [];
+    cart.on('request', request => {
+      if (request.resourceType() === 'script') scripts.push(new URL(request.url()).pathname);
+    });
+    const handlers = () => scripts.filter(path => /\/(?:[\w-]+-page|add-to-cart)-[\w-]{8}\.js$/.test(path));
+    await cart.goto(`${shop}/cart`);
+    const root = cart.locator('#shop-cart');
+    await expect(root).toHaveAttribute('aria-busy', 'false');
+    await expect(root).toContainText('購物車是空的。');
+    await expect(root.getByRole('link', {name: `回到「${store.storeName}」`})).toHaveAttribute('href', shop);
+    expect(scripts).toContain('/assets/storefront.js');
+    expect(scripts.length).toBeLessThanOrEqual(2);
+    expect(handlers()).toEqual([]);
+
+    const product = await context.newPage();
+    await product.goto(`${shop}/products/${store.products[0].sku}`);
+    await product.getByRole('button', {name: '加入購物車', exact: true}).click();
+    await expect(root.getByRole('region', {name: '商品'})).toContainText(store.products[0].title);
+    expect(handlers()).toEqual([expect.stringMatching(/\/cart-page-/)]);
+
+    scripts.length = 0;
+    await cart.goto(`${shop}/checkout`);
+    await expect(cart.locator('#shop-checkout')).toHaveAttribute('aria-busy', 'false');
+    expect(handlers()).toEqual([expect.stringMatching(/\/checkout-page-/)]);
+
+    await cart.route('**/assets/cart-page-*.js', route => route.abort());
+    await cart.goto(`${shop}/cart`);
+    await expect(root.getByRole('alert')).toHaveText('無法取得最新價格，請稍後重試。');
+    await expect(root).toHaveAttribute('aria-busy', 'false');
+    await expect(root.getByRole('status')).toHaveCount(0);
+
+    await cart.addInitScript(() => {
+      Storage.prototype.getItem = () => { throw new DOMException('Storage disabled', 'SecurityError'); };
+    });
+    await cart.reload();
+    await expect(root).toContainText('購物車是空的。');
+  } finally {
+    try {
+      await context.close();
+    } finally {
+      await store.close();
+    }
+  }
+});
+
 test('2 & 3. B03 add to cart, sheet modal, capped 99 message, header count/announcer and cross-tab sync to B01 and B04', async ({
   browser,
   e2eAuthPool,

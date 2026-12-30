@@ -1,3 +1,4 @@
+import '../zod-csp.js';
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { PublicOrder } from '../../../../contracts/guild-launchpad/v1/hosted-checkout.js';
@@ -658,9 +659,7 @@ function PaymentReturnPage({ container, storeSlug, storeName, orderRef }: Paymen
   );
 }
 
-export function bootPaymentReturnPage() {
-  const container = document.getElementById('shop-pay-return');
-  if (!container) return;
+export function bootPaymentReturnPage(container: HTMLElement) {
   const storeSlug = container.dataset.storeSlug ?? '';
   const storeName = container.dataset.storeName ?? '';
   const orderRef = container.dataset.orderRef ?? '';

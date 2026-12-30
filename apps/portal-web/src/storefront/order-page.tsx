@@ -1,3 +1,4 @@
+import '../zod-csp.js';
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { PublicOrder } from '../../../../contracts/guild-launchpad/v1/hosted-checkout.js';
@@ -7,7 +8,6 @@ import { formatOrderLifecycle, formatRetryAfterTaipeiTime, formatTaipeiDateTime,
 import { MeetupCard } from './meetup-card.js';
 import { OfflineOrder } from './offline-order.js';
 import {
-  ACCESS_TOKEN_PATTERN,
   ERROR_COPY,
   OPAQUE_ID_PATTERN,
   classifyOrderResponse,
@@ -906,15 +906,12 @@ function OrderPage({ container, storeSlug, storeName, orderRef, tokenBox, malfor
   );
 }
 
-export function bootOrderPage() {
-  const container = document.getElementById('shop-order');
-  if (!container) return;
+export function bootOrderPage(container: HTMLElement, initialAccess: ReturnType<typeof consumeAccessHash>) {
   const storeSlug = container.dataset.storeSlug ?? '';
   const storeName = container.dataset.storeName ?? '';
   const orderRef = container.dataset.orderRef ?? '';
   if (!STORE_SLUG_PATTERN.test(storeSlug) || !OPAQUE_ID_PATTERN.test(orderRef)) return;
 
-  const initialAccess = consumeAccessHash();
   let accessToken: string | null = container.dataset.retainedOrder !== 'true' && initialAccess.kind === 'valid' ? initialAccess.token : null;
   const malformedAccessLink = container.dataset.retainedOrder !== 'true' && initialAccess.kind === 'malformed';
 

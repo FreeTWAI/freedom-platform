@@ -1,7 +1,8 @@
+import '../zod-csp.js';
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { STORE_SLUG_PATTERN } from './cart-store.js';
-import { ERROR_COPY } from './order-api.js';
+import { ACCESS_LOAD_ERROR } from './load-errors.js';
 import { storefrontLoginHref } from './return-path.js';
 type OrderAccessOutcome = 'sent' | 'paused' | 'unavailable' | 'failed';
 
@@ -10,7 +11,7 @@ const ORDER_ACCESS_SENT_COPY = '如果資料相符，我們會把查看連結寄
 const ORDER_ACCESS_ERROR_COPY: Record<Exclude<OrderAccessOutcome, 'sent'>, string> = {
   paused: '商店服務暫停中，請稍後再試。',
   unavailable: '這間店目前不寄確認信，請用這個瀏覽器回到訂單，或聯絡店家。',
-  failed: '無法寄送查看連結，請稍後重試。',
+  failed: ACCESS_LOAD_ERROR,
 };
 
 async function postOrderAccessRequest(
@@ -162,9 +163,7 @@ function OrderAccessPage({
   );
 }
 
-export function bootOrderAccessPage() {
-  const container = document.getElementById('shop-order-access');
-  if (!container) return;
+export function bootOrderAccessPage(container: HTMLElement) {
   const storeSlug = container.dataset.storeSlug ?? '';
   const storeName = container.dataset.storeName ?? '';
   if (!STORE_SLUG_PATTERN.test(storeSlug)) return;

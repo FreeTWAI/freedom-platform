@@ -2,7 +2,7 @@ import {z} from 'zod';
 import {CheckoutBuyerIdentitySchema, PlaceOrderInputSchema, type CheckoutBuyerIdentity} from '../../../../contracts/guild-launchpad/v1/hosted-checkout.js';
 import {OpaqueId} from '../../../../contracts/guild-launchpad/v1/primitives.js';
 import {isValidStoreSlug} from './cart-store.js';
-import {readStorefrontSession} from './return-path.js';
+import {readStorefrontSession} from '../../../../modules/agent-commerce/storefront-return.js';
 
 export const IDENTITY_CHANGED_COPY = '登入身分已變更，請重新確認';
 export const PREVIOUS_ORDER_COPY = '上次下單結果尚未確認。請用原登入帳號或原瀏覽器找回訂單。';
