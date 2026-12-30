@@ -79,8 +79,12 @@ function section(start: string, end: string) {
 const compiled = transformSync([
   section('function tone(', 'function SocialBody('),
   section('function Thumb(', 'async function composeImage('),
+  section('const FeedCard =', 'function sharedPostFromLocation('),
   section('  async function uploadLinkThumb(', '  async function remove('),
-  `function Card({post, view}) {${section('  const renderCard =', '  const cards = useMemo(')}\nreturn renderCard(post, view);}`,
+  `function Card({post, view, items = []}) {
+    ${section('  const renderCard =', '  return <section className="social-zone')}
+    return post ? renderCard(post, view) : cards;
+  }`,
   'globalThis.Card = Card; globalThis.upload = uploadLinkThumb;',
 ].join('\n'), {loader: 'tsx', format: 'cjs'}).code;
 const descendants = (node: HostNode): HostNode[] => [node, ...node.childNodes.flatMap(descendants)];
@@ -97,6 +101,7 @@ function fixture(t: TestContext) {
   const client = {csrfToken: 'synthetic-csrf', sessionGeneration: 1};
   const noop = () => {};
   const context: any = {
+    memo: React.memo, useCallback: React.useCallback, useMemo: React.useMemo, platform: 'note', directPost: null,
     React, useState: React.useState, URL, crypto: {randomUUID}, Date: {now: () => state.now++}, ApiError,
     client, currentClient: {current: client}, feedSession: 1, saving: false,
     newPosts: {current: [base]}, confirmedWrites: {current: 0},
@@ -112,7 +117,7 @@ function fixture(t: TestContext) {
     MemberAvatar: () => null, SocialPostOptions: ({children}: any) => React.createElement('div', {}, children),
     SocialIcon: () => null, SocialBody: () => null, SocialInteractions: Interactions,
     InlineVideo: () => React.createElement('i', {className: 'video'}), SOCIAL_TOPICS: {mood: '近況'}, PLATFORM_LABELS: {other: '其他'},
-    formatIsoLocal: (value: string) => value, selectTag: noop, openDelete: noop, hide: noop,
+    timeZone: 'UTC', formatIsoLocal: (value: string) => value, selectTag: noop, openDelete: noop, hide: noop,
     setEditingPost: noop, editTrigger: {current: null}, youtubeLinkKind,
     reconcileShortComments: noop,
   };
@@ -125,9 +130,29 @@ function fixture(t: TestContext) {
   const output = () => image() ? 'img' : find(node => node.getAttribute('class') === 'social-placeholder') ? 'placeholder' : 'none';
   const render = (post: any = state.items[0], view?: any) => {flush(() => root.render(React.createElement(context.Card, {post, view}))); return output();};
   const error = () => {const node = image(); assert(node); flush(() => props(node).onError({target: node, currentTarget: node})); return output();};
-  return {state, context, base, container, find, image, output, render, error, mounts: () => interactionMounts};
+  const renderFeed = () => flush(() => root.render(React.createElement(context.Card, {items: state.items})));
+  return {state, context, base, container, find, image, output, render, renderFeed, error, mounts: () => interactionMounts};
 }
 const file = () => new File(['synthetic'], 'thumbnail.png', {type: 'image/png'});
+
+test('a read receipt renders only the updated feed card', t => {
+  const h = fixture(t);
+  h.state.items = Array.from({length: 24}, (_, i) => ({...h.base, post_id: String(i)}));
+  const rendered: string[] = [];
+  let update!: (value: {read_count: number}) => void;
+  h.context.SocialInteractions = ({post, onUpdate}: any) => {
+    rendered.push(post.post_id);
+    if (post.post_id === '7') update = onUpdate;
+    return React.createElement('span', null, post.read_count);
+  };
+  h.renderFeed();
+  assert.deepEqual(rendered, h.state.items.map(item => item.post_id));
+  rendered.length = 0;
+  update({read_count: 42});
+  h.renderFeed();
+  assert.deepEqual(rendered, ['7']);
+  assert.equal(h.find(node => node.getAttribute('id') === 'social-post-7')?.textContent.includes('42'), true);
+});
 
 test('successful production upload replaces a previously broken thumbnail', async t => {
   const h = fixture(t); h.render(); assert.equal(h.error(), 'placeholder');

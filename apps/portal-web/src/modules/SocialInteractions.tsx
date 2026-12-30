@@ -68,8 +68,12 @@ export function SocialInteractions({client, post, canHide, onUpdate,onTag,onComm
   }
   const peopleOwner=peopleOwnerRef.current;
   const ownsPeople=()=>mounted.current&&peopleOwnerRef.current===peopleOwner&&client.sessionGeneration===peopleOwner.generation;
+  const committedPeopleOwner=useRef(peopleOwner);
   useLayoutEffect(()=>{
-    setLikePeople([]);setPeopleCursor(null);setPeopleBusy(false);setPeopleError('');
+    if(committedPeopleOwner.current!==peopleOwner){
+      committedPeopleOwner.current=peopleOwner;
+      setLikePeople([]);setPeopleCursor(null);setPeopleBusy(false);setPeopleError('');
+    }
     return()=>{++peopleSeq.current;peopleDialog.current?.close();};
   },[peopleOwner]);
   const [commentLiking,setCommentLiking]=useState<string|null>(null),commentLikeCommands=useRef(new Map<string,{liked:boolean;key:string}>());

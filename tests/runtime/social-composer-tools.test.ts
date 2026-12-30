@@ -38,7 +38,7 @@ function harness(){
     if(changed(previous?.deps,deps)){hooks[i]={deps};effects.push(()=>{previous?.cleanup?.();hooks[i].cleanup=fn();});}
   };
   const react={
-    Component:class{},Fragment:Symbol('Fragment'),Suspense:Symbol('Suspense'),
+    memo:(component:unknown)=>component,Component:class{},Fragment:Symbol('Fragment'),Suspense:Symbol('Suspense'),
     useRef:(value:unknown)=>{const i=index++;return hooks[i]??(hooks[i]={current:value});},
     useState:(initial:any)=>{const i=index++;if(!(i in hooks))hooks[i]=typeof initial==='function'?initial():initial;return [hooks[i],(next:any)=>{const value=typeof next==='function'?next(hooks[i]):next;if(!Object.is(value,hooks[i])){hooks[i]=value;dirty=true;}}];},
     useId:()=>{const i=index++;return hooks[i]??(hooks[i]=`composer-${i}`);},

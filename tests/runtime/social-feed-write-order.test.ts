@@ -552,13 +552,14 @@ function fixture(t:TestContext,liked=false){
  const container=document.createElement('div');document.body.appendChild(container);const root=createRoot(container as unknown as HTMLElement);let mounted=true;
  let componentProps:any={client,post,canHide:false,onUpdate:(value:any)=>{updates.push(value);post={...post,...value};componentProps={...componentProps,post};render();}};
  let commits=0;
- const render=()=>root.render(React.createElement(React.Profiler,{id:'people',onRender:()=>{commits++;}},React.createElement(production('SocialInteractions').SocialInteractions,componentProps)));
- flush(render);
+ const dialogOpenAtCommit:boolean[]=[];
+ const render=()=>root.render(React.createElement(React.Profiler,{id:'people',onRender:()=>{commits++;dialogOpenAtCommit.push(dialog().open);}},React.createElement(production('SocialInteractions').SocialInteractions,componentProps)));
  function unmount(){if(mounted){flush(()=>root.unmount());mounted=false;document.body.removeChild(container);}}
  t.after(unmount);
  const find=(predicate:(n:HostNode)=>boolean)=>descendants(container).find(predicate)!;
  const like=()=>find(n=>n.nodeName==='BUTTON'&&(n.getAttribute('class')??'').split(' ').includes('social-post-like'));
  const dialog=()=>find(n=>n.nodeName==='DIALOG');
+ flush(render);
  const trigger=()=>find(n=>n.nodeName==='BUTTON'&&/^\d+ 人按讚 查看按讚名單$/.test(n.getAttribute('aria-label')??''));
  const button=(text:string)=>find(n=>n.nodeName==='BUTTON'&&n.textContent===text);
  const rawClick=(node:HostNode)=>{assert(node,'control exists');node.dispatchEvent({type:'click',button:0});};
@@ -567,7 +568,7 @@ function fixture(t:TestContext,liked=false){
  const reject=async(index:number,cause:unknown=new ApiError({message:'unknown',network:true}))=>{await React.act(async()=>{requests[index].reject(cause);await new Promise(r=>setImmediate(r));});};
  const replace=(values:any)=>{componentProps={...componentProps,...values};flush(render);};
  const memberIds=()=>descendants(dialog()).filter(n=>n.getAttribute('data-member')).map(n=>n.getAttribute('data-member'));
- return{client,post,requests,updates,container,like,dialog,trigger,button,click,rawClick,answer,reject,replace,unmount,memberIds,render,get commits(){return commits;}};
+ return{client,post,requests,updates,container,like,dialog,trigger,button,click,rawClick,answer,reject,replace,unmount,memberIds,render,dialogOpenAtCommit,get commits(){return commits;}};
 }
 const member={user_id:'30000000-0000-4000-8000-000000000001',display_name:'合成測試會員'};
 const people=(items:any[]=[],cursor:string|null=null)=>({items,next_cursor:cursor});
@@ -635,6 +636,20 @@ for(const status of [0,500])test(`refresh failure ${status} preserves safe prior
 });
 for(const status of [401,403,404])test(`refresh authority denial ${status} clears prior private rows and cursor`,async t=>{
  const h=fixture(t);h.click(h.like());h.click(h.trigger());await h.answer(1,people([member],'old'));await h.answer(0,ack(h));await h.reject(2,new ApiError({message:'not visible',status}));assert.deepEqual(h.memberIds(),[]);assert(h.button('重試'));assert.equal(h.button('更多按讚會員'),undefined);assert.equal(h.requests.length,3);
+});
+for(const transition of ['generation','client','post'])test(`${transition} closes the like list in the first layout commit and clears private state before paint`,async t=>{
+ const h=fixture(t);
+ assert.equal(h.commits,1,'no redundant mount reset');
+ h.click(h.trigger());await h.answer(0,people([member],'next'));
+ h.click(h.button('更多按讚會員'));await h.reject(1,Error('old failure'));
+ assert.deepEqual(h.memberIds(),[member.user_id]);assert(h.button('重試'));
+ const first=h.commits;
+ if(transition==='generation')h.client.sessionGeneration++;
+ h.replace(transition==='client'?{client:{...h.client}}:transition==='post'?{post:{...h.post,post_id:'new'}}:{});
+ assert.equal(h.dialogOpenAtCommit[first],false);
+ assert.deepEqual(h.memberIds(),[],'previous owner still in like list');
+ assert.equal(h.button('重試'),undefined);assert.equal(h.button('更多按讚會員'),undefined);
+ assert(h.dialog().textContent.includes('目前沒有可顯示的按讚會員。'));
 });
 for(const transition of ['generation','client','post'])for(const phase of ['before-ACK','during-refresh'])test(`${transition} ${phase} clears the old dialog and fences all old continuations`,async t=>{
  const h=fixture(t);h.click(h.like());h.click(h.trigger());await h.answer(1,people([member]));if(phase==='during-refresh')await h.answer(0,ack(h));
