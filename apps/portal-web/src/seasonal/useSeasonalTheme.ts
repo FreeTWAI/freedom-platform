@@ -3,9 +3,7 @@ import {millisecondsUntilTaipeiMidnight} from './calendar';
 import {parseSeasonalPreference,readSeasonalPreference,resolveSeasonalTheme,saveSeasonalPreference,SEASONAL_STORAGE_KEY,type SeasonalPreference} from './preferences';
 
 export function useSeasonalTheme() {
-  const [preference,setPreference]=useState<SeasonalPreference>(()=>{
-    try {return readSeasonalPreference(localStorage);} catch {return 'auto';}
-  });
+  const [preference,setPreference]=useState<SeasonalPreference>(()=>readSeasonalPreference());
   const [now,setNow]=useState(()=>new Date());
   useEffect(()=>{
     let timer:ReturnType<typeof setTimeout>;

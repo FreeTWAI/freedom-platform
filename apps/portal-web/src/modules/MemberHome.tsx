@@ -103,7 +103,7 @@ function HomeCreditLine({client}:{client:PortalClient}){
       window.removeEventListener('freedom-share-published',published);
     };
   },[client]);
-  return <a className="home-credit-line" href={portalHash('promotion')}>{text??'查看我的貢獻'}</a>;
+  return <a className="home-credit-line" data-summary={text!==null} href={portalHash('promotion')}>{text??'查看我的貢獻'}</a>;
 }
 
 export function MemberHome({ listingEnabled=false, client, session, onNavigate, openHomeJournal, firstParticipationEnabled=false, shortVideos=false, bookmarksEnabled=false, focusPost }: ModulePanelProps&{listingEnabled?:boolean;openHomeJournal:()=>boolean; firstParticipationEnabled?:boolean; shortVideos?:boolean; bookmarksEnabled?:boolean;focusPost?:{id:string;sequence:number}}) {
