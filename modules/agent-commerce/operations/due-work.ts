@@ -73,21 +73,22 @@ export async function runDueCommerceWork(pool:Pool,deps:DueCommerceWorkDependenc
   const counts={claimed:0,completed:0,failed:0,externalCalls:0,released:0,unknown:0};
   if(deps.quarantine)return counts;
   const signal=options.signal??getAfterResponseSignal(),started=Date.now();
-  const handlers:Record<string,(row:ClaimedWork)=>Promise<{externalCalls:number}>>={};
+  const handlers:Record<string,(row:ClaimedWork)=>Promise<{externalCalls:number;releaseToken?:string}>>={};
   if(deps.keyring&&deps.transport){
     const paymentDeps:PaymentQueryDependencies={transport:deps.transport,keyring:deps.keyring,freedomEnv:deps.freedomEnv,now:deps.now,quarantine:deps.quarantine,signal,email:deps.email};
     handlers.payment_query=row=>queryAttempt(pool,row.target_id,paymentDeps,options.trigger??'schedule',{leaseToken:row.token,tenantId:row.tenant_id});
     handlers.payment_window_end=async row=>{await endPaymentWindow(pool,row.target_id,{now:deps.now,leaseToken:row.token,tenantId:row.tenant_id,signal});return {externalCalls:0};};
   }
   handlers.offline_payment_window_end=async row=>{await endOfflinePaymentWindow(pool,row.target_id,{now:deps.now,leaseToken:row.token,tenantId:row.tenant_id,signal,orderNotifications:deps.orderNotifications});return {externalCalls:0};};
-  if(deps.emailEnabled&&deps.emailSender&&deps.journal&&deps.origin){
+  if(deps.emailEnabled&&deps.emailSender&&deps.journal&&deps.origin&&deps.canSend?.()!==false){
     const emailDeps={sender:deps.emailSender,canSend:deps.canSend,journal:deps.journal,origin:deps.origin,now:deps.now,quarantine:deps.quarantine,signal};
     handlers.email=row=>deliverCommerceEmail(pool,row.target_id,emailDeps,{dueWorkId:row.due_work_id,leaseToken:row.token,tenantId:row.tenant_id});
   }
   const retentionMode=deps.contactRetention;
   if(retentionMode==='all')handlers.checkout_contact_retention=row=>retainCheckoutContacts(pool,row,retentionMode,{now:deps.now,signal});
   const kinds=Object.keys(handlers).filter(kind=>!options.kinds||options.kinds.includes(kind as CommerceDueWorkKind));
-  if(!kinds.length||signal?.aborted||deadlineMs===0)return counts;
+  const expired=()=>signal?.aborted||getAfterResponseTimeLeft()===0;
+  if(!kinds.length||expired()||deadlineMs===0)return counts;
   const rows=await isolatedTransaction(pool,async q=>{
     const now=deps.now?.()??null;
     const claimed=(await q.query<ClaimedWork>(`SELECT w.* FROM commerce_due_work w
@@ -103,18 +104,23 @@ export async function runDueCommerceWork(pool:Pool,deps:DueCommerceWorkDependenc
   counts.claimed=rows.length;
   const release=async(remaining:ClaimedWork[])=>{
     for(const r of remaining){
-      if(signal?.aborted)break;
+      if(expired())break;
       counts.released+=(await pool.query(`UPDATE commerce_due_work SET lease_until=NULL,updated_at=clock_timestamp()
         WHERE due_work_id=$1 AND lease_until=$2::timestamptz`,[r.due_work_id,r.token])).rowCount??0;
     }
   };
   for(let i=0;i<rows.length;i++){
-    if(counts.externalCalls>=maxExternalCalls||Date.now()-started>=deadlineMs||signal?.aborted){await release(rows.slice(i));break;}
+    if(counts.externalCalls>=maxExternalCalls||Date.now()-started>=deadlineMs||expired()){await release(rows.slice(i));break;}
     const row=rows[i],handler=handlers[row.kind];
     if(!handler){console.warn('commerce_due_work_unknown_kind',row.kind);counts.unknown++;continue;}
-    try{counts.externalCalls+=(await handler(row)).externalCalls;counts.completed++;}
+    try{
+      const result=await handler(row);
+      counts.externalCalls+=result.externalCalls;
+      if(result.releaseToken)await release([{...row,token:result.releaseToken}]);
+      else counts.completed++;
+    }
     catch(error){
-      if(signal?.aborted)break;
+      if(expired())break;
       counts.failed++;if(error instanceof PaymentQueryExecutionError)counts.externalCalls+=error.externalCalls;
       console.error(JSON.stringify({event:'commerce_due_work_failed',kind:row.kind,code:'internal'}));
       try{await isolatedTransaction(pool,async q=>{

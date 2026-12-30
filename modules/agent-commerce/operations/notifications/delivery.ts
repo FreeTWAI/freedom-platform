@@ -2,7 +2,8 @@ import type {Pool,PoolClient} from 'pg';
 import {clearTenantContext,isolatedTransaction} from '../../../../packages/resource-scopes/tenant-transaction.js';
 import {createAccessLink} from '../../checkout/access.js';
 import {bindStore} from '../../checkout/authority.js';
-import type {CheckoutTerms} from '../../checkout/terms.js';
+import {hashKey, type CheckoutTerms} from '../../checkout/terms.js';
+import {getAfterResponseTimeLeft} from '../due-work.js';
 import type {EffectJournalPort} from '../journal/journal.js';
 import {
   isPermanentCommerceEmailError,
@@ -110,6 +111,34 @@ async function deleteDueWork(q: PoolClient, dueWorkId: string): Promise<void> {
   await q.query('DELETE FROM commerce_due_work WHERE due_work_id = $1', [dueWorkId]);
 }
 
+// If COMMIT itself consumes the send budget, the link is already append-only.
+// Revoke only this preparation's link, while we still own the send lease.
+async function revokeUnsentLink(
+  pool: Pool, claim: CommerceEmailClaim, email: OutboundEmailRow, accessToken: string, signal?: AbortSignal,
+): Promise<void> {
+  const expired = () => signal?.aborted || getAfterResponseTimeLeft() === 0;
+  if (expired()) return;
+  await isolatedTransaction(pool, async client => {
+    // Binding the store takes several statements. Check before each one, too.
+    const q = {
+      query(sql: string, values?: unknown[]) {
+        if (expired()) throw Error('commerce_email_cleanup_expired');
+        return client.query(sql, values);
+      },
+    } as PoolClient;
+    await clearTenantContext(q);
+    await bindStore(q, claim.tenantId);
+    const work = await lockDueWork(q, claim.dueWorkId, email.email_id);
+    if (work?.token !== claim.leaseToken) return;
+    await q.query(
+      `UPDATE commerce_order_access_grants SET revoked_at = clock_timestamp()
+       WHERE tenant_id = $1 AND order_id = $2 AND kind = 'link' AND link_token_sha256 = $3
+         AND redeemed_at IS NULL AND revoked_at IS NULL`,
+      [claim.tenantId, email.order_id, hashKey(accessToken)],
+    );
+  });
+}
+
 async function rescheduleTransientFailure(
   q: PoolClient,
   work: DueEmailWorkRow,
@@ -142,10 +171,12 @@ export async function deliverCommerceEmail(
   emailId: string,
   deps: CommerceEmailDeliveryDependencies,
   claim: CommerceEmailClaim,
-): Promise<{externalCalls: 0 | 1}> {
-  if (deps.quarantine || deps.signal?.aborted || deps.canSend?.() === false) {
+): Promise<{externalCalls: 0 | 1; releaseToken?: string}> {
+  if (deps.quarantine || deps.signal?.aborted) {
     return {externalCalls: 0};
   }
+  const deferred = {externalCalls: 0, releaseToken: claim.leaseToken} as const;
+  if (deps.canSend?.() === false) return deferred;
 
   // 1. Check (transaction, tenant bound)
   const checked = await isolatedTransaction(pool, async q => {
@@ -272,6 +303,7 @@ export async function deliverCommerceEmail(
   }
 
   // 3. Prepare (transaction, tenant bound)
+  const shortBudget = Symbol();
   const prepared = await isolatedTransaction(pool, async q => {
     await clearTenantContext(q);
     await bindStore(q, claim.tenantId);
@@ -359,6 +391,8 @@ export async function deliverCommerceEmail(
       )
     ).rows[0];
     deps.signal?.throwIfAborted();
+    // Roll back both the grant and the send lease. The original claim still owns the row.
+    if (deps.canSend?.() === false) throw shortBudget;
     return {
       email,
       recipient: row.contact_email,
@@ -369,8 +403,12 @@ export async function deliverCommerceEmail(
       accessToken,
       sendLeaseToken: leased.token,
     };
+  }).catch((error): typeof shortBudget => {
+    if (error === shortBudget) return shortBudget;
+    throw error;
   });
 
+  if (prepared === shortBudget) return deferred;
   if (!prepared || deps.signal?.aborted) {
     return {externalCalls: 0};
   }
@@ -409,7 +447,11 @@ export async function deliverCommerceEmail(
           });
 
   // 4. Send with no transaction open
-  if (deps.signal?.aborted || deps.canSend?.() === false) return {externalCalls: 0};
+  if (deps.signal?.aborted || getAfterResponseTimeLeft() === 0) return {externalCalls: 0};
+  if (deps.canSend?.() === false) {
+    await revokeUnsentLink(pool, {...claim, leaseToken: prepared.sendLeaseToken}, prepared.email, prepared.accessToken, deps.signal);
+    return {externalCalls: 0, releaseToken: prepared.sendLeaseToken};
+  }
   let sendError: unknown = null;
   try {
     await deps.sender.send({

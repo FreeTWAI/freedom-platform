@@ -221,7 +221,7 @@ describe('commerce email delivery, executor integration, sweep and worker sender
     }
   });
 
-  test('after-response email stops at journal expiry and defers a send that no longer fits', async () => {
+  test('after-response email stops at journal expiry and leaves the claim for ordinary recovery', async () => {
     const id = await queueTemplate(await freshPlaced(), 'order_access');
     const trace = traceAfterResponse(f.x.runtime);
     const journal = createR2EffectJournal('local', {
@@ -230,19 +230,69 @@ describe('commerce email delivery, executor integration, sweep and worker sender
     } as unknown as CommerceJournalBucket);
     const sender = new FixtureEmailSender();
     const deps = {freedomEnv: 'local' as const, origin: f.origin, emailEnabled: true, emailSender: sender};
-    const retry = () => f.x.h.pool.query('UPDATE commerce_due_work SET lease_until=NULL WHERE target_id=$1',[id]);
     await trace.expire(() => runDueCommerceWork(trace.pool, {...deps, journal}, {targets: [id]}));
     assert.ok(trace.calls.some(c => c.kind === 'put'));
-    const normal = new MemoryEffectJournal('local');
-    const run = (canSend?: () => boolean) => runDueCommerceWork(trace.pool, {...deps, journal: normal, canSend}, {targets: [id]});
-    await retry();
-    let checks = 0;
-    await runAfterResponseWork(async () => { await run(() => ++checks === 1); });
+    const run = (now?: () => Date) => runDueCommerceWork(trace.pool, {...deps, journal: new MemoryEffectJournal('local'), now}, {targets: [id]});
+    assert.equal((await run()).claimed, 0);
     assert.equal(sender.messages.length, 0);
-    assert.equal((await f.x.h.pool.query('SELECT state FROM commerce_outbound_emails WHERE email_id=$1',[id])).rows[0].state, 'queued');
-    await retry(); await run(); await run();
+    assert.equal((await run(() => new Date(Date.now() + 121_000))).externalCalls, 1);
     assert.equal(sender.messages.length, 1);
-    assert.equal((await f.x.h.pool.query('SELECT state FROM commerce_outbound_emails WHERE email_id=$1',[id])).rows[0].state, 'sent');
+  });
+
+  // Budget checks at claim selection, dispatch, end of Prepare and send handoff.
+  for (const [available, phase] of ['before claim', 'after claim', 'before Prepare commit', 'after Prepare commit'].entries()) {
+    test(`order access budget lost ${phase} allows immediate retry with one live link`, async () => {
+      const p = await freshPlaced();
+      const id = await queueTemplate(p, 'order_access');
+      const sender = new FixtureEmailSender(), journal = new MemoryEffectJournal('local');
+      const run = (canSend?: () => boolean) => runDueCommerceWork(f.x.runtime, {
+        freedomEnv: 'local', origin: f.origin, emailEnabled: true, emailSender: sender, journal, canSend,
+      }, {targets: [id]});
+      const grants = async () => (await f.x.h.pool.query(
+        "SELECT revoked_at IS NULL AS live FROM commerce_order_access_grants WHERE order_id=$1 AND kind='link' ORDER BY created_at",
+        [p.order.order_ref],
+      )).rows.map(row => row.live);
+      let checks = 0;
+      const claimed = available === 0 ? 0 : 1;
+      await runAfterResponseWork(async () => {
+        assert.deepEqual(await run(() => ++checks <= available),
+          {claimed, completed: 0, failed: 0, externalCalls: 0, released: claimed, unknown: 0});
+      });
+      assert.equal(sender.messages.length, 0);
+      assert.equal(journal.objects.size, available >= 2 ? 1 : 0);
+      const prior = available === 3 ? [false] : []; // Committed link history is immutable.
+      assert.deepEqual(await grants(), prior);
+      assert.deepEqual((await f.x.h.pool.query(
+        'SELECT lease_until, attempts, failure_count FROM commerce_due_work WHERE target_id=$1', [id],
+      )).rows[0], {lease_until: null, attempts: 0, failure_count: 0});
+      assert.equal((await f.x.h.pool.query('SELECT state FROM commerce_outbound_emails WHERE email_id=$1',[id])).rows[0].state, 'queued');
+      assert.deepEqual(await run(), {claimed: 1, completed: 1, failed: 0, externalCalls: 1, released: 0, unknown: 0});
+      assert.equal((await run()).claimed, 0);
+      assert.equal(sender.messages.length, 1);
+      assert.deepEqual(await grants(), [...prior, true]);
+      assert.equal((await f.x.h.pool.query('SELECT state FROM commerce_outbound_emails WHERE email_id=$1',[id])).rows[0].state, 'sent');
+    });
+  }
+
+  test('a sender that accepts then throws at abort keeps the send lease and the link', async () => {
+    const p = await freshPlaced();
+    const id = await queueTemplate(p, 'order_access');
+    const controller = new AbortController(), sender = new FixtureEmailSender();
+    const deps = {freedomEnv: 'local' as const, origin: f.origin, emailEnabled: true, journal: new MemoryEffectJournal('local')};
+    const emailSender = {async send(msg: CommerceEmailMessage) {
+      await sender.send(msg);
+      controller.abort();
+      throw Error('lost response');
+    }};
+    const result = await runDueCommerceWork(f.x.runtime, {...deps, emailSender}, {targets: [id], signal: controller.signal});
+    assert.equal(result.externalCalls, 1);
+    assert.equal(result.released, 0);
+    assert.equal((await f.x.h.pool.query('SELECT state FROM commerce_outbound_emails WHERE email_id=$1',[id])).rows[0].state, 'queued');
+    assert.equal((await runDueCommerceWork(f.x.runtime, {...deps, emailSender: sender}, {targets: [id]})).claimed, 0);
+    assert.equal(sender.messages.length, 1);
+    assert.equal((await f.x.h.pool.query(
+      "SELECT 1 FROM commerce_order_access_grants WHERE order_id=$1 AND kind='link' AND revoked_at IS NULL", [p.order.order_ref],
+    )).rowCount, 1);
   });
 
   test('journal failure does not send, backs off with journal_unavailable, and a subsequent run sends', async () => {
