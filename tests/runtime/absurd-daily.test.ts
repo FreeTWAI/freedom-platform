@@ -16,11 +16,20 @@ import {newMarket,applyMarket} from '../../apps/portal-web/src/games/cooking/mar
 // No other dependency (for example hono) can change them, so package.json and package-lock.json are pinned
 // only for these packages. Regenerating the previews with a newer toolchain updates PREVIEW_TOOLCHAIN_PINS.
 const PREVIEW_TOOLCHAIN=/^(?:three|vite|sharp|@img\/[^/]+|@playwright\/test|playwright|playwright-core)$/;
-const PREVIEW_TOOLCHAIN_PINS:Record<string,string>={'package.json':'18288335bce29ed36bfa8d4d1c20eecb4a5961d75b830c918881b1531915e993','package-lock.json':'02b43f1ee54e93f8891bb5ab111b6aff097dde85396fa7ac6e6851a8d13d4404'};
+// Preserve the original capture receipts. Pin the full portal config after changing worker chunking.
+const PREVIEW_TOOLCHAIN_PINS:Record<string,string>={
+  'apps/portal-web/vite.config.ts':'402175de9d2f1948e7aba558492981a491e2b1ace1de003568da0d5c5640a0fd',
+  'package.json':'18288335bce29ed36bfa8d4d1c20eecb4a5961d75b830c918881b1531915e993',
+  'package-lock.json':'02b43f1ee54e93f8891bb5ab111b6aff097dde85396fa7ac6e6851a8d13d4404',
+};
 function previewToolchain(path:string,raw:Buffer){const json=JSON.parse(raw.toString('utf8'));const named=(name:string)=>PREVIEW_TOOLCHAIN.test(name);const byKey=([a]:[string,unknown],[b]:[string,unknown])=>a<b?-1:a>b?1:0;
   if(path==='package.json')return ['dependencies','devDependencies','optionalDependencies','overrides'].map(field=>[field,Object.entries(json[field]??{}).filter(([name])=>named(name)).sort(byKey)]);
   return Object.entries(json.packages??{}).filter(([key])=>key.includes('node_modules/')&&named(key.slice(key.lastIndexOf('node_modules/')+13))).sort(byKey).map(([key,entry])=>{const {version,resolved,integrity}=entry as {version?:string,resolved?:string,integrity?:string};return [key,version,resolved,integrity];});}
-async function sourceInputHash(path:string){const raw=await readFile(new URL(`../../${path}`,import.meta.url));return createHash('sha256').update(path in PREVIEW_TOOLCHAIN_PINS?JSON.stringify(previewToolchain(path,raw)):raw).digest('hex');}
+async function sourceInputHash(path:string){
+  const raw=await readFile(new URL(`../../${path}`,import.meta.url));
+  const dependencies=path==='package.json'||path==='package-lock.json';
+  return createHash('sha256').update(dependencies?JSON.stringify(previewToolchain(path,raw)):raw).digest('hex');
+}
 
 test('UX-15g restored completed guided run skips kitchen startup while restart and retry retain real capture (non-native)',async()=>{
  const code=transformSync(readFileSync(new URL('../../apps/portal-web/src/games/cooking/CookingScene.tsx',import.meta.url),'utf8'),{loader:'tsx',format:'cjs',jsx:'automatic'}).code.replace('import("./kitchen-stage")','Promise.resolve().then(()=>require("./kitchen-stage"))');
@@ -121,6 +130,48 @@ test('UX-15f actual worker acknowledges only completed owned frames and rejects 
  const first=scope.onmessage({data:{version:1,kind:'view',owner:7,sequence:1,angle:0,zoom:1}});assert.equal(views,1);assert.equal(messages.length,1);pending.shift()!.resolve();await first;assert.equal(messages[1].kind,'rendered');assert.equal(messages[1].sequence,1);
  const second=scope.onmessage({data:{version:1,kind:'view',owner:7,sequence:2,angle:0,zoom:1}});const held=pending.shift()!;
  await scope.onmessage({data:{version:1,kind:'view',owner:7,sequence:3,angle:0,zoom:1}});await second;assert.equal(held.signal.aborted,true);held.resolve();await Promise.resolve();assert.equal(messages.at(-1).kind,'failed');assert.equal(messages.filter(m=>m.kind==='rendered').length,1);assert.equal(disposed,1);assert.equal(closed,1);
+});
+
+test('built dish worker shares the kitchen Three chunk without fragmenting guest or member startup',async()=>{
+  const {build}=await import('vite');
+  const result=await build({configFile:'apps/portal-web/vite.config.ts',logLevel:'silent',build:{write:false,copyPublicDir:false}});
+  assert(!Array.isArray(result)&&'output' in result);
+  const chunks=result.output.filter(item=>item.type==='chunk');
+  function entry(path:string){
+    const chunk=chunks.find(c=>c.facadeModuleId?.endsWith('/'+path));
+    assert.ok(chunk,`missing portal graph entry: ${path}`);
+    return chunk;
+  }
+  const worker=entry('games/cooking/dish-worker.ts');
+  assert.ok(entry('games/cooking/dish-preview-worker.ts').code.includes(worker.fileName));
+  const core=chunks.find(c=>c.moduleIds.some(id=>id.endsWith('/three/build/three.core.js')));
+  assert.ok(core);
+  for(const chunk of [worker,entry('cooking/kitchen-stage.ts'),entry('cooking/market-stage.ts')]){
+    assert.ok(chunk.imports.includes(core.fileName),`${chunk.fileName} must import ${core.fileName}`);
+  }
+  assert.ok(!worker.moduleIds.some(id=>id.includes('/node_modules/three/')));
+
+  // A module shared by the worker and a page is split into its own file, so a file in both static
+  // graphs is one the worker may have added to startup. The one exception already had its own
+  // file before the worker joined the graph: result-bridge.ts, shared by member home and the games.
+  function closure(paths:string[]){
+    const files=new Set<string>();
+    function visit(name:string){
+      if(files.has(name))return;
+      files.add(name);
+      const chunk=chunks.find(c=>c.fileName===name);
+      assert.ok(chunk,name);
+      chunk.imports.forEach(visit);
+    }
+    paths.forEach(path=>visit(entry(path).fileName));
+    return files;
+  }
+  const workerFiles=closure(['games/cooking/dish-worker.ts']);
+  const preexisting=(file:string)=>chunks.find(c=>c.fileName===file)!.moduleIds.some(id=>id.endsWith('/games/result-bridge.ts'));
+  for(const [page,paths] of [['guest root',['portal-web/index.html','src/Portal.tsx']],['member home',['portal-web/index.html','src/Portal.tsx','src/App.tsx','modules/MemberHome.tsx']]] as const){
+    const shared=[...closure([...paths])].filter(file=>workerFiles.has(file)&&!preexisting(file));
+    assert.deepEqual(shared,[],`${page} startup shares no new file with the dish worker`);
+  }
 });
 
 test('UX-15f actual dish worker client has one bounded in-flight view and terminates stale owners',()=>{
@@ -1101,6 +1152,9 @@ test('anonymous crawlers get game metadata from the real Worker SPA fallback',as
   for(const [game,title,ua] of [['photo','這張能交嗎？','facebookexternalhit/1.1'],['stamp','蓋完就下班','Slackbot-LinkExpanding 1.0'],['cash','這疊有一百萬？','Twitterbot']] as const){
     const response=await app.request(`http://127.0.0.1:8787/play?game=${game}&seed=123`,{headers:{'User-Agent':ua}});
     assert.equal(response.status,200);assert.match(response.headers.get('content-type')??'',/^text\/html/);
+    const csp=response.headers.get('content-security-policy')??'';
+    assert.match(csp,/script-src 'self'/);
+    for(const directive of csp.match(/(?:worker|child)-src [^;]*/g)??[])assert.match(directive,/'self'/);
     assert.equal(response.headers.get('etag'),null);assert.equal(response.headers.get('content-length'),null);
     const html=await response.text();
     assert.ok(html.includes(`<meta property="og:title" content="${title}｜離譜日常・自由工坊">`));
