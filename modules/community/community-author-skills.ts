@@ -9,6 +9,21 @@ import type {SkillBookGuide} from './skill-book-guides.js';
 // Pinned upstream documentation reviewed on each source's `reviewed` date; site demos do not certify self-hosted deployments.
 type AuthorSource={author:string;screenshots?:{file:string;width:number;height:number;caption:string}[];showByline?:boolean;previousSubmissionCommit?:string;relationship?:'author'|'maintainer'|'curator';repo:string;sha:string;title:string;reading:string;evidence:string[];guilds:string[];license:string;reviewed:string};
 const communityAuthorSourceList = {
+  'pdf-helper':{
+    author:'Ted Huang',showByline:true,relationship:'author',repo:'teddashh/pdf-helper',
+    sha:'6f4f5c895ddb2a7f98eeee87e2bf4ed4ffd17ed8',title:'PDF Helper：PDF 轉簡報、用印與去識別化',
+    reading:'README.zh-TW.md',evidence:['README.zh-TW.md','docs/index.html','lib/doctools/py/pdf_doc.py','lib/doctools/py/pdf_stamp.py','UPSTREAMS.md','LICENSE'],
+    guilds:[],license:'AGPL-3.0-only（自有程式碼）',reviewed:'2026-12-30',
+    screenshots:[
+      {file:'zh-01-slides',width:1440,height:1800,caption:'01｜PDF 有文字層。轉成 PPTX 後，選取標題裡的 Q3，改成 Q4。'},
+      {file:'zh-02-styles',width:1440,height:1800,caption:'02｜用「春日平安」比較十款印樣。白文是紅底留白，朱文是紅色筆畫。'},
+      {file:'en-03-create',width:1440,height:1800,caption:'03｜輸入「陳小明印」，十款中有七款字型齊全。選《說文解字》，逐字核對，再加日期。'},
+      {file:'en-04-place',width:1440,height:1800,caption:'04｜把章拖到設計委託單的用印欄，調整寬度，按「套用」後下載。'},
+      {file:'en-05-seam',width:1440,height:1800,caption:'05｜本機版把騎縫章分成三片。按頁碼錯開三張紙，核對右邊能否拼成一枚完整的章。'},
+      {file:'en-06-redact',width:1440,height:1800,caption:'06｜供應商登記表原有四筆符合規則，輸出後複掃為零。仍要逐頁檢查圖像與漏辨的文字。'},
+      {file:'zh-46-tools',width:1440,height:1800,caption:'工具目錄｜本機版共 46 項。第 30、31 項會將文字送給你設定的模型服務，預設關閉。'},
+    ],
+  },
   'slides-helper':{
     author:'Ted Huang',showByline:true,relationship:'author',repo:'teddashh/slides-helper',
     sha:'aef4de19a5a5fd11f7c3190a0a8f7c3ef74b6583',title:'簡報小幫手：可編輯的 PPTX 與有聲簡報',
@@ -215,6 +230,29 @@ const details:Record<Id,Details>={
     first_result:'一份「暫定答案 → 讀論證後的選擇 → 揭曉回看」練習紀錄，附選用提示層與單次樣本的限制。',
     contribution:'沿啪哩啪啦策展的原作 Issues 回饋可查證題目、誤導線索或螢幕閱讀器問題，附遊戲 seed 與重現步驟；保留原作作者與 MIT 資訊，不把遊玩比例寫成人格評分。',
     beginner:{category:'定位與社群',purpose:'先選自己的答案，再看主持人的論證；用遊玩紀錄挑適合自己的五階提示。',for_whom:'想練習辨識流暢卻錯誤論證的人、希望 AI 先提示、仍能隨時要完整答案的學習者。',make:'一份「暫定答案 → 讀論證後的選擇 → 揭曉回看」練習紀錄，附選用提示層與單次樣本的限制。',workshop_use:'和夥伴比較同一題中哪段論證影響選擇，討論提示層是否有幫助；回饋題目與可及性，不替彼此貼能力標籤。',next_step:'先讀 skill/README.md 的五階說明，挑一題寫下自己的暫定答案；不想裝遊戲可先閱讀繁中 dist 指引。'},
+  },
+  'pdf-helper':{
+    format:'PDF 小幫手 v1.6.1，含瀏覽器版 Page Studio 與 46 項本機工具',
+    summary:'廠商只給 PDF，主管要你把 Q3 改成 Q4。用 PDF Helper 把標題轉成可編輯的 PPTX 文字框，替委託單用印、加騎縫章，寄出前再移除個資並複掃。',
+    audience:['要改簡報、整理表格或替委託單用印的上班族','負責檢查對外文件的行政、業務與資訊人員'],
+    status:'Page Studio 在瀏覽器處理 PDF，首次使用字型會下載字型檔。轉檔、騎縫章、去識別化須安裝本機版。只有自選的文件問答（含摘要）與逐句翻譯會送出文字，預設關閉，需自行設定金鑰。專案檔含原始文件，請妥善保存。',
+    features:[
+      '本機版能將有文字層的 PDF 轉為可編輯的 PowerPoint 文字框，或把有框線的文字表格匯出到 Excel。掃描件先做 OCR，逐頁檢查位置、字型和數字。部分頁面可能保留為整張圖片。',
+      '用「春日平安」比較十款印樣的白文與朱文。全字庫《說文解字》的篆字請逐字核對，遇到缺字可換字型或手寫簽名。日期可選民國或西元。',
+      '在 Page Studio 調整用印位置與大小，另存透明底 PNG 或下載 PDF。印章與手寫簽名是圖樣，沒有數位憑證。',
+      '三頁委託單可用本機版加騎縫章。把三頁的右緣依序錯開，確認印文拼得起來。',
+      '用本機版去識別化處理身分證字號、統編、信用卡號和車牌。一般標註畫黑框仍會留下底下的文字。請重開輸出檔複掃、檢查隱藏內容，最後逐頁目視核對。',
+    ],
+    prerequisites:['開啟 Page Studio 的製章範例，用內建圖鑑或虛構的練習文件，保留原稿。','瀏覽器練習免安裝、免金鑰。需要 46 項本機工具時，依原作安裝指南準備 Node.js 24、Python 3.14 及所需轉檔或 OCR 元件。'],
+    first_steps:[
+      '在「十款字型，兩種刻法」比較「春日平安」，選全字庫《說文解字》，按「用此款式製章」。',
+      '輸入「陳小明印」，確認字型能顯示四個字。選方章、白文、直排右起，開啟日期標記，切換民國與西元看預覽。',
+      '指定頁碼後按「定位用印」，把章拖到空白處，調整寬度，按「套用」後下載 PDF。重開副本，確認印文、日期和金額都看得清楚。',
+    ],
+    first_result:'一份已在指定頁面蓋好日期章、重新開啟核對過的 PDF 副本。',
+    contribution:'用虛構資料重現缺字、轉檔錯位或複掃差異，附上版本、操作步驟和預期結果。回報時請移除真實印鑑、簽名與個資。',
+    beginner:{category:'作品與開源',purpose:'在瀏覽器做一枚日期章，蓋到 PDF 指定頁面。',for_whom:'常收到 PDF，要改簡報、蓋章或整理對外附件的人。',make:'一份核過印文、位置與日期的 PDF 副本。',workshop_use:'兩人互換練習檔，檢查印章有沒有遮到金額或交付日期。',next_step:'開啟十款印樣，選一款，按「用此款式製章」。'},
+    website_url:'https://teddashh.github.io/pdf-helper/#seals',
   },
   'slides-helper':{
     format:'Slides Helper 中英文簡報編輯器與有聲範例',

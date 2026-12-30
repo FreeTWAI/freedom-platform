@@ -2,7 +2,7 @@
   "generated_at": "2026-09-23",
   "mode": "builtin-imagegen",
   "style_anchor": "apps/portal-web/public/brand/freedom-workshop.webp",
-  "description": "59 separately generated original skill-book covers. No original logo edits; only mechanical WebP encoding for delivery.",
+  "description": "60 separately generated original skill-book covers. No original logo edits; only mechanical WebP encoding for delivery.",
   "assets": [
     {
       "id": "career-guide",
@@ -693,7 +693,21 @@
       "source_path": "generated_images/01a2b62d-09e5-75f0-a581-171d603948ed/exec-fc0efe91-2176-4b95-9a7c-35bc4384a989.png",
       "attempts": 1,
       "source_note": "工坊書架插畫以橫條圖、螢光筆及麥克風呈現簡報錄製。另附的四張操作截圖由 Ted Huang 提供，限本書導讀使用，依原比例轉為 WebP，品牌與圖示權利歸原權利人。"
+    },
+    {
+      "id": "pdf-helper",
+      "prompt": "Use case: stylized-concept. Original collectible skill book for Freedom Workshop library. Wide horizontal 3:2 image. A single closed, tactile cobalt blue #3044ff hardcover standing upright slightly tilted floating on deep midnight navy blue studio background. Three-quarter view slightly from above, spine at left, thin lime ribbon and silver page edges. On the book's front cover, a sculpted miniature of three staggered crisp ivory sheets with upturned corners and deep blue short embossed rules, with one vivid vermilion square seal impression bridging their lower edges. An elegant miniature red translucent carved stone Taiwanese name seal block rests at a jaunty angle on the right of the sheets, with beveled edges and a little milky jade-colored rounded handle. The impression is a graphic abstract square maze, never legible words. Bold simple silhouette, big book comfortably within frame, vivid rim lighting, elegant collectible product render, highly polished toy-like details. No typography or letters or numbers, no logos, no people, no watermark, no scenery.",
+      "path": "apps/portal-web/public/art/skills/pdf-helper.webp",
+      "width": 768,
+      "height": 512,
+      "bytes": 69052,
+      "sha256": "17889ef36a1f94e764f528234b5719772df3b7e927b132b7a87b20a3120e8345",
+      "generated_at": "2026-12-30",
+      "mode": "builtin-imagegen",
+      "source_path": "generated_images/01a2b62d-09e5-75f0-a581-171d603948ed/exec-68aab4be-3566-4015-b6f9-82ca6367e7c7.png",
+      "attempts": 1,
+      "source_note": "工坊書封以三頁紙與朱色方章呈現 PDF 用印。英文圖 03–06 由 Ted Huang 提供，僅供本書導讀，原比例轉 WebP。繁中轉檔示意、印樣與工具目錄依作者材料重排，印樣取自 teddashh/pdf-helper v1.6.1 的 docs/seals。來源與字型授權詳見導讀。"
     }
   ],
-  "updated_at": "2026-12-29"
+  "updated_at": "2026-12-30"
 }

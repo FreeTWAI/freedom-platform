@@ -53,7 +53,7 @@ test('guides keep working client, local demo, alpha and unimplemented service bo
   assert.match(skillBookGuides['social-post'].status,/未全面驗收/);
 });
 
-test('all 59 books expose distinct covers, original-author stars and the same beginner guidance in public formats',()=>{
+test('all 60 books expose distinct covers, original-author stars and the same beginner guidance in public formats',()=>{
   const covers=new Set<string>();
   for(const book of developmentMap().skill_books){
     const guide=book.guide!;
@@ -72,7 +72,7 @@ test('all 59 books expose distinct covers, original-author stars and the same be
     assert.ok(html.includes('href="#skill-start">開始用'),book.id);
     assert.ok(html.includes(`href="${book.upstream_url}/fork"`),book.id);
   }
-  assert.equal(covers.size,59);
+  assert.equal(covers.size,60);
   const external=communityCatalog.skill_books.find(book=>book.id==='social-post')!;
   assert.equal(external.repository_url,external.star_url);
   assert.equal(distinctCopyUrl(external.fork_url,external.star_url),null);
@@ -80,9 +80,9 @@ test('all 59 books expose distinct covers, original-author stars and the same be
   for(const book of skillBooksForGuild('guild_marketing'))assert.ok(book.cover_url&&book.star_url&&book.guide?.beginner);
 });
 
-test('all 59 books keep values checked by raw public HTML assertions unchanged by escapeHtml',()=>{
+test('all 60 books keep values checked by raw public HTML assertions unchanged by escapeHtml',()=>{
   const books=developmentMap().skill_books;
-  assert.equal(books.length,59);
+  assert.equal(books.length,60);
   for(const book of books){
     const guide=book.guide!;
     const fields={
@@ -170,4 +170,15 @@ test('Slides Helper credits Ted Huang, links the original v1.5.1 and separates t
   assert.deepEqual(skillBookUseMap[book.id],['文字','圖片','語音']);
   assert.match(book.guide!.features.join(' '),/有聲 PPTX 不含文字講稿/);
   assert.match(book.guide!.status,/本機版/);
+});
+
+test('PDF Helper links v1.6.1 and distinguishes browser stamping from installed redaction',()=>{
+  const book=communityCatalog.skill_books.find(book=>book.id==='pdf-helper')!;
+  assert.equal(book.guide?.author_name,'Ted Huang');
+  assert.equal(book.source_commit,'6f4f5c895ddb2a7f98eeee87e2bf4ed4ffd17ed8');
+  assert.equal(book.repository_url,'https://github.com/teddashh/pdf-helper');
+  assert.deepEqual(skillBookUseMap[book.id],['文字','圖片']);
+  assert.match(book.guide!.features.join(' '),/文字層.*騎縫章.*畫黑框.*複掃/);
+  assert.match(book.guide!.status,/瀏覽器.*本機版.*問答.*翻譯.*預設關閉/);
+  assert.match(book.guide!.first_steps.join(' '),/用此款式製章.*定位用印.*下載 PDF/);
 });
