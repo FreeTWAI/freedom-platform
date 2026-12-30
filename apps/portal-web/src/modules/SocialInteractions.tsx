@@ -1,5 +1,5 @@
 import {ReportButton} from './MemberReporting';
-import {useEffect, useLayoutEffect, useRef, useState, type FormEvent} from 'react';
+import {useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent} from 'react';
 import {ApiError, type PortalClient} from '../api';
 import {formatIsoLocal} from '../format';
 import type {SocialPost} from './SocialZone';
@@ -263,6 +263,21 @@ export function SocialInteractions({client, post, canHide, onUpdate,onTag,onComm
       if (visible()) setError(command.uncertain ? unconfirmedEdit : cause instanceof ApiError && cause.status === 412 ? '這則留言已在別處更新，請重新載入留言後再編輯。' : cause instanceof Error ? cause.message : '留言未能更新。');
     } finally { command.inFlight = false; if (ownsSession()) setSending(false); }
   }
+  // Only the display parts are reused; reply and edit actions need the current drafts.
+  // Their times keep the browser time zone of the last comment change.
+  const commentRows = useMemo(() => (open ? comments : []).map(comment => ({
+    comment,
+    meta: <div className="social-comment-meta">
+      <MemberAvatar nickname={comment.author.display_name} avatarUrl={comment.author.avatar_url}/>
+      <strong>{comment.author.display_name}</strong>
+      <time dateTime={comment.created_at}>{formatIsoLocal(comment.created_at)}</time>
+      {comment.edited_at && <span className="social-edited" title={formatIsoLocal(comment.edited_at)}>已編輯</span>}
+    </div>,
+    bubble: <div className="social-comment-bubble">
+      {comment.body!=='[圖片]'&&comment.body!=='[貼圖]'&&<p className="multiline-text"><SocialRichText client={client} text={comment.body} mentions={comment.mentions} onTag={onTag}/></p>}
+      {comment.sticker_id&&<ChatSticker id={comment.sticker_id}/>} {comment.image_url&&<a href={comment.image_url} target="_blank" rel="noopener noreferrer" aria-label="開啟留言圖片"><img className="social-comment-image" src={comment.image_url} alt="留言附圖" loading="lazy"/></a>}
+    </div>,
+  })), [open, comments, client, generation, onTag]);
   return <div ref={root} className="social-interactions stack">
     <div className="social-interaction-summary"><button ref={peopleTrigger} type="button" className="social-text-link" aria-label={`${post.like_count??0} 人按讚 查看按讚名單`} onClick={()=>{peopleDialog.current?.showModal();void loadPeople();}}><SocialIcon name="like"/>{post.like_count??0} 人按讚</button><span title="在前景停留觀看的會員，每人只計一次"><SocialIcon name="eye"/>已讀 {post.read_count??0} 人</span></div>
     <dialog ref={peopleDialog} className="social-publish-dialog social-people-dialog" aria-label="按讚名單" onCancel={e=>{e.preventDefault();closePeople();}}><header className="social-publish-head"><h2>按讚名單</h2><button type="button" className="btn btn-ghost" onClick={closePeople}>關閉名單</button></header>{likePeople.map(member=><p className="social-person" key={member.user_id}><MemberAvatar nickname={member.display_name}/><SocialMemberLink client={client} member={member}/></p>)}{peopleBusy&&<p role="status">載入中…</p>}{!peopleBusy&&!likePeople.length&&!peopleError&&<p>目前沒有可顯示的按讚會員。</p>}{peopleError&&<p role="alert">{peopleError}</p>}{(peopleCursor||peopleError)&&<button type="button" className="btn btn-ghost" disabled={peopleBusy} onClick={()=>void loadPeople(peopleCursor??undefined,true)}>{peopleError?'重試':'更多按讚會員'}</button>}</dialog>
@@ -277,13 +292,13 @@ export function SocialInteractions({client, post, canHide, onUpdate,onTag,onComm
       {loadError && <p className="banner banner-error" role="alert">{loadError}</p>}
       {loading && <p role="status">正在載入留言…</p>}
       {!loading && !loadError && comments.length === 0 && <p className="muted">還沒有留言，聊聊你的想法。</p>}
-      {comments.map(comment => <article className="social-comment" key={comment.comment_id}>
-        <div className="social-comment-meta"><MemberAvatar nickname={comment.author.display_name} avatarUrl={comment.author.avatar_url}/><strong>{comment.author.display_name}</strong><time dateTime={comment.created_at}>{formatIsoLocal(comment.created_at)}</time>{comment.edited_at && <span className="social-edited" title={formatIsoLocal(comment.edited_at)}>已編輯</span>}</div>
+      {commentRows.map(({comment, meta, bubble}) => <article className="social-comment" key={comment.comment_id}>
+        {meta}
         {editing?.id === comment.comment_id ? <form className="stack" onSubmit={event => void saveEdit(event, comment)} aria-busy={sending}>
           <label className="field">編輯留言<textarea aria-label="編輯留言" required rows={2} maxLength={1000} value={editing.text} disabled={sending || !!heldEdit} onChange={event => { if (!editScope.current.commands.has(comment.comment_id)) setEditing({id: comment.comment_id, text: event.target.value}); }}/></label>
           <div className="social-actions"><button className="btn btn-ghost" disabled={sending || (!heldEdit && (!editing.text.trim() || editing.text.trim() === comment.body))}>{sending ? '儲存中…' : heldEdit ? '確認上次儲存' : '儲存留言'}</button><button type="button" className="btn btn-ghost" disabled={sending} onClick={() => setEditing(null)}>取消</button></div>
           {editNotice && <p role="status">{editNotice}</p>}
-        </form> : <div className="social-comment-bubble">{comment.body!=='[圖片]'&&comment.body!=='[貼圖]'&&<p className="multiline-text"><SocialRichText client={client} text={comment.body} mentions={comment.mentions} onTag={onTag}/></p>}{comment.sticker_id&&<ChatSticker id={comment.sticker_id}/>} {comment.image_url&&<a href={comment.image_url} target="_blank" rel="noopener noreferrer" aria-label="開啟留言圖片"><img className="social-comment-image" src={comment.image_url} alt="留言附圖" loading="lazy"/></a>}</div>}
+        </form> : bubble}
         <ReportButton kind="comment" id={comment.comment_id} label="留言"/>
         <div className="social-comment-actions"><button className="social-text-link" type="button" aria-label={`${comment.liked?'留言已讚':'留言讚'} · ${comment.like_count??0}`} aria-pressed={comment.liked??false} disabled={!!commentLiking} onClick={()=>void likeComment(comment)}>{commentLikeCommands.current.has(comment.comment_id)?'重試按讚':comment.liked?'已讚':'讚'}{(comment.like_count??0)>0&&` · ${comment.like_count}`}</button>{!comment.mine&&<button className="social-text-link" type="button" aria-label={`回覆 ${comment.author.display_name}`} disabled={sending||!!pendingComment.current} onClick={()=>replyTo(comment)}>回覆</button>}</div>
         {(comment.mine || canHide) && editing?.id !== comment.comment_id && <details className="social-post-menu social-comment-menu"><summary aria-label="留言選項">⋯</summary><div className="social-post-menu-actions">{confirmDelete === comment.comment_id ? <>

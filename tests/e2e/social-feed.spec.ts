@@ -749,31 +749,40 @@ test('a confirmed publication thumbnail appears after the composer closes and th
 
 const makePost=(post_id:string,note:string)=>({post_id,kind:'note',url:null,platform:'other',platform_label:'其他',title:note,note,created_at:'2026-10-25T00:00:00Z',edited_at:null,revision:1,author:{user_id:'10000000-0000-4000-8000-000000000009',display_name:'分頁合成案例',avatar_url:null},thumbnail_url:null,total_points:0,my_points:0,mine:false,like_count:0,comment_count:0,liked:false,tags:[],mentions:[]});
 
-test('ten composer keys leave all 24 unchanged feed cards idle',async({page})=>{
+async function trackFeedRenders(page:Page){
   await page.addInitScript(()=>{
-    // React's production commit hook. Identify SocialInteractions by props, independent of minified names.
+    // React's production commit hook. Identify components by props, independent of minified names.
     type Fiber={flags:number;memoizedProps:Record<string,unknown>|null;child:Fiber|null;sibling:Fiber|null;alternate:Fiber|null};
-    let renders=0;
-    function visit(node:Fiber){
+    const renders={cards:0,avatars:0,richText:0};
+    function visit(node:Fiber,inComment=false){
       const props=node.memoizedProps;
-      if((node.flags&1) && props?.post && props.onUpdate && 'canHide' in props)renders++;
-      if(node.child!==node.alternate?.child)for(let child=node.child;child;child=child.sibling)visit(child);
+      if((node.flags&1) && props){
+        if(props.post && props.onUpdate && 'canHide' in props)renders.cards++;
+        if(inComment && 'nickname' in props && 'avatarUrl' in props)renders.avatars++;
+        if(inComment && 'text' in props && 'mentions' in props && 'onTag' in props)renders.richText++;
+      }
+      if(node.child!==node.alternate?.child)for(let child=node.child;child;child=child.sibling)visit(child,inComment||props?.className==='social-comment');
     }
     Object.assign(window,{
-      cardRenders:()=>renders,
+      feedRenders:()=>renders,
       __REACT_DEVTOOLS_GLOBAL_HOOK__:{
         supportsFiber:true,inject:()=>1,onCommitFiberUnmount(){},
         onCommitFiberRoot(_:number,root:{current:Fiber}){visit(root.current);},
       },
     });
   });
+  return ()=>page.evaluate(()=>(window as unknown as {feedRenders():{cards:number;avatars:number;richText:number}}).feedRenders());
+}
+
+test('ten composer keys leave all 24 unchanged feed cards idle',async({page})=>{
+  const renders=await trackFeedRenders(page);
   const items=Array.from({length:24},(_,i)=>makePost(randomUUID(),`卡片 ${i}`));
   await page.route('**/api/v1/social-posts?kind=note',route=>route.fulfill({json:{items,next_cursor:null,can_hide:false}}));
   // A read receipt would legitimately change the cards during the draft.
   await page.route('**/api/v1/social-posts/*/read',route=>route.abort());
   await login(page);
   await expect(page.locator('.social-card')).toHaveCount(items.length);
-  const count=()=>page.evaluate(()=>(window as unknown as {cardRenders():number}).cardRenders());
+  const count=async()=>(await renders()).cards;
   const before=await count();
   expect(before).toBeGreaterThanOrEqual(items.length);
   const editor=page.getByLabel('貼文內容',{exact:true});
@@ -781,6 +790,39 @@ test('ten composer keys leave all 24 unchanged feed cards idle',async({page})=>{
   await expect(editor).toHaveValue('0123456789');
   await expect(editor).toBeFocused();
   expect(await count()-before,'SocialInteractions renders during ten keystrokes').toBe(0);
+});
+
+test('ten comment keys leave five replies idle and replying keeps the current draft',async({page})=>{
+  const renders=await trackFeedRenders(page);
+  const post={...makePost(randomUUID(),'留言串'),comment_count:5};
+  const comments=Array.from({length:post.comment_count},(_,i)=>({
+    comment_id:randomUUID(),body:`留言 https://example.com/${i}`,created_at:post.created_at,edited_at:null,revision:1,mine:false,
+    author:{user_id:randomUUID(),display_name:`夥伴${i}`},
+  }));
+  await page.route('**/api/v1/social-posts?kind=note',route=>route.fulfill({json:{items:[post],next_cursor:null,can_hide:true}}));
+  await page.route('**/api/v1/social-posts/*/read',route=>route.abort());
+  await page.route(`**/api/v1/social-posts/${post.post_id}/comments`,route=>route.fulfill({json:{items:comments,next_cursor:null}}));
+  await login(page);
+  await page.keyboard.press('Escape');
+  const thread=card(page,post.note);
+  await thread.getByRole('button',{name:'留言 · 5',exact:true}).click();
+  // Links appear after SocialRichText has resolved the browser origin.
+  await expect(thread.locator('.social-comment-bubble a')).toHaveCount(comments.length);
+  const menu=thread.locator('.social-comment-menu').first();
+  await menu.getByLabel('留言選項').click();
+  const draft=thread.getByRole('textbox',{name:'寫留言',exact:true});
+  const before=await renders();
+  expect(before.avatars).toBeGreaterThanOrEqual(comments.length);
+  expect(before.richText).toBeGreaterThanOrEqual(comments.length);
+  await draft.pressSequentially('0123456789');
+  await expect(draft).toHaveValue('0123456789');
+  await expect(draft).toBeFocused();
+  await expect(menu).toHaveJSProperty('open',true);
+  const after=await renders();
+  expect({avatars:after.avatars-before.avatars,richText:after.richText-before.richText},'reply renders during ten keystrokes').toEqual({avatars:0,richText:0});
+  await thread.getByRole('button',{name:'回覆 夥伴2',exact:true}).click();
+  await expect(draft).toHaveValue('@夥伴2 0123456789');
+  await expect(draft).toBeFocused();
 });
 
 test('after typing, refreshed post permissions govern like and delete on the same card',async({page,e2eAuthPool})=>{

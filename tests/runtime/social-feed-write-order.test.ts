@@ -366,7 +366,7 @@ function commentAvatarHarness(sourceText=interactionSource){
   const react={useRef:(value:unknown)=>{const i=index++;return hooks[i]??(hooks[i]={current:value});},useState:(value:unknown)=>{const i=index++;if(!(i in hooks))hooks[i]=value;return[hooks[i],(v:any)=>{hooks[i]=typeof v==='function'?v(hooks[i]):v;}];},useEffect:(fn:()=>unknown,deps:unknown[])=>{const i=index++;if(!hooks[i]||deps.some((v,n)=>v!==hooks[i].deps[n])){hooks[i]?.cleanup?.();hooks[i]={deps};effects.push(()=>{hooks[i].cleanup=fn();});}}};
   const jsx=(type:unknown,props:unknown)=>({type,props}),module={exports:{} as any};
   runInNewContext(transformSync(sourceText,{loader:'tsx',format:'cjs',jsx:'automatic'}).code,{module,exports:module.exports,crypto:webcrypto,URL,require:(name:string)=>{
-    if(name==='react')return {...react,useLayoutEffect:react.useEffect};if(name==='react/jsx-runtime')return{jsx,jsxs:jsx};if(name==='../api')return{ApiError};
+    if(name==='react')return {...react,useLayoutEffect:react.useEffect,useMemo:(build:()=>unknown)=>build()};if(name==='react/jsx-runtime')return{jsx,jsxs:jsx};if(name==='../api')return{ApiError};
     if(name==='../format')return{formatIsoLocal:(s:string)=>s};return new Proxy({},{get:(_target,key)=>String(key)});
   }});
   function render(){index=0;const tree=module.exports.SocialInteractions(props);while(effects.length)effects.shift()!();return tree;}
