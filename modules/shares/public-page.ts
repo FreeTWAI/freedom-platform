@@ -17,7 +17,9 @@ export async function publicSharePage(pool:Pool,id:string,origin:string,via?:str
  const data=await transaction(pool,async q=>{
   const scope=context.communityDiscoveryEnabled?await resolvePublicCommunity(q,context.publicCommunity??undefined):null;
   const share=(await q.query(`SELECT x.share_id,x.title,x.kind,x.canonical_url,x.repo_id,
-    listing.leader_name IS NOT NULL AS indexable,listing.*
+    listing.leader_name IS NOT NULL AS indexable,listing.*,
+    (SELECT count(*)::int FROM share_endorsements e WHERE e.share_id=x.share_id
+      AND e.withdrawn_at IS NULL AND NOT is_verification_test_account(e.user_id)) AS endorsement_count
     FROM shares x LEFT JOIN LATERAL (
       SELECT leader.display_name AS leader_name,${publicGroupCountsSql('x')}
       FROM users leader WHERE leader.user_id=x.first_sharer_user_id AND ${listedSql}
@@ -25,8 +27,7 @@ export async function publicSharePage(pool:Pool,id:string,origin:string,via?:str
     WHERE x.share_id=$3 AND x.kind IN ('repository','link') AND x.state='published'
     AND (x.first_sharer_user_id IS NULL OR NOT is_verification_test_account(x.first_sharer_user_id))`,[scope,new URL(origin).hostname,id])).rows[0];
   requireCondition(share,404,'not_found','找不到分享。');
-  const count=(await q.query(`SELECT count(*)::int n FROM share_endorsements WHERE share_id=$1 AND withdrawn_at IS NULL AND NOT is_verification_test_account(user_id)`,[id])).rows[0].n;
-  return {share,count,repository:share.repo_id?await repositoryPage(q,share.repo_id):null};
+  return {share,count:share.endorsement_count,repository:share.repo_id?await repositoryPage(q,share.repo_id):null};
  });
  const {share:s,repository:r}=data;
  const member=`/#shares/${id}${via&&/^[A-Za-z0-9_-]{10}$/.test(via)?`?via=${via}`:''}`;

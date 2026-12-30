@@ -1,7 +1,7 @@
 import {after,before,test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash,randomUUID} from 'node:crypto';
-import {Pool} from 'pg';
+import {Client,Pool} from 'pg';
 import {migrate} from '../../scripts/database.js';
 import {seedLocal,DEMO_COMMUNITY,DEMO_USERS,DEMO_PASSWORD} from '../../packages/testing/seed.js';
 import type {Actor} from '../../modules/identity-membership/service.js';
@@ -118,6 +118,30 @@ test('authenticated self clicks and bots earn nothing; anonymous self clicks are
  assert.equal(await count(created.share_id,'qualified_click_day'),1,'A different anonymous visitor still earns at most one link-day');
  await creditPromotionClick(pool,{code:second.code,userAgent:'Mozilla/5.0',sessionUserId:null,network:'synthetic-self',now:new Date(Date.now()+86400000)});
  assert.equal(await count(created.share_id,'qualified_click_day'),2,'A new Taipei day earns one additional reach fact');
+});
+
+test('public share pages count only visible endorsements in the share read',async t=>{
+ const origin='https://platform.example.com';
+ const {share_id:id}=await link(actors[3]);
+ const repo=await createShare(pool,command(actors[3],{url:'https://github.com/synthetic/repository-18010'}),{fetcher:async()=>Response.json(repository(18010))});
+ const verification=randomUUID();
+ await pool.query(`INSERT INTO users(user_id,community_id,email,display_name,profession_membership_ref)
+   VALUES($1,$2,'share-page@example.invalid','Verification',gen_random_uuid())`,[verification,DEMO_COMMUNITY]);
+ await pool.query(`INSERT INTO share_endorsements(share_id,user_id,withdrawn_at)
+   VALUES($1,$2,NULL),($1,$3,now()),($1,$4,NULL)`,[id,actors[1].user_id,actors[2].user_id,verification]);
+
+ const queries=t.mock.method(Client.prototype,'query');
+ for(const [shareId,count,statements] of [[id,2,3],[repo.share_id,1,5]] as const){
+  queries.mock.resetCalls();
+  const {html}=await publicSharePage(pool,shareId,origin,'Workshop01');
+  assert.equal(html.match(/<p>(\d+) 位會員分享<\/p>/)?.[1],String(count));
+  assert.ok(html.includes(`href="/#shares/${shareId}?via=Workshop01"`));
+  assert.ok(html.includes(`rel="canonical" href="${origin}/s/${shareId}"`));
+  assert.equal(queries.mock.callCount(),statements);
+ }
+ queries.mock.resetCalls();
+ await assert.rejects(publicSharePage(pool,randomUUID(),origin),{status:404});
+ assert.equal(queries.mock.callCount(),3);
 });
 
 test('a sharer cannot suppress co-sharers; personal reversals, retries and concurrent reopening preserve history',async()=>{
