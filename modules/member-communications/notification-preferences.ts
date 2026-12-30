@@ -249,15 +249,19 @@ export async function readChannelReminderCounts(pool: Pool, actor: Actor, now: D
     if (isNotificationQuietHours(prefs, now)) return result;
     const muted = new Set(prefs.muted_channel_ids);
     const rooms = (await accessibleRooms(q, actor)).filter(id => !muted.has(id));
-    for (const kind of ['guild', 'squad', 'world'] as const) {
-      const keys = rooms.filter(id => id.startsWith(`${kind}:`)).map(id => id.slice(kind.length + 1));
-      const row = (await q.query(`SELECT count(*)::int AS n FROM member_channel_messages x
-        WHERE x.community_id=$1 AND x.kind=$2 AND x.channel_key=ANY($4::text[]) AND x.sender_ref<>$3 AND x.retracted_at IS NULL
-        AND ($2<>'world' OR NOT is_verification_test_account(x.sender_ref))
-        AND x.sequence>COALESCE((SELECT d.last_read_sequence FROM member_channel_reads d
-          WHERE d.community_id=$1 AND d.kind=$2 AND d.channel_key=x.channel_key AND d.user_id=$3),0)`, [actor.community_id, kind, actor.user_id, keys])).rows[0];
-      result[kind] = Number(row.n);
-    }
+    const counts = await q.query<{kind: ChannelKind; n: number}>(`WITH allowed AS (
+        SELECT DISTINCT split_part(id,':',1) AS kind, substr(id,strpos(id,':')+1) AS channel_key FROM unnest($3::text[]) AS room(id)
+      ), cursors AS MATERIALIZED (
+        SELECT a.kind,a.channel_key,COALESCE(d.last_read_sequence,0) AS last_read
+        FROM allowed a LEFT JOIN member_channel_reads d ON d.community_id=$1 AND d.user_id=$2
+          AND d.kind=a.kind AND d.channel_key=a.channel_key
+      )
+      SELECT x.kind,count(*)::int AS n FROM cursors c JOIN member_channel_messages x
+        ON x.community_id=$1 AND x.kind=c.kind AND x.channel_key=c.channel_key AND x.sequence>c.last_read
+      LEFT JOIN member_account_classification sender ON x.kind='world' AND sender.user_id=x.sender_ref
+      WHERE x.sender_ref<>$2 AND x.retracted_at IS NULL AND sender.is_test_account IS NOT TRUE
+      GROUP BY x.kind`, [actor.community_id, actor.user_id, rooms]);
+    for (const row of counts.rows) result[row.kind] = row.n;
     return result;
   });
 }
