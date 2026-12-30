@@ -39,6 +39,24 @@ for(const width of [390,1440])test(`unknown comment edit survives cancel, refres
  expect((await e2eAuthPool.query('SELECT body,edit_revision FROM community_social_comments WHERE comment_id=$1',[h.commentId])).rows[0]).toMatchObject({body:text,edit_revision:2});
  await expect(h.post.getByRole('textbox',{name:'寫留言',exact:true})).toHaveValue(draft);
 });
+test('typing a separate draft preserves the active edit and displays its saved revision',async({page,e2eAuthPool})=>{
+ // A read receipt refreshes the parent card and could mask a stale comment after saving.
+ await page.route('**/api/v1/social-posts/*/read',route=>route.abort());
+ const h=await openComment(page,e2eAuthPool);
+ await h.input.fill('修改中的留言');
+ await h.input.evaluate(input=>(input as HTMLTextAreaElement).setSelectionRange(1,3));
+ const draft=h.post.getByRole('textbox',{name:'寫留言',exact:true});
+ await draft.pressSequentially('new draft');
+ await expect(draft).toBeFocused();
+ await expect(h.input).toHaveValue('修改中的留言');
+ await expect(h.input).toHaveJSProperty('selectionStart',1);
+ await expect(h.input).toHaveJSProperty('selectionEnd',3);
+ await h.comment.getByRole('button',{name:'儲存留言',exact:true}).click();
+ await expect(h.comment.locator('.social-comment-bubble')).toHaveText('修改中的留言');
+ await expect(h.comment.getByText('已編輯',{exact:true})).toBeVisible();
+ await expect(draft).toHaveValue('new draft');
+});
+
 test('recovering an old comment edit receipt preserves a newer authorized edit',async({page,e2eAuthPool})=>{
  const h=await openComment(page,e2eAuthPool),writes=await loseFirstAck(page,h.path);await h.input.fill('曾經儲存的內容');await h.comment.getByRole('button',{name:'儲存留言',exact:true}).click();
  await expect(h.comment.getByRole('button',{name:'確認上次儲存',exact:true})).toBeEnabled();
