@@ -126,7 +126,6 @@
 .app-frame.social-layout .home-context .purpose-actions{gap:4px}
 .app-frame.social-layout .home-context .purpose-actions .btn{border:0;padding:6px 0;min-height:44px;font-size:.875rem;margin-right:12px;text-decoration:underline;text-underline-offset:4px}
 .app-frame.social-layout .home-context .purpose-terms{font-size:.75rem}
-.app-frame.social-layout .home-context .home-next-art{display:none}
 .app-frame.social-layout .home-context .home-next-step{padding:12px}
 .app-frame.social-layout .social-interactions>.social-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:1100px){.app-frame.social-layout .freedom-home .home-layout{grid-template-columns:220px minmax(0,680px);gap:20px}}
@@ -162,7 +161,6 @@
 .app-frame.social-layout .home-main .home-next-copy{min-width:0;display:grid;gap:8px}
 .app-frame.social-layout .home-main .home-next-copy>.home-next-eyebrow{margin:0}
 .app-frame.social-layout .freedom-home .home-main #home-next-step-description{margin:0}
-.app-frame.social-layout .home-main .home-next-art{display:none}
 .app-frame.social-layout .home-main .home-next-actions .btn{white-space:normal}
 @media(min-width:1101px){.app-frame.social-layout .home-participation-entries{grid-template-columns:repeat(4,minmax(0,1fr))}}
 

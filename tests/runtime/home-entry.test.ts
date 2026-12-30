@@ -85,6 +85,12 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {transformSync} from 'esbuild';
 
+test('only the library heading needs the codex artwork', () => {
+  const source = (file: string) => readFileSync(new URL('../../apps/portal-web/src/' + file, import.meta.url), 'utf8');
+  assert.doesNotMatch(source('modules/MemberHome.tsx'), /skill-codex|home-next-art/);
+  assert.match(source('modules/Community.tsx'), /src="\/art\/rpg\/skill-codex\.webp"/);
+});
+
 function navigationHistoryHarness(initialHash='#stores/supply') {
   initialHash=canonicalHash(initialHash);
   const source=readFileSync(new URL('../../apps/portal-web/src/App.tsx',import.meta.url),'utf8');

@@ -144,7 +144,6 @@
 .freedom-home .home-next-copy > .home-next-eyebrow { margin-bottom: 8px; font-size: .875rem; font-weight: 700; }
 .freedom-home #home-next-step-description { margin-bottom: 18px; font-size: 1.4rem; line-height: 1.4; font-weight: 700; color: var(--ink); }
 .freedom-home .home-next-copy > .guild-intern-notice { margin-bottom: 12px; }
-.freedom-home .home-next-art { flex: none; width: 124px; height: 108px; object-fit: cover; border-radius: 12px; box-shadow: 0 10px 24px #1b293b2e; }
 .freedom-home .home-member-name > .positioning-title { border: 0; border-radius: 99px; padding: 3px 10px; font-size: .875rem; white-space: nowrap; }
 .freedom-home .home-module-button::after { content: ''; position: absolute; inset: 0; }
 .freedom-home .home-partner { min-width: 0; margin: 0; padding: 18px 20px; border-radius: 14px; gap: 12px; }
@@ -169,7 +168,6 @@
 @media (max-width: 700px) {
   .freedom-home .home-next-step { flex-wrap: wrap; padding: 20px; }
   .freedom-home .home-next-copy { flex-basis: 100%; }
-  .freedom-home .home-next-art { display: none; }
 }
 
 /* Search across the public collection without changing member book grants. */

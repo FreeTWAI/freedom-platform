@@ -137,6 +137,12 @@ function standalone(t:TestContext,component:any,initial:any){
  const render=(value=current)=>{current=value;flush(()=>root.render(React.createElement(component,current)));};t.after(()=>{flush(()=>root.unmount());document.body.removeChild(container);});render();
  const all=()=>descendants(container),find=(predicate:(n:HostNode)=>boolean)=>all().find(predicate);return {container,render,all,find};
 }
+test('legacy stickers reserve the intrinsic dimensions of the atlas',t=>{
+ const atlas=readFileSync(new URL('../../apps/portal-web/public'+stickers.CHAT_STICKER_ATLAS,import.meta.url));
+ const h=standalone(t,module.exports.ChatSticker,{id:legacy.id}),image=h.find(n=>n.nodeName==='IMG')!;
+ assert.equal(image.getAttribute('width'),String(atlas.readUInt32BE(16)));
+ assert.equal(image.getAttribute('height'),String(atlas.readUInt32BE(20)));
+});
 test('the default sticker renderer remains non-interactive, including legacy social-comment hosts',t=>{
  const h=standalone(t,module.exports.ChatSticker,{id:supplied.id}),image=h.find(n=>n.nodeName==='IMG')!;flush(()=>props(image).onError());assert(h.container.textContent.includes(`[貼圖] ${supplied.label}`));assert.equal(h.all().filter(n=>n.nodeName==='BUTTON').length,0);
 });

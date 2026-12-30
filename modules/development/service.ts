@@ -250,7 +250,7 @@ export function pageHtml(title:string,markdown:string,markdownUrl:string,metrics
   const page=getSkillPageContent(book.id);
   const cooperation=getSkillCollaboration(book.id,editorial);
   const content=shareContentFor(book.id),selected=shareIntroNumber(intro,content.introductions.length),selectedText=selected?content.introductions[selected-1]:null;
-  const coverFigure=book.cover_url?'<figure class="public-skill-cover"><img src="'+escape(book.cover_url)+'" alt="" width="768" height="512"></figure>':'';
+  const coverFigure=book.cover_url?'<figure class="public-skill-cover"><img src="'+escape(book.cover_url)+'" alt="" width="768" height="512" loading="lazy" decoding="async"></figure>':'';
   const curatedSummaryHtml='<p class="sp-headline"><span>'+escape(page?.headline??book.title)+'</span></p><p class="public-skill-purpose">'+escape(editorial?.summary||book.guide.beginner.purpose)+'</p>'
    +(page?'<ul class="sp-outcomes">'+page.outcomes.map(item=>'<li><span>'+escape(item)+'</span></li>').join('')+'</ul>':'');
   const source='<section class="public-skill-source"><h2>版本與來源歷史紀錄</h2><p>GitHub 原作帳號：<a href="'+author+'" target="_blank" rel="noopener noreferrer">'+escape(originalOwner)+'</a></p><dl><dt>原作 Repo</dt><dd><a href="'+original+'" target="_blank" rel="noopener noreferrer">'+original+' ↗</a></dd><dt>指南核對來源</dt><dd><a href="'+escape(book.guide.reading_url)+'" target="_blank" rel="noopener noreferrer">'+escape(book.guide.reading_url)+'</a></dd><dt>記錄的授權</dt><dd>'+escape(originalCache?.license_spdx??book.license_status)+'</dd><dt>指南核對版本</dt><dd><code>'+escape(book.guide.source_commit)+'</code></dd><dt>核對日期</dt><dd>'+escape(book.guide.reviewed_at)+'</dd>'+'</dl></section>';

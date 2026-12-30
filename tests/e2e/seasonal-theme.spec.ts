@@ -25,6 +25,9 @@ for(const base of ['light','dark','versefolk'])for(const width of [390,1280]){
   for(const [id,label] of [['halloween','萬聖節'],['christmas','聖誕節'],['newyear','新年']]){
    const requestStart=requested.length;await selectSeason(page,label);const hero=page.locator('.seasonal-welcome');await expect(hero).toBeVisible();
    await expect(page.locator('.seasonal-hero-art')).toHaveJSProperty('complete',true);await expect(page.locator('.seasonal-hero-art')).not.toHaveJSProperty('naturalWidth',0);
+   await expect(page.locator('.seasonal-hero-art')).toHaveJSProperty('loading','eager');
+   await expect(page.locator('.seasonal-hero-art')).toHaveJSProperty('fetchPriority','auto');
+   expect(requested.slice(requestStart)).toContain(await page.locator('.seasonal-hero-art').evaluate((img:HTMLImageElement)=>img.currentSrc));
    expect(requested.slice(requestStart).every(url=>new URL(url).pathname.split('/').at(-1)?.startsWith(id))).toBe(true);
    await expect(home).toHaveAccessibleName('自由工坊 · 會員首頁');expect((await home.boundingBox())!.width).toBe(baseline!.width);expect((await home.boundingBox())!.height).toBeGreaterThanOrEqual(44);
    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

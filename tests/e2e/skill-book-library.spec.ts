@@ -296,12 +296,15 @@ test('all public book pages and Markdown preserve beginner summaries, covers, or
     expect(html,book.id).not.toMatch(/<script(?![^>]*src=)[^>]*>/);
   }
   const example=map.skill_books.find(book=>book.id==='social-post')!;
+  const coverRequests:string[]=[];
+  page.on('request',request=>{if(new URL(request.url()).pathname===example.cover_url)coverRequests.push(request.url());});
   await page.goto(example.guide_url);
   await expect(page.getByRole('heading',{name:example.title,exact:true})).toBeVisible();
   await expect(page.locator('.public-skill-entry .public-skill-actions a').first()).toHaveAttribute('href','#skill-start');
   await expect(page.locator('.public-skill-entry').getByRole('link',{name:'前往 GitHub 加星 ↗',exact:true})).toHaveAttribute('href',example.upstream_url);
   const details=page.locator('#skill-usage-notes');
   await expect(details).not.toHaveAttribute('open');
+  expect(coverRequests).toHaveLength(0);
   await details.locator(':scope > summary').click();
   await expect(details).toHaveAttribute('open','');
   await expect(details.locator('.public-skill-purpose')).toHaveText(example.guide!.beginner.purpose);
@@ -311,6 +314,10 @@ test('all public book pages and Markdown preserve beginner summaries, covers, or
   expect(distinctCopyUrl(example.fork_url,example.repository_url)).toBeNull();
   await expect(details.getByText(/歷史紀錄（工坊整合副本）/)).toHaveCount(0);
   await expect(details.locator('.public-skill-cover img')).toHaveAttribute('src',example.cover_url!);
+  const cover=details.locator('.public-skill-cover img');
+  await cover.scrollIntoViewIfNeeded();
+  await cover.evaluate((image:HTMLImageElement)=>image.decode());
+  expect(coverRequests).toHaveLength(1);
   await expect.poll(()=>details.locator('.public-skill-cover img').evaluate(image=>(image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   await expect(details.getByText(example.guide!.beginner.workshop_use,{exact:true})).toBeVisible();
   for(const width of [390,320]){

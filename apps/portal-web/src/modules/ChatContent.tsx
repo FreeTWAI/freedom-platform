@@ -28,7 +28,7 @@ export function ChatSticker({id,thumbnail=false,retryable=false}:{id:string;thum
   if(!sticker)return null;
   if(broken)return <span className="messages-body">[貼圖] {sticker.label}{retryable&&<button className="btn btn-ghost" type="button" onClick={()=>setBroken(false)}>重試貼圖</button>}</span>;
   return <span className="chat-sticker" role="img" aria-label={`貼圖：${sticker.label}`} data-sticker-id={id}>
-    {'image' in sticker?<img className="chat-sticker-image" src={thumbnail?sticker.thumbnail:sticker.image} width={thumbnail?144:512} height={thumbnail?144:512} loading="lazy" alt="" decoding="async" draggable={false} onError={()=>setBroken(true)}/>:<img src={CHAT_STICKER_ATLAS} alt="" decoding="async" draggable={false} onError={()=>setBroken(true)} style={{left:`-${sticker.column*100}%`,top:`-${sticker.row*100}%`}}/>}
+    {'image' in sticker?<img className="chat-sticker-image" src={thumbnail?sticker.thumbnail:sticker.image} width={thumbnail?144:512} height={thumbnail?144:512} loading="lazy" alt="" decoding="async" draggable={false} onError={()=>setBroken(true)}/>:<img src={CHAT_STICKER_ATLAS} width="1254" height="1254" alt="" decoding="async" draggable={false} onError={()=>setBroken(true)} style={{left:`-${sticker.column*100}%`,top:`-${sticker.row*100}%`}}/>}
   </span>;
 }
 /** Preview feedback only: loading an image never sends or retries a message. */
