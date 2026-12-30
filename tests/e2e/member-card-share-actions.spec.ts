@@ -242,10 +242,14 @@ test('missing preview target keeps the saved card share disabled and a normal re
   const origin=new URL(page.url()).origin;
   const promotion=countPromotion(page);
   let failedReads=0;
+  // Keep the topbar read pending until the lazy settings panel has joined it.
+  let fail!:()=>void;
+  const pending=new Promise<void>(resolve=>{fail=resolve;});
   const match=(url:URL)=>url.origin===origin&&url.pathname===`/api/v1/members/${ownerId}`&&url.search==='';
   const handler=async(route:Route)=>{
     if(route.request().method()!=='GET')return route.continue();
     failedReads++;
+    await pending;
     await route.fulfill({status:503,contentType:'application/problem+json',json:{type:'about:blank',status:503,title:'preview_unavailable',code:'preview_unavailable'}});
   };
   await page.route(match,handler);
@@ -254,9 +258,9 @@ test('missing preview target keeps the saved card share disabled and a normal re
     await openAccountSettings(page,SETTINGS);
     const settings=page.getByRole('region',{name:'分享我的工坊名片',exact:true});
     await expect(settings.getByRole('link',{name:'到公開個人頁編輯',exact:true})).toBeVisible();
-    // Both the account panel and MemberShare independently read the owner card.
-    await expect.poll(()=>failedReads).toBeGreaterThanOrEqual(2);
+    fail();
     await expect(page.locator('.account-panel')).toContainText('服務暫時無法回應（503）');
+    expect(failedReads).toBe(1);
     await expect(settings.getByRole('button',{name:'分享名片',exact:true})).toBeDisabled();
     await expect(settings.getByRole('button',{name:'下載名片 PNG',exact:true})).toBeDisabled();
     await expect(settings.getByRole('link',{name:'開啟名片',exact:true})).toHaveAttribute('href',url);
@@ -270,5 +274,5 @@ test('missing preview target keeps the saved card share disabled and a normal re
     await expect(settings.getByRole('button',{name:'分享名片',exact:true})).toBeEnabled();
     await copyCard(page,settings,name);
     expect(promotion.posts).toHaveLength(1);
-  }finally{promotion.stop();await page.unrouteAll({behavior:'wait'});}
+  }finally{fail();promotion.stop();await page.unrouteAll({behavior:'wait'});}
 });

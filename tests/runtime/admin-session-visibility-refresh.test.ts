@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import { test } from 'node:test';
+import { loadOwnCard } from '../../apps/portal-web/src/modules/member-labels.js';
 import { runInNewContext } from 'node:vm';
 
 const appSource = readFileSync(new URL('../../apps/portal-web/src/App.tsx', import.meta.url), 'utf8');
@@ -13,7 +14,7 @@ const rawSlice = appSource.slice(start, end);
 const firstEffect = rawSlice.indexOf('  useEffect(()=>{');
 const sliceCode = stripTypeScriptTypes(rawSlice.slice(firstEffect));
 
-function createWorkspaceEffectsHarness() {
+function createWorkspaceEffectsHarness(userId = 'member-1', client = {sessionGeneration: 1}) {
   const docListeners = new Map<string, Set<() => void>>();
   const winListeners = new Map<string, Set<() => void>>();
   const add = (map: Map<string, Set<() => void>>) => (name: string, fn: () => void) => {
@@ -33,17 +34,15 @@ function createWorkspaceEffectsHarness() {
   const adminEntryCalls: unknown[] = [];
   const requests: string[] = [];
   const cleanups: (() => void)[] = [];
-  const session = { user: { user_id: 'member-1' }, csrf_token: 'csrf-1' };
+  const session = { user: { user_id: userId }, csrf_token: 'csrf-1' };
 
-  const client = {
-    sessionGeneration: 1,
-    get(path: string) {
-      requests.push(path);
-      if (path === '/session') return Promise.resolve({ ...session, admin_entry_visible: true });
-      if (path === '/guild-workspace') return Promise.resolve({ managed_guilds: [], managed_books: [], can_discuss: true });
-      return Promise.resolve({});
-    },
-  };
+  let headerMember: unknown = null;
+  Object.assign(client, {get(path: string) {
+    requests.push(path);
+    if (path === '/session') return Promise.resolve({ ...session, admin_entry_visible: true });
+    if (path === '/guild-workspace') return Promise.resolve({ managed_guilds: [], managed_books: [], can_discuss: true });
+    return Promise.resolve({user_id: userId, nickname: userId, avatar_url: userId + '/avatar'});
+  }});
 
   const document = {
     visibilityState: 'visible',
@@ -58,13 +57,14 @@ function createWorkspaceEffectsHarness() {
   };
 
   runInNewContext(sliceCode, {
+    loadOwnCard,
     client,
     session,
     document,
     window,
     Date: { now: () => now },
     setCanManageGuild: () => {},
-    setHeaderMember: () => {},
+    setHeaderMember: (value: unknown) => { headerMember = value; },
     setAdminEntrySession: (value: unknown) => {
       adminEntryValue = value;
       adminEntryCalls.push(value);
@@ -89,6 +89,8 @@ function createWorkspaceEffectsHarness() {
     count,
     clearLogs,
     adminEntryCalls,
+    client,
+    get headerMember() { return headerMember; },
     get adminEntryValue() { return adminEntryValue; },
     cleanup() { for (const fn of cleanups) fn(); },
   };
@@ -169,5 +171,23 @@ test('PERF-14: freedom-profile-updated still refreshes /session and /guild-works
 
   assert.equal(h.count('/session'), 1);
   assert.equal(h.count('/guild-workspace'), 1);
+  assert.equal(h.count('/members/member-1'), 1);
   h.cleanup();
+});
+
+test('a keyed workspace gets a fresh header when the member or login changes', async () => {
+  const first = createWorkspaceEffectsHarness();
+  await first.flush();
+  const {client} = first;
+  first.cleanup();
+  const next = createWorkspaceEffectsHarness('member-2', client);
+  assert.equal(next.headerMember, null);
+  await next.flush();
+  assert.deepEqual(next.headerMember, {user_id: 'member-2', nickname: 'member-2', avatar_url: 'member-2/avatar'});
+  next.cleanup();
+  client.sessionGeneration++;
+  const login = createWorkspaceEffectsHarness('member-2', client);
+  await login.flush();
+  assert.equal(login.count('/members/member-2'), 1);
+  login.cleanup();
 });
