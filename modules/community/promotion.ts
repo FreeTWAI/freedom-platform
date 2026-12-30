@@ -6,7 +6,7 @@ import { lockMemberSession, assertCurrentSessionClock } from '../../packages/db/
 import { Problem, requireCondition } from '../../packages/shared/problem.js';
 import { isPreviewBot } from '../../packages/shared/promotion-bots.js';
 import { PLATFORM_LABELS, normalizeShareUrl, isOwnWorkshopHost, type SocialPlatform } from '../../packages/shared/share-url.js';
-import { escapeHtml } from '../development/service.js';
+import { escapeHtml, PLATFORM_PREVIEW } from '../../packages/shared/html.js';
 import { getSkillShareContent } from './skill-share-content.js';
 import { communityCatalog } from './catalog.js';
 import { readPublishedSkillSubmission, readPublishedSkillTitles, readPublishedUpgrade } from '../skill-submissions/public.js';
@@ -36,7 +36,7 @@ export const PROMOTION_LINK_CAP = 200;
 const TAIPEI = 8 * 60 * 60 * 1000;
 
 const PLATFORM_DESCRIPTION = '加入公會、領取 Repo 技能書，和夥伴一起供貨、開店與做開源作品。';
-const platformOg = { title: '自由工坊', description: PLATFORM_DESCRIPTION, image: '/brand/og-freedom-workshop-20261030.jpg', width: 1200, height: 628 };
+const platformOg = { title: '自由工坊', description: PLATFORM_DESCRIPTION, ...PLATFORM_PREVIEW };
 
 function platformTarget(target: string) {
   if (target === 'workshop') return { ...platformOg, href: '/' };

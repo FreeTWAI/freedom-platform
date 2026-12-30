@@ -25,7 +25,7 @@ test('renderers import the shared HTML escaper instead of keeping private copies
  ];
  for(const file of files){
   const source=readFileSync(new URL('../../'+file,import.meta.url),'utf8');
-  assert.match(source,/import\s*\{\s*escapeHtml(?:\s+as\s+escape)?\s*\}\s*from\s*['"][^'"]*packages\/shared\/html(?:\.js)?['"]/,file);
+  assert.match(source,/import\s*\{\s*escapeHtml(?:\s+as\s+escape)?(?:,publicPageMeta)?\s*\}\s*from\s*['"][^'"]*packages\/shared\/html(?:\.js)?['"]/,file);
   assert.ok(!source.includes("'&amp;'"),file);
  }
 });

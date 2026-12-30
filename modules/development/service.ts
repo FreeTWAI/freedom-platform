@@ -1,4 +1,4 @@
-import {escapeHtml} from '../../packages/shared/html.js';
+import {escapeHtml,publicPageMeta} from '../../packages/shared/html.js';
 import {developmentPages,type DevelopmentPage} from './pages.js';
 import {communityAuthorSource} from '../community/community-author-skills.js';
 import {communityCatalog,officialGuildKeys} from '../community/catalog.js';
@@ -117,8 +117,21 @@ export {skillPageCss} from './skill-page.js';
 const escape=escapeHtml;
 export type DevelopmentImage={url:string;width:number;height:number;alt:string};
 export function developmentHtml(title:string,body:string,meta?:{path:string;description:string;image?:string|DevelopmentImage;share?:boolean;shareQuery?:string;social?:boolean;origin?:string;discoveryEnabled?:boolean;layout?:'skill'}){
- const origin=meta?.origin??LIVE_SITE_ORIGIN,url=meta?origin+meta.path:null,shared=url&&meta?.shareQuery?url+'?'+meta.shareQuery:url;
- const head=meta?'<link rel="canonical" href="'+escape(url!)+'"><meta name="description" content="'+escape(meta.description)+'"><meta property="og:type" content="article"><meta property="og:site_name" content="自由工坊"><meta property="og:locale" content="zh_TW"><meta property="og:title" content="'+escape(title)+'｜自由工坊"><meta property="og:description" content="'+escape(meta.description)+'"><meta property="og:url" content="'+escape(shared!)+'">'+(typeof meta.image==='string'?'<meta property="og:image" content="'+escape(origin+meta.image)+'"><meta name="twitter:card" content="summary_large_image">':meta.image?imageMeta(meta.image,origin):'')+(meta.share?'<script src="/development-share.js" defer></script>':'')+(meta.social?'<script src="/assets/skill-social.js" type="module"></script>':''):'';
+ const origin=meta?.origin??LIVE_SITE_ORIGIN;
+ const documentTitle=title+(meta?.share?'｜自由工坊技能書':'｜自由工坊開發指引');
+ let head='<title>'+escape(documentTitle)+'</title>';
+ if(meta?.path.startsWith('/development/skills/')){
+  const url=origin+meta.path,shared=meta.shareQuery?url+'?'+meta.shareQuery:url;
+  head+='<link rel="canonical" href="'+escape(url)+'"><meta name="description" content="'+escape(meta.description)+'"><meta property="og:type" content="article"><meta property="og:site_name" content="自由工坊"><meta property="og:locale" content="zh_TW"><meta property="og:title" content="'+escape(title)+'｜自由工坊"><meta property="og:description" content="'+escape(meta.description)+'"><meta property="og:url" content="'+escape(shared)+'">'+(typeof meta.image==='string'?'<meta property="og:image" content="'+escape(origin+meta.image)+'"><meta name="twitter:card" content="summary_large_image">':meta.image?imageMeta(meta.image,origin):'');
+ }else if(meta){
+  const image=typeof meta.image==='object'?meta.image:undefined;
+  const index=meta.path==='/development';
+  head=publicPageMeta({origin,path:meta.path,documentTitle,title:index?title:title+'｜自由工坊',description:meta.description,
+   type:index?'website':'article',shareQuery:meta.shareQuery,
+   imagePath:typeof meta.image==='string'?meta.image:image?.url,webpSize:image,imageAlt:image?.alt});
+ }
+ if(meta?.share)head+='<script src="/development-share.js" defer></script>';
+ if(meta?.social)head+='<script src="/assets/skill-social.js" type="module"></script>';
  const acquisitionScript=meta?.share&&publicSkillPath(meta.path)?'<script src="/skill-acquisition.js" defer></script>':'';
  const returnPath=meta?.discoveryEnabled===true&&meta.share&&/^\/development\/(?:skills\/[a-z0-9-]+|submissions\/[0-9a-f-]{36})$/.test(meta.path)?'/?return_to='+encodeURIComponent(meta.path):'/';
  const skill=meta?.layout==='skill';
@@ -126,7 +139,7 @@ export function developmentHtml(title:string,body:string,meta?:{path:string;desc
  const navLinks=skill
   ?'<a href="#skill-usage-notes">使用筆記</a>'
   :'<a href="/development">開發導覽</a><a href="/llms.txt">Agent 文字索引</a>';
- return '<!doctype html><html lang="zh-Hant"'+(skill?' class="skill-page"':'')+'><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escape(title)+(meta?.share?'｜自由工坊技能書':'｜自由工坊開發指引')+'</title>'+head+acquisitionScript+'<link rel="stylesheet" href="/development.css"><link rel="alternate" type="application/json" href="/api/v1/development-map"></head><body>'+(returnPath==='/'?'':PUBLIC_REVALIDATION_MARKUP)+'<nav><a href="'+returnPath+'">自由工坊</a>'+(startHref?navLinks:navLinks)+'</nav>'+(skill?'':'<p class="brand-note">FREEDOM WORKSHOP / 自由工坊 · '+(meta?.share?'作品介紹':'共創指引')+'</p><h1>'+escape(title)+'</h1>')+body+'<footer>'+(meta?.share?'自由工坊 · 分享工具，也分享把事情做好的方法。':'這是公開開發文件，沒有會員資料、私人工作或管理權限。')+'</footer></body></html>';
+ return '<!doctype html><html lang="zh-Hant"'+(skill?' class="skill-page"':'')+'><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+head+acquisitionScript+'<link rel="stylesheet" href="/development.css"><link rel="alternate" type="application/json" href="/api/v1/development-map"></head><body>'+(returnPath==='/'?'':PUBLIC_REVALIDATION_MARKUP)+'<nav><a href="'+returnPath+'">自由工坊</a>'+(startHref?navLinks:navLinks)+'</nav>'+(skill?'':'<p class="brand-note">FREEDOM WORKSHOP / 自由工坊 · '+(meta?.share?'作品介紹':'共創指引')+'</p><h1>'+escape(title)+'</h1>')+body+'<footer>'+(meta?.share?'自由工坊 · 分享工具，也分享把事情做好的方法。':'這是公開開發文件，沒有會員資料、私人工作或管理權限。')+'</footer></body></html>';
 }
 function imageMeta(image:DevelopmentImage,origin:string){
  const src=escape(origin+image.url),alt=escape(image.alt);
@@ -269,7 +282,10 @@ export function pageHtml(title:string,markdown:string,markdownUrl:string,metrics
  }
  return developmentHtml(title,markdownLink+markdownBody(markdown),{path:markdownUrl.replace(/\.md$/,''),description:developmentPage(markdownUrl.split('/').at(-1)!.replace(/\.md$/,''))?.purpose??title,origin});
 }
-export function indexHtml(){return developmentHtml('一起開發自由工坊','<p>先找到要改善的頁面或技能書，再 Fork 對應的 Repo。各 Repo 的開場說明、規範和溝通準則是工作的第一站。</p><h2>各頁開發入口</h2><ul>'+developmentPages.map(p=>'<li><a href="/development/'+p.id+'">'+escape(p.title)+'</a> — '+escape(p.purpose)+'</li>').join('')+'</ul>'+[['公會指定技能書',true],['社群技能書',false]].map(([heading,official])=>'<h2>'+heading+'</h2><ul>'+communityCatalog.skill_books.filter(b=>b.official_guild_keys!.length>0===official).map(b=>'<li><a href="/development/skills/'+encodeURIComponent(b.id)+'">'+escape(b.title)+'</a></li>').join('')+'</ul>').join(''));}
+export function indexHtml(origin=LIVE_SITE_ORIGIN){
+ const description='先找到要改善的頁面或技能書，再 Fork 對應的 Repo。各 Repo 的開場說明、規範和溝通準則是工作的第一站。';
+ return developmentHtml('一起開發自由工坊','<p>'+escape(description)+'</p><h2>各頁開發入口</h2><ul>'+developmentPages.map(p=>'<li><a href="/development/'+p.id+'">'+escape(p.title)+'</a> — '+escape(p.purpose)+'</li>').join('')+'</ul>'+[['公會指定技能書',true],['社群技能書',false]].map(([heading,official])=>'<h2>'+heading+'</h2><ul>'+communityCatalog.skill_books.filter(b=>b.official_guild_keys!.length>0===official).map(b=>'<li><a href="/development/skills/'+encodeURIComponent(b.id)+'">'+escape(b.title)+'</a></li>').join('')+'</ul>').join(''),{path:'/development',description,origin});
+}
 
 const SHARE_PLATFORMS=[['line','LINE'],['facebook','Facebook'],['x','X'],['threads','Threads']] as const;
 /** Same composer URLs as developmentShareJs builds after a reroll; Facebook only accepts the link. */

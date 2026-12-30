@@ -4,6 +4,7 @@ import {z} from 'zod';
 import {command,transaction,journal,checkVersion,type Command} from '../../packages/db/index.js';
 import {tokenHash,type Actor} from '../identity-membership/service.js';
 import {requireCondition} from '../../packages/shared/problem.js';
+import type {JournalCommunity} from './community.js';
 import {snapshotSchema,type JournalSnapshot} from './payload.js';
 export const MAX_BYTES=2*1024*1024;
 const keyInput=z.object({label:z.string().trim().min(1).max(80),expires_in_days:z.number().int().min(1).max(90).default(30)}).strict();
@@ -101,7 +102,38 @@ export async function submit(pool:Pool,hash:string,idem:string,payload:JournalSn
  return submitDraft(pool,{kind:'key',hash,idem,payload,sha256});
 }
 export async function receipt(pool:Pool,hash:string,idem:string){return agentTransaction(pool,hash,async(q,key)=>{const row=(await q.query(`SELECT ${receiptColumns} FROM community_journal_submissions WHERE key_id=$1 AND idempotency_key=$2`,[key.key_id,idem])).rows[0];requireCondition(row,404,'not_found','找不到投稿收據。');return row;});}
-export async function publicSnapshot(pool:Pool){const row=(await pool.query("SELECT s.payload,s.source_revision,s.payload_sha256 FROM community_journal_publisher p JOIN community_journal_submissions s ON s.submission_id=p.published_submission_id AND s.community_id=p.community_id AND s.owner_ref=p.owner_ref WHERE p.singleton AND s.status='published'")).rows[0];return row?{data:row.payload,source_revision:row.source_revision,payload_sha256:row.payload_sha256}:{data:{people:[],journals:[]},source_revision:null,payload_sha256:null};}
+const publishedSource=`FROM community_journal_publisher p
+ JOIN community_journal_submissions s ON s.submission_id=p.published_submission_id
+  AND s.community_id=p.community_id AND s.owner_ref=p.owner_ref
+ WHERE p.singleton AND s.status='published'`;
+
+export async function publicSnapshot(pool:Pool){
+ const row=(await pool.query(`SELECT s.payload,s.source_revision,s.payload_sha256 ${publishedSource}`)).rows[0];
+ return row?{data:row.payload,source_revision:row.source_revision,payload_sha256:row.payload_sha256}:{data:{people:[],journals:[]},source_revision:null,payload_sha256:null};
+}
+
+// Project only public preview text. Never transfer the snapshot or source messages to the renderer.
+export async function publicJournalPreview(pool:Pool,community:JournalCommunity,target:{date:string}|{person:string}){
+ const entry='date' in target;
+ const query=entry?`
+  SELECT item->>'title' AS title,
+   CASE WHEN item->>'excerpt' ~ '[^[:space:]]' THEN item->>'excerpt'
+   ELSE (SELECT left(opening,4000) FROM (
+     SELECT coalesce(block->>'text',block->'items'->>0) AS opening
+     FROM jsonb_array_elements(item->'blocks') block
+     WHERE block->>'type' IN ('paragraph','quote','list')
+   ) body WHERE opening ~ '[^[:space:]]' LIMIT 1) END AS description
+  FROM published,jsonb_array_elements(payload->'journals') item
+  WHERE item->>'date'=$1`:`
+  SELECT item->>'display_name' AS title
+  FROM published,jsonb_array_elements(payload->'people') item
+  WHERE item->>'slug'=$1`;
+ const result=await pool.query<{title:string;description?:string|null}>(
+  `WITH published AS (SELECT s.payload ${publishedSource})
+   ${query} AND coalesce(item->>'community','freedom')=$2 LIMIT 1`,
+  [entry?target.date:target.person,community]);
+ return result.rows[0];
+}
 
 export async function discard(pool:Pool,input:Command,id:string){
  uuid(id);z.object({}).strict().parse(input.body);
