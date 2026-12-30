@@ -150,8 +150,8 @@ test('both HTML templates render only bounded platform paths and escape photo la
   for(const template of ['catalog-grid-v1','catalog-list-v1'] as const){
     const html=storeHtml(view,template,media.photos);
     assert.equal(html.split('/visible-photos.js').length,2);
-    assert.ok(html.includes('<picture data-defer-photo><source media="(scripting: enabled)"'));
-    assert.ok(html.includes('width="640" height="480" loading="eager"'));
+    assert.ok(html.includes('<picture data-defer-photo><img class="shop-logo"'));
+    assert.ok(html.includes('width="640" height="480" loading="eager" decoding="async"></a>'));
     assert.ok(!storeHtml(view,template).includes('/visible-photos.js'));
     assert.match(html,/class="shop-product-photo"/);assert.match(html,/width="640" height="480"/);assert.match(html,/alt="&lt;img/);
     assert.equal((html.match(/class="shop-product-photo"/g)??[]).length,1);

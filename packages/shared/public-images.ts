@@ -15,10 +15,9 @@ export const publicLogo = {
   highlights: logo('min(220px, 70vw)', [220, 440, 660], 'hl-logo'),
 };
 
-export const visiblePhotosScript = '<script src="/visible-photos.js" defer></script>';
+export const visiblePhotosScript = '<link rel="stylesheet" href="/visible-photos.css"><script src="/visible-photos.js" defer></script>';
 
-// With scripting disabled (or an unknown media feature) the browser uses the real
-// img immediately. The empty SVG has no intrinsic ratio, so the img dimensions win.
+// Keep the real lazy src usable even if the observer script never arrives.
 export function deferredPhoto(img: string) {
-  return `<picture data-defer-photo><source media="(scripting: enabled)" srcset="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'/%3E">${img}</picture>`;
+  return `<picture data-defer-photo>${img}</picture>`;
 }

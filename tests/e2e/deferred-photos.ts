@@ -29,3 +29,36 @@ export async function holdFirstPhoto(page: Page, pattern: string) {
     for (const slot of await slots.all()) await slot.scrollIntoViewIfNeeded();
   };
 }
+
+export async function checkPhotoRecovery(page: Page, url: string, slots: Locator, visible: number) {
+  const requests: string[] = [];
+  page.on('request', request => {
+    if (request.resourceType() === 'image') requests.push(request.url());
+  });
+  const failed = page.waitForEvent('requestfailed', request => request.url().endsWith('/visible-photos.js'));
+  await page.route('**/visible-photos.js', route => route.abort(), {times: 1});
+  await page.goto(url);
+  await failed;
+  const paths = await slots.evaluateAll((images: HTMLImageElement[]) => images.map(image => image.src));
+  const requested = () => requests.filter(path => paths.includes(path)).sort();
+  const loaded = () => slots.evaluateAll((images: HTMLImageElement[]) =>
+    images.filter(image => image.currentSrc === image.src && image.naturalWidth > 0).map(image => image.src));
+  await expect.poll(loaded).toContain(paths[0]);
+  expect(await slots.first().evaluate(image => image.closest('[data-defer-photo]') === null)).toBe(true);
+  expect(await slots.evaluateAll(images => images.filter(image => image.getBoundingClientRect().top < innerHeight).length)).toBe(visible);
+  await expect.poll(loaded).toEqual(expect.arrayContaining(paths.slice(0, visible)));
+  for (const slot of await slots.all()) await slot.scrollIntoViewIfNeeded();
+  await expect.poll(loaded).toEqual(paths);
+  expect(requested()).toEqual([...paths].sort());
+
+  if (visible > 1) return; // The whole desktop catalogue fits in the lookahead.
+  requests.length = 0;
+  await page.goto(url);
+  const last = slots.last();
+  expect(await last.evaluate(image => image.getBoundingClientRect().top - innerHeight)).toBeGreaterThan(1250);
+  expect(requested()).not.toContain(paths.at(-1));
+  await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+  await expect.poll(requested).toEqual([...paths].sort());
+  await expect.poll(loaded).toEqual(paths);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+}
