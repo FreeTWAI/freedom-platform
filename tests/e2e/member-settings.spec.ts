@@ -33,7 +33,7 @@ async function openPage(page:Page,name:string){
 }
 async function inbox(page:Page,notices:number|'fail',direct:number){
   await page.route(/\/api\/v1\/me\/notifications\?limit=(1|6)&offset=0$/,route=>notices==='fail'?route.fulfill({status:503,json:{}}):route.fulfill({json:{items:[],unread_count:notices,next_offset:null}}));
-  await page.route(/\/api\/v1\/me\/conversations\?limit=1&offset=0$/,route=>route.fulfill({json:{items:[],unread_count:direct,next_offset:null}}));
+  await page.route('**/api/v1/me/message-unread',route=>route.fulfill({json:{direct,guild:0,squad:0,world:0}}));
 }
 async function expectExactItems(page:Page){
   await expect(page.getByRole('menuitem')).toHaveCount(settingsItems.length);
@@ -121,6 +121,7 @@ test('settings menu replaces the card button with an accessible keyboard menu',a
 test('an unread total that cannot be read is shown as unconfirmed, not zero',async({page})=>{
   await inbox(page,'fail',4);
   await login(page);
+  await expect(page.locator('.floating-messages')).toHaveAccessibleName('開啟聊天室，4 則未讀');
   const toggle=settings(page);await toggle.click();await expectExactItems(page);
   const bell=page.getByRole('button',{name:'通知，未讀數未確認'});await expect(bell).toBeVisible();await bell.click();
   await expect(page.getByRole('region',{name:'最近通知'}).getByRole('alert')).toContainText('通知暫時無法載入。');

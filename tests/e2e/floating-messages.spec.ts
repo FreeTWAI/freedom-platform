@@ -101,14 +101,23 @@ for(const viewport of [{width:390,height:844},{width:768,height:650},{width:1440
 });
 
 test('chat launcher counts chat sources only, does not open history or mark anything read, and refreshes after confirmed inbox changes',async({page})=>{
-  let unread=1,fail=false,history=0,writes=0;const counted=new Set<string>();
-  page.on('request',request=>{const url=new URL(request.url());if(request.method()==='POST'&&/conversations|channels.*read/.test(url.pathname))writes++;if(/\/conversations\/[^/]+\/messages|\/channels\/[^/]+\/[^/]+\/messages/.test(url.pathname))history++;});
-  await page.route(/\/api\/v1\/me\/conversations\?limit=1&offset=0$/,route=>{counted.add('direct');return route.fulfill({json:{items:[],unread_count:unread,next_offset:null}})});
-  await page.route(/\/api\/v1\/me\/channels\?kind=(guild|squad|world)&limit=1&offset=0$/,route=>{const kind=new URL(route.request().url()).searchParams.get('kind')!;counted.add(kind);return fail&&kind==='world'?route.fulfill({status:503,json:{}}):route.fulfill({json:{items:[],unread_count:unread*({guild:2,squad:3,world:4}[kind as 'guild'|'squad'|'world']),next_offset:null}})});
+  let unread=1,fail=false,history=0,writes=0;
+  const requests:string[]=[];
+  page.on('request',request=>{
+    const url=new URL(request.url());
+    if(request.method()==='POST'&&/conversations|channels.*read/.test(url.pathname))writes++;
+    if(/\/conversations\/[^/]+\/messages|\/channels\/[^/]+\/[^/]+\/messages/.test(url.pathname))history++;
+    if(/\/(message-unread|conversations|channels|channel-reminders)$/.test(url.pathname))requests.push(request.method()+' '+url.pathname+url.search);
+  });
+  const badge='GET /api/v1/me/message-unread';
+  await page.route('**/api/v1/me/message-unread',route=>fail?route.fulfill({status:503,json:{}}):
+    route.fulfill({json:{direct:unread,guild:2*unread,squad:3*unread,world:4*unread}}));
   await page.route(/\/api\/v1\/me\/notifications\?/,route=>route.fulfill({json:{items:[],unread_count:99,next_offset:null}}));
-  await login(page);const launcher=page.locator('.floating-messages');await expect(launcher).toHaveAccessibleName('開啟聊天室，10 則未讀');expect([...counted].sort()).toEqual(['direct','guild','squad','world']);expect(history).toBe(0);expect(writes).toBe(0);
+  await login(page);const launcher=page.locator('.floating-messages');await expect(launcher).toHaveAccessibleName('開啟聊天室，10 則未讀');expect(requests).toEqual([badge]);expect(history).toBe(0);expect(writes).toBe(0);
   unread=0;await page.evaluate(()=>window.dispatchEvent(new Event('freedom-inbox-updated')));await expect(launcher).toHaveAccessibleName('開啟聊天室');await expect(launcher.locator('.floating-messages-badge')).toHaveCount(0);
+  expect(requests).toEqual([badge,badge]);
   fail=true;await page.evaluate(()=>window.dispatchEvent(new Event('freedom-inbox-updated')));await expect(launcher).toHaveAccessibleName('開啟聊天室，未讀數尚未確認');await expect(launcher.locator('.floating-messages-badge')).toHaveText('?');expect(writes).toBe(0);expect(history).toBe(0);
+  expect(requests).toEqual([badge,badge,badge]);
   await launcher.click();await expect(page.locator('.messages-categories')).toBeVisible();await expect(launcher).toBeHidden();await expect(launcher).toHaveAttribute('aria-expanded','true');await expect(page.locator('.game-console')).toHaveCount(0);
 });
 
@@ -220,7 +229,7 @@ test('one direct read refreshes the filtered bell once and clears only the chat 
     if(fixture.counts().reads)reminders++;
     return route.fulfill({json:{unread_count:reminders?3:2}});
   });
-  await page.route('**/api/v1/me/notification-preferences/channel-reminders',route=>route.fulfill({json:{guild:0,squad:0,world:0}}));
+  await page.route('**/api/v1/me/message-unread',route=>route.fulfill({json:{direct:fixture.counts().reads?0:1,guild:0,squad:0,world:0}}));
   await login(page);
   const bell=page.locator('.notification-bell-trigger'),chat=page.locator('.floating-messages'),panel=page.locator('.floating-message-panel');
   await expect(bell).toHaveAccessibleName('通知，2 則未讀');
@@ -261,13 +270,14 @@ test('pending direct receipts reconcile every eight seconds without waking the i
   const rows=[2,1].map(n=>({message_id:`30000000-0000-4000-8000-00000000000${n}`,sender_ref:owner,recipient_ref:peer,
     body:`合成回條 ${n}`,created_at:`2026-10-04T00:00:0${n}.000000Z`,read_at:null as string|null,retracted_at:null}));
   let second=0,notices=1;
-  const history:number[]=[],lists:number[]=[],badges:number[]=[],channels:number[]=[],bell:number[]=[],reminders:number[]=[];
+  const history:number[]=[],lists:number[]=[],badges:number[]=[],legacy:number[]=[],bell:number[]=[],reminders:number[]=[];
   await page.route('**/api/v1/site/flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),notification_preferences_enabled:true}});});
   await page.route('**/api/v1/me/notifications?*',route=>{bell.push(second);return route.fulfill({json:{items:[],unread_count:20}});});
   await page.route('**/api/v1/me/notification-preferences/reminders',route=>{reminders.push(second);return route.fulfill({json:{unread_count:notices}});});
-  await page.route('**/api/v1/me/notification-preferences/channel-reminders',route=>{channels.push(second);return route.fulfill({json:{guild:0,squad:0,world:0}});});
+  await page.route('**/api/v1/me/message-unread',route=>{badges.push(second);return route.fulfill({json:{direct:0,guild:0,squad:0,world:0}});});
+  page.on('request',request=>{if(request.url().endsWith('/channel-reminders'))legacy.push(second);});
   await page.route('**/api/v1/me/conversations?*',route=>{
-    (new URL(route.request().url()).searchParams.get('limit')==='1'?badges:lists).push(second);
+    (new URL(route.request().url()).searchParams.get('limit')==='1'?legacy:lists).push(second);
     return route.fulfill({json:{items:[{participant,can_send:true,last_message:rows[0],unread_count:0}],unread_count:0,next_offset:null}});
   });
   await page.route(url=>url.pathname===root+'/activity',route=>route.fulfill({json:{last_message_id:rows[0].message_id,last_outgoing:rows[0],unread_count:0,can_send:true}}));
@@ -302,15 +312,15 @@ test('pending direct receipts reconcile every eight seconds without waking the i
   const deadlines=[8,16,24,32,40,48,56];
   expect(positive(history)).toEqual(deadlines);expect(positive(lists)).toEqual(deadlines);
   // Only the independent quiet-hours clock reads chat counters.
-  await expect.poll(()=>positive(channels)).toEqual([30,60]);
-  expect(positive(badges)).toEqual([30,60]);
+  await expect.poll(()=>positive(badges)).toEqual([30,60]);
+  expect(legacy).toEqual([]);
   expect(positive(bell)).toEqual([]);expect(positive(reminders)).toEqual([]);
   rows[1].read_at='2026-10-09T12:01:01Z';notices=2;
   while(second<64)await tick();
   await expect(older).toContainText('對方已讀');
   await expect(trigger).toHaveAccessibleName('通知，2 則未讀');
   expect(positive(bell)).toEqual([64]);expect(positive(reminders)).toEqual([64]);
-  expect(positive(channels)).toEqual([30,60,64]);expect(positive(badges)).toEqual([30,60,64]);
+  expect(legacy).toEqual([]);expect(positive(badges)).toEqual([30,60,64]);
   expect(positive(history)).toEqual([...deadlines,64]);expect(positive(lists)).toEqual([...deadlines,64]);
   await clock.tick(true);
 });

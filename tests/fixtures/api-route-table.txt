@@ -287,6 +287,7 @@ default GET /api/v1/me/hosted-orders/by-intent/:client_order_id
 flag GET /api/v1/me/line
 default GET /api/v1/me/member-card-cases
 default GET /api/v1/me/member-card-share
+default GET /api/v1/me/message-unread
 flag GET /api/v1/me/notification-preferences
 flag GET /api/v1/me/notification-preferences/channel-reminders
 flag GET /api/v1/me/notification-preferences/event-reminders

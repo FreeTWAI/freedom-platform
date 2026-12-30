@@ -810,7 +810,7 @@ async function guildPhase(ctx: PhaseContext, client: CandidateClient, options: R
 
 // ---------------------------------------------------------------- browser
 /** Member inbox APIs (and every descendant) that the browser phase must never forward. */
-export const INBOX_PATHS = Object.freeze(['/api/v1/me/notifications', '/api/v1/me/conversations', '/api/v1/me/channels']);
+export const INBOX_PATHS = Object.freeze(['/api/v1/me/notifications', '/api/v1/me/conversations', '/api/v1/me/channels', '/api/v1/me/message-unread']);
 /** Over-inclusive on purpose: decoded, lowercased, repeated slashes collapsed; undecodable paths count as inbox. */
 export function isInboxPath(pathname: string) {
   let path: string;
@@ -858,8 +858,8 @@ async function browserPhase(ctx: PhaseContext, options: RunOptions, target: Targ
   const settle = async (stage: string, action: () => Promise<unknown>, secondary = false) => { try { await action(); return true; } catch (error) { failed(stage, error, secondary); return false; } };
   // Every request is fetched by Playwright without following redirects; only the
   // exact candidate origin is allowed and only it ever receives Access headers.
-  // The account browser phase aborts inbox previews (they include a last message
-  // body) before any fetch. messages-mobile allows them: that session is only
+  // The account browser phase aborts inbox counts and previews before
+  // any fetch. messages-mobile allows them because that session belongs to
   // the synthetic member this run registered. Nothing is answered with fake data.
   // A handler never rejects: Playwright re-raises a rejected handler as an
   // unhandled rejection. Playwright marks a route handled before fulfill reaches

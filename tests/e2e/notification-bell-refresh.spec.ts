@@ -262,8 +262,7 @@ test('a read opening history shares the filtered refresh and cannot undo the nex
     if(writes===1){held.push(route);return;}
     return route.fulfill({json:{unread_count:3-writes}});
   });
-  await page.route('**/api/v1/me/notification-preferences/channel-reminders',route=>route.fulfill({json:{guild:0,squad:0,world:0}}));
-  await page.route('**/api/v1/me/conversations?limit=1&offset=0',route=>route.fulfill({json:{items:[],unread_count:4+writes,next_offset:null}}));
+  await page.route('**/api/v1/me/message-unread',route=>route.fulfill({json:{direct:4+writes,guild:0,squad:0,world:0}}));
   await page.route('**/api/v1/me/notifications/*/read',route=>{
     const row=rows.find(item=>route.request().url().endsWith(`/${item.notification_id}/read`))!;
     writes++;row.read_at='2026-01-02T00:00:00Z';
@@ -302,7 +301,6 @@ test('a confirmed history read uses one preview and one filtered badge refresh',
     if(readAt){held=route;return;}
     return route.fulfill({json:{unread_count:2}});
   });
-  await page.route('**/api/v1/me/notification-preferences/channel-reminders',route=>route.fulfill({json:{guild:0,squad:0,world:0}}));
   await page.route('**/api/v1'+readPath,route=>{
     readAt='2026-01-02T00:00:00Z';
     return route.fulfill({json:{notification_id:target.notification_id,read_at:readAt}});
@@ -315,7 +313,7 @@ test('a confirmed history read uses one preview and one filtered badge refresh',
   page.on('request',request=>{
     const {pathname,search}=new URL(request.url());
     if(requests.length===0&&!pathname.endsWith(readPath))return;
-    if(/^\/api\/v1\/me\/(notifications|notification-preferences|conversations)/.test(pathname))requests.push(request.method()+' '+pathname.slice('/api/v1'.length)+search);
+    if(/^\/api\/v1\/me\/(notifications|notification-preferences|conversations|channels|message-unread)/.test(pathname))requests.push(request.method()+' '+pathname.slice('/api/v1'.length)+search);
   });
   try{
     const previewRead=page.waitForResponse(response=>readAt!==null&&response.url().endsWith('/me/notifications?limit=6&offset=0'));
@@ -329,7 +327,7 @@ test('a confirmed history read uses one preview and one filtered badge refresh',
     await expect(bell).toHaveAccessibleName('通知，1 則未讀');await frameBarrier(page);
     expect(requests.sort()).toEqual([
       'POST '+readPath,'GET /me/notifications?limit=6&offset=0','GET /me/notification-preferences/reminders',
-      'GET /me/conversations?limit=1&offset=0','GET /me/notification-preferences/channel-reminders',
+      'GET /me/message-unread',
     ].sort());
   }finally{if(held)await held.abort();}
 });

@@ -1,7 +1,8 @@
 import {test,before,after,beforeEach} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {Pool} from 'pg';
+import {Client,Pool} from 'pg';
+import {MessageUnreadSchema} from '../../packages/shared/message-unread.js';
 import {createPool,LOCAL_DATABASE_URL,transaction,type Command} from '../../packages/db/index.js';
 import {Problem} from '../../packages/shared/problem.js';
 import {migrate} from '../../scripts/database.js';
@@ -10,7 +11,7 @@ import {createApp} from '../../apps/platform-api/src/app.js';
 import {login,type Actor} from '../../modules/identity-membership/service.js';
 import {notifyMember,type NotifyMemberInput} from '../../modules/member-communications/notifications.js';
 import {
-  listNotifications,markNotificationRead,listConversations,conversationMessages,conversationReceipts,conversationActivity,sendDirectMessage,markConversationRead,
+  listNotifications,markNotificationRead,readMessageUnread,listConversations,conversationMessages,conversationReceipts,conversationActivity,sendDirectMessage,markConversationRead,
 } from '../../modules/member-communications/service.js';
 
 const origin='http://127.0.0.1:4310',databaseUrl=process.env.TEST_DATABASE_URL??LOCAL_DATABASE_URL;
@@ -611,6 +612,8 @@ const cmd=(actor:Actor,operation:string,body:unknown={},key:string=randomUUID())
 const privateReads=(actor:Actor)=>({
   listNotifications:()=>listNotifications(pool,actor,{}),
   listConversations:()=>listConversations(pool,actor,{}),
+  rawMessageUnread:()=>readMessageUnread(pool,actor,null),
+  filteredMessageUnread:()=>readMessageUnread(pool,actor,new Date()),
   conversationMessages:()=>conversationMessages(pool,actor,B,{}),
   conversationActivity:()=>conversationActivity(pool,actor,B,{}),
   conversationReceipts:()=>conversationReceipts(pool,actor,B,{message_ids:"00000000-0000-4000-8000-000000000099"}),
@@ -622,6 +625,64 @@ async function rejectsWith(run:()=>Promise<unknown>,status:number,code:string,la
   assert.ok(!resolved,`${label}: resolved (disclosed data) instead of ${status} ${code}`);
 }
 const setReady=(id:string,ready:boolean)=>pool.query('UPDATE users SET onboarding_required=$2,onboarding_completed_at=CASE WHEN $2 THEN NULL ELSE onboarding_completed_at END WHERE user_id=$1',[id,!ready]);
+
+test('message-unread matches the badge sources with raw, muted and quiet channel counts',async()=>{
+  const viewer=await signIn(DEMO_USERS[0].email),verification=await extraMember('verification');
+  const filtered=createApp(pool,origin,'local',{notificationPreferencesEnabled:true,now:()=>new Date('2026-10-08T16:00:00Z')});
+  const get=async(host:typeof app,path:string)=>{
+    const response=await host.request(origin+'/api/v1/me/'+path,{headers:{Origin:origin,Cookie:viewer.cookie}});
+    assert.equal(response.status,200,path);
+    return response.json();
+  };
+  await pool.query(`INSERT INTO member_direct_messages(community_id,sender_ref,recipient_ref,body,read_at,retracted_at) VALUES
+    ($1,$3,$2,'unread',NULL,NULL),($1,$3,$2,'read',now(),NULL),($1,$3,$2,'withdrawn',NULL,now()),
+    ($1,$4,$2,'blocked history',NULL,NULL),($1,$2,$3,'outgoing',NULL,NULL)`,[DEMO_COMMUNITY,A,B,C]);
+  await pool.query("INSERT INTO member_interaction_blocks(community_id,owner_ref,target_ref,state) VALUES($1,$2,$3,'active')",[DEMO_COMMUNITY,A,C]);
+  await pool.query(`INSERT INTO positioning_profession_memberships(membership_id,community_id,user_id,guild_key,state)
+    VALUES(gen_random_uuid(),$1,$2,'guild_ai_vibe','active')`,[DEMO_COMMUNITY,A]);
+  await pool.query(`INSERT INTO member_chat_channels(community_id,kind,channel_key,last_sequence)
+    VALUES($1,'guild','guild_ai_vibe',1),($1,'world','world',2)`,[DEMO_COMMUNITY]);
+  await pool.query(`INSERT INTO member_channel_messages(community_id,kind,channel_key,sequence,sender_ref,body)
+    VALUES($1,'guild','guild_ai_vibe',1,$2,'muted'),($1,'world','world',1,$3,'verification only')`,[DEMO_COMMUNITY,B,verification.id]);
+  await pool.query(`INSERT INTO member_notification_preferences(community_id,owner_user_id,muted_channel_ids)
+    VALUES($1,$2,'{guild:guild_ai_vibe}')`,[DEMO_COMMUNITY,A]);
+
+  async function parity(world:number,quiet:boolean){
+    const unread=async(path:string)=>(await get(app,path+'limit=1&offset=0') as {unread_count:number}).unread_count;
+    const direct=await unread('conversations?');
+    const raw={direct,guild:await unread('channels?kind=guild&'),squad:await unread('channels?kind=squad&'),world:await unread('channels?kind=world&')};
+    assert.deepEqual(raw,{direct:2,guild:1,squad:0,world});
+    assert.deepEqual(MessageUnreadSchema.parse(await get(app,'message-unread')),raw);
+    const reminders=await get(filtered,'notification-preferences/channel-reminders');
+    assert.deepEqual(reminders,{guild:0,squad:0,world:quiet?0:world});
+    assert.deepEqual(MessageUnreadSchema.parse(await get(filtered,'message-unread')),{direct,...reminders});
+  }
+  await parity(0,false);
+  await pool.query(`INSERT INTO member_channel_messages(community_id,kind,channel_key,sequence,sender_ref,body)
+    VALUES($1,'world','world',2,$2,'visible')`,[DEMO_COMMUNITY,B]);
+  await parity(1,false);
+  await pool.query('UPDATE member_notification_preferences SET quiet_enabled=true WHERE owner_user_id=$1',[A]);
+  await parity(1,true);
+  // Everyone eligible has a world room. A revoked viewer loses both reads.
+  await pool.query('UPDATE sessions SET revoked_at=now() WHERE user_id=$1',[A]);
+  for(const path of ['/me/channels?kind=world','/me/message-unread'])assert.equal((await request(path,viewer)).status,401);
+});
+
+test('message-unread uses one authenticated snapshot and checks the clock after the counts',async t=>{
+  const actor=await actorOf(DEMO_USERS[0].email);
+  const queries=t.mock.method(Client.prototype,'query');
+  for(const time of [null,new Date()]){
+    queries.mock.resetCalls();
+    assert.deepEqual(await readMessageUnread(pool,actor,time),{direct:0,guild:0,squad:0,world:0});
+    const statements=queries.mock.calls.map(call=>String(call.arguments[0]));
+    assert.equal(statements.length,time?12:13);
+    assert.equal(statements[0],'BEGIN ISOLATION LEVEL REPEATABLE READ');
+    assert.match(statements.at(-2)!,/expires_at>clock_timestamp\(\)/);
+    assert.equal(statements.at(-1),'COMMIT');
+    assert.equal(statements.filter(sql=>sql.includes('member_direct_messages')).length,1);
+    assert.equal(statements.filter(sql=>sql.includes('member_channel_messages')).length,time?1:3);
+  }
+});
 
 test('direct service reads and read marks recheck live account, session, community and onboarding instead of a captured Actor',async()=>{
   const email=DEMO_USERS[0].email,b=await actorOf(DEMO_USERS[1].email),outsideCommunity=randomUUID();

@@ -3,7 +3,7 @@ import { Hono,type Context } from 'hono';
 import type { Pool } from 'pg';
 import { moduleCommand,type PlatformEnv } from '../module-context.js';
 import {
-  listNotifications,markNotificationRead,markAllInboxRead,listConversations,conversationMessages,conversationReceipts,conversationActivity,sendDirectMessage,markConversationRead,searchConversationMessages,retractDirectMessage,
+  listNotifications,markNotificationRead,markAllInboxRead,readMessageUnread,listConversations,conversationMessages,conversationReceipts,conversationActivity,sendDirectMessage,markConversationRead,searchConversationMessages,retractDirectMessage,
 } from '../../../../modules/member-communications/service.js';
 import {authRateLimit} from '../../../../modules/identity-membership/members.js';
 import {MESSAGE_IMAGE_INPUT_BYTES,MESSAGE_IMAGE_MIME_TYPES} from '../../../../modules/assets/message-image.js';
@@ -49,7 +49,7 @@ function channelCommand(c:Context<PlatformEnv>,action:'messages'|'read'){
   const kind=c.req.param('kind')??'',key=c.req.param('key')??'';
   return canonicalCommand(c,`/me/channels/${kind}/${kind==='squad'?key.toLowerCase():key}/${action}`);
 }
-export function createMemberCommunicationRoutes(pool:Pool,runtime?:ImageRuntime,memberBlockingEnabled=false,orderNotificationsEnabled=false,socialAchievementsEnabled=false) {
+export function createMemberCommunicationRoutes(pool:Pool,runtime?:ImageRuntime & Pick<PlatformRuntime,'notificationPreferencesEnabled'|'now'>,memberBlockingEnabled=false,orderNotificationsEnabled=false,socialAchievementsEnabled=false) {
   const app=new Hono<PlatformEnv>();
   const installed=()=>requireCondition(messagesImagesOn(),404,'not_found','找不到這個頁面。');
   const messagesImagesOn=()=>messageImagesInstalled(runtime);
@@ -69,6 +69,8 @@ export function createMemberCommunicationRoutes(pool:Pool,runtime?:ImageRuntime,
   }
   app.get('/me/notifications',async c=>c.json(await listNotifications(pool,c.get('actor'),c.req.query(),orderNotificationsEnabled)));
   app.post('/me/notifications/:id/read',async c=>c.json(await markNotificationRead(pool,await canonicalCommand(c,`/me/notifications/${uuidParam(c,'id')}/read`),c.req.param('id'),orderNotificationsEnabled)));
+  app.get('/me/message-unread',async c=>c.json(await readMessageUnread(pool,c.get('actor'),
+    runtime?.notificationPreferencesEnabled===true?runtime.now?.()??new Date():null)));
   app.get('/me/conversations',async c=>c.json(await listConversations(pool,c.get('actor'),c.req.query())));
   app.get('/me/conversations/:userId/activity',async c=>c.json(await conversationActivity(pool,c.get('actor'),c.req.param('userId'),c.req.query())));
   app.get('/me/conversations/:userId/messages',async c=>c.json(await conversationMessages(pool,c.get('actor'),c.req.param('userId'),c.req.query())));
