@@ -5,6 +5,7 @@ import {runInNewContext} from 'node:vm';
 import {randomUUID} from 'node:crypto';
 import {transformSync} from 'esbuild';
 import {PortalClient} from '../../apps/portal-web/src/api.js';
+import {notificationPreview} from '../../apps/portal-web/src/modules/member-inbox.js';
 
 // Execute actual UI closures. This proves command/response ordering, not React rendering or browser navigation.
 function sourceFunction(file:string,name:string){
@@ -18,7 +19,7 @@ const ack={notification_id:item.notification_id,read_at:'2026-10-24T06:00:00Z'};
 type Call={path:string;key?:string;options:any;resolve:(value:any)=>void;reject:(error:Error)=>void};
 function harness(mode:'bell'|'history'){
   const calls:Call[]=[],events:string[]=[],navigations:any[]=[],counts:any[]=[];
-  const state:any={readProofs:{current:new Map()},keepReadProofs:(records:any)=>records,readRequests:{current:0},readIntents:{current:new Map()},reconcileReads:()=>{},readScope:{current:{id:"synthetic-preview",epoch:0}},keys:{current:new Map()},lifetime:{current:0},writeLock:{current:null},unknownReads:{current:new Set()},readLocks:{current:new Set()},generation:{current:0},badgeGeneration:{current:0},readGeneration:{current:0},readFailure:{current:null},unreadGeneration:{current:0},alive:{current:true},busy:mode==='bell'?null:{},inFlight:{current:null},crypto:{randomUUID},preferencesEnabled:false,
+  const state:any={notificationPreview,readProofs:{current:new Map()},keepReadProofs:(records:any)=>records,readRequests:{current:0},readIntents:{current:new Map()},reconcileReads:()=>{},readScope:{current:{id:"synthetic-preview",epoch:0}},keys:{current:new Map()},lifetime:{current:0},writeLock:{current:null},unknownReads:{current:new Set()},readLocks:{current:new Set()},generation:{current:0},badgeGeneration:{current:0},readGeneration:{current:0},readFailure:{current:null},unreadGeneration:{current:0},alive:{current:true},busy:mode==='bell'?null:{},inFlight:{current:null},crypto:{randomUUID},preferencesEnabled:false,
     unread:1,page:{items:[item],unread_count:1},items:[item],actionError:null,itemErrors:{},loading:false,error:false,
     reconcileRead:()=>{},dismissReadError:()=>{state.actionError=null;state.readFailure.current=null;},setBusy:(next:any)=>{state.busy=typeof next==='function'?next(state.busy):next},setActionError:(value:any)=>state.actionError=value,
     setPage:(fn:any)=>state.page=typeof fn==='function'?fn(state.page):fn,setItems:(fn:any)=>state.items=typeof fn==='function'?fn(state.items):fn,setItemErrors:(fn:any)=>state.itemErrors=fn(state.itemErrors),
@@ -179,6 +180,13 @@ test('filtered policy: failed history does not publish a count; only the reminde
   h.calls[0].resolve({items:[],unread_count:99});h.calls[1].resolve({unread_count:3});await new Promise(resolve=>setImmediate(resolve));assert.equal(h.state.unread,3);
 });
 
+test('a missing reminder count never falls back to the unfiltered notification total',async()=>{
+  const h=sharedCounts();h.state.preferencesEnabled=true;h.state.scope.current.preferencesEnabled=true;
+  const pending=h.refresh(true);
+  h.calls[0].resolve({items:[],unread_count:99});h.calls[1].resolve({});await pending;
+  assert.equal(h.state.unread,null);
+});
+
 function reconciliation(){
   const h=sharedCounts();h.state.reconcileRead=runInNewContext(`${sourceFunction('NotificationBell.tsx','reconcileRead')};reconcileRead`,h.state);return h;
 }
@@ -255,9 +263,14 @@ for(const close of ['navigation','manual-after-ack','manual-before-ack'] as cons
   history.state.client=bell.state.client;history.state.scope.current={client:bell.state.client,session:1};
   history.state.onUnread=bell.begin;
   let shell:Promise<void>|undefined,count:Promise<void>|undefined;
-  history.state.announceInboxChange=()=>{shell=bell.refresh(true);};
+  history.state.announceInboxChange=()=>{
+    const event=new Event('freedom-inbox-updated') as Event & {previewScope?:string};
+    shell=bell.refresh(true,event);
+    assert.ok(event.previewScope);
+    return event.previewScope;
+  };
   const refreshCount=runInNewContext(`${sourceFunction('MemberMessages.tsx','refreshUnread')};refreshUnread`,history.state);
-  history.state.refreshUnread=()=>{count=refreshCount();};
+  history.state.refreshUnread=(scope:string)=>{count=refreshCount(scope);};
   const closeList=()=>{history.state.alive.current=false;history.state.lifetime.current++;history.state.unreadGeneration.current++;};
   history.state.go=closeList;
   const mark=runInNewContext(`${sourceFunction('MemberMessages.tsx','markRead')};markRead`,history.state);
@@ -266,7 +279,11 @@ for(const close of ['navigation','manual-after-ack','manual-before-ack'] as cons
   bell.calls[0].resolve(ack);await write;
   if(close==='manual-after-ack')closeList();
   assert.equal(bell.calls.length,close==='manual-before-ack'?2:3);
-  // Bell starts first; the subsequently abandoned history request must not reserve away its authority.
+  // This deferred client records each subscriber. PortalClient shares matching scopes on the wire.
+  if(count){
+    assert.equal(bell.calls[2].path,bell.calls[1].path);
+    assert.equal(bell.calls[2].options.coalesceScope,bell.calls[1].options.coalesceScope);
+  }
   bell.calls[1].resolve({items:[{...item,read_at:ack.read_at}],unread_count:0});await shell;
   if(count){bell.calls[2].resolve({items:[],unread_count:99});await count;}
   assert.equal(bell.state.unread,0);assert.equal(bell.calls.filter(call=>call.key).length,1);
@@ -312,10 +329,12 @@ function historyReconciliation(){
   h.state.keepReadProofs=runInNewContext(`${sourceFunction('MemberMessages.tsx','keepReadProofs')};keepReadProofs`,h.state);
   return {...h,load:historyLoad(h.state),more:runInNewContext(`${sourceFunction('MemberMessages.tsx','loadMore')};loadMore`,h.state),count:runInNewContext(`${sourceFunction('MemberMessages.tsx','refreshUnread')};refreshUnread`,h.state)};
 }
-for(const read of ['load','more','count'] as const)for(const unknown of [true,false])test(`history: fresh ${read} exact proof clears ${unknown?'unknown':'definite'} failure without another command`,async()=>{
+for(const read of ['load','more','count','preview'] as const)for(const unknown of [true,false])test(`history: fresh ${read} exact proof clears ${unknown?'unknown':'definite'} failure without another command`,async()=>{
   const h=historyReconciliation();h.state.unconfirmed=()=>unknown;
   const write=h.invoke(item);h.calls[0].reject(new Error('read result unavailable'));await write;assert.ok(h.state.itemErrors[item.notification_id]);
-  const pending=h[read]();h.calls[1].resolve({items:[{...item,read_at:ack.read_at}],unread_count:0,next_offset:null});await pending;
+  const pending=read==='preview'?h.count('post-write'):h[read]();
+  h.calls[1].resolve({items:[{...item,read_at:ack.read_at}],unread_count:0,next_offset:null});await pending;
+  if(read==='preview'){assert.deepEqual(h.counts,[]);assert.equal(h.calls[1].options.coalesceScope,'post-write');}
   assert.equal(h.state.itemErrors[item.notification_id],undefined);assert.equal(h.state.items.find((entry:any)=>entry.notification_id===item.notification_id)?.read_at,ack.read_at);
   assert.equal(h.state.keys.current.has(item.notification_id),false);assert.equal(h.state.unknownReads.current.has(item.notification_id),false);assert.equal(h.state.readIntents.current.has(item.notification_id),false);
   assert.equal(h.calls.filter(call=>call.key).length,1);assert.equal(h.navigations.length,0);assert.equal(h.events.length,0);

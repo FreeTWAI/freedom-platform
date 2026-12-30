@@ -30,6 +30,16 @@ export function hasDirectMessageChanges(
     || activity.unread_count !== shown.unread_count || activity.can_send !== shown.can_send;
 }
 
+/** Compare the whole loaded window, including receipts reconciled beyond the first page. */
+export function sameDirectMessagePage(shown: MessagePage, next: MessagePage): boolean {
+  return shown.unread_count === next.unread_count && shown.can_send === next.can_send
+    && (shown.retraction_count ?? '0') === (next.retraction_count ?? '0')
+    && shown.items.length === next.items.length && shown.items.every((item, index) => {
+      const other = next.items[index];
+      return item.message_id === other.message_id && item.read_at === other.read_at && item.retracted_at === other.retracted_at;
+    });
+}
+
 /** Re-read actual per-message receipts, not an inferred timestamp/read-through
  * cursor: a transaction may commit a message after another message was read. */
 export async function readLoadedDirectMessageReceipts(

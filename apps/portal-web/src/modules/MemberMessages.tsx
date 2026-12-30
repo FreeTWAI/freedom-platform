@@ -7,7 +7,7 @@ import type {SessionPayload,TabId} from '../types';
 import {MemberAvatar} from './MemberAvatar';
 import {MemberChannels} from './MemberChannels';
 import {useChatLeaveGuards} from './chat-leave-guards';
-import {announceInboxChange,INBOX_ALL_READ,NOTIFICATIONS_READ,type InboxUnread} from './member-inbox';
+import {announceInboxChange,notificationPreview,INBOX_ALL_READ,NOTIFICATIONS_READ,type InboxUnread} from './member-inbox';
 import {logConsoleEvent} from '../game-console-core';
 import {consoleChannel} from '../game-console-routing';
 import type {MemberCardData} from './Membership';
@@ -20,7 +20,7 @@ import {ChatBody,ChatQuote,ChatExtras,ChatRetracted,RetractMessageDialog,chatPay
 import {ChatInput,ChatTime,chatCalendarKey,useChatViewport,usePhoneChatBounds,useVisibleChatRead} from './ChatWorkspace';
 import {ChatSearch} from './ChatSearch';
 import {WorkshopIcon} from '../WorkshopIcon';
-import {compareDirectMessages,directMessageReceiptRefreshDue,hasDirectMessageChanges,mergeDirectMessagePage,readLoadedDirectMessageReceipts} from './direct-message-receipts';
+import {compareDirectMessages,directMessageReceiptRefreshDue,hasDirectMessageChanges,mergeDirectMessagePage,readLoadedDirectMessageReceipts,sameDirectMessagePage} from './direct-message-receipts';
 import {isFirstImageDecoderRejection,matchesDirectMessageAck,messageImageFileError,messageImageUrl,uploadMessageImage,type MessageImage} from './message-image-client';
 import {MessageImagePreview} from './MessageImagePreview';
 import {chatPollDue,idleChatPoll,resetChatPoll} from './adaptive-chat-poll';
@@ -147,11 +147,15 @@ export function Notifications({client,onUnread,onNavigate,onSocial,onOrder,onOpe
       setItems(value=>merge(value,keepReadProofs(page.items),item=>item.notification_id));setNextOffset(page.next_offset);if(countRequest===unreadGeneration.current){reconcileReads(page.items,readRequest);reportUnread(page.unread_count,page.items);}setMore({loading:false,error:''});
     }catch(cause){if(valid()){setMore({loading:false,error:fail(cause)});if(countRequest===unreadGeneration.current)reportUnread(null);}}
   }
-  async function refreshUnread(){
-    const current=++unreadGeneration.current,readRequest=++readRequests.current,reportUnread=onUnread(),session=client.sessionGeneration,epoch=lifetime.current;
+  async function refreshUnread(previewScope?:string){
+    const current=++unreadGeneration.current,readRequest=++readRequests.current,reportUnread=previewScope?undefined:onUnread(),session=client.sessionGeneration,epoch=lifetime.current;
     const valid=()=>alive.current&&epoch===lifetime.current&&scope.current.client===client&&scope.current.session===session&&session===client.sessionGeneration&&current===unreadGeneration.current;
-    // This read must not join a snapshot taken before the acknowledgement.
-    try{const page=await client.get<NoticePage>('/me/notifications?limit=1&offset=0');if(valid()){reconcileReads(page.items,readRequest);reportUnread(page.unread_count,page.items);}}catch{if(valid())reportUnread(null);}
+    // Join only this acknowledgement's fresh preview. The bell owns its filtered count.
+    try{
+      const page=previewScope?await notificationPreview<Pick<NoticePage,'items'|'unread_count'>>(client,previewScope)
+        :await client.get<NoticePage>('/me/notifications?limit=1&offset=0');
+      if(valid()){reconcileReads(page.items,readRequest);reportUnread?.(page.unread_count,page.items);}
+    }catch{if(valid())reportUnread?.(null);}
   }
   function keepReadProofs(records:Notice[]){
     return records.map(item=>readProofs.current.has(item.notification_id)?{...item,read_at:readProofs.current.get(item.notification_id)!}:item);
@@ -190,13 +194,14 @@ export function Notifications({client,onUnread,onNavigate,onSocial,onOrder,onOpe
       // A same-session acknowledgement still refreshes the shell after this list closes.
       if(!sameSession())return;
       if(!result||typeof result.read_at!=='string'||!/^\d{4}-\d{2}-\d{2}T/.test(result.read_at)||!Number.isFinite(Date.parse(result.read_at))||result.notification_id!==undefined&&result.notification_id!==id)throw new Error();
-      keys.current.delete(id);unknownReads.current.delete(id);readIntents.current.delete(id);announceInboxChange();
+      keys.current.delete(id);unknownReads.current.delete(id);readIntents.current.delete(id);
+      const previewScope=announceInboxChange();
       if(!valid())return;
       setItems(value=>value.map(entry=>entry.notification_id===id?{...entry,read_at:result.read_at}:entry));
       // Invalidate both full-page and pagination snapshots taken before the write.
       generation.current++;setMore({loading:false,error:''});
       if(inFlight.current!==null)void load(inFlight.current);
-      void refreshUnread();
+      void refreshUnread(previewScope);
       if(then)go(then);
     }catch(cause){
       if(!valid()||readIntents.current.get(id)!==intent)return;
@@ -488,7 +493,7 @@ export function DirectMessages({client,session,messageImagesEnabled=false,member
   useEffect(()=>{void loadConversations();},[loadConversations]);
   useEffect(()=>{const update=()=>void loadConversations(true);window.addEventListener(INBOX_ALL_READ,update);return()=>window.removeEventListener(INBOX_ALL_READ,update)},[loadConversations]);
 
-  const loadThread=useCallback(async(id:string,quiet=false)=>{
+  const loadThread=useCallback(async(id:string,quiet=false,receiptOnly=false)=>{
     // A read ACK or background refresh must not cancel a member's older-page request.
     const older=olderInFlight.current;
     if(quiet&&older?.id===id&&older.generation===threadGeneration.current){older.refresh=true;return true;}
@@ -496,7 +501,7 @@ export function DirectMessages({client,session,messageImagesEnabled=false,member
     const current=++threadGeneration.current;threadInFlight.current={id,quiet};
     if(quiet)quietInFlight.current.set(current,id);
     const queued=olderQueued.current;if(queued?.id===id)queued.generation=current;
-    idlePoll.current=resetChatPoll();
+    if(!receiptOnly)idlePoll.current=resetChatPoll();
     const receiptVersion=receiptRefresh.current.get(id);
     setThreadMore(value=>({loading:quiet&&queued?.id===id,error:quiet?value.error:''}));if(!quiet)setReadError(readIssues.current.get(id)??'');
     if(quiet)setThreadRefresh({loading:true,error:''});else{setThreadStatus('loading');setThreadError('');setThreadRefresh({loading:false,error:''});setThread(null);}
@@ -520,14 +525,17 @@ export function DirectMessages({client,session,messageImagesEnabled=false,member
       if(receiptRefresh.current.get(id)===receiptVersion)receiptRefresh.current.delete(id);
       receiptCheckedAt.current.set(id,Date.now());
       historyRevision.current++;
+      const mergeItems=(existing:Thread)=>refreshed?newestMessages(refreshed):mergeDirectMessagePage(value.items,existing.items,receipts);
+      const items=quiet&&previous?mergeItems(previous):value.items;
       setThread(existing=>{
         if(!quiet||!existing)return value;
         const fresh=value.items.filter(item=>!existing.items.some(known=>known.message_id===item.message_id));
         if(fresh.length&&!stick.current)setHasNew(true);
         // A recent page cannot tell how many messages arrived while this tab was hidden.
         // Restart older paging behind it when new ids appear, so a gap is never skipped.
-        return {...value,items:refreshed?newestMessages(refreshed):mergeDirectMessagePage(value.items,existing.items,receipts),next_offset:fresh.length?value.next_offset:existing.next_offset};
-      });setThreadStatus('ready');setThreadRefresh({loading:false,error:''});setLiveError('');return true;
+        return {...value,items:existing===previous?items:mergeItems(existing),next_offset:fresh.length?value.next_offset:existing.next_offset};
+      });setThreadStatus('ready');setThreadRefresh({loading:false,error:''});setLiveError('');
+      return receiptOnly&&previous&&sameDirectMessagePage(previous,{...value,items})?'unchanged':true;
     }catch(cause){
       if(current===threadGeneration.current)threadInFlight.current=null;
       if(current!==threadGeneration.current||currentPeer.current!==id)return;
@@ -551,7 +559,8 @@ export function DirectMessages({client,session,messageImagesEnabled=false,member
     // Other conversations remain discoverable without reloading their previews every second.
     // Amortize a multi-page sweep: no extra background requests per eight seconds as history grows.
     const listPollMs=CONVERSATION_POLL_MS*Math.ceil(convWindow.current.span/COMMUNICATION_PAGE_MAX_LIMIT);
-    if(Date.now()-listCheckedAt.current>=listPollMs)void loadConversations(true,true);
+    const lastListCheck=listCheckedAt.current;
+    if(Date.now()-lastListCheck>=listPollMs)void loadConversations(true,true);
     if(polling.current||Date.now()<retryAt.current)return;
     if(!shown.readingThread||!id||shown.threadStatus!=='ready'||!shown.thread||shown.reading||shown.sending||threadInFlight.current||moreState.current.loading)return;
     const refreshDue=receiptRefresh.current.has(id)||directMessageReceiptRefreshDue(shown.thread.items,me,receiptCheckedAt.current.get(id)??0,Date.now());
@@ -561,13 +570,16 @@ export function DirectMessages({client,session,messageImagesEnabled=false,member
       const activity=await client.get<ConversationActivity>(`/me/conversations/${encodeURIComponent(id)}/activity`,{background:true});
       if(!alive.current||generation!==threadGeneration.current||currentPeer.current!==id||!snapshot.current.active||snapshot.current.sending)return;
       const receiptsDue=directMessageReceiptRefreshDue(shown.thread.items,me,receiptCheckedAt.current.get(id)??0,Date.now());
-      if(!hasDirectMessageChanges(activity,shown.thread,receiptRefresh.current.has(id)||receiptsDue)){if(idlePoll.current===schedule)idlePoll.current=idleChatPoll(schedule,checkedAt);failures.current=0;retryAt.current=0;setLiveError('');return;}
-      idlePoll.current=resetChatPoll();
-      const nextGeneration=threadGeneration.current+1,refreshed=await loadThread(id,true);
+      const changed=hasDirectMessageChanges(activity,shown.thread,receiptRefresh.current.has(id));
+      const idle=()=>{if(idlePoll.current===schedule)idlePoll.current=idleChatPoll(schedule,checkedAt);};
+      if(!changed&&!receiptsDue){idle();failures.current=0;retryAt.current=0;setLiveError('');return;}
+      const nextGeneration=threadGeneration.current+1,refreshed=await loadThread(id,true,!changed);
       if(!alive.current||currentPeer.current!==id||threadGeneration.current!==nextGeneration)return;
+      if(refreshed!=='unchanged')idlePoll.current=resetChatPoll();
       if(!refreshed){retryAt.current=Date.now()+Math.min(60000,2000*2**Math.min(++failures.current,5));setLiveError('新訊息更新暫停，會自動重試。草稿仍保留，也可手動重讀。');return;}
       failures.current=0;retryAt.current=0;setLiveError('');
-      if(convWindow.current.span<=COMMUNICATION_PAGE_MAX_LIMIT)void loadConversations(true,true);
+      if(refreshed==='unchanged'){idle();return;}
+      if(listCheckedAt.current===lastListCheck&&convWindow.current.span<=COMMUNICATION_PAGE_MAX_LIMIT)void loadConversations(true,true);
       announceInboxChange();
     }catch(cause){
       if(!alive.current||generation!==threadGeneration.current||currentPeer.current!==id)return;

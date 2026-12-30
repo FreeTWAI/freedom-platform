@@ -1,3 +1,4 @@
+import {chatPollClock} from './chat-poll-clock.js';
 import {navigate} from './navigation.js';
 import {openSettingsPanel,closeSettingsMenu} from './settings-menu-helpers.js';
 import {DEFAULT_LAUNCHER_PLACEMENT,LAUNCHER_PLACEMENT_KEY,parseLauncherPlacement,launcherBounds,launcherPoint,snapLauncher,launcherDragPoint,launcherDragStarted} from '../../modules/member-communications/portal/floating-message-placement.js';
@@ -225,6 +226,68 @@ test('a direct read ACK refreshes list totals after a newer manual thread read',
     await expect(draft).toHaveValue('讀取競態保留草稿');
     expect(fixture.counts().reads).toBe(1);
   }finally{fixture.release();}
+});
+
+test('pending direct receipts reconcile every eight seconds without waking the inbox or resetting idle polling',async({page})=>{
+  await page.clock.install({time:new Date('2026-10-09T12:00:00Z')});
+  await page.clock.pauseAt(new Date('2026-10-09T12:00:01Z'));
+  const peer='20000000-0000-4000-8000-000000000099',owner='20000000-0000-4000-8000-000000000001';
+  const root=`/api/v1/me/conversations/${peer}`,participant={user_id:peer,display_name:'合成回條夥伴',avatar_url:null,last_seen_at:null,is_online:false};
+  const rows=[2,1].map(n=>({message_id:`30000000-0000-4000-8000-00000000000${n}`,sender_ref:owner,recipient_ref:peer,
+    body:`合成回條 ${n}`,created_at:`2026-10-04T00:00:0${n}.000000Z`,read_at:null as string|null,retracted_at:null}));
+  let second=0,notices=1;
+  const history:number[]=[],lists:number[]=[],badges:number[]=[],channels:number[]=[],bell:number[]=[],reminders:number[]=[];
+  await page.route('**/api/v1/site',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),notification_preferences_enabled:true}});});
+  await page.route('**/api/v1/me/notifications?*',route=>{bell.push(second);return route.fulfill({json:{items:[],unread_count:20}});});
+  await page.route('**/api/v1/me/notification-preferences/reminders',route=>{reminders.push(second);return route.fulfill({json:{unread_count:notices}});});
+  await page.route('**/api/v1/me/notification-preferences/channel-reminders',route=>{channels.push(second);return route.fulfill({json:{guild:0,squad:0,world:0}});});
+  await page.route('**/api/v1/me/conversations?*',route=>{
+    (new URL(route.request().url()).searchParams.get('limit')==='1'?badges:lists).push(second);
+    return route.fulfill({json:{items:[{participant,can_send:true,last_message:rows[0],unread_count:0}],unread_count:0,next_offset:null}});
+  });
+  await page.route(url=>url.pathname===root+'/activity',route=>route.fulfill({json:{last_message_id:rows[0].message_id,last_outgoing:rows[0],unread_count:0,can_send:true}}));
+  await page.route(url=>url.pathname===root+'/messages',route=>{
+    history.push(second);return route.fulfill({json:{participant,can_send:true,items:rows,unread_count:0,next_offset:null}});
+  });
+  await login(page);
+  const trigger=page.locator('.notification-bell-trigger');
+  await expect(trigger).toHaveAccessibleName('通知，1 則未讀');
+  await page.locator('.floating-messages').click();
+  // React can defer the lazy panel's reveal while the clock is paused.
+  const peerButton=page.getByRole('list',{name:'對話列表'}).getByRole('button',{name:/合成回條夥伴/});
+  await expect.poll(async()=>{await page.clock.runFor(100);return peerButton.count();}).toBe(1);
+  await peerButton.click();
+  const older=page.locator(`[data-message-id="${rows[1].message_id}"]`);
+  await expect(older).toContainText('已送出');
+  const clock=chatPollClock(page,root+'/activity');
+  // Align the first interval with selection even if the list mounted a fraction of a tick earlier.
+  second=1;await clock.poll(()=>page.clock.fastForward(1000));
+  const tick=async()=>{
+    second++;
+    const due=second%8===0;
+    const reload=due?page.waitForResponse(response=>new URL(response.url()).pathname===root+'/messages'):null;
+    await clock.tick(second===2||second===3||due||second%8===5);
+    if(reload){
+      expect(await (await reload).finished()).toBeNull();
+      await expect(page.getByRole('button',{name:'重新讀取訊息',exact:true})).toHaveAttribute('aria-disabled','false');
+    }
+  };
+  while(second<60)await tick();
+  const positive=(times:number[])=>times.filter(time=>time>0);
+  const deadlines=[8,16,24,32,40,48,56];
+  expect(positive(history)).toEqual(deadlines);expect(positive(lists)).toEqual(deadlines);
+  // Only the independent quiet-hours clock reads chat counters.
+  await expect.poll(()=>positive(channels)).toEqual([30,60]);
+  expect(positive(badges)).toEqual([30,60]);
+  expect(positive(bell)).toEqual([]);expect(positive(reminders)).toEqual([]);
+  rows[1].read_at='2026-10-09T12:01:01Z';notices=2;
+  while(second<64)await tick();
+  await expect(older).toContainText('對方已讀');
+  await expect(trigger).toHaveAccessibleName('通知，2 則未讀');
+  expect(positive(bell)).toEqual([64]);expect(positive(reminders)).toEqual([64]);
+  expect(positive(channels)).toEqual([30,60,64]);expect(positive(badges)).toEqual([30,60,64]);
+  expect(positive(history)).toEqual([...deadlines,64]);expect(positive(lists)).toEqual([...deadlines,64]);
+  await clock.tick(true);
 });
 
 test('legacy loaded history is reread at microsecond precision before quiet refresh replaces it',async({page})=>{
