@@ -1,4 +1,4 @@
-import {holdFirstPhoto} from './deferred-photos.js';
+import {checkPhotoRecovery, holdFirstPhoto} from './deferred-photos.js';
 import {mkdirSync} from 'node:fs';
 import sharp from 'sharp';
 import {test, expect, type BrowserContext, type Page} from './fixtures.js';
@@ -523,6 +523,21 @@ test('phone album reserves slots, loads nearby photos after load, distant ones o
       expect(await layout()).toEqual(initial);
     } finally { await context.close(); }
   }
+});
+
+test('phone album photos survive a failed script and print before scrolling', async ({browser}) => {
+  const context = await browser.newContext({viewport: {width: 390, height: 844},
+    isMobile: true, hasTouch: true, deviceScaleFactor: 3});
+  try {
+    await allowLocal(context);
+    const page = await context.newPage();
+    // Model enough video links to put the photo grid outside the lookahead.
+    await page.route('**/highlights.css', async route => {
+      const response = await route.fetch();
+      await route.fulfill({response, body: await response.text() + '.hl-photos{margin-top:200vh}'});
+    });
+    await checkPhotoRecovery(page, `/highlights/${ONLINE}`, page.locator('.hl-posters img, .hl-photos img'), 1);
+  } finally { await context.close(); }
 });
 
 test('badges, chips and placeholders stay readable in light, dark and versefolk', async ({page, e2eAuthPool}) => {

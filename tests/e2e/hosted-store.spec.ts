@@ -1,4 +1,4 @@
-import {holdFirstPhoto} from './deferred-photos.js';
+import {checkPhotoRecovery, holdFirstPhoto} from './deferred-photos.js';
 import {canonicalHash} from '../../apps/portal-web/src/portal-route';
 import {test as memberTest} from './member-feature-fixture.js';
 import {setupCartFixtureStore} from './storefront-cart-fixture.js';
@@ -21,7 +21,7 @@ const flow = (page: Page) => page.getByRole('region', {name: '啟動應用', exa
 const storePage = (page: Page) => page.locator('.hosted-store');
 const slugFor = () => 'Island-' + randomUUID().replaceAll('-', '').slice(0, 8).replace(/[0-9]/g, digit => String.fromCharCode(97 + Number(digit)));
 
-test('phone catalog fetches nearby photos after load, distant photos on scroll and all without script', async ({browser, baseURL}) => {
+async function catalogPhotos(page: Page) {
   const products = [1, 2, 3, 4].map(n => ({sku: 'P000' + n, title: '茶杯' + n, description: '手作茶杯', price_minor: 100}));
   const store = {slug: 'phone-shop', name: '茶器', brand: null, description: '手作', currency: 'TWD', revision: '1',
     published_at: '2026-10-20T00:00:00.000Z', transaction_state: 'not_enabled', products} as const;
@@ -29,17 +29,34 @@ test('phone catalog fetches nearby photos after load, distant photos on scroll a
     content_type: 'image/webp', byte_size: 100, width: 120, height: 80}}));
   const html = storeHtml(store, 'catalog-grid-v1', photos);
   const image = await photoSource('cup.png', '#315500');
+  await page.route('**/shops/phone-shop', async route => {
+    const response = await route.fetch();
+    await route.fulfill({response, status: 200, body: html});
+  });
+  const media = '**/shops/phone-shop/media/1/*';
+  await page.context().route(media, route => route.fulfill({body: image.buffer, contentType: image.mimeType}));
+  return {photos, media};
+}
+
+test('catalog photos survive a failed script on phone and desktop and print before scrolling', async ({browser, baseURL}) => {
+  for (const phone of [true, false]) {
+    const context = await browser.newContext({baseURL, isMobile: phone, hasTouch: phone, deviceScaleFactor: phone ? 3 : 1,
+      viewport: phone ? {width: 390, height: 844} : {width: 1366, height: 768}});
+    try {
+      const page = await context.newPage();
+      await catalogPhotos(page);
+      await checkPhotoRecovery(page, '/shops/phone-shop', page.locator('.shop-product-photo'), phone ? 1 : 3);
+    } finally { await context.close(); }
+  }
+});
+
+test('phone catalog fetches nearby photos after load, distant photos on scroll and all without script', async ({browser, baseURL}) => {
   for (const javaScriptEnabled of [true, false]) {
     const context = await browser.newContext({baseURL, javaScriptEnabled, isMobile: true, hasTouch: true,
       viewport: {width: 390, height: 844}, deviceScaleFactor: 3});
     try {
       const page = await context.newPage();
-      await page.route('**/shops/phone-shop', async route => {
-        const response = await route.fetch();
-        await route.fulfill({response, status: 200, body: html});
-      });
-      const media = '**/shops/phone-shop/media/1/*';
-      await context.route(media, route => route.fulfill({body: image.buffer, contentType: image.mimeType}));
+      const {photos, media} = await catalogPhotos(page);
       const requests: string[] = [];
       page.on('request', r => { if (r.resourceType() === 'image') requests.push(new URL(r.url()).pathname); });
       const checkRequests = javaScriptEnabled && await holdFirstPhoto(page, media);

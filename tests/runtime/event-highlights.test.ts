@@ -525,11 +525,13 @@ test('public html escapes member text, pages with a cursor, and chooses the og i
   await pool.query('INSERT INTO community_event_banners(event_id,image_bytes,orientation) VALUES ($1,$2,\'landscape\')', [eventId, banner]);
   const withBanner = await call('/highlights/' + eventId);
   assert.equal(withBanner.text.split('<script src="/visible-photos.js" defer></script>').length, 2);
-  assert.equal(withBanner.text.split('<picture data-defer-photo><source media="(scripting: enabled)"').length - 1, 3);
-  for (const [width, height] of [[1200, 675], [1200, 1600], [480, 360]]) {
-    assert.ok(withBanner.text.includes(`width="${width}" height="${height}" loading="eager"></picture>`));
-  }
-  assert.ok(withBanner.text.includes(`<img src="${photo.data.thumb_url}"`));
+  // Only the banner, the first image, loads with the page.
+  assert.equal(withBanner.text.split('<picture data-defer-photo>').length - 1, 2);
+  assert.ok(withBanner.text.includes('<figure><img src="/api/v1/public/event-highlights/'));
+  assert.ok(withBanner.text.includes('width="1200" height="675" loading="eager">'));
+  assert.ok(withBanner.text.includes('width="1200" height="1600" loading="lazy"></picture>'));
+  assert.ok(withBanner.text.includes(`<picture data-defer-photo><img src="${photo.data.thumb_url}"`));
+  assert.ok(withBanner.text.includes('width="480" height="360" loading="lazy"></picture>'));
   assert.match(withBanner.text, new RegExp(`og:image" content="${LIVE}/api/v1/public/event-highlights/${eventId}/banner"`));
   assert.match(withBanner.text, /property="og:image:width" content="1200"/);
   assert.match(withBanner.text, /property="og:image:height" content="675"/);

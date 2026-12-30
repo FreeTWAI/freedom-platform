@@ -18,9 +18,9 @@ export function highlightMetaDescription(description: string | null | undefined)
   return chars.length <= 160 ? collapsed : chars.slice(0, 160).join('');
 }
 function absolute(origin: string, url: string) { return url.startsWith('https://') || url.startsWith('http://') ? url : origin + url; }
-function head(origin: string, path: string, title: string, description: string, image: {url: string; width: number; height: number; alt: string}, type: 'website' | 'article') {
+function head(origin: string, path: string, title: string, description: string, image: {url: string; width: number; height: number; alt: string}, type: 'website' | 'article', photos = false) {
   const url = origin + path, src = escape(absolute(origin, image.url));
-  return `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title><link rel="canonical" href="${escape(url)}"><meta name="description" content="${escape(description)}"><meta property="og:type" content="${type}"><meta property="og:site_name" content="自由工坊"><meta property="og:locale" content="zh_TW"><meta property="og:title" content="${escape(title)}"><meta property="og:description" content="${escape(description)}"><meta name="twitter:description" content="${escape(description)}"><meta property="og:url" content="${escape(url)}"><meta property="og:image" content="${src}"><meta property="og:image:width" content="${image.width}"><meta property="og:image:height" content="${image.height}"><meta property="og:image:alt" content="${escape(image.alt)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${src}"><meta name="twitter:image:alt" content="${escape(image.alt)}"><link rel="stylesheet" href="/highlights.css"></head>`;
+  return `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title><link rel="canonical" href="${escape(url)}"><meta name="description" content="${escape(description)}"><meta property="og:type" content="${type}"><meta property="og:site_name" content="自由工坊"><meta property="og:locale" content="zh_TW"><meta property="og:title" content="${escape(title)}"><meta property="og:description" content="${escape(description)}"><meta name="twitter:description" content="${escape(description)}"><meta property="og:url" content="${escape(url)}"><meta property="og:image" content="${src}"><meta property="og:image:width" content="${image.width}"><meta property="og:image:height" content="${image.height}"><meta property="og:image:alt" content="${escape(image.alt)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${src}"><meta name="twitter:image:alt" content="${escape(image.alt)}"><link rel="stylesheet" href="/highlights.css">${photos ? visiblePhotosScript : ''}</head>`;
 }
 function shell(inner: string, footer: string, discoveryEnabled: boolean) {
   return `<body>${discoveryEnabled ? PUBLIC_REVALIDATION_MARKUP : ''}<header class="hl-top"><a href="/">${publicLogo.highlights}</a><a href="/highlights">活動集錦</a></header><main>${inner}</main><footer class="hl-foot">${footer}<p>自由工坊活動集錦</p></footer></body></html>`;
@@ -58,8 +58,10 @@ function paragraphs(description: string) {
   return description.split(/\n+/).map(line => line.trim()).filter(Boolean).map(line => `<p>${escape(line)}</p>`).join('') || '<p>這場活動沒有留下說明。</p>';
 }
 
-function albumImage(src: string, alt: string, {width, height}: {width: number; height: number}) {
-  return deferredPhoto(`<img src="${escape(src)}" alt="${escape(alt)}" width="${width}" height="${height}" loading="eager">`);
+// The first album image loads with the page. The rest wait for the nearby-photo observer.
+function albumImage(src: string, alt: string, {width, height}: {width: number; height: number}, eager: boolean) {
+  const img = `<img src="${escape(src)}" alt="${escape(alt)}" width="${width}" height="${height}" loading="${eager ? 'eager' : 'lazy'}">`;
+  return eager ? img : deferredPhoto(img);
 }
 
 export async function highlightsDetailHtml(pool: Pool, origin: string, eventId: string, discoveryEnabled=false, outcomesEnabled=false) {
@@ -69,12 +71,14 @@ export async function highlightsDetailHtml(pool: Pool, origin: string, eventId: 
   const posters = detail.items.filter(item => item.kind === 'poster');
   const links = detail.items.filter(item => item.kind === 'link');
   const photos = detail.items.filter(item => item.kind === 'photo');
+  const firstPoster = detail.banner_url ? undefined : posters.find(item => 'image_url' in item);
+  const firstPhoto = detail.banner_url || firstPoster ? undefined : photos.find(item => 'image_url' in item);
   const banner = detail.banner_url
-    ? `<figure>${albumImage(detail.banner_url, detail.title + ' 海報', eventPosterDimensions(detail.banner_orientation ?? 'landscape'))}</figure>`
+    ? `<figure>${albumImage(detail.banner_url, detail.title + ' 海報', eventPosterDimensions(detail.banner_orientation ?? 'landscape'), true)}</figure>`
     : '';
   const posterHtml = posters.map(item => {
     if (!('image_url' in item)) return '';
-    const image = albumImage(item.image_url, item.title || '海報', highlightDimensions(item.orientation));
+    const image = albumImage(item.image_url, item.title || '海報', highlightDimensions(item.orientation), item === firstPoster);
     return `<figure>${image}${item.title ? `<figcaption>${escape(item.title)}</figcaption>` : ''}</figure>`;
   }).join('');
   const posterSection = banner || posterHtml ? `<section><h2>海報</h2><div class="hl-posters">${banner}${posterHtml}</div></section>` : '';
@@ -85,17 +89,16 @@ export async function highlightsDetailHtml(pool: Pool, origin: string, eventId: 
     return `<article class="hl-link">${thumb}<h3>${escape(item.title || '相關連結')}</h3><p class="hl-platform">${escape(platformLabel[platform] ?? '連結')}</p><p><a href="${escape(String(url))}" target="_blank" rel="noopener noreferrer">開啟影片 ↗</a></p></article>`;
   }).join('');
   const photoHtml = photos.map(item => 'image_url' in item
-    ? `<a href="${escape(item.image_url)}">${albumImage(item.thumb_url, item.title || '活動照片', highlightThumbDimensions)}</a>`
+    ? `<a href="${escape(item.image_url)}">${albumImage(item.thumb_url, item.title || '活動照片', highlightThumbDimensions, item === firstPhoto)}</a>`
     : '').join('');
   const linkSection = linkHtml ? `<section><h2>錄影與影片</h2><div class="hl-links">${linkHtml}</div></section>` : '';
   const photoSection = photoHtml ? `<section><h2>活動照片</h2><div class="hl-photos">${photoHtml}</div></section>` : '';
   const empty = detail.items.length ? '' : '<p class="hl-empty">還沒有人補上內容。有閱讀權限的社群會員可以補上有權分享的照片、海報或影片連結。</p>';
   const summary = `<h1>${escape(detail.title)}</h1><p>${escape(highlightWhen(detail.starts_at, detail.ends_at))} · ${escape(modeLabel[detail.mode] ?? detail.mode)} · ${escape(kindLabel[detail.event_kind] ?? detail.event_kind)}</p><p>主辦 ${escape(detail.organizer_name)} · ${detail.attending_count} 人回覆 Going（不代表實際出席）</p><div class="hl-copy">${paragraphs(detail.description)}</div>`;
   const outcomeSection=outcomes.length?`<section><h2>活動精華與成果</h2>${outcomes.map(item=>`<article class="hl-card"><h3>${escape(item.title)}</h3><p>作者：${escape(item.author.display_name)}</p>${paragraphs(item.summary)}${item.refs.length?`<ul>${item.refs.map(ref=>`<li><a href="${escape(ref.path)}">${escape(ref.title)}</a>${ref.author?` · 作者：${escape(ref.author.display_name)}`:''}</li>`).join('')}</ul>`:''}</article>`).join('')}</section>`:'';
-  const script = posterSection || photoSection ? visiblePhotosScript : '';
-  const body = `${script}${summary}${outcomeSection}${posterSection}${linkSection}${photoSection}${empty}`;
+  const body = `${summary}${outcomeSection}${posterSection}${linkSection}${photoSection}${empty}`;
   const footer = `<a href="${discoveryEnabled ? `/?join=1&amp;return_to=${encodeURIComponent(`/highlights/${eventId}`)}` : '/'}">加入自由工坊</a><a href="/#highlights/${escape(eventId)}">會員登入後補上照片或影片連結</a>`;
-  return head(origin, `/highlights/${eventId}`, `${detail.title}｜自由工坊活動集錦`, highlightMetaDescription(detail.description), image, 'article') + shell(body, footer, discoveryEnabled);
+  return head(origin, `/highlights/${eventId}`, `${detail.title}｜自由工坊活動集錦`, highlightMetaDescription(detail.description), image, 'article', Boolean(posterSection || photoSection)) + shell(body, footer, discoveryEnabled);
 }
 
 export function highlightsNotFoundHtml(origin: string, discoveryEnabled=false) {

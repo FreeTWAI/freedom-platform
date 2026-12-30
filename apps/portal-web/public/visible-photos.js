@@ -1,7 +1,12 @@
 (() => {
-  const images = [...document.querySelectorAll('picture[data-defer-photo] > img')];
-  const reveal = image => image.previousElementSibling?.remove();
-  if (!('IntersectionObserver' in window)) return images.forEach(reveal);
+  const slots = [...document.querySelectorAll('picture[data-defer-photo]')];
+  function reveal(slot) {
+    const image = slot.querySelector('img');
+    image.previousElementSibling?.remove(); // Older pages have a placeholder source.
+    image.loading = 'eager';
+    return image;
+  }
+  if (!('IntersectionObserver' in window)) return slots.forEach(reveal);
 
   function observe(margin) {
     const observer = new IntersectionObserver(entries => {
@@ -11,21 +16,27 @@
         reveal(target);
       }
     }, {rootMargin: `${margin}px 0px`});
-    for (const image of images) if (image.previousElementSibling) observer.observe(image);
+    for (const slot of slots) if (slot.querySelector('source, img[loading="lazy"]')) observer.observe(slot);
     return observer;
   }
 
-  // The first observer callback can arrive after load. Start nearby photos now
-  // so they hold load open before we widen the margin.
+  // Promoting lazy images can start a request without delaying window.load.
   const initial = 120;
-  images.filter(image => {
-    const {top, bottom} = image.getBoundingClientRect();
+  const nearby = slots.filter(slot => {
+    const {top, bottom} = slot.getBoundingClientRect();
     return top <= innerHeight + initial && bottom >= -initial;
-  }).forEach(reveal);
+  }).map(reveal);
 
   const observer = observe(initial);
-  window.addEventListener('load', () => {
+  document.documentElement.classList.add('observing-photos');
+  window.addEventListener('load', async () => {
+    await Promise.allSettled(nearby.map(image => image.decode()));
     observer.disconnect();
     observe(1250);
   }, {once: true});
+  window.addEventListener('beforeprint', () => {
+    // Print CSS already exposes the images. Let the printer wait for native
+    // lazy loads before promoting any remaining slots on the next frame.
+    requestAnimationFrame(() => slots.forEach(reveal));
+  });
 })();

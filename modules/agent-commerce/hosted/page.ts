@@ -78,11 +78,17 @@ export function storeHtml(store: PublicStoreProjection, template: StoreTemplate 
   const displayed=category?.skus?category.skus.map(sku=>all.find(p=>p.sku===sku)!):all;
   const cover = all.map(product => photos.get(product.sku)).find(Boolean);
   const deferPhotos = !preview && displayed.some(p => photos.get(p.sku));
+  // The phone grid is one column. Featured cards precede the regular catalogue.
+  const featuredSkus = category?.selected ? [] : (catalog && appearance
+    ? featuredGroupSkus(appearance.featured_skus, catalog) : appearance?.featured_skus ?? []);
+  const firstSku = featuredSkus.find(sku => photos.get(sku) && displayed.some(p => p.sku === sku))
+    ?? displayed.find(p => photos.get(p.sku))?.sku;
   const rendered = new Map(displayed.map(p => {
     const variant=catalog?variantCardDetail(store,p.sku,catalog):undefined;
     const mediaPhoto = photos.get(p.sku);
-    const img = picture(mediaPhoto, p.title, deferPhotos);
-    const photo = deferPhotos && mediaPhoto ? deferredPhoto(img) : img;
+    const eager = deferPhotos && p.sku === firstSku;
+    const img = picture(mediaPhoto, p.title, eager);
+    const photo = deferPhotos && mediaPhoto && !eager ? deferredPhoto(img) : img;
     const path = previewBase?`${previewBase}/products/${p.sku}`:productPath(store, p.sku);
     const image = preview && !previewBase ? `<div class="shop-photo-link">${photo}</div>` : `<a class="shop-photo-link" href="${path}" aria-label="查看${escape(p.title)}">${photo}</a>`;
     const title = preview && !previewBase ? escape(p.title) : `<a href="${path}">${escape(p.title)}</a>`;
@@ -94,8 +100,8 @@ export function storeHtml(store: PublicStoreProjection, template: StoreTemplate 
   const banner = preview ? '<aside class="shop-preview-notice">這是未發布的預覽。發布後才會有可分享的商店與商品頁。</aside>' : '';
   const coverImage=appearance?.cover?appearanceImage(appearance.cover):null;
   const explicitCover=coverImage?`<div class="shop-cover"><img src="${escape(coverImage.read_path)}" alt="${escape(store.name)}的封面圖" width="${coverImage.width}" height="${coverImage.height}" decoding="async" fetchpriority="high"></div>`:'';
-  const featured=(catalog&&appearance?featuredGroupSkus(appearance.featured_skus,catalog):appearance?.featured_skus)?.flatMap(sku=>rendered.has(sku)?[rendered.get(sku)!]:[])??[];
-  const featuredSection=!category?.selected&&featured.length?`<section class="shop-catalog shop-featured" aria-labelledby="featured-products"><div class="shop-section-heading"><h2 id="featured-products">主打商品</h2></div><ul class="shop-products${list?' shop-products-list':''}">${featured.join('')}</ul></section>`:'';
+  const featured = featuredSkus.flatMap(sku => rendered.has(sku) ? [rendered.get(sku)!] : []);
+  const featuredSection=featured.length?`<section class="shop-catalog shop-featured" aria-labelledby="featured-products"><div class="shop-section-heading"><h2 id="featured-products">主打商品</h2></div><ul class="shop-products${list?' shop-products-list':''}">${featured.join('')}</ul></section>`:'';
   return shell(store.name, store.description, `${banner}${explicitCover?'<div class="shop-hero">':''}<header class="shop-brand-header"><p class="shop-eyebrow">${escape(store.brand ?? '獨立商店')}</p><h1>${escape(store.name)}</h1><div class="shop-introduction">${paragraphs(summary(store.description))}</div><a class="shop-button" href="#products">瀏覽商品 <span aria-hidden="true">↓</span></a></header>${explicitCover}${explicitCover?'</div>':''}${category?.nav??''}${featuredSection}<section class="shop-catalog" aria-labelledby="products"><div class="shop-section-heading"><h2 id="products">${escape(category?.selected?.name??'店裡的商品')}</h2><p>${displayed.length} 件商品</p></div>${items ? `<ul class="shop-products${list ? ' shop-products-list' : ''}">${items}</ul>` : '<p class="shop-empty">店主正在準備商品，稍後再回來看看。</p>'}</section>${preview || open ? '' : conditions(store)}`, metadata(store.name, store.description, `/shops/${store.slug}`, coverImage ?? cover, share)+(catalog?variantsAssets:'')+(categories?categoriesAssets:''), Boolean(preview), open ? store.slug : undefined, store, appearance,policies, deferPhotos);
 }
 export function productHtml(store: PublicStoreProjection, sku: string, media: Media = [], share?: PublicShare, purchase?: PurchaseState, appearance?: RenderAppearance, policies?:RenderPolicies,gallery?:RenderGallery,previewBase?:string,catalog?:RenderCatalog) {

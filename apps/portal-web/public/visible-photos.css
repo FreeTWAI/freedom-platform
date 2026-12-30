@@ -1,0 +1,9 @@
+/* Clip the lazy image, keeping its slot measurable. Only a running observer
+   pauses this brief grace period. Otherwise native loading takes over. */
+@media screen and (scripting: enabled) {
+  picture[data-defer-photo] { display: block; }
+  .shop-photo-link > picture[data-defer-photo] { height: 100%; }
+  [data-defer-photo] > img[loading="lazy"] { animation: wait-for-photos 1s step-end; }
+  .observing-photos [data-defer-photo] > img[loading="lazy"] { animation-play-state: paused; }
+  @keyframes wait-for-photos { from { clip-path: inset(100%); } }
+}

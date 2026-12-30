@@ -12,6 +12,7 @@
     "apps/portal-web/public/brand/freedom-workshop-440.webp",
     "apps/portal-web/public/brand/freedom-workshop-64.webp",
     "apps/portal-web/public/brand/freedom-workshop-660.webp",
+    "apps/portal-web/public/visible-photos.css",
     "apps/portal-web/public/visible-photos.js",
     "apps/portal-web/src/modules/PlatformLogo.tsx",
     "apps/portal-web/src/modules/auth/PasswordField.tsx",

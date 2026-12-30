@@ -148,9 +148,9 @@ test('PHOTO-DOMAIN-02 bytes and HEAD recheck the same publication after I/O; old
   assert.equal(head.status,200);assert.equal(head.headers.get('cache-control'),'no-store');assert.equal(head.headers.get('x-content-type-options'),'nosniff');assert.equal(head.headers.get('content-type'),'image/webp');assert.equal(await head.text(),'');assert(f.store.gets>before);
   const html=await f.app.request(f.h.origin+'/shops/'+s.slug);assert.equal(html.headers.get('cache-control'),'no-store');const markup=await html.text();
   assert.ok(markup.includes('<script src="/visible-photos.js" defer></script>'));
-  assert.ok(markup.includes('<picture data-defer-photo><source media="(scripting: enabled)"'));
+  assert.ok(markup.includes('<picture data-defer-photo><img class="shop-logo"'));
   assert.ok(markup.includes(`<img class="shop-product-photo" src="${path}"`));
-  assert.ok(markup.includes('loading="eager" decoding="async"></picture>'));
+  assert.ok(markup.includes('loading="eager" decoding="async"></a>'));
   f.store.afterGet=async()=>{f.store.afterGet=undefined;await publish(s,'unpublish');};
   await expectMissingPhoto(path);
   await publish(s);await f.h.pool.query("UPDATE deployment_bindings SET state='suspended' WHERE tenant_id=$1 AND instance_id=$2",[s.tenantId,s.instanceId]);
