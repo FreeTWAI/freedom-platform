@@ -25,12 +25,19 @@ test.describe('enabled notification preferences',()=>{
     test.setTimeout(120000);await login(page);
     const panel=page.locator('.notification-preferences');await expect(panel.getByLabel('好友邀請與結果')).toBeVisible();
     await panel.getByLabel('好友邀請與結果').selectOption('summary');await panel.getByLabel('小隊邀請與加入結果').selectOption('off');
+    await expect(panel.getByLabel('時區（IANA）')).toHaveCount(0);
     await panel.getByLabel('啟用安靜時段').focus();await page.keyboard.press('Space');await expect(panel.getByLabel('啟用安靜時段')).toBeChecked();
     await page.keyboard.press('Tab');await expect(panel.getByLabel('時區（IANA）')).toBeFocused();
     await panel.getByLabel('時區（IANA）').fill('Asia/Taipei');await panel.getByLabel('開始時間').fill('22:00');await panel.getByLabel('結束時間').fill('07:00');
     await panel.getByLabel('頻道類型').selectOption('world');const channels=panel.locator('.notification-preferences-channels input');await expect(channels.first()).toBeVisible();await channels.first().check();
-    await expect(panel.getByLabel('未啟用／預設未訂閱')).toBeDisabled();
+    await expect(panel.getByLabel('未啟用／預設未訂閱')).toHaveCount(0);
+    await expect(panel.getByText('目前尚未提供 Email 摘要。',{exact:true})).toBeVisible();
+    const saved=page.waitForRequest(req=>req.method()==='PATCH'&&req.url().endsWith('/me/notification-preferences'));
     await panel.getByRole('button',{name:'儲存通知偏好',exact:true}).focus();await page.keyboard.press('Enter');await expect(panel.getByText('通知偏好已儲存。',{exact:true})).toBeVisible();
+    expect((await saved).postData()).toBe(JSON.stringify({
+      categories:{friends:'summary',squads:'off',events:'instant',following:'instant'},
+      quiet_hours:{enabled:true,time_zone:'Asia/Taipei',start:'22:00',end:'07:00'},muted_channel_ids:['world:world']
+    }));
     await page.reload();await openAccountSettings(page,'通知設定');await expect(panel.getByLabel('好友邀請與結果')).toHaveValue('summary');await expect(panel.getByLabel('小隊邀請與加入結果')).toHaveValue('off');await expect(panel.getByLabel('啟用安靜時段')).toBeChecked();
     await panel.getByLabel('頻道類型').selectOption('world');await expect(channels.first()).toBeChecked();
     const before=(await e2eAuthPool.query('SELECT notification_id,read_at FROM member_notifications ORDER BY notification_id')).rows;
@@ -95,14 +102,14 @@ test.describe('enabled notification preferences',()=>{
     })).toBe(201);
     await signOut(page);await login(page,DEMO_USERS[2].email);
     const bubble=page.locator('.floating-messages'),panel=page.locator('.notification-preferences');
-    await expect(bubble).toHaveAccessibleName(`開啟聊天室，${expectedUnread} 則未讀`);
+    await expect(bubble).toHaveAccessibleName(`訊息 開啟聊天室，${expectedUnread} 則未讀`);
     const before=(await e2eAuthPool.query('SELECT * FROM member_channel_reads WHERE user_id=$1 ORDER BY kind,channel_key',[DEMO_USERS[2].user_id])).rows;
     await panel.getByLabel('頻道類型').selectOption('world');const muted=panel.locator('.notification-preferences-channels input').first();
-    await muted.check();await panel.getByRole('button',{name:'儲存通知偏好',exact:true}).click();await expect(bubble).toHaveAccessibleName('開啟聊天室');
-    await muted.uncheck();await panel.getByRole('button',{name:'儲存通知偏好',exact:true}).click();await expect(bubble).toHaveAccessibleName(`開啟聊天室，${expectedUnread} 則未讀`);
+    await muted.check();await panel.getByRole('button',{name:'儲存通知偏好',exact:true}).click();await expect(bubble).toHaveAccessibleName('訊息 開啟聊天室');
+    await muted.uncheck();await panel.getByRole('button',{name:'儲存通知偏好',exact:true}).click();await expect(bubble).toHaveAccessibleName(`訊息 開啟聊天室，${expectedUnread} 則未讀`);
     await panel.getByLabel('啟用安靜時段').check();await panel.getByLabel('時區（IANA）').fill('UTC');
     const now=Date.now();await panel.getByLabel('開始時間').fill(new Date(now-3600000).toISOString().slice(11,16));await panel.getByLabel('結束時間').fill(new Date(now+3600000).toISOString().slice(11,16));
-    await panel.getByRole('button',{name:'儲存通知偏好',exact:true}).click();await expect(bubble).toHaveAccessibleName('開啟聊天室');
+    await panel.getByRole('button',{name:'儲存通知偏好',exact:true}).click();await expect(bubble).toHaveAccessibleName('訊息 開啟聊天室');
     expect(await page.evaluate(async()=>(await (await fetch('/api/v1/me/channels?kind=world')).json()).unread_count)).toBe(expectedUnread);
     expect((await e2eAuthPool.query('SELECT * FROM member_channel_reads WHERE user_id=$1 ORDER BY kind,channel_key',[DEMO_USERS[2].user_id])).rows).toEqual(before);
   });

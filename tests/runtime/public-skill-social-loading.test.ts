@@ -88,9 +88,13 @@ function renderer(read:()=>Promise<unknown>){
 const session={user:{user_id:'synthetic-reader'},csrf_token:'synthetic-csrf'};
 test('deferred member rendering retains the same session provider, widget and book return destination',async()=>{
   const h=renderer(async()=>session),controller=new AbortController();assert.equal(await h.enhance(controller.signal),true);
-  assert.equal(h.calls.length,1);assert.equal(h.calls[0].path,'/session');assert.equal(h.calls[0].options.skipAuthHandler,true);assert.equal(h.calls[0].options.signal,controller.signal);
+  assert.equal(h.calls.length,1);assert.equal(h.calls[0].path,'/session/optional');assert.equal(h.calls[0].options.skipAuthHandler,true);assert.equal(h.calls[0].options.signal,controller.signal);
   assert.equal(h.renders[0].type,'provider');assert.equal(h.renders[0].props.session,session);assert.equal(h.renders[0].props.client.csrfToken,session.csrf_token);
   assert.equal(h.renders[0].props.children.type,'book');assert.equal(h.renders[0].props.children.props.returnTo,'/development/skills/social-post');
+});
+test('optional session returns null for a guest and renders the public widget',async()=>{
+  const h=renderer(async()=>null);assert.equal(await h.enhance(),true);
+  assert.equal(h.calls[0].path,'/session/optional');assert.equal(h.renders.length,1);
 });
 test('anonymous 401 still renders the existing public GitHub widget',async()=>{const h=renderer(async()=>{throw new h.ApiError(401);});assert.equal(await h.enhance(),true);assert.equal(h.renders[0].type,'book');});
 for(const kind of [403,500,'network'] as const)test(`session failure ${kind} leaves the SSR fallback intact`,async()=>{

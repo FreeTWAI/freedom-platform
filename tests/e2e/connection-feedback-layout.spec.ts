@@ -6,7 +6,7 @@ for(const width of [320,1280])test(`offline ${width}px has one announcement at t
   await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');
   await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');
   await page.getByRole('button',{name:'登入',exact:true}).click();
-  await expect(page.getByRole('button',{name:'建立貼文',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/})).toBeVisible();
   await expect(page.locator('.request-feedback')).toHaveCount(0);await context.setOffline(true);
   try{
     const banner=page.locator('.app-connection-status'),feedback=page.locator('.request-feedback.is-offline');
@@ -21,7 +21,7 @@ for(const width of [320,1280])test(`offline ${width}px has one announcement at t
       expect(message.y).toBeGreaterThanOrEqual(top.y);expect(message.y+message.height).toBeLessThanOrEqual(top.y+top.height);
       expect(message.x).toBeGreaterThanOrEqual(0);expect(message.x+message.width).toBeLessThanOrEqual(width);
       expect(await feedback.evaluate(element=>getComputedStyle(element).position)).toBe('static');
-      await expect(page.getByRole('button',{name:'建立貼文',exact:true})).toBeVisible();
+      await expect(page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/})).toBeVisible();
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     }
     await page.screenshot({path:info.outputPath(`offline-single-${width}.png`),fullPage:true});

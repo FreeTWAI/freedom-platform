@@ -202,6 +202,27 @@ test('repository stars use the platform only when GitHub is available to this me
  await expect(page.getByRole('button',{name:'★ 已加星',exact:true})).toBeVisible();
 });
 
+test('a temporary link preview failure keeps the URL and retries before enabling publish',async({page})=>{
+ await signInHome(page);
+ const url='https://example.org/preview-retry';
+ let reads=0;
+ await page.route('**/api/v1/shares/preview',route=>{
+  expect(route.request().postDataJSON().url).toBe(url);
+  return ++reads===1?route.fulfill({status:503,json:{code:'service_unavailable'}}):route.fulfill({json:{kind:'link',url,title:'測試連結'}});
+ });
+ const box=await openBox(page);
+ const input=box.getByLabel('貼上連結',{exact:true}),publish=box.getByRole('button',{name:'發布',exact:true});
+ await input.fill(url);
+ const retry=box.getByRole('button',{name:'再試一次',exact:true});
+ await expect(retry).toBeVisible();
+ await expect(input).toHaveValue(url);
+ await expect(publish).toBeDisabled();
+ await retry.click();
+ await expect(publish).toBeEnabled();
+ await expect(input).toHaveValue(url);
+ expect(reads).toBe(2);
+});
+
 test('title-only share succeeds from preview 422 and renders title and host on share page',async({page})=>{
  await page.route(url=>!['127.0.0.1','localhost'].includes(url.hostname),route=>route.abort());
  await page.setViewportSize({width:390,height:844});

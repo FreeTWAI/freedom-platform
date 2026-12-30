@@ -28,7 +28,7 @@ test('members can open an ended event from the past list and the calendar',async
     const ended=visible.items.filter(item=>item.state==='published'&&Date.parse(item.ends_at)<=Date.now());
     expect(ended.map(item=>item.event_id)).toContain(id);
     await expect(page.getByRole('heading',{name:'活動行事曆'})).toBeVisible();
-    await expect(page.getByRole('grid',{name:new Date().toLocaleDateString('zh-TW',{year:'numeric',month:'long'})})).toBeVisible();
+    await expect(page.getByRole('table',{name:new Date().toLocaleDateString('zh-TW',{year:'numeric',month:'long'})})).toBeVisible();
     for(const size of widths){
       await page.setViewportSize(size);
       const past=page.getByRole('region',{name:'過去的活動'});
@@ -43,7 +43,7 @@ test('members can open an ended event from the past list and the calendar',async
       const back=page.getByRole('button',{name:'上個月'});
       await expect(back).toBeEnabled();
       for(let step=0;step<months;step++)await back.click();
-      const chip=page.getByRole('grid',{name:monthLabel}).getByRole('button',{name:`${title}，已結束`});
+      const chip=page.getByRole('table',{name:monthLabel}).getByRole('button',{name:`${title}，已結束`});
       await expect(chip).toBeVisible();
       await expect(chip).toHaveAttribute('data-ended','true');
       expect(await chip.evaluate(element=>{
@@ -68,7 +68,7 @@ test('members can open an ended event from the past list and the calendar',async
     await expect(page.getByRole('button',{name:'上個月'})).toBeDisabled();
     for(let step=0;step<monthsBack;step++)await page.getByRole('button',{name:'下個月'}).click();
     for(let step=0;step<months;step++)await page.getByRole('button',{name:'上個月'}).click();
-    await page.getByRole('grid',{name:monthLabel}).getByRole('button',{name:`${title}，已結束`}).click();
+    await page.getByRole('table',{name:monthLabel}).getByRole('button',{name:`${title}，已結束`}).click();
     await expect(page).toHaveURL(new RegExp(`#explore/events/${id}$`));
     const detail=page.getByRole('region',{name:'活動專頁'});
     for(const size of widths){

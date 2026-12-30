@@ -43,7 +43,7 @@ export function SharePage({client,id,via,userId,listingEnabled,deferred=false}:{
     repo.forks_count!=null?`Fork：${repo.forks_count}`:null,repo.open_issues_count!=null?`Issues：${repo.open_issues_count}`:null,repo.subscribers_count!=null?`Watchers：${repo.subscribers_count}`:null].filter(Boolean):[];
   const canStar=Boolean(repo&&store.account.value?.configured&&!starBlocked);
   return <article className="share-page stack">
-    <header><h2>{page.title}</h2>{site&&<p className="muted share-site">{site}</p>}<p className="muted">{shareKindLabel[page.object_type]}</p>{page.kind==='link'&&<p className="muted">此連結會在平台外開啟。</p>}</header>
+    <header>{deferred?<h1 className="share-page-title">{page.title}</h1>:<h2>{page.title}</h2>}{site&&<p className="muted share-site">{site}</p>}<p className="muted">{shareKindLabel[page.object_type]}</p>{page.kind==='link'&&<p className="muted">此連結會在平台外開啟。</p>}</header>
     {userId===page.first_sharer_user_id&&(page.kind==='link'||page.kind==='repository')&&listing}
     <div className="share-actions">
       {!deferred&&<>{repo&&(canStar?<button className="btn btn-primary" disabled={busy||starred} onClick={()=>void star()}>{starred?'★ 已加星':store.account.value?.connected?'☆ 加星':'連結 GitHub 加星'}</button>:<a className="btn btn-secondary btn-small" href={repo.url} target="_blank" rel="noopener noreferrer">在 GitHub 查看</a>)}

@@ -1107,7 +1107,7 @@ test('AD-7 guest result survives login, shows current author, and publishes only
   const preview=dialog.getByRole('img',{name:'待發布圖片預覽'});await expect(preview).toHaveJSProperty('naturalWidth',1200);
   await dialog.getByRole('button',{name:'關閉發文',exact:true}).click();expect(writes).toEqual([]);
   expect(await page.evaluate(key=>sessionStorage.getItem(key),GAME_HANDOFF_KEY)).not.toBeNull();
-  await page.getByRole('button',{name:'建立貼文',exact:true}).click();
+  await page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();
   await dialog.getByRole('button',{name:'發布貼文',exact:true}).click();await expect(dialog).toBeHidden();
   expect(writes).toHaveLength(1);
   expect((await e2eAuthPool.query('SELECT count(*)::int AS n FROM community_social_posts WHERE note=$1',[draft.text])).rows[0].n).toBe(1);
@@ -1219,7 +1219,7 @@ test('AD-6 factory failure releases an unreturned stage and retry creates exactl
 
 test('AD-7 importing preserves an existing draft and refuses to overwrite its image',async({page})=>{
   await page.goto('/');await login(page);await navigate(page,'社群分享');
-  await page.getByRole('button',{name:'建立貼文',exact:true}).click();
+  await page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();
   const dialog=page.getByRole('dialog',{name:'建立貼文',exact:true});await dialog.getByLabel('貼文內容',{exact:true}).fill('原本的作品草稿');
   const image=await sharp({create:{width:24,height:24,channels:3,background:'#ed624a'}}).png().toBuffer();
   await dialog.getByLabel('貼文圖片（選填）').setInputFiles({name:'原圖.png',mimeType:'image/png',buffer:image});
@@ -1227,7 +1227,7 @@ test('AD-7 importing preserves an existing draft and refuses to overwrite its im
   const draft=await artifact();await putArtifact(page,draft);await dialog.getByRole('button',{name:'關閉發文',exact:true}).click();
   const notice=page.getByRole('complementary',{name:'剛才的遊戲成果'});
   await expect(notice.getByRole('button',{name:'帶圖建立貼文',exact:true})).toBeDisabled();
-  await page.getByRole('button',{name:'建立貼文',exact:true}).click();
+  await page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();
   await expect(dialog.getByLabel('貼文內容',{exact:true})).toHaveValue('原本的作品草稿');
   await dialog.getByRole('button',{name:'移除圖片',exact:true}).click();await dialog.getByRole('button',{name:'關閉發文',exact:true}).click();
   await notice.getByRole('button',{name:'帶圖建立貼文',exact:true}).click();

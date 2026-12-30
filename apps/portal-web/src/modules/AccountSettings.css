@@ -5,6 +5,7 @@
 .account-settings-section > summary strong { font-size:1.15rem; }
 .account-settings-section > summary span { display:block; margin:4px 0 0 1.2em; color:var(--muted); font-size:1rem; }
 .account-settings-body { margin-top:16px; min-width:0; }
+.email-settings > h2 { font-size:1.02rem; letter-spacing:normal; }
 .account-settings-more > summary { cursor:pointer; padding:12px 4px; min-height:44px; }
 .account-settings-more > :not(summary) { margin-top:12px; }
 .account-settings summary:focus-visible { outline:3px solid var(--focus); outline-offset:3px; border-radius:6px; }

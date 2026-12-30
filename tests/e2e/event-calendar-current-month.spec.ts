@@ -17,7 +17,11 @@ for(const width of [320,390,1280])test(`calendar returns to this month by keyboa
   const next=calendar.getByRole('button',{name:'下個月',exact:true});
   const current=calendar.getByRole('button',{name:'回到本月',exact:true});
   const currentLabel=await page.evaluate(()=>new Date().toLocaleDateString('zh-TW',{year:'numeric',month:'long'}));
-  await expect(calendar.getByRole('grid')).toHaveAccessibleName(currentLabel);
+  const table=calendar.getByRole('table');
+  await expect(table).toHaveAccessibleName(currentLabel);
+  await expect(table.getByRole('columnheader')).toHaveCount(7);
+  for(const row of (await table.getByRole('row').all()).slice(1))await expect(row.getByRole('cell')).toHaveCount(7);
+  await expect(table.locator('[data-today=true]>time')).toHaveCSS('font-weight','700');
   await expect(current).toBeEnabled();
   await expect(current).toHaveAttribute('type','button');
   await expect(current).not.toHaveAttribute('aria-pressed');
@@ -36,24 +40,24 @@ for(const width of [320,390,1280])test(`calendar returns to this month by keyboa
     })).toBe(true);
   }
   await page.keyboard.press('Enter');
-  await expect(calendar.getByRole('grid')).toHaveAccessibleName(currentLabel);
+  await expect(calendar.getByRole('table')).toHaveAccessibleName(currentLabel);
   await expect(current).toBeFocused();
   await expect(current).toBeEnabled();
   await expect(previous).toBeEnabled();
   await expect(calendar.getByText('目前顯示本月',{exact:true})).toBeVisible();
   await page.keyboard.press('Space');
   await expect(current).toBeFocused();
-  await expect(calendar.getByRole('grid')).toHaveAccessibleName(currentLabel);
+  await expect(calendar.getByRole('table')).toHaveAccessibleName(currentLabel);
   for(let step=0;step<15;step++)await next.click();
   // The next-month button is immediately before the new action in DOM tab order.
   await page.keyboard.press('Tab');
   await expect(current).toBeFocused();
   await page.keyboard.press('Space');
-  await expect(calendar.getByRole('grid')).toHaveAccessibleName(currentLabel);
+  await expect(calendar.getByRole('table')).toHaveAccessibleName(currentLabel);
   await expect(current).toBeFocused();
   for(const name of ['上個月','下個月','下個月','上個月','下個月'])await calendar.getByRole('button',{name,exact:true}).click();
   await current.click();
-  await expect(calendar.getByRole('grid')).toHaveAccessibleName(currentLabel);
+  await expect(calendar.getByRole('table')).toHaveAccessibleName(currentLabel);
   const bounds=await current.boundingBox();expect(bounds).not.toBeNull();
   expect(bounds!.width).toBeGreaterThanOrEqual(44);expect(bounds!.height).toBeGreaterThanOrEqual(44);
   expect(await calendar.evaluate(element=>{const box=element.getBoundingClientRect();return box.left>=0&&box.right<=innerWidth&&element.scrollWidth<=element.clientWidth;})).toBe(true);

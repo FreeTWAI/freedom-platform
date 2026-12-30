@@ -13,7 +13,7 @@ async function logIn(page:Page,index=0){
   await page.getByLabel('電子郵件',{exact:true}).fill(DEMO_USERS[index].email);
   await page.getByLabel('密碼',{exact:true}).fill(DEMO_PASSWORD);
   await page.getByRole('button',{name:'登入',exact:true}).click();
-  await expect(page.getByRole('button',{name:'建立貼文',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/})).toBeVisible();
 }
 async function prepare(page:Page){
   await page.setViewportSize({width:390,height:844});
@@ -38,12 +38,15 @@ test('share results, filter and next page are usable before optional guild label
     await page.goto('/#explore');expect((await response).status()).toBe(200);
     await expect.poll(()=>labelReads).toBe(1);
     await expect(list(page).getByRole('link',{name:initial.title})).toBeVisible({timeout:3000});
+    expect((await list(page).getByRole('link',{name:initial.title}).boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await expect(list(page).getByText(guild,{exact:true})).toBeVisible();
     await expect(list(page).locator('a[href*="#guilds/"]')).toHaveCount(0);
     await list(page).getByLabel('分享類型',{exact:true}).selectOption('game');
     await expect(list(page).getByRole('link',{name:first.title})).toBeVisible();
     await expect(list(page).getByRole('link',{name:initial.title})).toHaveCount(0);
-    await list(page).getByRole('button',{name:'載入更多',exact:true}).click();
+    const more=list(page).getByRole('button',{name:'載入更多',exact:true});
+    expect((await more.boundingBox())!.width).toBeLessThan((await list(page).boundingBox())!.width/2);
+    await more.click();
     await expect(list(page).getByRole('link',{name:next.title})).toBeVisible();
     await expect(list(page).getByRole('link',{name:first.title})).toHaveCount(1);
     expect(shareReads).toBe(3);expect(labelReads).toBe(1);

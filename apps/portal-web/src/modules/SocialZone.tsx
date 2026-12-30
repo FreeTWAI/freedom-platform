@@ -250,6 +250,7 @@ export function SocialZone({client, canReview = false, viewer, focusPost, shortV
   const optimization=useSyncExternalStore(optimizationJob.subscribe,optimizationJob.snapshot,optimizationJob.snapshot);
   const [originalDraft,setOriginalDraft]=useState<{before:string;after:string}|null>(null);
   const pending = useRef<({kind:'note';text:string;topic?:string;location_name?:string;mention_ids?:string[];image?:{mime_type:string;data_base64:string}}|{kind:'link';body:{url:string;title?:string;note?:string};photo:File|null;thumbnailKey:string;created?:Post})&{key:string;generation:number;uncertain?:boolean;removed?:Set<string>}|null>(null);
+  const composerPrompt = pending.current ? composerText('resumePending') : text ? composerText('resume') : composerText('prompt');
   const publishLock=useRef<object|null>(null);
   useEffect(()=>{
     ++imageSequence.current;pending.current=null;publishLock.current=null;
@@ -742,7 +743,7 @@ export function SocialZone({client, canReview = false, viewer, focusPost, shortV
     {gameInbox.draft&&<GameDraftNotice draft={gameInbox.draft} busy={preparingImage||publishing||!!pending.current} hasImage={!!composeFile} tooLong={[text.trim(),gameInbox.draft.text].filter(Boolean).join('\n\n').length>2000} error={gameImportError} onImport={()=>void importGame(gameInbox.draft!)} onDiscard={gameInbox.discard}/>}
     <div ref={composerStart} className="card social-composer-start" data-guide-anchor="social:composer">
       <div className="social-composer-prompt"><MemberAvatar nickname={viewer?.name ?? composerText('me')} avatarUrl={viewer?.avatarUrl}/>
-        <button ref={composerTrigger} type="button" className="social-write-trigger" aria-label={composerText('title')} aria-haspopup="dialog" onClick={openComposer}><span>{pending.current ? composerText('resumePending') : text ? composerText('resume') : composerText('prompt')}</span></button>
+        <button ref={composerTrigger} type="button" className="social-write-trigger" aria-label={`${composerPrompt} ${composerText('title')}`} aria-haspopup="dialog" onClick={openComposer}><span>{composerPrompt}</span></button>
       </div>
     </div>
     <dialog ref={composer} className="social-publish-dialog" aria-labelledby={composerId} onCancel={event => {if(event.target!==event.currentTarget)return;event.preventDefault(); closeComposer();}} onClose={() => setComposerOpen(false)}>

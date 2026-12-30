@@ -113,10 +113,10 @@ test('chat launcher counts chat sources only, does not open history or mark anyt
   await page.route('**/api/v1/me/message-unread',route=>fail?route.fulfill({status:503,json:{}}):
     route.fulfill({json:{direct:unread,guild:2*unread,squad:3*unread,world:4*unread}}));
   await page.route(/\/api\/v1\/me\/notifications\?/,route=>route.fulfill({json:{items:[],unread_count:99,next_offset:null}}));
-  await login(page);const launcher=page.locator('.floating-messages');await expect(launcher).toHaveAccessibleName('開啟聊天室，10 則未讀');expect(requests).toEqual([badge]);expect(history).toBe(0);expect(writes).toBe(0);
-  unread=0;await page.evaluate(()=>window.dispatchEvent(new Event('freedom-inbox-updated')));await expect(launcher).toHaveAccessibleName('開啟聊天室');await expect(launcher.locator('.floating-messages-badge')).toHaveCount(0);
+  await login(page);const launcher=page.locator('.floating-messages');await expect(launcher).toHaveAccessibleName('訊息 開啟聊天室，10 則未讀');expect(requests).toEqual([badge]);expect(history).toBe(0);expect(writes).toBe(0);
+  unread=0;await page.evaluate(()=>window.dispatchEvent(new Event('freedom-inbox-updated')));await expect(launcher).toHaveAccessibleName('訊息 開啟聊天室');await expect(launcher.locator('.floating-messages-badge')).toHaveCount(0);
   expect(requests).toEqual([badge,badge]);
-  fail=true;await page.evaluate(()=>window.dispatchEvent(new Event('freedom-inbox-updated')));await expect(launcher).toHaveAccessibleName('開啟聊天室，未讀數尚未確認');await expect(launcher.locator('.floating-messages-badge')).toHaveText('?');expect(writes).toBe(0);expect(history).toBe(0);
+  fail=true;await page.evaluate(()=>window.dispatchEvent(new Event('freedom-inbox-updated')));await expect(launcher).toHaveAccessibleName('訊息 開啟聊天室，未讀數尚未確認');await expect(launcher.locator('.floating-messages-badge')).toHaveText('?');expect(writes).toBe(0);expect(history).toBe(0);
   expect(requests).toEqual([badge,badge,badge]);
   await launcher.click();await expect(page.locator('.messages-categories')).toBeVisible();await expect(launcher).toBeHidden();await expect(launcher).toHaveAttribute('aria-expanded','true');await expect(page.locator('.game-console')).toHaveCount(0);
 });
@@ -233,12 +233,12 @@ test('one direct read refreshes the filtered bell once and clears only the chat 
   await login(page);
   const bell=page.locator('.notification-bell-trigger'),chat=page.locator('.floating-messages'),panel=page.locator('.floating-message-panel');
   await expect(bell).toHaveAccessibleName('通知，2 則未讀');
-  await expect(chat).toHaveAccessibleName('開啟聊天室，1 則未讀');await chat.click();
+  await expect(chat).toHaveAccessibleName('訊息 開啟聊天室，1 則未讀');await chat.click();
   await panel.getByRole('list',{name:'對話列表'}).getByRole('button',{name:/合成已讀夥伴/}).click();
   await expect(panel.getByRole('tab',{name:/私人訊息/})).toContainText('沒有未讀');
   await expect(bell).toHaveAccessibleName('通知，3 則未讀');
   await panel.getByRole('button',{name:'收合聊天室',exact:true}).click();
-  await expect(chat).toHaveAccessibleName('開啟聊天室');
+  await expect(chat).toHaveAccessibleName('訊息 開啟聊天室');
   expect({reads:fixture.counts().reads,previews,reminders}).toEqual({reads:1,previews:1,reminders:1});
 });
 

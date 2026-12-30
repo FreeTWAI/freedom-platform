@@ -58,6 +58,7 @@ test('public share → email join → profile → group, forum and reply before 
   await page.getByLabel('社群顯示名稱').fill('一起討論');
   await button(page,'儲存').click();
   await expect(page.getByText(banner)).toBeVisible();
+  await expect(page.getByRole('heading',{level:1,name:'一起參與分享'})).toBeVisible();
   const group=page.getByRole('region',{name:'分享群組'});
   await group.getByRole('button',{name:'加入',exact:true}).click();
   await expect(group.getByRole('button',{name:'退出',exact:true})).toBeVisible();

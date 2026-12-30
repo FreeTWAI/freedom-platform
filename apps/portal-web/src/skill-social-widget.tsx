@@ -34,8 +34,9 @@ export async function enhanceSkillSocial(node:HTMLElement,signal:AbortSignal):Pr
   const originalCache=node.dataset.originalCache?JSON.parse(node.dataset.originalCache):undefined;
   const widget=<GitHubBookSocial originalCache={originalCache} bookId={bookId} repositoryUrl={repositoryUrl} compact={node.hasAttribute('data-skill-social-compact')} returnTo={'/development/skills/'+bookId}/>;
   try{
-    const session=await client.get<SessionPayload>('/session',{skipAuthHandler:true,signal});
+    const session=await client.get<SessionPayload|null>('/session/optional',{skipAuthHandler:true,signal});
     if(!canRender())return false;
+    if(!session){flushSync(()=>createRoot(node).render(widget));return true;}
     client.csrfToken=session.csrf_token;
     // Commit this one-time replacement before another focus event can enter SSR links.
     flushSync(()=>createRoot(node).render(<GitHubSocialProvider client={client} session={session}>{widget}</GitHubSocialProvider>));

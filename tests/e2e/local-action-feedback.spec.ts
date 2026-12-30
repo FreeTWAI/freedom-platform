@@ -54,7 +54,7 @@ async function capture(page:Page,dialog:Locator,name:string){
 async function pageHelp(page:Page){await openPageTools(page);await page.getByRole('button',{name:'頁面說明',exact:true}).click();return page.getByRole('dialog',{name:'會員首頁：頁面說明',exact:true});}
 async function optimization(page:Page,language:typeof languages[number][0]='zh-Hant'){
   const labels=composerLabels[language];
-  await page.getByRole('button',{name:labels.title,exact:true}).click();const dialog=page.getByRole('dialog',{name:labels.title,exact:true});
+  await page.getByRole('button',{name:new RegExp(`^.+ ${labels.title}$`)}).click();const dialog=page.getByRole('dialog',{name:labels.title,exact:true});
   await expect(dialog.getByRole('heading',{name:labels.title,exact:true})).toBeVisible();
   await dialog.getByLabel(labels.content,{exact:true}).fill('本週展示自己的作品，尋找一起做事的夥伴。');
   await dialog.getByRole('button',{name:labels.tools,exact:true}).click();

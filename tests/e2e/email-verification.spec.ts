@@ -11,7 +11,7 @@ test('account send error and one-use confirmation work on desktop and phone',asy
   const user=(await e2eAuthPool.query('SELECT user_id FROM users WHERE email=$1',['maker@local.test'])).rows[0];
   await e2eAuthPool.query('UPDATE users SET email_verified_at=NULL WHERE user_id=$1',[user.user_id]);
   await page.goto('/#account');await openAccountSettings(page,'帳號與安全');
-  await expect(page.getByRole('heading',{name:'登入信箱驗證'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'登入信箱驗證',level:2})).toBeVisible();
   await page.getByRole('button',{name:'寄送驗證信',exact:true}).click();
   await expect(page.getByText('驗證信郵件服務尚未設定完成。',{exact:true})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

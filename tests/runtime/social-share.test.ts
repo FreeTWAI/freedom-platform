@@ -236,7 +236,7 @@ test('actual composer JSX has one entry and one publish action; optional preview
   runInNewContext(transformSync(composerSource,{loader:'tsx',target:'es2023',format:'cjs'}).code,context);
   const render=()=>{cursor=refCursor=0;return context.module.exports.SocialZone({client:{sessionGeneration:1},viewer:{name:'Fixture'}});};
   const nodes=(tree:any):any[]=>tree==null?[]:Array.isArray(tree)?tree.flatMap(nodes):typeof tree==='object'?[tree,...nodes(tree.props?.children)]:[];
-  let all=nodes(render());const opener=all.find(node=>node.type==='button'&&node.props['aria-label']==='建立貼文');assert.ok(opener);
+  let all=nodes(render());const opener=all.find(node=>node.type==='button'&&node.props['aria-label']==='想分享什麼？ 建立貼文');assert.ok(opener);
   assert.equal(all.filter(node=>node.type==='button'&&JSON.stringify(node.props.children).includes('分享外部連結')).length,0);
   opener.props.onClick();all=nodes(render());assert.equal(all.filter(node=>node.type==='form').length,1);
   let textarea=all.find(node=>node.type==='textarea');assert.equal(textarea.props.maxLength,2000);

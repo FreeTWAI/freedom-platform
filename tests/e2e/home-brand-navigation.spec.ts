@@ -25,7 +25,7 @@ test('the wordmark is a guarded native home link and exploration never forces it
   await expect(home).toHaveAttribute('href','/#home');
   expect((await home.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await expect(exploration).toHaveJSProperty('open',false);
-  await expect(page.getByRole('button',{name:'建立貼文',exact:true})).toBeInViewport();
+  await expect(page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/})).toBeInViewport();
   const logo=home.locator('.brand-home-logo');
   await expect(logo).toHaveJSProperty('naturalWidth',396);
   await expect(logo).toHaveJSProperty('naturalHeight',132);
@@ -79,7 +79,7 @@ test('the wordmark is a guarded native home link and exploration never forces it
   await expect(exploration).toHaveJSProperty('open',false);
   await page.evaluate(()=>scrollTo(0,document.body.scrollHeight));
   await home.click();
-  await expect(page.getByRole('button',{name:'建立貼文',exact:true})).toBeInViewport();
+  await expect(page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/})).toBeInViewport();
 });
 
 test('compact header reserves its image space while loading and when the asset fails',async({page})=>{
@@ -121,7 +121,7 @@ test('home keeps accessible headings while feed controls and mobile navigation s
     for(const theme of ['light','dark','versefolk']){
       await page.evaluate(value=>document.documentElement.dataset.theme=value,theme);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-      await expect(page.getByRole('button',{name:'建立貼文',exact:true})).toBeInViewport();
+      await expect(page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/})).toBeInViewport();
       const toolbar=feed.locator('.social-feed-toolbar');
       expect((await toolbar.boundingBox())!.height).toBeLessThanOrEqual(64);
       for(const button of await toolbar.getByRole('button').all()){

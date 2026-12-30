@@ -400,7 +400,7 @@ test('the home share button stays as compact as the profile button', async ({ pa
 
 async function sharePost(page: Page, url: string, title?: string) {
   await selectSocialFeed(page,'全部動態');
-  await page.locator('.social-composer-start').getByRole('button',{name:'建立貼文',exact:true}).click();
+  await page.locator('.social-composer-start').getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();
   await page.getByRole('checkbox', {name: '加入連結預覽（選填）', exact: true}).check();
   await page.getByLabel('預覽連結',{exact:true}).fill(url);
   await page.getByLabel('預覽標題（選填）').fill(title ?? '');
@@ -562,7 +562,7 @@ test('share pages stay inside the viewport and stay readable in every theme', as
   await login(page);
   await navigate(page, '社群分享');
   await selectSocialFeed(page,'全部動態');
-  await page.locator('.social-composer-start').getByRole('button',{name:'建立貼文',exact:true}).click();
+  await page.locator('.social-composer-start').getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();
   await page.getByRole('checkbox', {name: '加入連結預覽（選填）', exact: true}).check();
   await expect(page.getByLabel('預覽連結',{exact:true})).toHaveCSS('font-size', '16px');
   await page.getByRole('button',{name:'關閉發文',exact:true}).click();

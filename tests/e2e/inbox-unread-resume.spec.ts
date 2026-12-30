@@ -27,11 +27,11 @@ for(const resume of ['visibility-only','pageshow'] as const)test(`simulated ${re
   const unexpected=watchSideEffects(page);
   await page.route(countPath,async route=>{reads++;await route.fulfill({json:payload(count)});});
   await login(page);const launcher=page.locator('.floating-messages');
-  await expect(launcher).toHaveAccessibleName('開啟聊天室，4 則未讀');await frameBarrier(page);
+  await expect(launcher).toHaveAccessibleName('訊息 開啟聊天室，4 則未讀');await frameBarrier(page);
   const before=reads;count=2;
   if(resume==='visibility-only'){await simulatedVisibility(page,'hidden');await simulatedVisibility(page,'visible');}
   else await page.evaluate(()=>{window.dispatchEvent(new Event('pagehide'));window.dispatchEvent(new Event('pageshow'));});
-  await expect(launcher).toHaveAccessibleName('開啟聊天室，8 則未讀');await frameBarrier(page);
+  await expect(launcher).toHaveAccessibleName('訊息 開啟聊天室，8 則未讀');await frameBarrier(page);
   expect(reads-before).toBe(1);expect(unexpected).toEqual([]);await expect(page.locator('.floating-message-panel')).toBeHidden();
   await info.attach('simulated-resume-read-count',{body:JSON.stringify({simulation:resume,focus_dispatched:false,count_requests:reads-before,unexpected,real_bfcache_test:false}),contentType:'application/json'});
 });
@@ -40,7 +40,7 @@ test('simulated hide/resume bypasses a held old snapshot and rejects its late co
   let reads=0,hold=false,count=1;
   const waiting:Route[]=[],unexpected=watchSideEffects(page);
   await page.route(countPath,async route=>{reads++;if(hold){waiting.push(route);return;}await route.fulfill({json:payload(count)});});
-  await login(page);const launcher=page.locator('.floating-messages');await expect(launcher).toHaveAccessibleName('開啟聊天室，4 則未讀');
+  await login(page);const launcher=page.locator('.floating-messages');await expect(launcher).toHaveAccessibleName('訊息 開啟聊天室，4 則未讀');
   hold=true;await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await expect.poll(()=>waiting.length).toBe(1);
   const before=reads;count=2;
   try{
@@ -53,9 +53,9 @@ test('simulated hide/resume bypasses a held old snapshot and rejects its late co
     // A later event task must share the new epoch, not subscribe to the old held read.
     await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await frameBarrier(page);expect(reads-before).toBe(1);
     hold=false;for(const route of waiting.splice(1))await route.fulfill({json:payload(2)});
-    await expect(launcher).toHaveAccessibleName('開啟聊天室，8 則未讀');
+    await expect(launcher).toHaveAccessibleName('訊息 開啟聊天室，8 則未讀');
     for(const route of waiting.splice(0))await route.fulfill({json:payload(9)});
-    await frameBarrier(page);await expect(launcher).toHaveAccessibleName('開啟聊天室，8 則未讀');expect(unexpected).toEqual([]);
+    await frameBarrier(page);await expect(launcher).toHaveAccessibleName('訊息 開啟聊天室，8 則未讀');expect(unexpected).toEqual([]);
     await info.attach('simulated-late-snapshot',{body:JSON.stringify({simulation:'visibility/pageshow event burst',fresh_requests:reads-before,stale_total_rejected:36,confirmed_total:8,unexpected}),contentType:'application/json'});
   }finally{hold=false;for(const route of waiting)await route.fulfill({json:payload(9)}).catch(()=>{});}
 });

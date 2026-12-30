@@ -211,15 +211,15 @@ function AccountSettings({client,session,lineEnabled,registerLeave,children,prof
         {account&&lineEnabled&&<LineAccount client={client} hasPassword={account.has_password!==false}/>}
         {account?.has_password===false&&<PasswordSetup client={client} email={account.login_email}/>}
         <AccountSecurity client={client} hasPassword={account?account.has_password!==false:false} secondary={Boolean(loadError)} onAccountChanged={refreshSecurityVersion}/>
-        <details data-settings-view="twoFactor" className="account-settings-more"><summary>兩步驟驗證</summary>{account&&account.has_password!==false&&<TotpSettings key={session.user.user_id} client={client} email={account.login_email}/>}</details>
-        <details data-settings-view="loginEmail" className="account-settings-more"><summary>更換登入信箱</summary>{account&&account.has_password!==false&&<EmailChangePanel client={client} email={account.login_email}/>}</details>
+        {account&&account.has_password!==false&&<details data-settings-view="twoFactor" className="account-settings-more"><summary>兩步驟驗證</summary><TotpSettings key={session.user.user_id} client={client} email={account.login_email}/></details>}
+        {account&&account.has_password!==false&&<details data-settings-view="loginEmail" className="account-settings-more"><summary>更換登入信箱</summary><EmailChangePanel client={client} email={account.login_email}/></details>}
         {notifications && <details className="account-settings-more" data-settings-view="notifications">
           <summary>通知設定</summary>{notifications}
         </details>}
         {typeof children==='function'?children(childGuards.register):children}
         <details data-settings-view="connections" className="account-settings-more" data-account-connections><summary>連結 GitHub 與其他工具</summary><GitHubConnectionPanel/><a className="btn btn-secondary btn-small" href="#automation/connections">工具連線</a></details>
         <OwnReports client={client}/>
-        <details className="account-settings-more"><summary>停用帳號</summary>{account&&account.has_password!==false&&<AccountDeactivation client={client} version={account.aggregate_version} disabled={locked}/>}</details>
+        {account&&account.has_password!==false&&<details className="account-settings-more"><summary>停用帳號</summary><AccountDeactivation client={client} version={account.aggregate_version} disabled={locked}/></details>}
       </div>
     </details>
   </section>;

@@ -11,7 +11,7 @@ test('sharing an existing post uses one native link handoff and cancelling never
   Object.defineProperty(navigator,'share',{configurable:true,value:(data:ShareData)=>{control.calls.push({data,active:navigator.userActivation.isActive});return new Promise<void>((resolve,reject)=>{control.resolve=resolve;control.reject=reject;});}});
   Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{control.copies++;}}});
  });
- await login(page);await page.getByRole('button',{name:'建立貼文',exact:true}).click();const text=`分享連結不建立發文工作 ${Date.now()}`;
+ await login(page);await page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();const text=`分享連結不建立發文工作 ${Date.now()}`;
  await page.getByLabel('貼文內容',{exact:true}).fill(text);await page.getByRole('button',{name:'發布貼文',exact:true}).click();const post=card(page,text);await expect(post).toBeVisible();
  const attempts:string[]=[];page.on('request',request=>{const url=new URL(request.url());if(url.pathname.includes('SocialCrossPlatformShare-')||request.method()==='POST'&&(url.pathname==='/api/v1/social-posts/notes'||url.pathname==='/api/v1/promotion/links'||url.pathname.endsWith('/public-sharing')))attempts.push(url.pathname);});
  const share=post.getByRole('button',{name:'分享貼文連結',exact:true});await share.click();
@@ -29,7 +29,7 @@ test('sharing an existing post uses one native link handoff and cancelling never
 });
 
 test('a recipient opens the exact old shared post after login; removed content stays unavailable',async({page,browser,e2eAuthPool})=>{
- await login(page);await page.getByRole('button',{name:'建立貼文',exact:true}).click();const text=`直接打開這一篇舊貼文 ${Date.now()}`;
+ await login(page);await page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();const text=`直接打開這一篇舊貼文 ${Date.now()}`;
  await page.getByLabel('貼文內容',{exact:true}).fill(text);await page.getByRole('button',{name:'發布貼文',exact:true}).click();const own=card(page,text);await expect(own).toBeVisible();
  const postId=(await own.getAttribute('id'))!.slice('social-post-'.length),tag=`share-filler-${postId}`;
  const recipientContext=await browser.newContext(),recipient=await recipientContext.newPage();
@@ -48,7 +48,7 @@ test('a recipient opens the exact old shared post after login; removed content s
   const target=card(recipient,text);await expect(target).toBeVisible();await expect(target).toBeFocused();await expect(recipient.locator('.social-card')).toHaveCount(1);
   expect(reads).toHaveLength(1);expect(new URL(reads[0]).searchParams.get('post_id')).toBe(postId);
   await recipient.setViewportSize({width:320,height:844});expect(await recipient.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-  await recipient.getByRole('button',{name:'建立貼文',exact:true}).click();const newText=`從指定貼文返回發文 ${Date.now()}`;
+  await recipient.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();const newText=`從指定貼文返回發文 ${Date.now()}`;
   await recipient.getByLabel('貼文內容',{exact:true}).fill(newText);await recipient.getByRole('button',{name:'發布貼文',exact:true}).click();
   await expect(card(recipient,newText)).toBeVisible();expect(new URL(recipient.url()).searchParams.has('social-post')).toBe(false);
   await recipient.goto(`${e2eOrigin()}/?social-post=${postId}#social`);await expect(target).toBeVisible();
@@ -75,7 +75,7 @@ test('likes-list retries restart a reopened list but preserve the cursor for a f
   if(cursor===null?++firstReads===2:++nextReads===1)return route.fulfill({status:503,contentType:'application/problem+json',body:JSON.stringify({detail:'按讚名單暫時無法載入，請重試。'})});
   return route.fulfill({json:cursor===null?{items:[first],next_cursor:'next-page'}:{items:[first,second],next_cursor:null}});
  });
- await page.goto(`/?social-post=${postId}#social`);const post=card(page,text),trigger=post.getByRole('button',{name:'查看按讚名單',exact:true});
+ await page.goto(`/?social-post=${postId}#social`);const post=card(page,text),trigger=post.getByRole('button',{name:/^\d+ 人按讚 查看按讚名單$/});
  await expect(post).toHaveCount(1);await trigger.click();const people=page.getByRole('dialog',{name:'按讚名單',exact:true});
  await expect(people).toContainText(first.display_name);await expect(people.getByRole('button',{name:'更多按讚會員',exact:true})).toBeVisible();
  await page.keyboard.press('Escape');await expect(trigger).toBeFocused();await trigger.click();
@@ -93,7 +93,7 @@ test('likes-list retries restart a reopened list but preserve the cursor for a f
 
 test('wall tools publish topics, mentions, check-ins and pictures; social comments and share controls work at every width',async({page})=>{
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await login(page);
- await page.getByRole('button',{name:'建立貼文',exact:true}).click();
+ await page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();
  const compose=page.getByRole('dialog',{name:'建立貼文',exact:true}),text=`一起分享今日作品 ${Date.now()}`;
  await compose.getByLabel('貼文內容',{exact:true}).fill(text+' #作品');
  await compose.getByLabel('貼文主題').selectOption('work');await compose.getByRole('button',{name:'打卡',exact:true}).click();await compose.getByLabel('打卡地點',{exact:true}).fill('台北松菸');
@@ -106,7 +106,7 @@ test('wall tools publish topics, mentions, check-ins and pictures; social commen
  await expect(post.getByRole('button',{name:'已讚 · 1',exact:true})).toHaveAttribute('aria-pressed','true');
  // The visible like count is optimistic; wait for the confirmed write before reading its people.
  await expect(post.getByRole('button',{name:'已讚 · 1',exact:true})).toBeEnabled();
- await expect(post.getByRole('button',{name:'查看按讚名單',exact:true})).toContainText('1 人按讚');
+ await expect(post.getByRole('button',{name:/^\d+ 人按讚 查看按讚名單$/})).toContainText('1 人按讚');
  await post.getByRole('button',{name:'查看按讚名單'}).click();const people=page.getByRole('dialog',{name:'按讚名單',exact:true});await expect(people).toContainText('示範創作者');await page.keyboard.press('Escape');await expect(post.getByRole('button',{name:'查看按讚名單'})).toBeFocused();
  await post.getByRole('button',{name:'留言 · 0',exact:true}).click();await post.getByLabel('寫留言',{exact:true}).fill('看起來不錯 ');
  await post.getByRole('button',{name:'插入 emoji'}).click();await post.getByRole('button',{name:'插入 😂',exact:true}).click();
@@ -136,7 +136,7 @@ test('wall tools publish topics, mentions, check-ins and pictures; social commen
 });
 
 test('pasted comment image and unknown delivery keep one upload and comment; reload preserves media and read counts',async({page})=>{
- await login(page);await page.getByRole('button',{name:'建立貼文',exact:true}).click();const text=`貼上照片測試 ${Date.now()}`;await page.getByLabel('貼文內容',{exact:true}).fill(text);await page.getByRole('button',{name:'發布貼文',exact:true}).click();const post=card(page,text);
+ await login(page);await page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();const text=`貼上照片測試 ${Date.now()}`;await page.getByLabel('貼文內容',{exact:true}).fill(text);await page.getByRole('button',{name:'發布貼文',exact:true}).click();const post=card(page,text);
  await post.getByRole('button',{name:'留言 · 0',exact:true}).click();
  const png=await sharp({create:{width:80,height:50,channels:3,background:'#539db8'}}).png().toBuffer();
  await post.getByLabel('寫留言',{exact:true}).evaluate((area,base64)=>{const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));const data=new DataTransfer();data.items.add(new File([bytes],'clipboard.png',{type:'image/png'}));area.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));},png.toString('base64'));
@@ -149,7 +149,7 @@ test('pasted comment image and unknown delivery keep one upload and comment; rel
 
 
 test('malformed successful image acknowledgements retain the exact upload and never publish without its photo',async({page})=>{
- await login(page);await page.getByRole('button',{name:'建立貼文',exact:true}).click();
+ await login(page);await page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();
  const text=`圖片回應驗證 ${Date.now()}`;await page.getByLabel('貼文內容',{exact:true}).fill(text);await page.getByRole('button',{name:'發布貼文',exact:true}).click();
  const post=card(page,text);await post.getByRole('button',{name:'留言 · 0',exact:true}).click();await post.getByLabel('寫留言',{exact:true}).fill('照片必須一起送出');
  const png=await sharp({create:{width:80,height:50,channels:3,background:'#539db8'}}).png().toBuffer();
@@ -173,7 +173,7 @@ test('malformed successful image acknowledgements retain the exact upload and ne
 });
 
 test('removing mention text removes its selected identity from new post and comment commands',async({page})=>{
- await login(page);await page.getByRole('button',{name:'建立貼文',exact:true}).click();const compose=page.getByRole('dialog',{name:'建立貼文',exact:true});
+ await login(page);await page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();const compose=page.getByRole('dialog',{name:'建立貼文',exact:true});
  async function pick(scope:ReturnType<Page['locator']>){await scope.getByRole('button',{name:'標註會員',exact:true}).click();await scope.getByLabel('搜尋標註會員').fill('示範需求者');await scope.locator('.social-mention-choice').first().click();}
  await pick(compose);const text=`已移除標註 ${Date.now()}`;await compose.getByLabel('貼文內容',{exact:true}).fill(text);
  const [postResponse]=await Promise.all([

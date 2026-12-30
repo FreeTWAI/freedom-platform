@@ -576,7 +576,7 @@ export async function runMessagesMobile(page: any, context: any, ctx: MemberCtx,
   await page.getByRole('button', { name: '登入', exact: true }).click();
   await page.getByRole('button', { name: '設定', exact: true }).waitFor({ state: 'visible', timeout: 20000 });
   ctx.check('mobile_login', true);
-  await page.getByRole('button', { name: /^開啟聊天室/ }).click({ timeout: 20000 });
+  await page.getByRole('button', { name: /^訊息 開啟聊天室/ }).click({ timeout: 20000 });
   const inbox = page.getByRole('dialog', { name: '我的訊息', exact: true });
   await inbox.waitFor({ state: 'visible', timeout: 20000 });
   const direct = inbox.getByRole('tab', { name: /私人訊息/ });

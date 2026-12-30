@@ -29,7 +29,7 @@ test('selectors bind the actual app wrapper, persistent inbox, launcher state an
  assert.ok(wrapper>=0&&inbox>wrapper&&end>inbox);assert.match(app.slice(end),/^<\/FloatingMessages>}\s*<\/div>/);
  assert.match(floating,/<button ref={trigger} className="floating-messages"/);assert.match(floating,/aria-expanded={open} aria-controls="floating-message-panel"/);
  assert.match(floating,/<section ref={panel}[\s\S]*?hidden={!open}/);assert.match(comments,/<form className="social-comment-composer"/);
- assert.match(read('modules/SocialZone.tsx'),/<button ref={composerTrigger} type="button" className="social-write-trigger" aria-label={composerText\('title'\)} aria-haspopup="dialog"/);
+ assert.match(read('modules/SocialZone.tsx'),/<button ref={composerTrigger} type="button" className="social-write-trigger" aria-label={`\${composerPrompt} \${composerText\('title'\)}`} aria-haspopup="dialog"/);
 });
 test('negative controls reject the screenshot sticky rule and an unsafe all-states launcher selector',()=>{
  const app=read('App.tsx');

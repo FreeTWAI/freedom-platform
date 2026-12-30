@@ -198,7 +198,7 @@ test('share dialog works across all 6 targets, skill intros, note public toggle 
     // 7. Note post: member-only gives untracked in-site link; public page gives tracked /go/:code opening /posts/:id
     await navigate(page, '社群分享');
     const noteText = `統一分享筆記貼文 ${id.slice(0, 6)}`;
-    await page.locator('.social-composer-start').getByRole('button', { name: '建立貼文', exact: true }).click();
+    await page.locator('.social-composer-start').getByRole('button', { name: /^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/ }).click();
     const composer = page.getByRole('dialog', { name: '建立貼文', exact: true });
     await composer.getByLabel('貼文內容', { exact: true }).fill(noteText);
     await composer.getByRole('button', { name: '發布貼文', exact: true }).click();

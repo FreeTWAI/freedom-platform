@@ -20,13 +20,17 @@ export function EventCalendar({events,onOpen}:{events:CommunityEvent[];onOpen:(i
   return <section className="event-calendar" data-guide-anchor="events:calendar" aria-label="活動行事曆">
     <div className="event-calendar-heading"><h2>活動行事曆</h2><div className="event-calendar-nav"><button className="btn btn-ghost" type="button" disabled={offset<=minOffset} onClick={()=>setOffset(value=>value-1)} aria-label="上個月">‹</button><strong aria-live="polite">{first.toLocaleDateString('zh-TW',{year:'numeric',month:'long'})}</strong><button className="btn btn-ghost" type="button" onClick={()=>setOffset(value=>value+1)} aria-label="下個月">›</button></div></div>
     <div className="event-calendar-current-row"><button className="btn btn-ghost event-calendar-current" type="button" onClick={()=>setOffset(0)}>回到本月</button>{offset===0&&<span>目前顯示本月</span>}</div>
-    <div className="event-calendar-grid" role="grid" aria-label={first.toLocaleDateString('zh-TW',{year:'numeric',month:'long'})}>
-      {weekdays.map(day=><span className="event-calendar-weekday" role="columnheader" key={day}>{day}</span>)}
-      {Array.from({length:first.getDay()},(_,index)=><span role="gridcell" className="event-calendar-blank" key={`blank-${index}`}/>)}
-      {Array.from({length:count},(_,index)=>{const date=new Date(first.getFullYear(),first.getMonth(),index+1),key=dayKey(date),dayEvents=grouped.get(key)??[];
-        return <div role="gridcell" className="event-calendar-day" data-today={key===dayKey(today)} key={key}><time dateTime={key}>{index+1}</time><div>{dayEvents.map(event=>{const ended=Date.parse(event.ends_at)<=Date.now(),label=ended?`${event.title}，已結束`:event.title;
+    <div className="event-calendar-grid" role="table" aria-label={first.toLocaleDateString('zh-TW',{year:'numeric',month:'long'})}>
+      <div role="row">{weekdays.map(day=><span className="event-calendar-weekday" role="columnheader" key={day}>{day}</span>)}</div>
+      {Array.from({length:Math.ceil((first.getDay()+count)/7)},(_,week)=><div role="row" key={week}>
+        {weekdays.map((weekday,column)=>{
+          const day=week*7+column-first.getDay()+1;
+          if(day<1||day>count)return <span role="cell" className="event-calendar-blank" key={weekday}/>;
+          const key=dayKey(new Date(first.getFullYear(),first.getMonth(),day)),dayEvents=grouped.get(key)??[];
+          return <div role="cell" className="event-calendar-day" data-today={key===dayKey(today)} key={key}><time dateTime={key}>{day}</time><div>{dayEvents.map(event=>{const ended=Date.parse(event.ends_at)<=Date.now(),label=ended?`${event.title}，已結束`:event.title;
           return <button type="button" key={event.event_id} data-ended={ended?'true':'false'} aria-label={label} onClick={()=>onOpen(event.event_id)} title={`${label} · ${formatEventTime(event.starts_at)}`}>{ended?`${event.title}（已結束）`:event.title}</button>;})}</div></div>;
-      })}
+        })}
+      </div>)}
     </div>
   </section>;
 }

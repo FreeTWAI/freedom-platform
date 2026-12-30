@@ -7,7 +7,7 @@ test.describe('Social Post uses the existing isolated member model pipeline',()=
   test.skip(!fixtureEnabled,'Requires the existing isolated synthetic private-AI fixture; no real provider or account tokens.');
   test('collapsed optimizer settings cannot block publishing the member post',async({page})=>{
     await login(page);await readyStep(page,'合成測試：收合文案工具');
-    await page.goto('/#home');await page.getByRole('button',{name:'建立貼文',exact:true}).click();
+    await page.goto('/#home');await page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();
     const dialog=page.getByRole('dialog',{name:'建立貼文',exact:true}),draft='收合文案工具後，仍由本人確認發布這則貼文。';
     const tools=dialog.getByRole('button',{name:'文案與分享',exact:true}),writes:string[]=[],posts:string[]=[];
     page.on('request',request=>{
@@ -26,7 +26,7 @@ test.describe('Social Post uses the existing isolated member model pipeline',()=
   });
   for(const lostAck of [false,true])test(`one approved optimization previews copy and survives dialog close, lost execute ACK=${lostAck}`,async({page,e2eAuthPool})=>{
     await login(page);await readyStep(page,`合成測試：文案連線 ${lostAck}`);
-    await page.goto('/#home');await page.getByRole('button',{name:'建立貼文',exact:true}).click();
+    await page.goto('/#home');await page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();
     const dialog=page.getByRole('dialog',{name:'建立貼文',exact:true}),draft='這是本人真實草稿的合成演練，想找夥伴一起做作品。';
     const sent:string[]=[];let workId='';
     page.on('request',request=>{if(/\/me\/model-steps\/.+:execute$/.test(new URL(request.url()).pathname))sent.push(request.headers()['idempotency-key']);});
@@ -43,7 +43,7 @@ test.describe('Social Post uses the existing isolated member model pipeline',()=
       // Home and social now share 動態; visit another place to preserve the original remount test.
       await navigate(page,'技能書架');
       await navigate(page,'社群分享');
-      await page.getByRole('button',{name:'建立貼文',exact:true}).click();
+      await page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();
       await dialog.getByRole('button',{name:'文案與分享',exact:true}).click();
       await dialog.getByRole('button',{name:'✦ Social Post 優化',exact:true}).click();
       await dialog.getByRole('button',{name:'取回這次優化的原稿',exact:true}).click();

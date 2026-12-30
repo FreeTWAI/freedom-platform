@@ -57,7 +57,7 @@ test('member hierarchy keeps one feed, distinct destinations and readable contro
     '合成示範｜把開源筆記工具整理成可分享的作品。這週補上用途、授權與操作畫面，讓第一次看到的人知道如何試用。',
     '合成示範｜週末一起交流商品攝影。想練習的人可以先整理自己的商品照片；正式活動資訊以活動頁為準。',
   ]) {
-    await page.getByRole('button',{name:'建立貼文',exact:true}).click();
+    await page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();
     const composer=page.getByRole('dialog',{name:'建立貼文',exact:true});
     await composer.getByLabel('貼文內容',{exact:true}).fill(text);
     const [response]=await Promise.all([

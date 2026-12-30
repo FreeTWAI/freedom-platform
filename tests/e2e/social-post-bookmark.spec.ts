@@ -71,7 +71,7 @@ async function login(page:Page,email:string) {
 async function createPost(page:Page,email:string) {
   await login(page,email);
   const text=`私人書籤測試 ${Date.now()}`;
-  await page.getByRole('button',{name:'建立貼文',exact:true}).click();
+  await page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/}).click();
   await page.getByLabel('貼文內容',{exact:true}).fill(text);
   await page.getByRole('button',{name:'發布貼文',exact:true}).click();
   const card=page.locator('.social-card').filter({has:page.locator('.social-note').filter({hasText:text})});

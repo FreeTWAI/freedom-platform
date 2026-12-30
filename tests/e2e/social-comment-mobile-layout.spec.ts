@@ -8,7 +8,7 @@ async function openPost(page:Page,pool:Pool){
   SELECT $1,community_id,$2,'手機留言測試會員',password_hash,$3,false FROM users WHERE email='maker@local.test'`,[userId,email,randomUUID()]);
  expect(inserted.rowCount).toBe(1);
  await page.goto('/');await page.getByLabel('電子郵件',{exact:true}).fill(email);await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');await page.getByRole('button',{name:'登入',exact:true}).click();
- const trigger=page.getByRole('button',{name:'建立貼文',exact:true});await trigger.click();
+ const trigger=page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/});await trigger.click();
  const text=`手機留言版面 ${randomUUID()}`;await page.getByLabel('貼文內容',{exact:true}).fill(text);await page.getByRole('button',{name:'發布貼文',exact:true}).click();
  const post=page.locator('.social-card').filter({has:page.locator('.social-note').filter({hasText:text})});await expect(post).toBeVisible();
  await post.getByRole('button',{name:'留言 · 0',exact:true}).click();return {post,trigger};

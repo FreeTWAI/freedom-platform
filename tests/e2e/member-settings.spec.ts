@@ -121,7 +121,7 @@ test('settings menu replaces the card button with an accessible keyboard menu',a
 test('an unread total that cannot be read is shown as unconfirmed, not zero',async({page})=>{
   await inbox(page,'fail',4);
   await login(page);
-  await expect(page.locator('.floating-messages')).toHaveAccessibleName('開啟聊天室，4 則未讀');
+  await expect(page.locator('.floating-messages')).toHaveAccessibleName('訊息 開啟聊天室，4 則未讀');
   const toggle=settings(page);await toggle.click();await expectExactItems(page);
   const bell=page.getByRole('button',{name:'通知，未讀數未確認'});await expect(bell).toBeVisible();await bell.click();
   await expect(page.getByRole('region',{name:'最近通知'}).getByRole('alert')).toContainText('通知暫時無法載入。');

@@ -3,6 +3,7 @@ import type { ShareObjectType } from '../../../../modules/shares/types';
 import type { PortalClient } from '../api';
 import { shareKindLabel } from './share-labels';
 import { GuildChip, objectGuilds, type ObjectGuild } from './object-guilds';
+import './share.css';
 
 type Item = { share_id: string; title: string; object_type: ShareObjectType; guild_key: string | null };
 type Page = { items: Item[]; next_offset: number | null };
@@ -67,10 +68,10 @@ export default function ObjectList({ client, type, guild_key, filters = false }:
     {visible && <>
       {!visible.items.length && <p className="muted">目前沒有分享。</p>}
       <ul>{visible.items.map(item => <li key={item.share_id}>
-        <a href={`#shares/${item.share_id}`}>{item.title}</a>{' · '}<span>{shareKindLabel[item.object_type]}</span>{' · '}
+        <a className="object-list-title" href={`#shares/${item.share_id}`}>{item.title}</a>{' · '}<span>{shareKindLabel[item.object_type]}</span>{' · '}
         <GuildChip guildKey={item.guild_key} guilds={guilds} />
       </li>)}</ul>
-      {visible.next_offset !== null && <button className="btn btn-secondary btn-small" disabled={loading} onClick={() => setOffset(visible.next_offset!)}>載入更多</button>}
+      {visible.next_offset !== null && <button className="btn btn-secondary btn-small object-list-action" disabled={loading} onClick={() => setOffset(visible.next_offset!)}>載入更多</button>}
     </>}
   </div>;
 }
