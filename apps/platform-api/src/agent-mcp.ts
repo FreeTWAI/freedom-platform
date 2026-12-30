@@ -106,13 +106,9 @@ export function agentMcp(pool:Pool,options:{origin:string;origins:ReadonlySet<st
    if(method!=='tools/call')return error(id,-32601,'Method not found');
    const input=call.safeParse(params);if(!input.success)return error(id,-32602,'Invalid params');
    const entry=tools.find(({op})=>op.id===input.data.name);
-   if(!entry)return error(id,-32602,'Unknown tool');
+   if(!entry||!available(entry.op,options.runtime,options.registered))return error(id,-32602,'Unknown tool');
    const args=input.data.arguments??{};
    if(!entry.validator().safeParse(args).success)return error(id,-32602,'Invalid tool arguments');
-   if(!available(entry.op,options.runtime,options.registered)){
-    accountStatus=403;const problem={code:'scope_required',detail:'Agent 沒有這項操作權限。',status:403};
-    return c.json({jsonrpc:'2.0',id,result:{isError:true,content:[{type:'text',text:JSON.stringify(problem)}],structuredContent:problem}});
-   }
    delegated=true;
    const response=await options.dispatch(buildMcpToolRequest(entry.op,args,c.req.header('Authorization')!,options.origin));
    const result=await response.json();
