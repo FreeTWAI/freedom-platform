@@ -78,7 +78,7 @@ const labelFunctions=['enclosingShadowRootOrDocument','getIdRefs','getAriaLabell
 const getLabels=runInNewContext(labelFunctions+';getElementLabels',{
  normalizedWhitespaceCache:undefined,Node:{TEXT_NODE:3,COMMENT_NODE:8,ELEMENT_NODE:1},HTMLInputElement:class{},CSS:{escape:(id:string)=>id},
 }) as (cache:Map<unknown,unknown>,element:unknown)=>{normalized:string}[];
-const operationStart=source.indexOf('function useGuildOperation('),operationEnd=source.indexOf('export function GuildAnnouncements(',operationStart);
+const operationStart=source.indexOf('function useGuildOperation('),operationEnd=source.indexOf('const tabLabels:',operationStart);
 assert.ok(operationStart>=0&&operationEnd>operationStart);
 const operationSource=source.slice(operationStart,operationEnd);
 const councilStart=source.indexOf('function Council('),councilEnd=source.indexOf('\ntype MaintainerBook=',councilStart);

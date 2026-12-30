@@ -3,6 +3,7 @@ import {ApiError,type PortalClient} from '../api';
 import {refreshSkillDiscovery} from './skill-discovery-client';
 import {logConsoleEvent} from '../game-console-core';
 import {consoleChannel} from '../game-console-routing';
+import {date,failure,type Announcement} from './guild-workspace-data';
 import './GuildWorkspace.css';
 import {GuildReviews} from './GuildReviews';
 
@@ -11,15 +12,12 @@ type AdminClient={request<T>(path:string,body?:unknown,options?:{key?:string;ver
 type EditorAccess={appointed_books:number;eligible:boolean;requires_development_guild:boolean;intern_blocked?:boolean;active_guilds:string[];required_guilds:{guild_key:string;name:string}[]};
 type Workspace={managed_guilds:{guild_key:string;name:string}[];managed_books:{book_id:string;title:string}[];can_discuss:boolean;can_review_pulls?:boolean;skill_editor_access?:EditorAccess};
 type WorkspaceTab='announcements'|'skills'|'council'|'reviews';
-type Announcement={announcement_id:string;guild_key:string;title:string;body:string;state:'draft'|'published'|'archived';aggregate_version:number;created_at:string;updated_at:string};
 type Task={id:string;title:string;description:string;acceptance:string[];issue_url:string|null;milestone_id:string|null;status:'todo'|'in_progress'|'done'};
 type Editorial={book_id:string;summary:string;collaboration_intro:string;milestones:{id:string;title:string}[];tasks:Task[];aggregate_version:number;updated_at:string|null};
 type CouncilReply={reply_id:string;body:string;author_name:string;created_at:string};
 type CouncilThread={thread_id:string;title:string;body:string;author_name:string;created_at:string;reply_count?:number;replies:CouncilReply[]};
-const failure=(error:unknown)=>error instanceof Error?error.message:'暫時無法完成，請重試。';
 // These 403s pause the editor: the maintainer is outside a development guild, or only an intern there.
 const guildRequired=(error:unknown)=>error instanceof ApiError&&error.status===403&&(error.code==='skill_editor_guild_required'||error.code==='guild_full_member_required');
-const date=(value:string)=>new Date(value).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
 export function retrySafeWriter(send:<T>(path:string,body:unknown,version:number|undefined,key:string)=>Promise<T>):ReaderWriter['post']{
   const keys=new Map<string,{key:string;unknown:boolean}>();
   return async<T,>(path:string,body:unknown,version?:number):Promise<T>=>{
@@ -47,12 +45,6 @@ function useGuildOperation(api:ReaderWriter){
   const owner=useRef({api,active:true,epoch:0}),latest=useRef(api);latest.current=api;
   useEffect(()=>{const scope=owner.current;scope.active=scope.api===api;return()=>{scope.active=false;scope.epoch++;};},[api]);
   return()=>{const scope=owner.current,epoch=scope.epoch;return()=>scope.active&&scope.api===latest.current&&scope.epoch===epoch&&scope.api.isCurrent?.()!==false;};
-}
-
-export function GuildAnnouncements({client,guildKey,expanded=false}:{client:PortalClient;guildKey:string;expanded?:boolean}){
-  const [items,setItems]=useState<Announcement[]|null>(null),[error,setError]=useState(''),[retry,setRetry]=useState(0);
-  useEffect(()=>{let active=true;setError('');void client.get<{items:Announcement[]}>(`/guilds/${encodeURIComponent(guildKey)}/announcements`).then(data=>{if(active)setItems(data.items.filter(item=>item.state==='published'));}).catch(cause=>{if(active)setError(failure(cause));});return()=>{active=false;};},[client,guildKey,retry]);
-  return <details className="guild-announcements" open={expanded||undefined}><summary>公會公告{items?.length?` · ${items.length}`:''}</summary>{error?<div role="alert" className="banner banner-error"><p>{error}</p><button className="btn btn-ghost" onClick={()=>setRetry(value=>value+1)}>重讀公告</button></div>:items===null?<p>正在載入公告…</p>:!items.length?<p className="muted">目前沒有公告。</p>:items.map(item=><article key={item.announcement_id}><h4>{item.title}</h4><p className="guild-workspace-body">{item.body}</p><time dateTime={item.updated_at}>{date(item.updated_at)}</time></article>)}</details>;
 }
 
 const tabLabels:Record<WorkspaceTab,string>={announcements:'公會公告',skills:'技能書編輯',council:'公會長議事區',reviews:'PR 審核'};
