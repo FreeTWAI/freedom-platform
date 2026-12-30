@@ -34,7 +34,10 @@ export async function lockMemberGuilds(q:PoolClient,actor:Pick<Actor,'community_
  await q.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`guild-member/${actor.community_id}/${actor.user_id}`]);
 }
 export async function listGuildSkillBooks(q:Queryable,communityId:string,guildKey:string):Promise<SkillBook[]>{
- const bound=(await q.query('SELECT book_id FROM guild_skill_book_bindings WHERE community_id=$1 AND guild_key=$2 ORDER BY book_id',[communityId,guildKey])).rows;
+ const bound=(await q.query<{book_id:string}>('SELECT book_id FROM guild_skill_book_bindings WHERE community_id=$1 AND guild_key=$2 ORDER BY book_id',[communityId,guildKey])).rows;
+ return mergeGuildSkillBooks(guildKey,bound);
+}
+function mergeGuildSkillBooks(guildKey:string,bound:readonly {book_id:string}[]):SkillBook[]{
  const books=new Map<string,SkillBook>(skillBooksForGuild(guildKey).map(book=>[book.id,book]));
  for(const binding of bound){const book=communityCatalog.skill_books.find(book=>book.id===binding.book_id);if(book)books.set(book.id,book);}
  return [...books.values()];
@@ -364,7 +367,15 @@ export async function guildDirectory(pool:Pool,actor:Actor){
  for(const guild of result)guild.tags=guildTopics(guild);
  const secondary=effectiveSecondary({primary_guild_key:result.find(g=>g.is_primary)?.guild_key??null,secondary_guild_keys:result[0]?.stored_secondary_guild_keys??null,aggregate_version:null,active_guild_keys:result.filter(g=>g.membership?.state==='active').map(g=>g.guild_key)});
  const person=(row:any)=>({user_id:row.user_id,display_name:row.display_name,avatar_url:avatarUrl(row.user_id,row.avatar_version??'1',row.avatar_version!=null)});
- return Promise.all(result.map(async ({stored_secondary_guild_keys,...guild})=>({...guild,is_secondary:guild.membership?.state==='active'&&!guild.is_primary&&secondary.includes(guild.guild_key),secondary_position:guild.membership?.state==='active'&&!guild.is_primary&&secondary.includes(guild.guild_key)?secondary.indexOf(guild.guild_key)+1:null,guild_master:guild.guild_master?person(guild.guild_master):null,guild_experts:guild.guild_experts.map(person),entry_questions:entryQuestionsForGuild(guild.guild_key),skill_books:await listGuildSkillBooks(pool,actor.community_id,guild.guild_key)})));
+ const bindings=await pool.query<{guild_key:string;book_id:string}>(`SELECT guild_key,book_id FROM guild_skill_book_bindings
+   WHERE community_id=$1 AND guild_key=ANY($2::text[]) ORDER BY guild_key,book_id`,[actor.community_id,result.map(g=>g.guild_key)]);
+ const byGuild=new Map<string,typeof bindings.rows>();
+ for(const binding of bindings.rows){
+   const books=byGuild.get(binding.guild_key)??[];
+   books.push(binding);
+   byGuild.set(binding.guild_key,books);
+ }
+ return result.map(({stored_secondary_guild_keys,...guild})=>({...guild,is_secondary:guild.membership?.state==='active'&&!guild.is_primary&&secondary.includes(guild.guild_key),secondary_position:guild.membership?.state==='active'&&!guild.is_primary&&secondary.includes(guild.guild_key)?secondary.indexOf(guild.guild_key)+1:null,guild_master:guild.guild_master?person(guild.guild_master):null,guild_experts:guild.guild_experts.map(person),entry_questions:entryQuestionsForGuild(guild.guild_key),skill_books:mergeGuildSkillBooks(guild.guild_key,byGuild.get(guild.guild_key)??[])}));
 }
 function memberProfessionTitle(guild:{guild_key:string;profession_title?:string}){
  return guildTitles[guild.guild_key]??((/^guild_custom_[0-9A-Fa-f]{32}$/.test(guild.guild_key)&&guild.profession_title)?guild.profession_title:'專業探索者');
