@@ -14,10 +14,40 @@ test('PERSONAL-SPACE-01: exact post links are constructed from canonical UUID an
  for(const status of ['hidden','deleted','draft'])assert.equal(personalPostPath({...item(1),status}),null);
  assert.equal(personalPostPath({...item(1),actions:[]}),null);
 });
-test('PERSONAL-SPACE-02: actual PortalClient reads at most six displayed posts, deduplicates IDs and never follows inventory URL',async(t)=>{
+test('PERSONAL-SPACE-12: embedded previews skip exact reads and only a failed fallback is retried',async t=>{
+ const client=new PortalClient(),reads:string[]=[],outputs=new Map<string,PersonalPostResult>();
+ const {note,created_at,thumbnail_url}=post(item(1).id);
+ const preview={note,created_at,thumbnail_url};
+ t.mock.method(client,'get',async(path:string)=>{
+  const id=new URL(path,'https://workshop.test').searchParams.get('post_id')!;
+  reads.push(id);
+  if(id===item(3).id&&reads.filter(value=>value===id).length===1)throw new ApiError({message:'temporary',status:503});
+  return {items:[post(id)]};
+ });
+ const reader=createPersonalPostPageReader(client,owner,[
+  {...item(1),preview},{...item(2),preview:{...preview,note:null}},item(3),
+  {...item(4),preview:{...preview,created_at:'invalid'}},{...item(5),status:'hidden',preview},{...item(6),actions:[],preview},
+ ],new AbortController().signal,(id,value)=>outputs.set(id,value));
+ await reader.load();
+ assert.deepEqual(reads,[item(3).id,item(4).id]);
+ assert.equal(outputs.size,4);
+ assert.deepEqual(outputs.get(item(1).id),{state:'ready',post:{post_id:item(1).id,title:item(1).title,...preview}});
+ assert.deepEqual(outputs.get(item(2).id),{state:'ready',post:{post_id:item(2).id,title:item(2).title,note:null,created_at,thumbnail_url:null}});
+ assert.deepEqual(outputs.get(item(3).id),{state:'error',retryable:true});
+ assert.equal(outputs.get(item(4).id)?.state,'ready');
+ await reader.retry(item(3).id);
+ assert.deepEqual(reads,[item(3).id,item(4).id,item(3).id]);
+ assert.equal(outputs.get(item(3).id)?.state,'ready');
+});
+test('PERSONAL-SPACE-02: PortalClient reads only missing previews, deduplicates IDs and never follows inventory URL',async(t)=>{
  const paths:string[]=[],outputs:PersonalPostResult[]=[];const client=new PortalClient();client.csrfToken='synthetic-owner';
  t.mock.method(globalThis,'fetch',async(input:any)=>{const url=new URL(String(input),'https://workshop.test');paths.push(url.pathname+url.search);return result([post(url.searchParams.get('post_id')!)]);});
- await readPersonalPostPage(client,owner,Array.from({length:15},(_,i)=>item(i+1)),new AbortController().signal,(_,value)=>outputs.push(value));
+ const items=Array.from({length:15},(_,i)=>item(i+1));
+ const embedded=items.map(item=>({...item,preview:{note:null,created_at:post(item.id).created_at,thumbnail_url:null}}));
+ await readPersonalPostPage(client,owner,embedded,new AbortController().signal,(_,value)=>outputs.push(value));
+ assert.equal(paths.length,0);assert.equal(outputs.length,6);
+ outputs.length=0;
+ await readPersonalPostPage(client,owner,items,new AbortController().signal,(_,value)=>outputs.push(value));
  assert.equal(paths.length,6);assert.equal(outputs.length,6);assert.ok(paths.every(path=>/^\/api\/v1\/social-posts\?post_id=[\da-f-]+$/.test(path)));
  paths.length=0;await readPersonalPostPage(client,owner,[item(1),item(1),{...item(2),status:'hidden'},{...item(3),status:'deleted'}],new AbortController().signal,()=>{});assert.equal(paths.length,1);
 });

@@ -1,7 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { Pool } from 'pg';
+import { Client, Pool } from 'pg';
 import { z } from 'zod';
 import { setImmediate as nextTurn } from 'node:timers/promises';
 import { migrate } from '../../scripts/database.js';
@@ -9,7 +9,8 @@ import { seedLocal, DEMO_USERS, DEMO_PASSWORD, DEMO_COMMUNITY } from '../../pack
 import { createApp } from '../../apps/platform-api/src/app.js';
 import { login } from '../../modules/identity-membership/service.js';
 import { Problem } from '../../packages/shared/problem.js';
-import { listPersonalContent } from '../../modules/community/personal-content.js';
+import { listPersonalContent, type PersonalContentItem } from '../../modules/community/personal-content.js';
+import { readOwnPostPreviews, type SocialPostView } from '../../modules/community/social-posts.js';
 import { listOwnShowcases,readOwnShowcase } from '../../modules/opportunity-project-work/business.js';
 
 const url=process.env.TEST_DATABASE_URL;
@@ -225,6 +226,59 @@ test('native social notes inventory existing lifecycle without inventing draft o
   assert.deepEqual(closed.actions,[]);
 });
 
+test('inventory batches only this page’s active owner posts and matches exact previews',async t=>{
+  const owner=await member(0);
+  const ids=Array.from({length:5},()=>randomUUID());
+  const [edited,plain,hidden,deleted,other]=ids;
+  await pool.query(`INSERT INTO community_social_posts(post_id,community_id,author_user_id,url,platform,title,note,state,created_at)
+    SELECT id,$2,CASE WHEN i=5 THEN $4::uuid ELSE $3::uuid END,'https://example.org/'||id,'other','原標題',
+      CASE WHEN i<>2 THEN '原內文' END,CASE i WHEN 3 THEN 'hidden' WHEN 4 THEN 'deleted' ELSE 'active' END,
+      now()-i*interval '1 minute' FROM unnest($1::uuid[]) WITH ORDINALITY AS posts(id,i)`,
+    [ids,DEMO_COMMUNITY,DEMO_USERS[0].user_id,DEMO_USERS[1].user_id]);
+  await pool.query("INSERT INTO community_social_post_thumbnails(post_id,image_bytes,source) VALUES($1,$2,'page')",[edited,Buffer.from('thumbnail')]);
+  assert.equal((await owner.request('social-posts/'+edited+'/edit',{title:'改過標題',note:'改過內文'},'1')).status,200);
+  const read=async(query:string)=>{
+    const response=await owner.request('me/content?kind=social_post&'+query);
+    assert.equal(response.status,200);
+    return await response.json() as {items:PersonalContentItem[];total:number};
+  };
+  const {items,total}=await read('limit=6');
+  assert.equal(total,4);
+  assert.deepEqual(items.map(item=>item.id),[edited,plain,hidden,deleted]);
+  for(const item of items.slice(0,2)){
+    const response=await owner.request('social-posts?post_id='+item.id);
+    const [exact]=(await response.json() as {items:SocialPostView[]}).items;
+    const {post_id,title,note,created_at,thumbnail_url}=exact;
+    assert.deepEqual({post_id:item.id,title:item.title,...item.preview},{post_id,title,note,created_at,thumbnail_url});
+    assert.deepEqual(item.preview,{note,created_at,thumbnail_url});
+  }
+  assert.equal(items[0].preview?.note,'改過內文');
+  assert.equal(items[0].preview?.thumbnail_url,`/api/v1/social-posts/${edited}/thumbnail`);
+  assert.equal(items[1].preview?.note,null);
+  assert.equal(items[1].preview?.thumbnail_url,null);
+  for(const item of items.slice(2))assert.equal('preview' in item,false);
+  assert.deepEqual(await read('status=published&limit=1&offset=1'),{items:[items[1]],total:2});
+
+  const actor=(await login(pool,DEMO_USERS[0].email,DEMO_PASSWORD)).actor;
+  const client=await pool.connect();
+  try{
+    const previews=await readOwnPostPreviews(client,actor,[edited,hidden,deleted,other]);
+    assert.deepEqual([...previews.keys()],[edited]);
+  }finally{client.release();}
+  const queries=t.mock.method(Client.prototype,'query');
+  const page={limit:2,offset:0,kind:'social_post',status:'all'} as const;
+  for(const [options,count] of [[{...page,kind:'showcase'},6],[{...page,offset:2},6],[page,7],[undefined,6]] as const){
+    queries.mock.resetCalls();
+    const listed=await listPersonalContent(pool,actor,options);
+    assert.equal(queries.mock.callCount(),count);
+    // The unpaged list holds the same active posts and stays as it was: no preview, no extra statement.
+    if(!options){
+      assert.ok(listed.items.some(item=>item.id===edited&&item.status==='active'));
+      assert.ok(listed.items.every(item=>!('preview' in item)));
+    }
+  }
+});
+
 test('paged inventory matches legacy order on ties and scopes totals before paging', async()=>{
   const owner=await member(0);
   await pool.query(`INSERT INTO showcases(showcase_id,community_id,owner_ref,title,description,artifact_ref,status,visibility,created_at)
@@ -233,7 +287,7 @@ test('paged inventory matches legacy order on ties and scopes totals before pagi
   const read=async(query:string)=>{
     const r=await owner.request('me/content'+query);
     assert.equal(r.status,200,await r.clone().text());
-    return await r.json() as {items:{kind:string;status:string}[];total?:number};
+    return await r.json() as {items:{kind:string;status:string;preview?:unknown}[];total?:number};
   };
   const legacy=await read('');
   assert.deepEqual(Object.keys(legacy),['items']);
@@ -242,7 +296,8 @@ test('paged inventory matches legacy order on ties and scopes totals before pagi
     const page=await read('?limit=3&offset='+i);
     assert.equal(page.total,legacy.items.length);
     assert.ok(page.items.length<=3);
-    items.push(...page.items);
+    // Pages add only the optional post preview to the legacy items.
+    items.push(...page.items.map(({preview:_preview,...item})=>item));
   }
   assert.deepEqual(items,legacy.items);
   const drafts=items.filter(x=>x.kind==='showcase'&&x.status==='draft');

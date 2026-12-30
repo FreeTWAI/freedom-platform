@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import { transaction } from '../../packages/db/index.js';
 import { lockMemberSession, assertCurrentSessionClock } from '../../packages/db/member-session.js';
 import type { Actor } from '../identity-membership/service.js';
+import { readOwnPostPreviews, type SocialPostView } from './social-posts.js';
 
 export interface PersonalContentItem {
   kind: 'showcase' | 'skill_submission' | 'event' | 'social_post';
@@ -14,6 +15,7 @@ export interface PersonalContentItem {
   manage_path?: string;
   visibility: string;
   actions: string[];
+  preview?: Pick<SocialPostView, 'note' | 'created_at' | 'thumbnail_url'>;
 }
 
 const pageQuery = z.object({
@@ -109,8 +111,12 @@ async function readPersonalContent(pool: PoolClient, actor: Actor, page?: Page):
       path: `#events/${row.event_id}`, visibility: row.state === 'published' ? row.visibility : 'private', actions,
     } });
   }
-  for (const row of rows('social_post')) entries.push({ created: new Date(row.created_at).getTime(), item: {
+  const posts = rows('social_post');
+  // Only the paged profile read shows previews; the unpaged list keeps its shape and its cost.
+  const previews = await readOwnPostPreviews(pool, actor, page ? posts.filter(row => row.state === 'active').map(row => row.post_id) : []);
+  for (const row of posts) entries.push({ created: new Date(row.created_at).getTime(), item: {
     kind: 'social_post', id: row.post_id, title: row.title, status: row.state,
+    ...(previews.has(row.post_id) ? { preview: previews.get(row.post_id) } : {}),
     // Social removal has no lifecycle version; media_version is not that version.
     version: null, path: `/?social-post=${row.post_id}#social`, visibility: row.state === 'active' ? 'community' : 'private',
     actions: row.state === 'active' ? ['view', 'withdraw'] : row.state === 'hidden' ? ['withdraw'] : [],

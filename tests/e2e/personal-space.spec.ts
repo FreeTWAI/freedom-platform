@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import {test,expect,type Page} from './fixtures.js';
 import {openSettingsPanel,closeSettingsMenu} from './settings-menu-helpers.js';
 import {e2eSchema} from '../../packages/testing/e2e-auth-isolation.js';
@@ -23,7 +24,44 @@ async function synthetic(page:Page,count=8){
  return reads;
 }
 
-test('PERSONAL-SPACE-UI-01: compact owner hero, genuine post body, bounded page requests and exact source links',async({page})=>{
+test('PERSONAL-SPACE-UI-18: six owner cards match with embedded previews and legacy exact reads',async({page,e2eAuthPool})=>{
+ const {rows}=await e2eAuthPool.query(`INSERT INTO community_social_posts(community_id,author_user_id,url,platform,title,note,state,created_at)
+   SELECT community_id,user_id,'https://example.org/profile/'||i,'other','預覽 '||i,'內文 '||i,'active',now()+i*interval '1 minute'
+   FROM users CROSS JOIN generate_series(1,6) i WHERE user_id=$1 RETURNING post_id,title,note,created_at`,[owner]);
+ const ids=rows.map(row=>row.post_id);
+ try{
+  const photo=await sharp({create:{width:40,height:30,channels:3,background:'#287a4d'}}).webp().toBuffer();
+  await e2eAuthPool.query("INSERT INTO community_social_post_thumbnails(post_id,image_bytes,source) VALUES($1,$2,'page')",[ids[0],photo]);
+  const reads:string[]=[];
+  page.on('request',request=>{
+   const url=new URL(request.url());
+   if(url.pathname==='/api/v1/social-posts'&&url.searchParams.has('post_id'))reads.push(url.searchParams.get('post_id')!);
+  });
+  await login(page);
+  for(const legacy of [false,true]){
+   if(legacy){
+    await page.route(url=>url.pathname==='/api/v1/me/content',async route=>{
+     const response=await route.fetch(),json=await response.json();
+     for(const item of json.items)delete item.preview;
+     await route.fulfill({response,json});
+    });
+    await page.reload();
+   }
+   await expect(page.locator('.personal-space-entry')).toHaveCount(6);
+   for(const row of rows){
+    const card=page.getByRole('article',{name:'貼文：'+row.title,exact:true});
+    await expect(card.locator('h3')).toHaveText(row.title);
+    await expect(card.locator('.personal-space-body')).toHaveText(row.note);
+    await expect(card.locator('time')).toHaveAttribute('datetime',row.created_at.toISOString());
+    if(row.post_id===ids[0])await expect(card.locator('img')).toHaveAttribute('src',`/api/v1/social-posts/${row.post_id}/thumbnail`);
+    else await expect(card.locator('img')).toHaveCount(0);
+   }
+   expect(reads.toSorted()).toEqual(legacy?ids.toSorted():[]);
+  }
+ }finally{await e2eAuthPool.query('DELETE FROM community_social_posts WHERE author_user_id=$1 AND post_id=ANY($2::uuid[])',[owner,ids]);}
+});
+
+test('PERSONAL-SPACE-UI-01: legacy inventory keeps compact owner hero, genuine post body, bounded page requests and exact source links',async({page})=>{
  await page.setViewportSize({width:390,height:844});const reads=await synthetic(page);await login(page);
  await expect(page.locator('.personal-space-entry')).toHaveCount(6);await expect(page.getByText('本人貼文正文 1',{exact:false})).toBeVisible();
  expect(reads).toHaveLength(6);expect(new Set(reads).size).toBe(6);
