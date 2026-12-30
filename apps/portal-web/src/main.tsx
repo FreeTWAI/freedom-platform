@@ -1,6 +1,6 @@
 import './zod-csp'
-import React, {Component, type ReactNode} from 'react'
-import { createRoot } from 'react-dom/client'
+import React from 'react'
+import {beginPortalSession} from './member-entry'
 import './styles.css'
 import './rpg-theme.css'
 import './LayoutDesign.css'
@@ -16,8 +16,6 @@ import {initializeExperienceProfile} from './experience-profiles'
 import {prepareInterfaceLanguage} from './language'
 import './dragon-theme.css'
 import './WorkspaceCompanionLayout.css'
-// The deferred composer optimizer relies on its styles in the initial CSS graph.
-import './modules/SocialPostOptimizer.css'
 
 initializeExperienceProfile()
 
@@ -38,22 +36,37 @@ if (!root) {
   throw new Error('找不到根節點')
 }
 
-// AD-6: the public arcade and Three.js are absent from the member startup path.
-function StartupFailure(){return <main className="card stack" role="alert"><h1>頁面暫時無法開啟</h1><p>請重新載入，或回自由工坊。</p><button className="btn btn-primary" onClick={()=>location.reload()}>重新載入</button><a href="/">回自由工坊</a></main>}
-class StartupBoundary extends Component<{children:ReactNode},{failed:boolean}> {
-  state={failed:false}
-  static getDerivedStateFromError(){return {failed:true}}
-  render(){return this.state.failed
-    ? <StartupFailure/>
-    : this.props.children}
+// Keep a single recovery path even when the renderer itself cannot load.
+function showStartupFailure(){
+  root!.innerHTML='<main class="card stack" role="alert"><h1>頁面暫時無法開啟</h1><p>請重新載入，或回自由工坊。</p><button class="btn btn-primary">重新載入</button><a href="/">回自由工坊</a></main>'
+  root!.querySelector('button')!.onclick=()=>location.reload()
 }
 const arcade=location.pathname==='/play'||location.pathname==='/play/'
-const appRoot=createRoot(root)
-const show=(content:ReactNode)=>appRoot.render(<React.StrictMode><StartupBoundary>{content}</StartupBoundary></React.StrictMode>)
-show(<main className="card" role="status">正在開啟{arcade?'遊樂場':'自由工坊'}…</main>)
+const status=document.createElement('main')
+status.className='card'
+status.setAttribute('role','status')
+status.textContent=`正在開啟${arcade?'遊樂場':'自由工坊'}…`
+root.replaceChildren(status)
+if(location.pathname==='/')beginPortalSession()
+
 // Resolve the entry before rendering it. An initial Suspense reveal depends on
 // a timer even after its import resolves, and froze clock-controlled journeys.
-const entry=arcade
-  ? fetch('/api/v1/public/guilds/guild_games/tools',{credentials:'omit'}).then(r=>r.ok?r.json():{items:[]}).catch(()=>({items:[]})).then(async registry=>{if(registry.items.some((t:{tool_id:string})=>t.tool_id==='arcade')){history.replaceState(null,'',location.pathname+location.search+'#guilds/guild_games/tools/arcade');const [{App}]=await Promise.all([import('./App'),prepareInterfaceLanguage()]);return <App/>;}const {AbsurdDaily}=await import('./games/AbsurdDaily');return <AbsurdDaily/>;})
-  : Promise.all([import('./App'),prepareInterfaceLanguage()]).then(([{App}])=><App/>)
-void entry.then(show).catch(()=>show(<StartupFailure/>))
+async function portal(){
+  const [{preparePortal}]=await Promise.all([import('./Portal'),prepareInterfaceLanguage()])
+  return preparePortal()
+}
+
+async function play(){
+  const registry=await fetch('/api/v1/public/guilds/guild_games/tools',{credentials:'omit'})
+    .then(r=>r.ok?r.json():{items:[]}).catch(()=>({items:[]}))
+  if(registry.items.some((tool:{tool_id:string})=>tool.tool_id==='arcade')){
+    history.replaceState(null,'',location.pathname+location.search+'#guilds/guild_games/tools/arcade')
+    return portal()
+  }
+  const {AbsurdDaily}=await import('./games/AbsurdDaily')
+  return <AbsurdDaily/>
+}
+
+void Promise.all([import('react-dom/client'),arcade?play():portal()]).then(([{createRoot},content])=>{
+  createRoot(root,{onUncaughtError:showStartupFailure}).render(<React.StrictMode>{content}</React.StrictMode>)
+}).catch(showStartupFailure)

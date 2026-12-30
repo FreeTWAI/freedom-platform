@@ -69,7 +69,7 @@ test('UX-M-05: MemberTasks renders exactly one btn-primary on top-priority incom
     };
     const {MemberTasks} = loadComponent('../../apps/portal-web/src/modules/MemberTasks.tsx', {
       react: reactMock,
-      './GitHubSocial': {
+      './GitHubSocialContext': {
         useGitHubSocialStore: () => ({
           account: {value: githubValue, loading: false, error: ''},
           loadAccount: async () => {},

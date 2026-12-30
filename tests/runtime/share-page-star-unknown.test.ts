@@ -148,7 +148,7 @@ function loadSharePage(harness: ReturnType<typeof createHarness>, store: {
     if (specifier === 'react/jsx-runtime') return jsxRuntime;
     if (specifier === './share.css') return {};
     if (specifier === '../api') return { ApiError };
-    if (specifier === '../modules/GitHubSocial') return { useGitHubSocialStore: () => store };
+    if (specifier === '../modules/GitHubSocialContext') return { useGitHubSocialStore: () => store };
     // The page reads its two retry strings from the language context; this harness renders outside a provider.
     if (specifier === '../language') return { useLanguage: () => ({ language: 'zh-Hant', preference: 'auto', selectLanguage() {}, t: (key: string) => key }) };
     if (specifier === './ShareButton') {

@@ -87,7 +87,7 @@ function renderer(){
   let flushing=false;
   const modules:Record<string,unknown>={
     './zod-csp':{},'react-dom':{flushSync:(callback:()=>void)=>{flushing=true;try{callback();}finally{flushing=false;}}},'react-dom/client':{createRoot:(target:unknown)=>{assert.equal(target,node);return {render:(value:unknown)=>{assert.equal(flushing,true,'the SSR replacement commits inside the same focus fence');renders.push(value);}};}},
-    './api':{PortalClient},'./modules/GitHubSocial':{GitHubBookSocial:'book',GitHubSocialProvider:'provider'},
+    './api':{PortalClient},'./modules/GitHubSocial':{GitHubBookSocial:'book'},'./modules/GitHubSocialContext':{GitHubSocialProvider:'provider'},
     './modules/MemberECard':{},'./modules/SkillBookCover':{skillBookStarUrl:()=>node.dataset.repository},'react/jsx-runtime':{jsx:(type:unknown,props:unknown)=>({type,props})},
   };
   const exports:any={};runInNewContext(compile(widget),{exports,document,require:(path:string)=>{assert.ok(path in modules,path);return modules[path];}});

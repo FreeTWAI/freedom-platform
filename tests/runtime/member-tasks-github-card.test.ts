@@ -41,7 +41,7 @@ function renderMemberTasks(githubValue: {configured: boolean; connected: boolean
     require: (id: string) => {
       if (id === 'react') return reactMock;
       if (id.endsWith('.css')) return {};
-      if (id === './GitHubSocial') {
+      if (id === './GitHubSocialContext') {
         return {
           useGitHubSocialStore: () => ({
             account: {value: githubValue, loading: false, error: ''},

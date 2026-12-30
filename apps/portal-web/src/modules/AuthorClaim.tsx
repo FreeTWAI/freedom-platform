@@ -1,6 +1,6 @@
 import {createContext,useContext,useEffect,useState,useSyncExternalStore,type ReactNode} from 'react';
 import type {PortalClient} from '../api';
-import {useGitHubSocialStore} from './GitHubSocial';
+import {useGitHubSocialStore} from './GitHubSocialContext';
 import './AuthorClaim.css';
 
 export type PublicVerifiedPerson = {role: string; role_label: string; github_login: string; display_name: string};

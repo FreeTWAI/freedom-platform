@@ -4,7 +4,7 @@ import type {ShareKind,ShareObjectType} from '../../../../modules/shares/types';
 import {shareKindLabel} from './share-labels';
 import {lazy,Suspense,useEffect,useRef,useState} from 'react';
 import {ApiError,type PortalClient} from '../api';
-import {useGitHubSocialStore} from '../modules/GitHubSocial';
+import {useGitHubSocialStore} from '../modules/GitHubSocialContext';
 import {ShareButton,type ShareLink} from './ShareButton';
 import './share.css';
 const ObjectCommunity=lazy(()=>import('./ObjectCommunity'));

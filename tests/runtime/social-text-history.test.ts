@@ -51,7 +51,7 @@ test('optimizer retry admits only its same-origin JavaScript chunk with bounded 
   assert.equal(shareModuleRetryUrl(error(origin+path+'?share-retry=2'),origin,2,'SocialPostOptimizer'),null);
 });
 
-test('optimizer CSS is eager so a stylesheet download cannot reject the deferred JavaScript import',async t=>{
+test('optimizer CSS is eager with the composer so a stylesheet download cannot reject the deferred JavaScript import',async t=>{
   // Vite sets NODE_ENV for its build. Restore the caller's mode before the
   // mounted tests load ReactDOM, so React and its renderer use the same mode.
   const nodeEnv=process.env.NODE_ENV;
@@ -69,8 +69,13 @@ test('optimizer CSS is eager so a stylesheet download cannot reject the deferred
   function visit(key:string){if(eager.has(key))return;eager.add(key);for(const dependency of manifest[key].imports??[])visit(dependency);}
   visit('index.html');
   assert(!eager.has('src/modules/SocialPostOptimizer.tsx'),'optimizer JavaScript must not enter the initial module graph');
+  const entryCss=new Set([...eager].flatMap(key=>manifest[key].css??[]));
+  assert(!result.output.some(asset=>asset.type==='asset'&&entryCss.has(asset.fileName)&&String(asset.source).includes('.social-post-optimizer')));
+  eager.clear();
+  visit('src/modules/SocialZone.tsx');
+  assert(!eager.has('src/modules/SocialPostOptimizer.tsx'),'social feed must defer optimizer JavaScript');
   const css=new Set([...eager].flatMap(key=>manifest[key].css??[]));
-  assert(result.output.some(asset=>asset.type==='asset'&&css.has(asset.fileName)&&String(asset.source).includes('.social-post-optimizer')),'optimizer styles must be in the initial stylesheet graph');
+  assert(result.output.some(asset=>asset.type==='asset'&&css.has(asset.fileName)&&String(asset.source).includes('.social-post-optimizer')),'optimizer styles must be in the composer stylesheet graph');
 });
 
 // Execute the real TSX with only imported UI dependencies and the hydrated origin

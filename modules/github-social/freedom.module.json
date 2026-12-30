@@ -15,6 +15,7 @@
     "tests/runtime/github-social-store.test.ts",
     "tests/runtime/github-social.test.ts",
     "apps/portal-web/src/modules/GitHubSocial.tsx",
+    "apps/portal-web/src/modules/GitHubSocialContext.tsx",
     "apps/portal-web/src/modules/SkillBookCover.tsx",
     "tests/runtime/skill-book-star-gate.test.ts",
     "modules/github-social/**",

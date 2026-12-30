@@ -1,27 +1,8 @@
-import {createContext,useContext,useEffect,useId,useMemo,useRef,useState,useSyncExternalStore,type ReactNode} from 'react';
-import {PortalClient} from '../api';
-import type {SessionPayload} from '../types';
-import {GitHubSocialStore} from './github-social-client';
+import {useContext,useEffect,useId,useRef,useState} from 'react';
+import {useGitHubSocialStore,InsideMoreContext,HideExternalStarContext} from './GitHubSocialContext';
 
-const SocialContext=createContext<GitHubSocialStore|null>(null);
-export const SkillBookStarGateContext=createContext(false);
-export const InsideMoreContext=createContext(false);
-export const HideExternalStarContext=createContext(false);
-const publicStore=new GitHubSocialStore(new PortalClient(),false);
-export function GitHubSocialProvider({client,session,children,starGateEnabled=false}:{client:PortalClient;session:SessionPayload;children:ReactNode;starGateEnabled?:boolean}){
-  const store=useMemo(()=>new GitHubSocialStore(client,true),[client,session.user.user_id,session.csrf_token]);
-  useEffect(()=>{const refresh=()=>void store.refreshConnection();window.addEventListener('freedom-github-updated',refresh);return()=>window.removeEventListener('freedom-github-updated',refresh);},[store]);
-  return <SocialContext.Provider value={store}><SkillBookStarGateContext.Provider value={starGateEnabled}>{children}</SkillBookStarGateContext.Provider></SocialContext.Provider>;
-}
-/** Member pages read the same connection store; subscribing keeps them in sync with the card. */
-export function useGitHubSocialStore(){
-  const store=useContext(SocialContext)??publicStore;
-  useSyncExternalStore(store.subscribe,store.snapshot,store.snapshot);
-  return store;
-}
 export function GitHubConnectionPanel(){
-  const store=useContext(SocialContext)??publicStore;
-  useSyncExternalStore(store.subscribe,store.snapshot,store.snapshot);
+  const store=useGitHubSocialStore();
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[remoteRemaining,setRemoteRemaining]=useState(false);
   useEffect(()=>{void store.loadAccount();},[store]);
   if(!store.member)return null;
@@ -42,8 +23,7 @@ export function GitHubConnectionPanel(){
 }
 /** Compact shelf entry: one connect action, no disconnect; connecting never stars anything. */
 export function GitHubConnectionSummary({returnTo,onManage}:{returnTo:string;onManage?:()=>void}){
-  const store=useContext(SocialContext)??publicStore;
-  useSyncExternalStore(store.subscribe,store.snapshot,store.snapshot);
+  const store=useGitHubSocialStore();
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
   useEffect(()=>{void store.loadAccount();},[store]);
   if(!store.member)return null;
@@ -75,11 +55,10 @@ export type OriginalSocialMetadata={fetched_at?:string|null;stale?:boolean;full_
 // Public skill pages give guests a copy of the compact guest markup below, in
 // ../skill-social-guest.ts, without React. Change both together.
 export function GitHubBookSocial({bookId,repositoryUrl,compact=false,returnTo,sourceCredit=false,originalCache}:{bookId:string;repositoryUrl:string;compact?:boolean;returnTo?:string;sourceCredit?:boolean;originalCache?:OriginalSocialMetadata}){
-  const store=useContext(SocialContext)??publicStore;
+  const store=useGitHubSocialStore();
   const insideMore=useContext(InsideMoreContext);
   const hideExternalStar=useContext(HideExternalStarContext);
   const starCountId=useId();
-  useSyncExternalStore(store.subscribe,store.snapshot,store.snapshot);
   const ref=useRef<HTMLDivElement>(null),[visible,setVisible]=useState(false),[connecting,setConnecting]=useState(false),[connectError,setConnectError]=useState('');
   const metrics=store.metric(bookId),star=store.star(bookId),account=store.account;
   const live=originalCache?.full_name?originalCache:undefined;

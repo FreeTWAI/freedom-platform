@@ -147,7 +147,7 @@ const compiled = buildSync({
       export { ShowcasePanel } from './apps/portal-web/src/modules/ShowcasePanel';
       export { RepositoryLibrary, CommunityPanel } from './apps/portal-web/src/modules/Community';
       export { SkillsPanel } from './apps/portal-web/src/modules/SkillsPanel';
-      export { GitHubSocialProvider } from './apps/portal-web/src/modules/GitHubSocial';
+      export {GitHubSocialProvider} from './apps/portal-web/src/modules/GitHubSocialContext';
       export { PortalContext, client } from './apps/portal-web/src/portal-session';
       export { setSharingDraftAccount } from './apps/portal-web/src/modules/authoring-drafts';
       export { LanguageProvider } from './apps/portal-web/src/language';

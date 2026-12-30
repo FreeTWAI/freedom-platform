@@ -42,7 +42,7 @@ test('UX-M-09: MemberTasks translates Issue to 問題回報 and WorkbenchPanel d
     require: (id: string) => {
       if (id === 'react') return mtReact;
       if (id.endsWith('.css')) return {};
-      if (id === './GitHubSocial') {
+      if (id === './GitHubSocialContext') {
         return {
           useGitHubSocialStore: () => ({
             account: {value: {configured: true, connected: false, github_user: null}, loading: false, error: ''},

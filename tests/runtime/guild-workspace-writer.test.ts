@@ -400,8 +400,8 @@ for(const outcome of ['success','failure'] as const)test(`admin assign late ${ou
 test('replacing an operation API does not transfer an older in-flight intent',()=>{const h=operationHarness(),old=h.capture();h.replaceApi();assert.equal(old(),false);});
 
 test('the actual Workspace session key remounts ownership and permits a fresh save without reviving old work',async()=>{
- const app=readFileSync('apps/portal-web/src/App.tsx','utf8');
- const keys=[...app.matchAll(/<Workspace key=\{(`[^`]+`)\}/g)];assert.equal(keys.length,1,'actual session mount boundary');
+ const app=readFileSync('apps/portal-web/src/Portal.tsx','utf8');
+ const keys=[...app.matchAll(/<MemberWorkspace key=\{(`[^`]+`)\}/g)];assert.equal(keys.length,1,'actual session mount boundary');
  const client=new GuildAuthClient();client.csrfToken='synthetic-A';
  const key=(user:string)=>runInNewContext(keys[0][1],{session:{user:{user_id:user}},client});
  const firstKey=key('synthetic-member-A'),writes:{body:unknown;resolve:(value:unknown)=>void}[]=[];

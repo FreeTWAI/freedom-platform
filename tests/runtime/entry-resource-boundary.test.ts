@@ -8,7 +8,7 @@ function graph(relative:string){
 }
 
 test('guest entry keeps the resource disclosure eager but skill dialogue and installation code optional',()=>{
-  const app=graph('App.tsx'), resources=graph('modules/EntryResources.tsx'), intro=graph('modules/SkillBookIntro.tsx');
+  const app=graph('Portal.tsx'), resources=graph('modules/EntryResources.tsx'), intro=graph('modules/SkillBookIntro.tsx');
   assert.ok(app.staticPaths.some(path=>path.endsWith('/EntryResources.tsx')));
   for(const name of ['SkillBookIntro.tsx','SkillBookCover.tsx','SkillInstall.tsx']){
     for(const source of [app,resources])assert.equal(source.staticPaths.some(path=>path.endsWith('/'+name)),false,`${name} must not be in ${source.root}`);

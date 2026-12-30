@@ -112,7 +112,8 @@ const compiled = buildSync({
   stdin: {
     contents: `
       export { SkillBookIntro } from './apps/portal-web/src/modules/SkillBookIntro';
-      export { GitHubSocialProvider, GitHubBookSocial } from './apps/portal-web/src/modules/GitHubSocial';
+      export {GitHubBookSocial} from './apps/portal-web/src/modules/GitHubSocial';
+      export {GitHubSocialProvider} from './apps/portal-web/src/modules/GitHubSocialContext';
       export { client } from './apps/portal-web/src/portal-session';
     `,
     resolveDir: process.cwd(),

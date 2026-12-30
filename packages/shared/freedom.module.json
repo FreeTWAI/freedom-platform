@@ -20,6 +20,7 @@
     "tests/e2e/registration-first-use.spec.ts",
     "docs/development/registration-first-use.md",
     "packages/shared/community-discovery.ts",
+    "tests/runtime/community-discovery-parity.test.ts",
     "packages/shared/github-leaderboard.ts",
     "packages/shared/guild-topics.ts",
     "packages/shared/image-cloudflare.ts",

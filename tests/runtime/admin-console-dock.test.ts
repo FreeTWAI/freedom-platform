@@ -9,7 +9,7 @@ import {GameConsoleProvider} from '../../apps/portal-web/src/GameConsole.js';
 const read=(name:string)=>readFileSync(new URL('../../apps/portal-web/src/'+name,import.meta.url),'utf8');
 
 test('AdminConsoleShell passes headless to GameConsoleProvider so the dock is not mounted on /admin',()=>{
-  const app=read('App.tsx');
+  const app=read('Portal.tsx');
   const start=app.indexOf('function AdminConsoleShell()');
   const end=app.indexOf('\nfunction ',start+1);
   assert.ok(start>=0&&end>start);
