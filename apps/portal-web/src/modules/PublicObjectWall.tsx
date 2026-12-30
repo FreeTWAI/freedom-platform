@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { memo, useCallback, useRef, useState, type ReactNode } from 'react';
 import { publicObjectWallSchema, type PublicObjectWall as WallData } from '../../../../packages/shared/community-discovery';
 import { formatEventTime } from '../../../../packages/shared/event-time';
 import { useLanguage } from '../language';
@@ -73,8 +73,14 @@ function WallSection({title,loading,section,retry,children,compact=false}:{
 }
 
 export function PublicObjectWall({onDisabled,children}:{onDisabled:()=>void;children?:ReactNode}){
+  const {t}=useLanguage();
+  const page=useWallPage(onDisabled);
+  if(page.data===undefined)return <p role="status">{t('wall.loading')}</p>;
+  return <><WallListing {...page}/>{children}</>;
+}
+
+const WallListing=memo(function WallListing({data,loading,load,cursor}:ReturnType<typeof useWallPage>){
   const {language,t}=useLanguage();
-  const {data,loading,load,cursor}=useWallPage(onDisabled);
   const retry=()=>load(null);
   const date=(value:string)=>new Date(value).toLocaleString(language,{dateStyle:'medium',timeStyle:'short'});
   const list=useRef<HTMLDivElement>(null);
@@ -83,7 +89,6 @@ export function PublicObjectWall({onDisabled,children}:{onDisabled:()=>void;chil
     load(data.shares.next_cursor);
     list.current?.focus();
   }
-  if(data===undefined)return <p role="status">{t('wall.loading')}</p>;
   return <>
     <WallSection compact title={t('wall.events')} loading={loading&&!cursor} section={data?.events} retry={retry}>
       {data?.events?.items.map(event=><article className="wall-item" key={event.path}>
@@ -109,9 +114,8 @@ export function PublicObjectWall({onDisabled,children}:{onDisabled:()=>void;chil
       </WallSection>
       {data?.shares.next_cursor&&<button className="btn btn-small btn-secondary" onClick={next}>{t('wall.next')}</button>}
     </div>
-    {children}
   </>;
-}
+});
 
 export function GuestWallHome({brand,tools,form,more,purpose,links,joinLabel,pending,onOpen,onDisabled}:{
   brand:ReactNode;tools:ReactNode;form:ReactNode;more:ReactNode;purpose:ReactNode;links:ReactNode;
