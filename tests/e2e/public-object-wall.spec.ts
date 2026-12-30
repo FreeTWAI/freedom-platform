@@ -120,6 +120,83 @@ test.describe('discovery wall',()=>{
       await db.query('DELETE FROM community_events WHERE event_id=$1',[event]);
     }
   });
+  test('sign-in on page two preserves scroll, expanded events and trigger focus',async({page})=>{
+    await page.setViewportSize({width:390,height:844});
+    const first=wallPage('第一筆','next');
+    first.events={state:'ready',items:[1,2,3].map(n=>({
+      path:'/events/'+randomUUID(),title:'活動 '+n,starts_at:'2099-01-10T15:00:00.000Z',
+    }))};
+    await page.route('**'+wall,route=>route.fulfill({json:first}));
+    await page.route('**'+wall+'?cursor=next',route=>route.fulfill({json:wallPage('第二筆')}));
+    await page.goto('/');
+    await page.getByRole('button',{name:'顯示全部'}).click();
+    await page.getByRole('button',{name:'下一頁'}).click();
+    const share=page.getByRole('link',{name:'第二筆'});
+    await expect(share).toBeVisible();
+    await expect(page.getByRole('region',{name:'最新分享'}).locator('..')).toBeFocused();
+    const login=page.getByRole('button',{name:'登入',exact:true});
+    const y=await login.evaluate(button=>{button.scrollIntoView({block:'start'});return scrollY;});
+    expect(y).toBeGreaterThan(0);
+    await login.click();
+    await expect(page.getByLabel('電子郵件',{exact:true})).toBeFocused();
+    await expect(share).toBeVisible();
+    expect(await page.evaluate(()=>scrollY)).toBe(y);
+    await page.keyboard.press('Escape');
+    await expect(login).toBeFocused();
+    await expect(page.locator('#wall-login')).toHaveCount(0);
+    await expect(share).toBeVisible();
+    await expect(page.getByRole('link',{name:'活動 3'})).toBeVisible();
+    expect(await page.evaluate(()=>scrollY)).toBe(y);
+  });
+
+  test('opening and closing sign-in leaves all three wall sections idle',async({page})=>{
+    await page.addInitScript(()=>{
+      // Count performed WallSection renders by props, independent of minified function names.
+      type Fiber={flags:number;memoizedProps:Record<string,unknown>|null;child:Fiber|null;sibling:Fiber|null;alternate:Fiber|null};
+      let renders=0;
+      function visit(node:Fiber){
+        const props=node.memoizedProps;
+        if((node.flags&1)&&props?.retry&&'section' in props&&'loading' in props)renders++;
+        if(node.child!==node.alternate?.child)for(let child=node.child;child;child=child.sibling)visit(child);
+      }
+      Object.assign(window,{
+        wallRenders:()=>renders,
+        __REACT_DEVTOOLS_GLOBAL_HOOK__:{
+          supportsFiber:true,inject:()=>1,onCommitFiberUnmount(){},
+          onCommitFiberRoot(_:number,root:{current:Fiber}){visit(root.current);},
+        },
+      });
+    });
+    await page.goto('/');
+    await expect(page.locator('.wall-section')).toHaveCount(3);
+    const count=()=>page.evaluate(()=>(window as unknown as {wallRenders():number}).wallRenders());
+    const before=await count();
+    expect(before).toBeGreaterThanOrEqual(3);
+    const login=page.getByRole('button',{name:'登入',exact:true});
+    await login.click();
+    await expect(page.getByLabel('電子郵件',{exact:true})).toBeFocused();
+    expect(await count()-before,'WallSection renders opening sign-in').toBe(0);
+    await page.locator('#wall-login').getByRole('button',{name:'關閉',exact:true}).click();
+    await expect(login).toBeFocused();
+    expect(await count()-before,'WallSection renders closing sign-in').toBe(0);
+  });
+
+  test('changing language with sign-in open updates wall sections and share dates',async({page})=>{
+    const data=wallPage('分享');
+    await page.route('**'+wall,route=>route.fulfill({json:data}));
+    await page.goto('/');
+    await expect(page.getByRole('region',{name:'最新分享'})).toBeVisible();
+    await page.getByRole('button',{name:'登入',exact:true}).click();
+    await expect(page.locator('#wall-login')).toBeVisible();
+    await page.getByRole('combobox',{name:'語言'}).selectOption('en');
+    await expect(page.locator('.wall-section h2')).toHaveText(['Upcoming events','Guild skill books','Latest shares']);
+    const shares=page.getByRole('region',{name:'Latest shares'});
+    await expect(shares.getByRole('link',{name:'Sign in to participate'})).toBeVisible();
+    const date=await page.evaluate(value=>new Date(value).toLocaleString('en',{dateStyle:'medium',timeStyle:'short'}),data.shares.items[0].created_at);
+    await expect(shares.locator('time')).toHaveText(date);
+    await expect(page.locator('#wall-login')).toBeVisible();
+  });
+
   test('registration disabled keeps sign-in and hides join',async({page})=>{
     await page.route('**/api/v1/site/flags',async route=>{
       const response=await route.fetch();
