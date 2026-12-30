@@ -41,6 +41,9 @@ test('PROMO-04 wrapping keeps explicit blank lines, words and emoji graphemes', 
   assert.deepEqual(wrapPromoText('one two\n\n三四', 7, measure), ['one two', '', '三四']);
   const emoji = '👩‍👩‍👧‍👦';
   assert.deepEqual(wrapPromoText(emoji.repeat(3), 1, measure), [emoji, emoji, emoji]);
+  const characters = ['小', 'A', '4', '👩‍💻', '🇹🇼', '👍🏽', 'e\u0301'];
+  assert.deepEqual(wrapPromoText(characters.join(''), 1, measure), characters);
+  assert.deepEqual(wrapPromoText('', 1, measure), ['']);
   const lines = wrapPromoText('一二三，四五六。', 3, measure);
   assert.equal(lines.join(''), '一二三，四五六。');
   assert.ok(lines.every(line => measure(line) <= 3 && !/^[，。]/u.test(line)));
