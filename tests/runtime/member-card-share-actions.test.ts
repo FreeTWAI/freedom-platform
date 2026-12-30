@@ -42,6 +42,7 @@ class HostNode {
   get nextSibling(): HostNode | null {return this.parentNode?.childNodes[this.parentNode.childNodes.indexOf(this) + 1] ?? null;}
   get textContent(): string {return this.nodeType === 3 ? this.nodeValue : this.childNodes.map(node => node.textContent).join('');}
   set textContent(value: string) {this.childNodes.forEach(node => {node.parentNode = null;}); this.childNodes = []; if (value) this.appendChild(this.ownerDocument.createTextNode(String(value)));}
+  get options() {return this.childNodes;}
   get src() {return this.attributes.src ?? '';}
   set src(value: string) {this.attributes.src = String(value);}
   contains(node: HostNode): boolean {return node === this || this.childNodes.some(child => child.contains(node));}
@@ -84,11 +85,16 @@ function compile(relative:string):any{
  const file=path.resolve(base,relative);if(modules.has(file))return modules.get(file);
  const module={exports:{} as any};modules.set(file,module.exports);
  const raw=readFileSync(file,'utf8');
- runInNewContext(transformSync(raw,{loader:relative.endsWith('.tsx')?'tsx':'ts',format:'cjs',jsx:'automatic'}).code,{module,exports:module.exports,crypto:webcrypto,Intl,URL,Error,setTimeout,clearTimeout,window,document,navigator,console,fetch(){throw Error('No real network permitted');},require(name:string){
+ runInNewContext(transformSync(raw,{loader:relative.endsWith('.tsx')?'tsx':'ts',format:'cjs',jsx:'automatic'}).code,{module,exports:module.exports,crypto:webcrypto,Intl,URL,URLSearchParams,Event,Error,setTimeout,clearTimeout,window,document,navigator,console,fetch(){throw Error('No real network permitted');},require(name:string){
  if(name==='react')return React;
  if(name==='react/jsx-runtime')return require(name);
  if(name==='../api')return {ApiError};
  if(name.endsWith('.css'))return {};
+ if(relative.endsWith('/AccountSettingsPanel.tsx')){
+  if(name==='./Membership')return {MemberCard:({member}:any)=>React.createElement('output',{'data-avatar':member.avatar_url},member.nickname),Status:()=>null,identityLabels:{},contactLabels:{}};
+  // Mount the real settings owner and share editor, omitting unrelated sibling editors.
+  if(!['./account-settings-view','./account-settings-leave','../portal-route','./shared','./MemberShare','./authoring-drafts','./member-labels'].includes(name))return new Proxy({},{get:()=>()=>null});
+ }
  if(name.startsWith('.')){
   const resolved=path.resolve(path.dirname(file),name);const target=[resolved,resolved+'.ts',resolved+'.tsx'].find(existsSync);assert(target,`missing dependency ${name}`);return compile(path.relative(base,target));
  }
@@ -96,7 +102,9 @@ function compile(relative:string):any{
  throw Error('Unexpected dependency: '+name);
  }});modules.set(file,module.exports);return module.exports;
 }
-const {MemberShare}=compile('apps/portal-web/src/modules/MemberShare.tsx');
+const {AccountPanel}=compile('apps/portal-web/src/modules/AccountSettingsPanel.tsx');
+const {loadOwnCard}=compile('apps/portal-web/src/modules/member-labels.ts');
+const {setSharingDraftAccount}=compile('apps/portal-web/src/modules/authoring-drafts.ts');
 const {MemberCardShareActions}=compile('apps/portal-web/src/modules/MemberCardShareActions.tsx');
 const ID='30000000-0000-4000-8000-000000000001',OTHER='30000000-0000-4000-8000-000000000002';
 const profile={source:'contact:github',platform:'github',label:'GitHub',handle:'fixture',url:'https://example.invalid/fixture',shown:true};
@@ -104,12 +112,20 @@ const initialSettings=()=>({enabled:true,include_avatar:false,aggregate_version:
 // This is a minimal DOM-shaped host for real React/ReactDOM, not a browser.
 // It invokes only handlers on mounted, enabled, visible controls and enforces modal containment.
 // Transport, clipboard, system sharing, timers and navigation are local fakes.
+const avatar=(id:string)=>`/api/v1/members/${id}/avatar?v=1`;
+const account=(id:string)=>({user_id:id,nickname:id===ID?'合成會員':'新會員',avatar:{avatar_url:avatar(id)},aggregate_version:7,login_email:'test@example.test',
+ contacts:Object.fromEntries(['email','discord','github','line'].map(k=>[k,{value:'',audiences:[]}]))});
+const card=(id:string)=>({user_id:id,nickname:account(id).nickname,primary_guild:{name:'合成公會'},capabilities:['skill'],avatar_url:avatar(id)});
+const definition={capability_categories:[{options:[{id:'skill',label:'能力名稱'}]}],equipment_categories:[]};
 function fixture(t:TestContext){
  const requests:any[]=[],container=document.createElement('div');document.body.appendChild(container);const root=createRoot(container as unknown as HTMLElement);
  const transport=(method:string)=>(url:string,body?:any,options?:any)=>new Promise((resolve,reject)=>requests.push({method,path:url,body,options,resolve,reject}));
  const client={sessionGeneration:1,get:transport('GET'),post:transport('POST')};
  let activeClient=client,key='owner:1',mounted=true;
- const render=(next=activeClient,nextKey=key)=>{activeClient=next;key=nextKey;flush(()=>root.render(React.createElement(MemberShare,{client:activeClient,key})));};
+ const render=(next=activeClient,nextKey=key,id=ID)=>{
+   activeClient=next;key=nextKey;setSharingDraftAccount(id,next.sessionGeneration);
+   flush(()=>root.render(React.createElement(AccountPanel,{client:activeClient,key,session:{user:{user_id:id}}})));
+ };
  const unmount=()=>{if(mounted){flush(()=>root.unmount());document.body.removeChild(container);mounted=false;}};t.after(()=>{unmount();scheduled.clear();effects.copies=[];effects.shares=[];});
  render();
  const all=(f:(n:HostNode)=>boolean)=>descendants(document.body).filter(f),find=(f:(n:HostNode)=>boolean)=>all(f)[0];
@@ -126,8 +142,8 @@ function fixture(t:TestContext){
  const pending=(method:string,url:string)=>requests.filter(r=>r.method===method&&r.path===url);
  const start=async(settings=initialSettings(),id=ID,failPreview=false)=>{
    await settle(pending('GET','/me/member-card-share').at(-1),settings);
-   await settle(pending('GET','/me/account').at(-1),failPreview?new ApiError({status:503,message:'Preview unavailable'}):{user_id:id,nickname:'合成會員',avatar:{avatar_url:null}},failPreview);
-   if(!failPreview){await settle(pending('GET',`/members/${id}`).at(-1),{nickname:id===ID?'合成會員':'新會員',primary_guild:{name:'合成公會'},capabilities:[],avatar_url:null});await settle(pending('GET','/assessment-definition').at(-1),{capability_categories:[]});}
+   await settle(pending('GET','/me/account').at(-1),failPreview?new ApiError({status:503,message:'Preview unavailable'}):account(id),failPreview);
+   if(!failPreview){await settle(pending('GET',`/members/${id}`).at(-1),card(id));await settle(pending('GET','/assessment-definition').at(-1),definition);}
  };
  const openLink=()=>find(n=>n.nodeName==='A'&&n.getAttribute('class')==='btn btn-ghost'&&n.getAttribute('href')?.includes('/member-cards/'))!;
  const status=()=>find(n=>n.getAttribute('class')==='ecard-save-status')!.textContent;
@@ -144,6 +160,103 @@ function assertShareBlocked(h:ReturnType<typeof fixture>){
  assert.equal(h.all(n=>n.nodeName==='DIALOG').length,0,'blocked wrapper does not mount sharing dialog');assert.equal(h.pending('POST','/promotion/links').length,0);assert.equal(effects.copies.length,0);assert.equal(effects.shares.length,0);
 }
 function preview(h:ReturnType<typeof fixture>){return h.find(n=>n.nodeName==='ARTICLE'&&(n.getAttribute('class')??'').split(' ').includes('ecard'))!;}
+test('the topbar, settings and preview share one mount read each and wait for labels',async t=>{
+ const h=fixture(t),owner=loadOwnCard(h.client,ID);
+ await h.settle(h.pending('GET','/me/member-card-share')[0],initialSettings());
+ await h.settle(h.pending('GET','/me/account')[0],account(ID));
+ await h.settle(h.pending('GET',`/members/${ID}`)[0],card(ID));
+ assert.equal(await owner,await loadOwnCard(h.client,ID));
+ assertShareBlocked(h);
+ await h.settle(h.pending('GET','/assessment-definition')[0],definition);
+ assert.match(preview(h).textContent,/能力名稱/);
+ for(const path of [`/members/${ID}`,'/me/account','/assessment-definition'])assert.equal(h.pending('GET',path).length,1,path);
+});
+
+test('post-save reload reads a fresh account and card independently of the profile event',async t=>{
+ const h=fixture(t);await h.start();
+ const input=h.find(n=>n.getAttribute('data-guide-anchor')==='account:display-name')!;
+ const form=h.find(n=>n.getAttribute('aria-label')==='修改個人資料')!;
+ flush(()=>props(input).onChange({target:{value:'修改名字'}}));
+ flush(()=>props(form).onSubmit({preventDefault(){}}));
+ const write=h.pending('POST','/me/account')[0];
+ assert.equal(write.options.ifMatch,7);
+ await h.settle(write,{...account(ID),nickname:write.body.nickname,aggregate_version:8});
+ // The preview is still waiting for its own account read when the panel reloads.
+ assert.equal(h.pending('GET','/me/account').length,3);
+ const cards=h.pending('GET',`/members/${ID}`);
+ assert.equal(cards.length,2,'the panel must fetch the card again after saving');
+ await h.settle(cards[1],{...card(ID),nickname:'重新讀取的名片'});
+ await h.settle(h.pending('GET','/me/account')[2],{...account(ID),nickname:'已儲存',aggregate_version:8});
+ assert.equal(props(input).value,'已儲存');
+ assert.equal(h.find(n=>n.nodeName==='OUTPUT')?.textContent,'重新讀取的名片');
+});
+
+for(const event of ['focus','freedom-profile-updated','freedom-social-links-updated'])test(`${event} reloads preview data independently of a pending mount`,async t=>{
+ const h=fixture(t);
+ await h.settle(h.pending('GET','/me/member-card-share')[0],initialSettings());
+ flush(()=>window.dispatchEvent({type:event}));
+ for(const [path,data] of [['/me/account',account(ID)],[`/members/${ID}`,{...card(ID),nickname:'最新名片'}],['/assessment-definition',definition]] as const){
+  const reads=h.pending('GET',path);assert.equal(reads.length,2,path);
+  await h.settle(reads[1],data);
+ }
+ assert.match(preview(h).textContent,/最新名片/);
+ await h.settle(h.pending('GET','/me/account')[0],account(ID));
+ await h.settle(h.pending('GET',`/members/${ID}`)[0],card(ID));
+ await h.settle(h.pending('GET','/assessment-definition')[0],definition);
+ assert.match(preview(h).textContent,/最新名片/);
+});
+
+test('mount results cannot enable sharing while a newer preview refresh is pending',async t=>{
+ const h=fixture(t);
+ await h.settle(h.pending('GET','/me/member-card-share')[0],initialSettings());
+ flush(()=>window.dispatchEvent({type:'focus'}));
+ await h.settle(h.pending('GET','/me/account')[0],account(ID));
+ await h.settle(h.pending('GET',`/members/${ID}`)[0],card(ID));
+ await h.settle(h.pending('GET','/assessment-definition')[0],definition);
+ assertShareBlocked(h);
+});
+
+test('failed shared reads leave sharing disabled and retry on the next mount',async t=>{
+ const h=fixture(t);
+ await h.settle(h.pending('GET','/me/member-card-share')[0],initialSettings());
+ for(const path of ['/me/account',`/members/${ID}`,'/assessment-definition'])await h.settle(h.pending('GET',path)[0],Error('offline'),true);
+ assertShareBlocked(h);
+ h.render(h.client,'reopened');
+ await h.start();
+ for(const path of ['/me/account',`/members/${ID}`,'/assessment-definition'])assert.equal(h.pending('GET',path).length,2,path);
+ assert.equal(h.state().shareDisabled,false);
+});
+
+test('a failed label read alone still shows the preview with raw capability IDs and allows sharing',async t=>{
+ const h=fixture(t);
+ await h.settle(h.pending('GET','/me/member-card-share')[0],initialSettings());
+ await h.settle(h.pending('GET','/me/account')[0],account(ID));
+ await h.settle(h.pending('GET',`/members/${ID}`)[0],card(ID));
+ await h.settle(h.pending('GET','/assessment-definition')[0],Error('offline'),true);
+ assert.match(preview(h).textContent,/skill/);
+ assert.equal(h.state().shareDisabled,false);
+});
+
+test('switching member IDs within a generation clears the panel and preview, including late replies',async t=>{
+ const h=fixture(t);await h.start({...initialSettings(),include_avatar:true});
+ assert.match(preview(h).textContent,/合成會員/);
+ assert.equal(h.find(n=>n.nodeName==='IMG')?.src,avatar(ID));
+ flush(()=>window.dispatchEvent({type:'focus'}));
+ const pending=h.pending('GET','/me/account').at(-1);
+ h.render(h.client,'owner:1',OTHER);
+ assert(!h.container.textContent.includes('合成會員'));
+ assert(!h.find(n=>n.src===avatar(ID)));
+ assert.equal(h.pending('GET',`/members/${OTHER}`).length,1,'a different user ID needs its own card');
+ await h.start({...initialSettings(),include_avatar:true},OTHER);
+ await h.settle(pending,account(ID));
+ assert.equal(h.pending('GET',`/members/${ID}`).length,1,'an old account response cannot start a card request under the next login');
+ assert.equal(h.find(n=>n.nodeName==='OUTPUT')?.getAttribute('data-avatar'),avatar(OTHER));
+ assert.equal(props(h.find(n=>n.getAttribute('data-guide-anchor')==='account:display-name')!).value,'新會員');
+ assert.match(preview(h).textContent,/新會員/);
+ assert.equal(h.find(n=>n.nodeName==='IMG')?.src,avatar(OTHER));
+ assert(!h.container.textContent.includes('合成會員'));
+});
+
 test('a saved card retains the full promotion dialog, copy and system-share flow',async t=>{
  const h=fixture(t);await h.start();assert(!h.state().downloadDisabled&&!h.state().openDisabled&&!h.state().shareDisabled);await h.share();
  assert.deepEqual(effects.copies,['一起加入自由工坊，找到夥伴、學習與創作。\nhttps://fixture.invalid/go/fixture123']);h.close();assert.equal(document.activeElement,h.button('分享名片'));await h.share('share');assert.equal(effects.shares.length,1);assert.equal(effects.shares[0].url,'https://fixture.invalid/go/fixture123');assert.equal(h.pending('POST','/me/member-card-share').length,0);
@@ -188,7 +301,7 @@ for(const replacementKind of ['client','session'])test(`keyed ${replacementKind}
  const h=fixture(t);await h.start();h.design('工坊誌');assertShareBlocked(h);const old=h.pending('POST','/me/member-card-share')[0];h.client.sessionGeneration++;
  const transport=(method:string)=>(url:string,body?:any,options?:any)=>new Promise((resolve,reject)=>h.requests.push({method,path:url,body,options,resolve,reject}));
  const replacement=replacementKind==='client'?{sessionGeneration:2,get:transport('GET'),post:transport('POST')}:h.client;
- h.render(replacement,'owner:2');const id=replacementKind==='client'?OTHER:ID;await h.start({...initialSettings(),design:'workshop',share_path:'/member-cards/'+'b'.repeat(43)},id);
+ const id=replacementKind==='client'?OTHER:ID;h.render(replacement,'owner:2',id);await h.start({...initialSettings(),design:'workshop',share_path:'/member-cards/'+'b'.repeat(43)},id);
  await h.settle(old,{...initialSettings(),design:'editorial',aggregate_version:2});assert.equal(h.activeDesign(),'工坊');await h.share();assert.equal(h.pending('POST','/promotion/links').at(-1).body.target,id);
 });
 test('unmount during a pending save has no promotion side effects after the late response',async t=>{

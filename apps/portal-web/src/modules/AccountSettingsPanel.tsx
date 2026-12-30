@@ -20,7 +20,8 @@ import {GoogleAccount} from './GoogleAccount';
 import {LineAccount} from '../line/LineAccount';
 import {PasswordSetup} from './PasswordSetup';
 import {OwnReports} from './MemberReporting';
-import {MemberCard,Status,loadLabels,identityLabels,contactLabels,type IdentityLabel,type MemberCardData} from './Membership';
+import {loadHomeLabels,loadOwnCard} from './member-labels';
+import {MemberCard,Status,identityLabels,contactLabels,type IdentityLabel,type MemberCardData} from './Membership';
 
 // This page is loaded only by the account feature. Shared member cards must not
 // statically import it, or the homepage would download all account editors too.
@@ -35,7 +36,7 @@ export function AccountPanel(props:AccountPanelProps){
   return <AccountSettings key={`${props.session.user.user_id}:${props.client.sessionGeneration}`} {...props}/>;
 }
 function AccountSettings({client,session,lineEnabled,registerLeave,children,profileExtras,requestedView=null,selection,notifications,publicPage}:AccountPanelProps){
-  const [account,setAccount]=useState<Account|null>(null),[nickname,setNickname]=useState(''),[identityLabel,setIdentityLabel]=useState<IdentityLabel|''>(''),[contacts,setContacts]=useState<Account['contacts']|null>(null),[loadError,setLoadError]=useState(''),[notice,setNotice]=useState(''),[member,setMember]=useState<MemberCardData|null>(null),[labels,setLabels]=useState<Record<string,string>>({});
+  const [account,setAccount]=useState<Account|null>(null),[nickname,setNickname]=useState(''),[identityLabel,setIdentityLabel]=useState<IdentityLabel|''>(''),[contacts,setContacts]=useState<Account['contacts']|null>(null),[loadError,setLoadError]=useState(''),[notice,setNotice]=useState(''),[member,setMember]=useState<MemberCardData|null>(null),[labels,setLabels]=useState<Record<string,string>>();
   const mutationScope={userId:session.user.user_id,type:'account-settings'};
   const {mutate,busy,error,lastFailureUnknown}=useModuleMutation(client,mutationScope);
   const mutationState=sharingMutationState(mutationScope);
@@ -85,8 +86,20 @@ function AccountSettings({client,session,lineEnabled,registerLeave,children,prof
     return()=>{mounted.current=false;request.current++;registerLeave?.(null);window.removeEventListener('beforeunload',unload);};
   },[client,generation,registerLeave,mutationState]);
   const fill=(value:Account)=>{setAccount(value);setNickname(value.nickname);setIdentityLabel(value.identity_label??'');setContacts(value.contacts);};
-  async function load(){const sequence=++request.current;setLoadError('');try{const [a,m]=await Promise.all([client.get<Account>('/me/account'),client.get<MemberCardData>(`/members/${session.user.user_id}`)]);if(!live()||sequence!==request.current)return;fill(a);setMember(m);}catch(e){if(live()&&sequence===request.current)setLoadError(fail(e));}}
-  useEffect(()=>{void load();void loadLabels(client).then(value=>{if(live())setLabels(value);}).catch(()=>{});},[client,session.user.user_id]);
+  async function load(mount=false){
+    const sequence=++request.current,userId=session.user.user_id;
+    setLoadError('');
+    try{
+      const [a,m]=await Promise.all([
+        client.get<Account>('/me/account'),
+        mount?loadOwnCard(client,userId):client.get<MemberCardData>(`/members/${userId}`),
+      ]);
+      if(!live()||sequence!==request.current)return;
+      fill(a);setMember(m);
+    }catch(e){if(live()&&sequence===request.current)setLoadError(fail(e));}
+  }
+  // A failed label read still lets the share preview show raw capability IDs, as before.
+  useEffect(()=>{void load(true);void loadHomeLabels(client).then(value=>{if(live())setLabels(value);}).catch(()=>{if(live())setLabels({});});},[client,session.user.user_id]);
   function sameAccountProfile(first:Account|null,second:Account){
     if(!first)return false;
     const {aggregate_version:_first,...before}=first,{aggregate_version:_second,...after}=second;
@@ -187,7 +200,8 @@ function AccountSettings({client,session,lineEnabled,registerLeave,children,prof
     {publicPage&&<details data-settings-view="page" className="card account-settings-section" data-settings-section="public-page" data-public-page open={openSection==='public-page'}><summary onClick={event=>{event.preventDefault();selectSection('public-page');}}><strong>公開個人頁</strong><span>誰能看你的個人頁、介紹、封面和版面</span></summary><div className="stack account-settings-body">{publicPageVisited && <Suspense fallback={<p role="status">載入公開個人頁…</p>}>
       {publicPage(publicPageGuards.register)}
     </Suspense>}</div></details>}
-    <details className="card account-settings-section" data-settings-section="member-share" data-settings-view="cardSharing" open={openSection==='member-share'}><summary onClick={event=>{event.preventDefault();selectSection('member-share');}}><strong>分享名片設定（免登入）</strong><span>見面時出示 QR Code，先確認你願意公開的內容</span></summary><div className="stack account-settings-body"><MemberShare client={client}/></div></details>
+    <details className="card account-settings-section" data-settings-section="member-share" data-settings-view="cardSharing" open={openSection==='member-share'}><summary onClick={event=>{event.preventDefault();selectSection('member-share');}}><strong>分享名片設定（免登入）</strong><span>見面時出示 QR Code，先確認你願意公開的內容</span></summary><div className="stack account-settings-body"><MemberShare client={client}
+      account={account&&{user_id:account.user_id,nickname:account.nickname,avatar:account.avatar}} member={member} labels={labels}/></div></details>
     <details className="card account-settings-section" data-settings-section="visibility" data-settings-view="privacy" open={openSection==='visibility'}>
       <summary data-guide-anchor="account:email-visibility" onClick={event=>{event.preventDefault();selectSection('visibility');}}><strong>誰能看到我</strong><span>聯絡方式和分享名片</span></summary>
       <div className="stack account-settings-body">

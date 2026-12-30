@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {ApiError,type PortalClient} from '../api';
+import {loadLabels} from './member-labels';
 import {BrandIcon} from './BrandIcon';
 import {MemberCardDownload} from './MemberCardDownload';
 import {MemberCardShareActions} from './MemberCardShareActions';
@@ -10,6 +11,7 @@ type ProfileItem=CardProfileLink&{source:string;shown:boolean};
 type ShareSettings={enabled:boolean;include_avatar:boolean;aggregate_version:number|string|null;share_path:string|null;design:CardDesign;headline:string|null;links:CardLink[];show_profile_links:boolean;profile_link_prefs:Record<string,boolean>;profile_links:ProfileItem[]};
 type DraftLink=CardLink&{id:string};
 type SocialItem={link_id:string;label:string;url:string};
+type PreviewAccount={user_id:string;nickname:string;avatar:{avatar_url:string|null}};
 type PreviewMember={nickname:string;avatar_url?:string|null;primary_guild:{name:string}|null;capabilities:string[];custom_capabilities?:string[];featured_capabilities?:string[]};
 type Preview={userId:string;nickname:string;guild:string|null;capabilities:string[];avatarUrl:string|null};
 type Local={includeAvatar:boolean;design:CardDesign;headline:string;links:DraftLink[];showProfileLinks:boolean;prefs:Record<string,boolean>;profileLinks:ProfileItem[];sharePath:string|null;enabled:boolean};
@@ -36,7 +38,12 @@ function featuredNames(member:PreviewMember,labels:Record<string,string>){
   return (member.featured_capabilities??available).filter(id=>available.includes(id)).slice(0,3).map(id=>id.startsWith('custom:')?id.slice(7):labels[id]??id);
 }
 
-export function MemberShare({client,onEditHeadline}:{client:PortalClient;onEditHeadline?:()=>void}){
+function memberPreview(account:PreviewAccount,member:PreviewMember,labels:Record<string,string>):Preview{
+  return {userId:account.user_id,nickname:member.nickname||account.nickname,guild:member.primary_guild?.name??null,capabilities:featuredNames(member,labels),avatarUrl:member.avatar_url??account.avatar.avatar_url};
+}
+
+type ShareProps={client:PortalClient;account:PreviewAccount|null;member:PreviewMember|null;labels?:Record<string,string>;onEditHeadline?:()=>void};
+export function MemberShare({client,account,member,labels,onEditHeadline}:ShareProps){
   const [local,setLocal]=useState<Local>(blank),[ready,setReady]=useState(false),[draftLabel,setDraftLabel]=useState(''),[draftUrl,setDraftUrl]=useState(''),[editing,setEditing]=useState<DraftLink|null>(null),[importOpen,setImportOpen]=useState(false),[social,setSocial]=useState<SocialItem[]|null>(null),[socialError,setSocialError]=useState(''),[socialLoading,setSocialLoading]=useState(false),[preview,setPreview]=useState<Preview|null>(null),[loadError,setLoadError]=useState(''),[notice,setNotice]=useState(''),[status,setStatus]=useState<{kind:SaveKind;message:string}>({kind:'idle',message:''}),[actionBusy,setActionBusy]=useState(false);
   const profileGeneration=useRef(0),fetchGen=useRef(0),localRef=useRef(blank),serverRef=useRef<{enabled:boolean;version:number|null}>({enabled:false,version:null}),editGen=useRef(0),lastSavedSig=useRef(''),explicitRef=useRef<Explicit|null>(null),running=useRef(false),pumpAgain=useRef(false),refreshSerial=useRef(0),debounce=useRef(0),unsavedRef=useRef(false);
   // The singleton client outlives this editor; queued edits must never adopt a new session.
@@ -139,16 +146,24 @@ export function MemberShare({client,onEditHeadline}:{client:PortalClient;onEditH
   }
   refreshRef.current=()=>{void refreshProfile();};
   useEffect(()=>{const warn=(event:BeforeUnloadEvent)=>{if(!unsavedRef.current)return;event.preventDefault();event.returnValue='';};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[]);
-  async function loadPreview(){const profile=++profileGeneration.current;try{
-      const account=await client.get<{user_id:string;nickname:string;avatar:{avatar_url:string|null}}>('/me/account');
-      const [member,labels]=await Promise.all([client.get<PreviewMember>(`/members/${account.user_id}`),client.get<{capability_categories:{options:{id:string;label:string}[]}[]}>('/assessment-definition').then(definition=>Object.fromEntries(definition.capability_categories.flatMap(group=>group.options.map(option=>[option.id,option.label])))).catch(()=>({} as Record<string,string>))]);
-      if(profile!==profileGeneration.current)return;setPreview({userId:account.user_id,nickname:member.nickname||account.nickname,guild:member.primary_guild?.name??null,capabilities:featuredNames(member,labels),avatarUrl:member.avatar_url??account.avatar.avatar_url});
-    }catch{if(profile===profileGeneration.current)setPreview(null);}}
+  // Once a refresh starts, only its own reads can populate the preview.
+  useEffect(()=>{
+    if(!preview&&!profileGeneration.current&&account&&member&&labels)setPreview(memberPreview(account,member,labels));
+  },[account,member,labels,preview]);
+  async function loadPreview(){
+    const profile=++profileGeneration.current,scope=lifetime.current;
+    const live=()=>current(scope)&&profile===profileGeneration.current;
+    try{
+      const account=await client.get<PreviewAccount>('/me/account');
+      if(!live())return;
+      const [member,labels]=await Promise.all([client.get<PreviewMember>(`/members/${account.user_id}`),loadLabels(client).catch(()=>({}))]);
+      if(live())setPreview(memberPreview(account,member,labels));
+    }catch{if(live())setPreview(null);}
+  }
   useEffect(()=>{mounted.current=true;lifetime.current++;setLoadError('');void refreshProfile();
-    void loadPreview();
     const refresh=()=>{refreshRef.current();void loadPreview();};
     window.addEventListener('focus',refresh);window.addEventListener('freedom-profile-updated',refresh);window.addEventListener('freedom-social-links-updated',refresh);
-    return()=>{mounted.current=false;lifetime.current++;explicitRef.current=null;pumpAgain.current=false;running.current=false;profileGeneration.current++;fetchGen.current++;window.clearTimeout(debounce.current);window.removeEventListener('focus',refresh);window.removeEventListener('freedom-profile-updated',refresh);window.removeEventListener('freedom-social-links-updated',refresh);};},[client]);
+    return()=>{mounted.current=false;lifetime.current++;explicitRef.current=null;pumpAgain.current=false;running.current=false;fetchGen.current++;window.clearTimeout(debounce.current);window.removeEventListener('focus',refresh);window.removeEventListener('freedom-profile-updated',refresh);window.removeEventListener('freedom-social-links-updated',refresh);};},[client]);
   function commit(label:string,url:string,ignore?:string){const parsed=parseCardLink(label,url);if(!parsed.ok){setNotice(parsed.message);return null;}if(localRef.current.links.some(link=>link.url===parsed.link.url&&link.id!==ignore)){setNotice('這個連結已經在名片上。');return null;}setNotice('');return parsed.link;}
   function addLink(event:FormEvent){event.preventDefault();if(localRef.current.links.length>=8){setNotice('名片連結最多 8 個。');return;}const link=commit(draftLabel,draftUrl);if(!link)return;assign({links:[...localRef.current.links,{...link,id:crypto.randomUUID()}]},'now');setDraftLabel('');setDraftUrl('');}
   function move(index:number,delta:number){const next=index+delta,links=localRef.current.links;if(next<0||next>=links.length)return;const copy=[...links];const [item]=copy.splice(index,1);copy.splice(next,0,item!);assign({links:copy},'now');}

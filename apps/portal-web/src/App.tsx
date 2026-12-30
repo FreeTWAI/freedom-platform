@@ -17,6 +17,7 @@ import React, { lazy, useCallback, useEffect, useMemo, useRef, useState } from '
 import { PageLoadBoundary } from './LazyPage'
 import { ApiError } from './api'
 import {CHAT_ENTRY_EVENT,isChatEntry,type ChatEntry} from './modules/chat-entry'
+import { loadOwnCard } from './modules/member-labels'
 import type { MemberCardData } from './modules/Membership'
 import { MemberAvatar } from './modules/MemberAvatar'
 import { GitHubSocialProvider } from './modules/GitHubSocialContext'
@@ -114,7 +115,20 @@ function Workspace({
     refresh(true);window.addEventListener('focus',onFocus);window.addEventListener('freedom-profile-updated',onProfileUpdated);
     return()=>{active=false;generation++;window.removeEventListener('focus',onFocus);window.removeEventListener('freedom-profile-updated',onProfileUpdated)};
   },[session.user.user_id])
-  useEffect(()=>{let active=true,generation=0;const refresh=()=>{const current=++generation;void client.get<MemberCardData>(`/members/${session.user.user_id}`).then(value=>{if(active&&current===generation)setHeaderMember(value)}).catch(()=>{})};refresh();window.addEventListener('freedom-profile-updated',refresh);return()=>{active=false;generation++;window.removeEventListener('freedom-profile-updated',refresh)}},[session.user.user_id])
+  useEffect(()=>{
+    const generation=client.sessionGeneration;
+    let sequence=0;
+    const load=(refresh=false)=>{
+      const current=++sequence;
+      void loadOwnCard(client,session.user.user_id,refresh).then(value=>{
+        if(current===sequence&&generation===client.sessionGeneration)setHeaderMember(value);
+      }).catch(()=>{});
+    };
+    const refresh=()=>load(true);
+    load();
+    window.addEventListener('freedom-profile-updated',refresh);
+    return()=>{sequence++;window.removeEventListener('freedom-profile-updated',refresh);};
+  },[session.user.user_id])
   // Admin navigation follows only this workspace's latest confirmed member session.
   useEffect(()=>{
     let active=true,sequence=0,lastVisibleAt=-Infinity,lastFocusAt=-Infinity,sawHidden=false;
