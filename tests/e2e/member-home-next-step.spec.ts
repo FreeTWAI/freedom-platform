@@ -365,7 +365,8 @@ test('a granted primary-guild book opens from the same next-step region', async 
   const skipped = { id: 'book-locked', book_id: 'book-locked', title: '尚未授權的技能書', description: '主要公會有這本，但還沒授權。', repository_url: 'https://github.com/example/locked' };
   const granted = { id: 'book-home-first', book_id: 'book-home-first', title: '首頁第一本技能書', description: '從主要公會開始的練習。', repository_url: 'https://github.com/example/first-book' };
   await stubCard(page, memberCard({ primary_guild: guild }));
-  await page.route(url => url.pathname === '/api/v1/guilds/directory', async route => {
+  await page.route(url => url.pathname === '/api/v1/guilds/directory'
+    && url.search === `?projection=books&guild_key=${guild.guild_key}`, async route => {
     if (route.request().method() !== 'GET') return route.fallback();
     const response = await route.fetch();
     const data = await response.json() as { items?: { guild_key: string; skill_books?: unknown[] }[] };

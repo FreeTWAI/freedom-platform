@@ -8,7 +8,7 @@ import type { Actor } from '../identity-membership/service.js';
 import { avatarUrl } from '../identity-membership/avatars.js';
 import { skillBooksForGuild, officialGuildKeys, communityCatalog, capabilityCategories, equipmentCategories, type SkillBook } from '../community/catalog.js';
 import { ASSESSMENT_VERSION, ASSESSMENT_SHA256, assessmentQuestions, publicAssessmentDefinition, evaluateAssessment, guildTitles } from './assessment.js';
-import { assertGuildAnswers, entryQuestionsForGuild, presentGuildAnswers } from './guild-questions.js';
+import { BUILTIN_GUILD_QUESTION_KEYS, assertGuildAnswers, entryQuestionsForGuild, presentGuildAnswers } from './guild-questions.js';
 import { assertLegacyPreferenceWritable, lockGuildCatalogShared, projectOnboardingGuild, recomputeLegacyProjection, switchedPositioningCard, positioningCardFromRows } from './guild-categories.js';
 
 type Queryable=Pick<Pool,'query'>;
@@ -334,7 +334,11 @@ export async function guildDirectoryLabels(q:Queryable,actor:Pick<Actor,'communi
    ORDER BY COALESCE(p.primary_guild_key=g.guild_key,false) DESC,COALESCE(m.state='active',false) DESC,g.guild_key`,
    [actor.community_id,actor.user_id])).rows;
 }
-export async function guildDirectory(pool:Pool,actor:Actor){
+const customGuildKey=/^guild_custom_[0-9A-Fa-f]{32}$/;
+export function isGuildDirectoryKey(key:string){
+ return BUILTIN_GUILD_QUESTION_KEYS.includes(key)||customGuildKey.test(key);
+}
+export async function guildDirectory(pool:Pool,actor:Actor,guildKey?:string){
  // Avatar metadata uses the same visibility snapshot as the roles. New members
  // may browse guild choices, but cannot receive another member's avatar URL.
  const result=(await pool.query(`WITH visible_avatars AS (
@@ -364,21 +368,23 @@ export async function guildDirectory(pool:Pool,actor:Actor){
    LEFT JOIN guild_leadership_nominations n ON n.community_id=$1 AND n.guild_key=g.guild_key AND n.state='pending'
    LEFT JOIN platform_admins a ON a.admin_id=n.admin_id AND a.community_id=$1 AND a.active
    ORDER BY is_primary DESC,COALESCE(m.state='active',false) DESC,g.guild_key`,[actor.community_id,actor.user_id,actor.session_hash])).rows;
- for(const guild of result)guild.tags=guildTopics(guild);
+ // Secondary positions (including legacy defaults) need all active memberships.
  const secondary=effectiveSecondary({primary_guild_key:result.find(g=>g.is_primary)?.guild_key??null,secondary_guild_keys:result[0]?.stored_secondary_guild_keys??null,aggregate_version:null,active_guild_keys:result.filter(g=>g.membership?.state==='active').map(g=>g.guild_key)});
+ const selected=guildKey===undefined?result:result.filter(g=>g.guild_key===guildKey);
+ for(const guild of selected)guild.tags=guildTopics(guild);
  const person=(row:any)=>({user_id:row.user_id,display_name:row.display_name,avatar_url:avatarUrl(row.user_id,row.avatar_version??'1',row.avatar_version!=null)});
  const bindings=await pool.query<{guild_key:string;book_id:string}>(`SELECT guild_key,book_id FROM guild_skill_book_bindings
-   WHERE community_id=$1 AND guild_key=ANY($2::text[]) ORDER BY guild_key,book_id`,[actor.community_id,result.map(g=>g.guild_key)]);
+   WHERE community_id=$1 AND guild_key=ANY($2::text[]) ORDER BY guild_key,book_id`,[actor.community_id,selected.map(g=>g.guild_key)]);
  const byGuild=new Map<string,typeof bindings.rows>();
  for(const binding of bindings.rows){
    const books=byGuild.get(binding.guild_key)??[];
    books.push(binding);
    byGuild.set(binding.guild_key,books);
  }
- return result.map(({stored_secondary_guild_keys,...guild})=>({...guild,is_secondary:guild.membership?.state==='active'&&!guild.is_primary&&secondary.includes(guild.guild_key),secondary_position:guild.membership?.state==='active'&&!guild.is_primary&&secondary.includes(guild.guild_key)?secondary.indexOf(guild.guild_key)+1:null,guild_master:guild.guild_master?person(guild.guild_master):null,guild_experts:guild.guild_experts.map(person),entry_questions:entryQuestionsForGuild(guild.guild_key),skill_books:mergeGuildSkillBooks(guild.guild_key,byGuild.get(guild.guild_key)??[])}));
+ return selected.map(({stored_secondary_guild_keys,...guild})=>({...guild,is_secondary:guild.membership?.state==='active'&&!guild.is_primary&&secondary.includes(guild.guild_key),secondary_position:guild.membership?.state==='active'&&!guild.is_primary&&secondary.includes(guild.guild_key)?secondary.indexOf(guild.guild_key)+1:null,guild_master:guild.guild_master?person(guild.guild_master):null,guild_experts:guild.guild_experts.map(person),entry_questions:entryQuestionsForGuild(guild.guild_key),skill_books:mergeGuildSkillBooks(guild.guild_key,byGuild.get(guild.guild_key)??[])}));
 }
 function memberProfessionTitle(guild:{guild_key:string;profession_title?:string}){
- return guildTitles[guild.guild_key]??((/^guild_custom_[0-9A-Fa-f]{32}$/.test(guild.guild_key)&&guild.profession_title)?guild.profession_title:'專業探索者');
+ return guildTitles[guild.guild_key]??((customGuildKey.test(guild.guild_key)&&guild.profession_title)?guild.profession_title:'專業探索者');
 }
 export async function memberPositioningSummary(pool:Queryable,communityId:string,userId:string){
  const switched=await switchedPositioningCard(pool,communityId,userId);

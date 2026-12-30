@@ -868,7 +868,16 @@ test('public candidate leaves guild histories unopened and never writes guild ch
   const loop=localHarnessTarget(e2eOrigin());
   const target={...loop,name:'public' as const};
   const urls:string[]=[],guildWrites:string[]=[];
-  const transport:Transport=async request=>{urls.push(request.url);if(request.url.includes('/me/channels/guild/')&&request.method!=='GET')guildWrites.push(request.url);return fetchTransport(request);};
+  let homeDirectory='';
+  const transport:Transport=async request=>{
+    urls.push(request.url);
+    if(request.url.includes('/me/channels/guild/')&&request.method!=='GET')guildWrites.push(request.url);
+    if(request.url===loop.origin+'/api/v1/me/onboarding/complete'&&request.method==='POST'){
+      const {primary_guild_key}=JSON.parse(String(request.body));
+      homeDirectory=`/api/v1/guilds/directory?projection=books&guild_key=${encodeURIComponent(primary_guild_key)}`;
+    }
+    return fetchTransport(request);
+  };
   const observed:BrowserLike={newContext:async options=>{
     const context=await browser.newContext(options);
     context.on('request',request=>{urls.push(request.url());if(request.url().includes('/me/channels/guild/')&&request.method()!=='GET')guildWrites.push(request.url());});
@@ -876,7 +885,7 @@ test('public candidate leaves guild histories unopened and never writes guild ch
     // the synthetic member's own card loads. Settings alone is shell readiness.
     let directoryReady=false;
     context.on('response',response=>{
-      if(response.url()===loop.origin+'/api/v1/guilds/directory'&&response.request().method()==='GET'&&response.status()===200)directoryReady=true;
+      if(homeDirectory&&response.url()===loop.origin+homeDirectory&&response.request().method()==='GET'&&response.status()===200)directoryReady=true;
     });
     const newPage=context.newPage.bind(context);
     context.newPage=async()=>{
@@ -907,7 +916,7 @@ test('public candidate leaves guild histories unopened and never writes guild ch
   expect(guildWrites).toEqual([]);
   expect(paths.some(path=>/\/api\/v1\/me\/channels\?/.test(path)&&/(?:^|[?&])kind=guild(?:&|$)/.test(path))).toBe(true);
   // Directory metadata can guide a new member without reading any real guild history.
-  expect(paths.some(path=>path.includes('/guilds/directory'))).toBe(true);
+  expect(paths).toContain(homeDirectory);
   expect(urls.every(url=>url.startsWith(loop.origin))).toBe(true);
 });
 

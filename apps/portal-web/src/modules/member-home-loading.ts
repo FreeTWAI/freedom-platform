@@ -147,7 +147,7 @@ export async function loadHomeNextSteps<Book extends BookReference>(options: {
     try { return {ok: true, value: await client.get<unknown>(path, {signal})}; }
     catch { return {ok: false}; }
   };
-  const directory = read('/guilds/directory');
+  const directory = read(`/guilds/directory?projection=books&guild_key=${encodeURIComponent(guildKey)}`);
   const grants = read('/me/skill-books');
   const board = read('/task-board/preview');
   const dashboard = read('/dashboard');
