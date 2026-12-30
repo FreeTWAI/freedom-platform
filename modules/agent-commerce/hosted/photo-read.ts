@@ -7,7 +7,7 @@ import type { Actor } from '../../identity-membership/service.js';
 import { profile, ready, storeRead } from './store.js';
 import { photoProducts, privatePhotoView, storedPhoto, type StoredProductPhoto } from './photo-projection.js';
 import {currentOfferPhoto} from '../supplier-console/offer-photos.js';
-import { readPublicStorePage } from './public.js';
+import { readPublicStorePhotoPage } from './public.js';
 
 export async function listProductMedia(pool: Pool, actor: Actor, tenantId: string, instanceId: string, scope: { retailOnly: boolean } = { retailOnly: true }) {
   return storeRead(pool,actor,tenantId,instanceId,'store:read',async q => {
@@ -53,7 +53,7 @@ export async function readPrivateProductPhoto(pool:Pool,store:ObjectStore,actor:
 export async function readPublicProductPhoto(pool:Pool,store:ObjectStore,slug:string,rawRevision:string,sku:string) {
   const revision=Version.parse(rawRevision);
   const snapshot=async()=>{
-    const page=await readPublicStorePage(pool,slug);
+    const page=await readPublicStorePhotoPage(pool,slug);
     const photo=page?.photos.find(item=>item.ref.sku===sku);
     if (!page || page.projection.revision!==revision || !photo) return null;
     return {photo,identity:JSON.stringify({publicationId:page.publicationId,tenantId:page.tenantId,instanceId:page.instanceId,

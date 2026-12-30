@@ -47,14 +47,30 @@ export function privatePhotoView(p: Pick<Profile,'tenant_id'|'instance_id'>, ite
 export function draftMediaSnapshot(items: readonly PhotoProduct[]) {
   return publicationMediaSnapshot({ profile: HOSTED_STORE_MEDIA_PROFILE, photos: items.flatMap(item => item.photo ? [item.photo.ref] : []) });
 }
-/** Called after tenant context binding. Immutable publication refs never consult draft pointers. */
-export async function publicationPhotos(q: PoolClient, publicationId: string, tenantId: string, instanceId: string) {
-  const rows = (await q.query(`SELECT r.sku,r.asset_id,r.scope_id,r.representation_id,r.policy_revision,r.content_type,r.byte_size,r.content_sha256,r.transform_version,r.purpose,r.width,r.height,
-      o.content_sha256 AS object_sha256,o.pixel_width AS object_width,o.pixel_height AS object_height
+// Limit the intermediate rows to one authorized publication (at most 200).
+// The asset join has already proved the scope, asset and representation IDs
+// used to check the object. Splitting the joins bounds planning work.
+export function publicationPhotoRows(query: 'standalone' | 'with-liveness') {
+  const publicationId = query === 'with-liveness' ? '$5' : '$3';
+  return `WITH ready AS MATERIALIZED (
+    SELECT r.*
     FROM commerce_publication_photo_refs r
     JOIN assets a ON a.asset_id=r.asset_id AND a.scope_id=r.scope_id AND a.tenant_ref=r.tenant_id AND a.scope_kind='tenant' AND a.purpose=r.purpose AND a.state='ready' AND a.deletion_fence=0 AND a.representation_id=r.representation_id
-    JOIN asset_objects o ON o.asset_id=a.asset_id AND o.scope_id=a.scope_id AND o.representation_id=a.representation_id AND o.policy_revision=r.policy_revision AND o.purpose=r.purpose AND o.profile_id='storefront.product-photo'
-    WHERE r.publication_id=$1 AND r.tenant_id=$2 AND r.instance_id=$3 ORDER BY r.sku`, [publicationId,tenantId,instanceId])).rows;
+    WHERE r.tenant_id=$1 AND r.instance_id=$2 AND r.publication_id=${publicationId}
+  )
+  SELECT r.sku,r.asset_id,r.scope_id,r.representation_id,r.policy_revision,r.content_type,r.byte_size,r.content_sha256,r.transform_version,r.purpose,r.width,r.height,
+      o.content_sha256 AS object_sha256,o.pixel_width AS object_width,o.pixel_height AS object_height
+    FROM ready r
+    JOIN asset_objects o ON o.asset_id=r.asset_id AND o.scope_id=r.scope_id AND o.representation_id=r.representation_id AND o.policy_revision=r.policy_revision AND o.purpose=r.purpose AND o.profile_id='storefront.product-photo'`;
+}
+
+/** Called after tenant context binding. Immutable publication refs never consult draft pointers. */
+export async function publicationPhotos(q: PoolClient, publicationId: string, tenantId: string, instanceId: string) {
+  const {rows} = await q.query(`${publicationPhotoRows('standalone')} ORDER BY r.sku`, [tenantId,instanceId,publicationId]);
+  return parsePublicationPhotos(rows);
+}
+
+export function parsePublicationPhotos(rows: Record<string, unknown>[]) {
   for (const row of rows) requireCondition(row.content_sha256===row.object_sha256 && row.width===row.object_width && row.height===row.object_height,500,'storefront_photo_invalid','商品照片資料不完整。');
   const photos = rows.map(storedPhoto);
   return { photos, snapshot: publicationMediaSnapshot({ profile:HOSTED_STORE_MEDIA_PROFILE,photos:photos.map(photo=>photo.ref) }) };

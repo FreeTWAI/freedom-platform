@@ -3,6 +3,7 @@ import {Problem} from '../../packages/shared/problem.js';
 import {LIVE_PUBLIC_ORIGIN} from '../../apps/platform-api/src/routes/published-skills.js';
 import {retainedByteUsage} from '../../modules/opportunity-project-work/tenant-capacity.js';
 import assert from 'node:assert/strict';
+import type {PoolClient} from 'pg';
 import {randomUUID} from 'node:crypto';
 import {before,after,beforeEach,test} from 'node:test';
 import {createHostedStorePhotoHarness,photoSourcePng,type HostedStorePhotoHarness} from '../helpers/hosted-store-photo.js';
@@ -85,6 +86,60 @@ test('PHOTO-DOMAIN-01 add, replace and remove preserve publication history and o
   assert.equal((await f.h.pool.query("SELECT count(*)::int n FROM assets WHERE purpose='storefront.product-photo'")).rows[0].n,2);
 });
 
+async function expectMissingPhoto(path:string){
+  const response=await f.app.request(f.h.origin+path);
+  assert.equal(response.status,404);
+  assert.equal(response.headers.get('cache-control'),'no-store');
+  assert.equal(response.headers.get('x-robots-tag'),'noindex');
+  assert.equal(await response.text(),JSON.stringify({type:'about:blank',title:'not_found',status:404,code:'not_found',detail:'找不到這張商品照片。'}));
+}
+
+test('public photo checks one complete transaction on each side of object storage',async()=>{
+  const s=await f.openStore();await enable();f.ok(await upload(s,'1'));await publish(s);
+  const page=await(await media(s)).json() as any,path=page.photos[0].photo.read_path;
+  const queries:string[]=[],clients=new Map<PoolClient,PoolClient['query']>();
+  const record=(q:PoolClient)=>{
+    if(clients.has(q))return;
+    const original=q.query;clients.set(q,original);
+    q.query=((...args:unknown[])=>{queries.push(String(args[0]));return Reflect.apply(original,q,args);}) as typeof q.query;
+  };
+  let atRead=0;
+  f.store.afterGet=async()=>{atRead=queries.length;};
+  f.runtime.on('acquire',record);
+  try{
+    const response=await f.app.request(f.h.origin+path,{headers:{'If-None-Match':'*'}});
+    assert.equal(response.status,200);
+    assert.equal(response.headers.get('content-type'),'image/webp');
+    assert.equal(response.headers.get('cache-control'),'no-store');
+    assert.equal(response.headers.get('x-content-type-options'),'nosniff');
+    assert.equal(response.headers.get('x-robots-tag'),'noindex');
+    assert.ok((await response.arrayBuffer()).byteLength>0);
+    assert.deepEqual([atRead,queries.length-atRead],[8,8]);
+    assert.equal(queries[atRead-1],'COMMIT');
+    assert.equal(queries.at(-1),'COMMIT');
+  }finally{
+    f.store.afterGet=undefined;f.runtime.off('acquire',record);
+    for(const [q,original] of clients)q.query=original;
+  }
+});
+
+test('public photo refuses wrong revision, SKU, shop, missing media and foreign tenant mapping before object storage',async()=>{
+  const s=await f.openStore(),other=await f.openStore();await enable();f.ok(await upload(s,'1'));await publish(s);
+  const page=await(await media(s)).json() as any,path=page.photos[0].photo.read_path;
+  await publish(other);
+  const gets=f.store.gets;
+  await expectMissingPhoto(path.replace('/media/1/','/media/2/'));
+  await expectMissingPhoto(path.replace(/P[0-9]+$/,'P9999'));
+  await expectMissingPhoto(path.replace(s.slug,'missing-shop'));
+  await expectMissingPhoto(path.replace(s.slug,other.slug));
+  const changed=await f.h.pool.query(`UPDATE commerce_resource_tenants SET tenant_id=$2,instance_id=$3
+    WHERE resource_id=(SELECT supply_shop_id FROM commerce_storefront_profiles WHERE instance_id=$1)`,
+    [s.instanceId,other.tenantId,other.instanceId]);
+  assert.equal(changed.rowCount,1);
+  await expectMissingPhoto(path);
+  assert.equal(f.store.gets,gets);
+});
+
 test('PHOTO-DOMAIN-02 bytes and HEAD recheck the same publication after I/O; old JSON shares deployment liveness',async()=>{
   const s=await f.openStore();await enable();f.ok(await upload(s,'1'));await publish(s);
   const page=await(await media(s)).json() as any,path=page.photos[0].photo.read_path;
@@ -93,7 +148,7 @@ test('PHOTO-DOMAIN-02 bytes and HEAD recheck the same publication after I/O; old
   assert.equal(head.status,200);assert.equal(head.headers.get('cache-control'),'no-store');assert.equal(head.headers.get('x-content-type-options'),'nosniff');assert.equal(head.headers.get('content-type'),'image/webp');assert.equal(await head.text(),'');assert(f.store.gets>before);
   const html=await f.app.request(f.h.origin+'/shops/'+s.slug);assert.equal(html.headers.get('cache-control'),'no-store');assert.match(await html.text(),/shop-product-photo/);
   f.store.afterGet=async()=>{f.store.afterGet=undefined;await publish(s,'unpublish');};
-  assert.equal((await f.app.request(f.h.origin+path)).status,404);
+  await expectMissingPhoto(path);
   await publish(s);await f.h.pool.query("UPDATE deployment_bindings SET state='suspended' WHERE tenant_id=$1 AND instance_id=$2",[s.tenantId,s.instanceId]);
   for(const route of ['/shops/'+s.slug,'/api/v1/public/stores/'+s.slug,'/api/v1/public/stores/'+s.slug+'/media'])assert.equal((await f.app.request(f.h.origin+route)).status,404);
 });
