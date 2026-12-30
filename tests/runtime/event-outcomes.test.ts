@@ -122,11 +122,15 @@ test('authenticated public skillbook readers retain public backlinks without for
  assert.deepEqual(new Set(own.items.map(row=>row.outcome_id)),new Set([published.outcome_id,privateEntry.outcome_id]));
  assert(own.items.every(row=>row.path===`#highlights/${eventId}`));
 });
-test('real squad outcome source withdrawal closes dependent media and squad backlinks',async()=>{
+async function squadSource(){
  const squad=randomUUID(),source=randomUUID();
  await pool.query(`INSERT INTO member_squads(squad_id,community_id,name,kind,purpose,owner_ref) VALUES($1,$2,'合成小隊','project','隔離成果驗證',$3)`,[squad,DEMO_COMMUNITY,actors[0]!.user_id]);
  await pool.query(`INSERT INTO member_squad_memberships(squad_id,user_id,state) VALUES($1,$2,'active')`,[squad,actors[0]!.user_id]);
  await pool.query(`INSERT INTO member_squad_outcomes(outcome_id,squad_id,community_id,author_ref,title,summary,audience,state,consent_recorded_at,published_at) VALUES($1,$2,$3,$4,'真實小隊來源','獨立撰寫的小隊摘要','public','published',now(),now())`,[source,squad,DEMO_COMMUNITY,actors[0]!.user_id]);
+ return source;
+}
+test('real squad outcome source withdrawal closes dependent media and squad backlinks',async()=>{
+ const source=await squadSource();
  const entry=await draft([{kind:'squad_outcome',id:source}]),media=await originalMedia();
  await transaction(pool,q=>validateAndBindEventOutcomeMedia(q,actors[0]!,eventId,entry.outcome_id,media));
  await publishEventOutcome(pool,input('publish',{consent_to_share:true},1),entry.outcome_id);
@@ -136,6 +140,70 @@ test('real squad outcome source withdrawal closes dependent media and squad back
  await assert.rejects(readPublishedEventOutcome(pool,entry.outcome_id,null),is404);
  assert.equal((await readEventOutcomeMediaAuthorization(pool,media,null))?.authorized,false);
  await assert.rejects(listEventOutcomeBacklinks(pool,{kind:'squad_outcome',id:source},null),is404);
+});
+
+function observeQueries(beforeQuery:(sql:string)=>Promise<void>){
+ return new Proxy(pool,{get(target,key){
+  if(key!=='query')return Reflect.get(target,key);
+  return async(sql:string,values:unknown[])=>{
+   await beforeQuery(sql);
+   return target.query(sql,values);
+  };
+ }});
+}
+
+for(const change of ['withdrawn','hidden','revoked','source revised'] as const){
+ test(`a result ${change} between visibility passes is dropped without losing its neighbour`,async()=>{
+  const book={kind:'skill_book' as const,id:communityCatalog.skill_books[0]!.id};
+  const source=await squadSource();
+  const keep=await draft([book]);
+  await publishEventOutcome(pool,input('publish',{consent_to_share:true},1),keep.outcome_id);
+  const author=actors[1]!;
+  const entry=await createEventOutcome(pool,input('create',{title:'待重查成果',summary:'隔離驗證',audience:'public',refs:[book,{kind:'squad_outcome',id:source}]},undefined,author),eventId);
+  await publishEventOutcome(pool,input('publish',{consent_to_share:true},1,author),entry.outcome_id);
+  let passes=0;
+  const reader=observeQueries(async sql=>{
+   if(!sql.includes('FROM community_event_outcomes o JOIN users')||++passes!==2)return;
+   if(change==='withdrawn')await withdrawEventOutcome(pool,input('withdraw',{},2,author),entry.outcome_id);
+   if(change==='hidden')await pool.query("UPDATE users SET email='hidden@example.invalid' WHERE user_id=$1",[author.user_id]);
+   if(change==='revoked')await pool.query('UPDATE users SET active=false WHERE user_id=$1',[author.user_id]);
+   if(change==='source revised')await pool.query("UPDATE member_squad_outcomes SET title='已修改' WHERE outcome_id=$1",[source]);
+  });
+  const result=change==='withdrawn'||change==='hidden'?await listEventOutcomes(reader,eventId,null):await listEventOutcomeBacklinks(reader,book,null);
+  assert.equal(passes,2);
+  assert.deepEqual(result.items.map(item=>item.outcome_id),[keep.outcome_id]);
+ });
+}
+
+test('book, squad and album SQL counts stay flat from two to ten results with bound media',async()=>{
+ const book=communityCatalog.skill_books[0]!.id,source=await squadSource();
+ const paths=[`/development/skills/${book}`,`/squad-outcomes/${source}`,`/highlights/${eventId}`];
+ let statements=0;
+ const origin='http://127.0.0.1:4310';
+ const app=createApp(observeQueries(async()=>{statements++;}),origin,'local',{squadOutcomesEnabled:true,eventOutcomesEnabled:true,communityDiscoveryEnabled:true,registrationCommunityId:DEMO_COMMUNITY});
+ async function counts(size:number){
+  const totals=[];
+  for(const path of paths){
+   statements=0;
+   const response=await app.request(origin+path,{headers:{accept:'text/html'}});
+   assert.equal(response.status,200);
+   const html=await response.text();
+   assert.equal(html.split('合成成果').length-1,size);
+   if(path.startsWith('/highlights/'))assert.equal(html.split('合成媒體').length-1,size);
+   totals.push(statements);
+  }
+  return totals;
+ }
+ async function add(){
+  const entry=await draft([{kind:'squad_outcome',id:source},{kind:'skill_book',id:book}]),media=await originalMedia();
+  await transaction(pool,q=>validateAndBindEventOutcomeMedia(q,actors[0]!,eventId,entry.outcome_id,media));
+  await publishEventOutcome(pool,input('publish',{consent_to_share:true},1),entry.outcome_id);
+ }
+ for(let i=0;i<2;i++)await add();
+ const two=await counts(2);
+ assert.ok(two.every(n=>n>0&&n<=26),String(two));
+ for(let i=2;i<10;i++)await add();
+ assert.deepEqual(await counts(10),two);
 });
 
 test('enabled public recap routes mount once and immediately reflect withdrawal',async()=>{

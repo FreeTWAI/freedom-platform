@@ -15,11 +15,12 @@ import {avatarUrl} from '../identity-membership/avatars.js';
 import {privateHost} from '../identity-membership/social-links.js';
 import {eventPosterDimensions, rasterFormat, rejectAnimation} from '../skill-submissions/payload.js';
 import {discoveryEventSql} from './public-discovery.js';
-import {validateAndBindEventOutcomeMedia,readEventOutcomeMediaAuthorization} from './event-outcomes.js';
+import {validateAndBindEventOutcomeMedia,readEventOutcomeMediaAuthorization,readEventOutcomeMediaAuthorizations} from './event-outcomes.js';
 type HighlightViewer={communityId:string;userId:string};
-async function readableMedia(q:Pick<Pool,'query'>,mediaId:string,viewer:HighlightViewer|null){
-  const binding=await readEventOutcomeMediaAuthorization(q,mediaId,viewer);
-  return binding?.authorized!==false;
+async function readableMedia(q:Pick<Pool,'query'>,items:ItemRow[],viewer:HighlightViewer|null){
+  const bound=items.filter(item=>item.outcome_bound).map(item=>item.media_id);
+  const bindings=await readEventOutcomeMediaAuthorizations(q,bound,viewer);
+  return items.filter(item=>!item.outcome_bound||bindings.get(item.media_id)?.authorized===true);
 }
 
 const PAGE_SIZE = 12;
@@ -229,8 +230,7 @@ async function visibleItems(q: Pick<Pool, 'query'>, eventIds: string[], viewerId
     FROM community_event_highlights h WHERE h.event_id = ANY($1::uuid[]) AND h.state='active' AND ${itemVisible}
     ORDER BY h.created_at DESC, h.media_id DESC`, [eventIds, viewerId])).rows as ItemRow[];
   const grouped = new Map<string, ItemRow[]>();
-  for (const row of rows) {
-    if(row.outcome_bound&&!await readableMedia(q,row.media_id,viewerId&&communityId?{communityId,userId:viewerId}:null))continue;
+  for (const row of await readableMedia(q,rows,viewerId&&communityId?{communityId,userId:viewerId}:null)) {
     const list = grouped.get(row.event_id!) ?? [];
     list.push(row);
     grouped.set(row.event_id!, list);
@@ -293,8 +293,7 @@ export async function readHighlightEvent(pool: Pick<Pool, 'query'>, scope: {comm
     LEFT JOIN member_avatar_presence a ON a.user_id=h.uploader_user_id AND a.community_id=h.community_id
     WHERE h.event_id=$1 AND h.state='active' AND ${itemVisible}
     ORDER BY h.created_at DESC, h.media_id DESC`, [scope.eventId, scope.viewerId])).rows as ItemRow[];
-  const visible=[] as ItemRow[];
-  for(const item of items)if(!item.outcome_bound||await readableMedia(pool,item.media_id,scope.viewerId&&scope.communityId?{communityId:scope.communityId,userId:scope.viewerId}:null))visible.push(item);
+  const visible=await readableMedia(pool,items,scope.viewerId&&scope.communityId?{communityId:scope.communityId,userId:scope.viewerId}:null);
   const admin = scope.viewerId ? await isPlatformAdmin(pool, scope.viewerId, row.community_id) : false;
   const detail = {event_id: row.event_id, title: row.title, description: row.description, starts_at: iso(row.starts_at), ends_at: iso(row.ends_at),
     mode: row.mode, event_kind: row.event_kind,visibility:row.visibility, organizer_name: row.organizer_name, attending_count: Number(row.attending_count),
