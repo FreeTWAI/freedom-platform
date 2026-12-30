@@ -5,7 +5,7 @@ import {guildMasterLabel,type GuildSummary} from './Onboarding';
 import {GuildName} from './GuildName';
 import {GuildLeadership} from './GuildLeadership';
 import {GuildMembers} from './GuildMembers';
-import {GuildAnnouncements} from './GuildWorkspace';
+import {GuildAnnouncements} from './GuildAnnouncements';
 import {SkillBookIntro} from './SkillBookIntro';
 import {GuildTags} from './GuildFilters';
 import {openMemberChat} from './chat-entry';

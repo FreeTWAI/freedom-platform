@@ -66,3 +66,27 @@ test('public verifier opens the search form advanced filters before selecting th
   }
   assert.doesNotMatch(section, /\.member-directory\s+\.directory-advanced/, 'advanced filters are not descendants of the results container');
 });
+
+test('guild directory production preloads leave out the management workspace', async () => {
+  const { build } = await import('vite');
+  const preloads = new Map<string, string[]>();
+  const result = await build({ configFile: 'apps/portal-web/vite.config.ts', logLevel: 'silent', build: {
+    write: false,
+    modulePreload: { resolveDependencies(file, deps) {
+      preloads.set(file, deps);
+      return deps;
+    } },
+  } });
+  assert(!Array.isArray(result) && 'output' in result);
+  const chunks = result.output.filter(asset => asset.type === 'chunk');
+  for (const entry of ['GuildDirectoryPage', 'PositioningPanels']) {
+    const page = chunks.find(chunk => chunk.name === entry);
+    assert.ok(page, entry);
+    const files = preloads.get(page.fileName);
+    assert.ok(files, `missing preloads for ${entry}`);
+    const modules = chunks.filter(chunk => chunk.fileName === page.fileName || files.includes(chunk.fileName)).flatMap(chunk => chunk.moduleIds);
+    assert.ok(modules.some(id => id.endsWith('/GuildAnnouncements.tsx')), entry);
+    // Guild cards read announcements; writing them stays in the lazy workspace.
+    for (const id of modules) assert.doesNotMatch(id, /\/(GuildWorkspace|GuildReviews|AdminReviewCenter)\.tsx$/, `${entry} preloads ${id.split('/').pop()}`);
+  }
+});
