@@ -66,6 +66,7 @@ test('VARIANTS-01 lazy own groups, exact combinations, CAS/replay, store isolati
  }finally{await q.query('ROLLBACK');q.release();}
 
  const html=await(await app.request(f.h.origin+'/shops/'+s.slug+'/products/P0002')).text();assert.match(html,/<h1>經典 T 恤<\/h1>/);assert.match(html,/已選擇：黑／L/);assert.match(html,/aria-current="true"/);assert.match(html,/data-title="經典 T 恤（黑／L）"/);
+ assert.ok(html.includes('<script type="module" src="/assets/storefront-variants.js?v=2"></script>'));
  const preview=await call('GET','/preview-page/products/P0001');assert.equal(preview.status,200);assert.doesNotMatch(await preview.response.text(),/商品分享連結/);
  const current=(await page()).items[0],renamed={...body(current),title:'新版 T 恤'};f.ok(await call('PUT','/product-groups/P0001',renamed,current.version));
  assert.equal(f.ok(await call('GET','/preview')).dirty,true);assert.equal(await(await app.request(f.h.origin+'/shops/'+s.slug+'/products/P0002')).text(),html);
