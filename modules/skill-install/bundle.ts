@@ -231,7 +231,7 @@ export async function buildSkillInstallBundle(source:SkillInstallSource,fetcher:
     manifest_digest:await manifestDigest(files),total_bytes:files.reduce((sum,file)=>sum+file.size,0),files};
 }
 
-// The Worker creates an app per request, so cache and in-flight limits must be isolate-wide.
+// Cache and in-flight limits span all app instances in this Worker isolate.
 const fetcherIds=new WeakMap<Fetcher,number>();let nextFetcherId=0,cacheBytes=0;
 const bundleCache=new Map<string,{bundle:SkillInstallBundle;bytes:number}>();
 // Never share pending I/O between Worker requests; only settled bundles are shared.

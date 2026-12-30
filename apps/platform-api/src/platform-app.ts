@@ -219,7 +219,7 @@ export function platformResponseHeaders(path:string,brokerFormOrigin?:string,pay
   return {'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':platformContentSecurityPolicy(path,brokerFormOrigin,paymentFormOrigin,shortVideosEnabled,toolOrigins,lineEnabled)};
 }
 /** Runtime-neutral platform app. Host adapters: app.ts (Node) and worker.ts (Cloudflare). */
-export function createPlatformApp(pool:Pool,origin:string,freedomEnv:FreedomEnv,runtime:PlatformRuntime,options:{githubSocial?:GitHubSocialOptions;coCreationGitHub?:CollaborationGitHub}={}) {
+export function createPlatformApp(pool:Pool,origin:string,freedomEnv:FreedomEnv,runtime:PlatformRuntime,options:{githubSocial?:GitHubSocialOptions;coCreationGitHub?:CollaborationGitHub;requestPool?:()=>Pool}={}) {
   assertQueryTransportInstallation(runtime.commerceQueryTransport,freedomEnv);
   assertPaymentGatewayInstallation(runtime.commercePayments?.gateway,freedomEnv,origin);
   if(runtime.eventOutcomesEnabled===true&&runtime.squadOutcomesEnabled!==true)throw new Error('event_outcomes_require_squad_outcomes');
@@ -235,7 +235,8 @@ export function createPlatformApp(pool:Pool,origin:string,freedomEnv:FreedomEnv,
       ||setup.hostname===main.hostname||/[?#%\\\x00-\x20\x7f-\uffff]/.test(brokerFormOrigin))throw new Error('invalid_private_ai_browser_policy');
   }
 
-  const loadSocial=socialLoader(pool,origin,options.githubSocial,runtime.githubTokenKey,runtime.githubMetricsToken);
+  // The GitHub provider's concurrency queue is keyed by the actual pool.
+  const loadSocial=()=>socialLoader(options.requestPool?.()??pool,origin,options.githubSocial,runtime.githubTokenKey,runtime.githubMetricsToken)();
   configureBookStarGate(pool,runtime.skillBookStarGateEnabled===true?async(actor,books)=>{
     const social=await loadSocial();
     return social.prepareBookStars(actor,books);

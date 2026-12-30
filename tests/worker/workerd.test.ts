@@ -541,3 +541,95 @@ test('workerd nodejs_compat derives the email proof key and issues a code with t
     assert.equal((await db.query('SELECT 1 FROM email_login_codes WHERE email_hash=$1',[expected])).rowCount,1);
   }finally{await instance.dispose();}
 });
+
+test('workerd retries a failed build and isolates overlapping queries and waitUntil queues on one app', { timeout: 30_000 }, async () => {
+  // Hold A in a subrequest while B finishes, including its background work.
+  // The barriers live in the host so the Worker never shares pending I/O.
+  let pause!: () => void, resume!: () => void;
+  const paused = new Promise<void>(resolve => { pause = resolve; });
+  const released = new Promise<void>(resolve => { resume = resolve; });
+  const ended = Array.from({ length: 5 }, () => {
+    let finish!: () => void;
+    const done = new Promise<void>(resolve => { finish = resolve; });
+    return { finish, done };
+  });
+  const events: string[] = [];
+  const instance = new Miniflare(convertV4MiniflareOptions({ workers: [{
+    name: 'worker-request-scope', compatibilityDate, compatibilityFlags: ['nodejs_compat'],
+    bindings: { FREEDOM_ENV: 'local', APP_ORIGIN: origin, HYPERDRIVE: { connectionString: 'unused' } },
+    serviceBindings: { ASSETS: async () => new Response(null, { status: 404 }) },
+    modules: [
+      { type: 'ESModule', path: resolve(bundleDir, 'scope-test.js'), contents: `
+        import { createWorkerHandler, workerRuntime } from './worker.js';
+        const pools = [];
+        let builds = 0, runtimes = 0;
+        const notify = event => fetch('https://fixture.test/' + event);
+        export default createWorkerHandler({
+          createPool() {
+            const id = pools.length + 1;
+            const pool = {
+              id,
+              query: label => notify(id + '/' + label),
+              async connect() { return id; },
+              end: () => notify(id + '/end'),
+            };
+            pools.push(pool);
+            return pool;
+          },
+          createRuntime(...args) { runtimes++; return workerRuntime(...args); },
+          createApp(pool, origin, mode, runtime, options) {
+            if (++builds === 1) throw new Error('build details');
+            return { use() {}, get() {}, async fetch(request) {
+              const name = await request.text();
+              await pool.query(name + '/start');
+              runtime.afterResponse(async () => {
+                await crypto.subtle.digest('SHA-256', new Uint8Array(1));
+                await pool.query(name + '/job');
+              });
+              if (name === 'A') await notify('pause');
+              if (name === 'fail') throw new Error('request details');
+              const id = await pool.connect();
+              const social = options.requestPool();
+              if (social === pool || social !== pools[id - 1] || social.id !== id)
+                return Response.json({ error: 'requestPool must return the original request pool' }, { status: 500 });
+              await social.query(name + '/social');
+              return Response.json({ id, builds, runtimes });
+            }};
+          },
+        });` },
+      { type: 'ESModule', path: resolve(bundleDir, 'worker.js') },
+    ],
+    outboundService: async (request: Request) => {
+      const path = new URL(request.url).pathname.slice(1);
+      if (path === 'pause') { pause(); await released; }
+      else {
+        events.push(path);
+        if (path.endsWith('/end')) ended[Number(path.split('/')[0]) - 1]?.finish();
+      }
+      return new Response(null);
+    },
+  }] } as any));
+  const send = (body: string) => instance.dispatchFetch(origin + '/api/test', { method: 'POST', body });
+  let a: ReturnType<typeof send> | undefined;
+  try {
+    const failed = await send('build');
+    assert.equal(failed.status, 500);
+    assert.doesNotMatch(await failed.text(), /build details/);
+    await ended[0].done;
+    a = send('A');
+    await paused;
+    assert.deepEqual(await (await send('B')).json(), { id: 3, builds: 2, runtimes: 2 });
+    await ended[2].done;
+    assert.deepEqual(events, ['1/end', '2/A/start', '3/B/start', '3/B/social', '3/B/job', '3/end']);
+    resume();
+    assert.deepEqual(await (await a).json(), { id: 2, builds: 2, runtimes: 2 });
+    await ended[1].done;
+    assert.deepEqual(events.slice(6), ['2/A/social', '2/A/job', '2/end']);
+    assert.equal((await send('fail')).status, 500);
+    await ended[3].done;
+    assert.deepEqual(events.slice(9), ['4/fail/start', '4/fail/job', '4/end']);
+    assert.deepEqual(await (await send('clean')).json(), { id: 5, builds: 2, runtimes: 2 });
+    await ended[4].done;
+    assert.deepEqual(events.slice(12), ['5/clean/start', '5/clean/social', '5/clean/job', '5/end']);
+  } finally { resume(); await a; await instance.dispose(); }
+});

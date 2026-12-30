@@ -1,16 +1,19 @@
 # Private AI Worker bindings
 
-The platform Worker includes request-scoped composition and
-native service-binding transport for [the existing authenticated broker
+The platform Worker reuses the app, runtime and installed asset services for each
+bindings object in an isolate. The PostgreSQL pool, after-response queue and any
+Access verifier or private AI ports belong to one request.
+Private AI uses native service bindings for [the existing authenticated broker
 contract](../../contracts/execution/v2/model-broker-bridge.ts). Broker deployment and
 provider/capture readiness require separate verification.
 The normal Wrangler configuration defaults to disabled.
 `FREEDOM_PRIVATE_AI_ENABLED` is off in staging and production (verified 2026-12-27).
 
-`workerPrivateAiPorts` captures this request's main Hyperdrive pool, the existing
+When enabled, `workerPrivateAiPorts` captures this request's main Hyperdrive pool, the existing
 `MEDIA` private asset bucket, server trust profile and native service bindings.
 It constructs the genuine product and signed reference client, then binds them to
-the same pool/origin/environment. Invalid or incomplete installation leaves
+the same pool/origin/environment. The app resolves the product from the current
+request on dispatch. Invalid or incomplete installation leaves
 private AI routes gated; member login/ordinary routes retain their normal ports.
 It never imports a Node process listener, accesses `process.env`, resolves a
 provider key, or supplies a cipher database/KEK. Worker builds replace the native
