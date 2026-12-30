@@ -25,18 +25,44 @@ function parseQuery(query:URLSearchParams) {
   return {limit,cursor:{time,id}};
 }
 
+const firstPageWindow=64;
+function wallCandidatesSql(hasCursor:boolean) {
+  const order='x.created_at DESC,x.share_id DESC';
+  const position=`row_number() OVER (PARTITION BY x.first_sharer_user_id ORDER BY ${order}) AS position`;
+  const fields=`x.share_id,x.community_id,x.first_sharer_user_id,x.created_at,x.title,
+      coalesce(x.link_type,x.kind) AS object_type,x.canonical_url,leader.display_name AS leader_name`;
+  const listed=(source:string)=>`FROM ${source} x JOIN users leader ON leader.user_id=x.first_sharer_user_id
+    WHERE ${listedSql}`;
+  const page=(source:string)=>`SELECT * FROM ${source} x WHERE x.position<=3 ${hasCursor?'AND (x.created_at,x.share_id)<($4::timestamptz,$5::uuid)':''}
+    ORDER BY ${order} LIMIT $3`;
+  if(hasCursor)return `ranked AS (
+    SELECT ${fields},
+      ${position}
+    ${listed('shares')}
+  ), candidates AS MATERIALIZED (
+    ${page('ranked')}
+  )`;
+
+  // Older rows cannot change any rank in the prefix. Only rank the full set if the capped page is short.
+  // Reading that fallback in sharer order keeps it as fast as the old full ranking (measured with 5,000 shares).
+  const bySharer=`(SELECT * FROM shares x ORDER BY x.first_sharer_user_id,${order})`;
+  return `prefix AS MATERIALIZED (
+    SELECT ${fields} ${listed('shares')} ORDER BY ${order} LIMIT ${firstPageWindow}
+  ), recent AS MATERIALIZED (
+    ${page(`(SELECT x.*,${position} FROM prefix x)`)}
+  ), enough AS (
+    SELECT count(*)=$3 AS ok FROM recent
+  ), ranked AS (
+    SELECT ${fields},${position} ${listed(bySharer)} AND NOT (SELECT ok FROM enough)
+  ), candidates AS MATERIALIZED (
+    SELECT * FROM recent WHERE (SELECT ok FROM enough)
+    UNION ALL (${page('ranked')})
+  )`;
+}
+
 async function listShares(db:Pool,community:string,host:string,{limit,cursor}:ReturnType<typeof parseQuery>) {
   const member=publicMemberSql('u','c.community_id');
-  const {rows}=await db.query(`WITH ranked AS (
-    SELECT x.share_id,x.community_id,x.first_sharer_user_id,x.created_at,x.title,
-      coalesce(x.link_type,x.kind) AS object_type,x.canonical_url,leader.display_name AS leader_name,
-      row_number() OVER (PARTITION BY x.first_sharer_user_id ORDER BY x.created_at DESC,x.share_id DESC) AS position
-    FROM shares x JOIN users leader ON leader.user_id=x.first_sharer_user_id
-    WHERE ${listedSql}
-  ), candidates AS MATERIALIZED (
-    SELECT * FROM ranked x WHERE x.position<=3 ${cursor?'AND (x.created_at,x.share_id)<($4::timestamptz,$5::uuid)':''}
-    ORDER BY x.created_at DESC,x.share_id DESC LIMIT $3
-  )
+  const {rows}=await db.query(`WITH ${wallCandidatesSql(!!cursor)}
   SELECT c.share_id,c.title,c.object_type,c.canonical_url,c.leader_name,
     to_char(c.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at,
     ${publicGroupCountsSql('c')},

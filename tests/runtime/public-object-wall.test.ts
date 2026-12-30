@@ -7,7 +7,7 @@ import { publishEventShare } from '../../modules/shares/event-ledger.js';
 import { officialGuildKeys } from '../../modules/community/catalog.js';
 import { eventPageData, eventPageHtml } from '../../modules/community/event-page.js';
 
-const {app,off,pool,member,events,publicApp}=fixture();
+const {app,off,pool,member,events,publicApp,links}=fixture();
 async function get(query=''){
   const response=await app.request(origin+wall+query);
   assert.equal(response.status,200);
@@ -128,6 +128,41 @@ test('each first sharer gets only the newest three eligible shares across pages,
   assert.equal(page.headers.get('x-robots-tag'),'index,follow');
   await pool.query("UPDATE shares SET state='hidden' WHERE share_id=$1",[all[7]]);
   assert.deepEqual((await get()).shares.items.slice(-3).map(item=>item.path),all.slice(4,7).reverse().map(id=>'/s/'+id));
+});
+
+test('first wall page matches full ranking for diverse and single-sharer prefixes',async()=>{
+  // A cursor newer than every fixture row runs the original full ranking without excluding anything.
+  const newest=Buffer.from(`9999-12-31T23:59:59.999999Z\n${owner}`).toString('base64url');
+  async function compare(limit:number){
+    const full=(await get(`?limit=${limit}&cursor=${newest}`)).shares;
+    const first=(await get(`?limit=${limit}`)).shares;
+    assert.equal(full.state,'ready');
+    assert.equal(first.items.length,full.items.length);
+    assert.deepEqual(first,full);
+    return first;
+  }
+  assert.equal((await compare(12)).items.length,0);
+  await listedLinks(pool,80); // Distinct sharers, with pairs tied to the microsecond.
+  const [hidden,inactive,withdrawn,invalid,local]=(await pool.query(
+    'SELECT share_id FROM shares ORDER BY created_at DESC,share_id DESC LIMIT 5')).rows.map(r=>r.share_id);
+  await pool.query("UPDATE shares SET state='hidden' WHERE share_id=$1",[hidden]);
+  await pool.query('UPDATE users SET active=false WHERE user_id=(SELECT first_sharer_user_id FROM shares WHERE share_id=$1)',[inactive]);
+  await pool.query('UPDATE share_endorsements SET withdrawn_at=now() WHERE share_id=$1',[withdrawn]);
+  await pool.query("UPDATE shares SET canonical_url='bad url' WHERE share_id=$1",[invalid]);
+  await pool.query("UPDATE shares SET canonical_url='https://localhost/test' WHERE share_id=$1",[local]);
+  const diverse=await compare(24);
+  assert.equal(diverse.items.length,24);
+  assert.equal(diverse.items[0].path,'/s/'+local);
+  assert.equal(diverse.items[0].domain,null);
+
+  const recent=new Set((await links(65)).map(id=>'/s/'+id));
+  await compare(1); // Exactly limit + 2 survive.
+  const skewed=await compare(12);
+  assert.equal(skewed.items.filter(item=>recent.has(item.path)).length,3);
+  assert.ok(skewed.next_cursor);
+  const next=await get('?cursor='+skewed.next_cursor);
+  assert.equal(next.shares.items.length,12);
+  assert.ok(next.shares.items.every(item=>!recent.has(item.path)));
 });
 
 test('exact keysets preserve microseconds and tied UUIDs across insertion and withdrawal',async()=>{
