@@ -9,13 +9,50 @@ function storefrontShell(store: StorefrontStoreHeading, title: string, content: 
   return `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="color-scheme" content="light"><title>${escapeHtml(title)}</title><link rel="stylesheet" href="/shops.css">${legalStyles(store.policies)}${script}</head><body${storefrontBodyAttributes(store.appearance)}>${storefrontHeader(store, {cart: includeScript})}<main id="main" tabindex="-1">${content}</main>${storefrontFooter(store, {orderAccess: false})}</body></html>`;
 }
 
+// The entry fills these inert templates from validated storage before React loads.
+// Keep the flex children in step with the pending state in CartPage.
+const cartPreview = `<template id="cart-preview">
+  <div class="shop-cart-preview">
+    <p class="shop-cart-checking">正在讀取購物車…</p>
+    <section class="shop-cart-section">
+      <h2>商品</h2>
+      <ul class="shop-cart-lines">
+        <li class="shop-cart-line">
+          <p class="shop-cart-line-title"><span></span></p>
+          <p class="shop-cart-line-numbers" data-quote><span>單價 計算中…</span><span class="shop-cart-line-subtotal">小計 計算中…</span></p>
+          <div class="shop-cart-line-controls">
+            <div class="shop-cart-stepper">
+              <button disabled class="shop-button shop-button-secondary shop-button-stepper">−</button>
+              <input disabled class="shop-quantity-input" type="number" aria-label="數量">
+              <button disabled class="shop-button shop-button-secondary shop-button-stepper">+</button>
+            </div>
+            <button disabled class="shop-button shop-button-secondary">移除</button>
+          </div>
+        </li>
+      </ul>
+    </section>
+    <section class="shop-cart-section" data-quote>
+      <h2>金額明細</h2>
+      <dl class="shop-cart-totals">
+        <div class="shop-cart-row"><dt>商品小計</dt><dd>計算中…</dd></div>
+        <div class="shop-cart-row"><dt>運費</dt><dd>計算中…</dd></div>
+        <div class="shop-cart-row shop-cart-row-total"><dt>總額</dt><dd>計算中…</dd></div>
+      </dl>
+    </section>
+    <p data-quote>請到結帳頁選擇取貨與付款方式，核對最新價格。</p>
+    <div class="shop-cart-actions"><span class="shop-button shop-pay-primary" data-quote aria-hidden="true">前往結帳</span><a>繼續購物</a></div>
+  </div>
+</template>`;
+
 export function cartPageHtml(store: StorefrontStoreHeading, buyerJourneyEnabled = false): string {
   const slug = escapeHtml(store.slug);
   const name = escapeHtml(store.name);
   return storefrontShell(
     store,
     `購物車｜${store.name}｜自由工坊`,
-    `<section class="shop-cart" id="shop-cart"${buyerJourneyEnabled ? ' data-buyer-journey="true"' : ''} data-store-slug="${slug}" data-store-name="${name}" aria-labelledby="shop-cart-title" aria-busy="true"><h1 id="shop-cart-title" tabindex="-1">購物車</h1><p role="status">正在讀取購物車…</p><noscript><p>使用購物車需要開啟瀏覽器的 JavaScript。</p></noscript></section>`,
+    `<section class="shop-cart" id="shop-cart"${buyerJourneyEnabled ? ' data-buyer-journey="true"' : ''} data-store-slug="${slug}" data-store-name="${name}" aria-labelledby="shop-cart-title" aria-busy="true"><h1 id="shop-cart-title" tabindex="-1">購物車</h1><p role="status">正在讀取購物車…</p><noscript><p>使用購物車需要開啟瀏覽器的 JavaScript。</p></noscript>
+    <template id="cart-empty"><p>購物車是空的。</p><div class="shop-cart-actions"><a href="/shops/${slug}">回到「${name}」</a></div></template>
+    ${cartPreview}</section>`,
     true,
   );
 }

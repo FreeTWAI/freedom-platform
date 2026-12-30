@@ -145,6 +145,90 @@ test('storefront loads only the active handler, including when another tab fills
   }
 });
 
+for (const width of [390, 1280]) {
+  test(`cart and checkout keep merchant information in place at ${width}px`, async ({browser, e2eAuthPool}) => {
+    const store = await setupCartFixtureStore(e2eAuthPool, browser);
+    const phone = width === 390;
+    const context = await browser.newContext({
+      baseURL: store.origin, viewport: {width, height: phone ? 844 : 960},
+      isMobile: phone, hasTouch: phone, deviceScaleFactor: phone ? 3 : 1,
+    });
+    try {
+      const page = await context.newPage();
+      const shop = `/shops/${store.slug}`;
+      const merchantTop = () => page.locator('.shop-merchant-info').evaluate(node => node.getBoundingClientRect().top);
+      const hold = async (pattern: string) => {
+        let release!: () => void;
+        const gate = new Promise<void>(resolve => { release = resolve; });
+        await page.route(pattern, async route => {
+          const response = await route.fetch();
+          await gate;
+          await route.fulfill({response});
+        }, {times: 1});
+        return release;
+      };
+
+      const releaseCheckout = await hold('**/assets/checkout-page-*.js');
+      await page.goto(`${shop}/checkout`);
+      const loading = await merchantTop();
+      releaseCheckout();
+      await expect(page.locator('#shop-checkout')).toHaveAttribute('aria-busy', 'false');
+      await expect(page.getByRole('link', {name: '回購物車'})).toBeVisible();
+      expect(await merchantTop()).toBe(loading);
+
+      const items = store.products.slice(0, 2).map(({sku, title, price_minor}, i) =>
+        ({sku, title, price_minor, quantity: i + 1, currency: 'TWD'}));
+      await page.evaluate(({slug, revision, lines}) => {
+        localStorage.setItem(`freedom.shop.cart.v1:${slug}`, JSON.stringify({revision, lines}));
+      }, {slug: store.slug, revision: store.revision, lines: items});
+
+      const releasePage = await hold('**/assets/cart-page-*.js');
+      const releaseQuote = await hold('**/cart-quotes');
+      const requested = page.waitForRequest('**/cart-quotes');
+      await page.goto(`${shop}/cart`);
+      const cart = page.locator('#shop-cart');
+      await expect(cart.getByRole('heading', {name: '商品（2 項）'})).toBeVisible();
+      await expect(cart.locator('.shop-cart-line-title')).toHaveText(items.map(item => item.title));
+      await expect(cart.locator('.shop-quantity-input')).toHaveCount(items.length);
+      for (const [i, item] of items.entries()) {
+        await expect(cart.locator('.shop-quantity-input').nth(i)).toHaveValue(String(item.quantity));
+      }
+      await expect(page.locator('.shop-cart-link')).toHaveText('購物車（3）');
+      await expect(page.locator('.shop-merchant-info')).toBeVisible();
+      const preview = await merchantTop();
+      releasePage();
+      await requested;
+      await expect(cart).toHaveAttribute('aria-busy', 'true');
+      await expect(cart.locator('dd')).toHaveText(['計算中…', '計算中…', '計算中…']);
+      await expect(cart.getByRole('link', {name: '前往結帳'})).toHaveCount(0);
+      const pending = await merchantTop();
+      expect(pending).toBe(preview);
+      releaseQuote();
+      await expect(cart).toHaveAttribute('aria-busy', 'false');
+      await expect(cart.getByRole('link', {name: '前往結帳'})).toBeVisible();
+      expect(await merchantTop()).toBe(pending);
+
+      // The sum since navigation bounds every CLS session, including the first paint.
+      const shift = await page.evaluate(async () => {
+        let score = 0;
+        const observer = new PerformanceObserver(list => {
+          for (const entry of list.getEntries() as (PerformanceEntry & {hadRecentInput: boolean; value: number})[]) {
+            if (!entry.hadRecentInput) score += entry.value;
+          }
+        });
+        observer.observe({type: 'layout-shift', buffered: true});
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        observer.disconnect();
+        return score;
+      });
+      expect(shift).toBeLessThan(0.01);
+    } finally {
+      await context.close();
+      await store.close();
+    }
+  });
+}
+
 test('2 & 3. B03 add to cart, sheet modal, capped 99 message, header count/announcer and cross-tab sync to B01 and B04', async ({
   browser,
   e2eAuthPool,
