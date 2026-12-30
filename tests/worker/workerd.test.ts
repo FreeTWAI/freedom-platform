@@ -2,6 +2,7 @@
 // PostgreSQL database through the local Hyperdrive binding. Build first:
 //   npm run worker:dry-run   (bundle from wrangler.jsonc into .wrangler/dry-run/local)
 // FREEDOM_WORKERD_BUNDLE_DIR may point at another dry-run output directory.
+import { workerBundle } from './worker-bundle.js';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { get, type IncomingHttpHeaders } from 'node:http';
@@ -57,7 +58,7 @@ before(async () => {
   db.on('connect', client => closedClients.push(new Promise<void>(resolve => client.once('end', resolve))));
   await migrate(db); await seedLocal(db);
   mf = new Miniflare(convertV4MiniflareOptions({ workers: [{
-    name: 'freedom-platform-workerd-test', modules: true, scriptPath: resolve(bundleDir, 'worker.js'),
+    name: 'freedom-platform-workerd-test', ...workerBundle(bundleDir),
     compatibilityDate, compatibilityFlags: ['nodejs_compat'],
     unsafeDirectSockets: [{ host: '127.0.0.1', port: 0 }],
     bindings: { FREEDOM_ENV: 'local', APP_ORIGIN: origin },
@@ -426,7 +427,7 @@ test('workerd: with a local IMAGES binding the default scope stores a re-encoded
   // Wrangler/Miniflare's local Images binding renders with sharp in Node. This proves the
   // bundle's default scope uses env.IMAGES inside workerd; it is not Cloudflare Images evidence.
   const withImages = new Miniflare(convertV4MiniflareOptions({ workers: [{
-    name: 'freedom-platform-workerd-images', modules: true, scriptPath: resolve(bundleDir, 'worker.js'),
+    name: 'freedom-platform-workerd-images', ...workerBundle(bundleDir),
     compatibilityDate, compatibilityFlags: ['nodejs_compat'],
     bindings: { FREEDOM_ENV: 'local', APP_ORIGIN: origin },
     hyperdrives: { HYPERDRIVE: workerDatabase.href }, images: { binding: 'IMAGES' },
@@ -456,7 +457,7 @@ test('workerd: skill-book metrics are read from PostgreSQL and do not call GitHu
   [JSON.stringify({ stargazers_count: 42, forks_count: 7, open_issues_count: 3, subscribers_count: 5, pushed_at: '2026-09-20T12:00:00Z', language: 'TypeScript', archived: false })]);
   const calls: string[] = [];
   const withGitHub = new Miniflare(convertV4MiniflareOptions({ workers: [{
-    name: 'freedom-platform-workerd-github', modules: true, scriptPath: resolve(bundleDir, 'worker.js'),
+    name: 'freedom-platform-workerd-github', ...workerBundle(bundleDir),
     compatibilityDate, compatibilityFlags: ['nodejs_compat'],
     bindings: { FREEDOM_ENV: 'local', APP_ORIGIN: origin, GITHUB_METRICS_TOKEN: 'github_pat_workerd_synthetic' },
     hyperdrives: { HYPERDRIVE: workerDatabase.href },
@@ -498,7 +499,7 @@ test('workerd scheduled sync refreshes book metrics through native fetch', async
   const calls: {method: string; url: string; authorization: string | null; agent: string | null}[] = [];
   const body = {stargazers_count: 17, forks_count: 1, open_issues_count: 2, subscribers_count: 3, pushed_at: '2026-09-23T00:00:00Z', language: 'TypeScript', archived: false, private: false};
   const withSync = new Miniflare(convertV4MiniflareOptions({ workers: [{
-    name: 'freedom-platform-workerd-sync-metrics', modules: true, scriptPath: resolve(bundleDir, 'worker.js'),
+    name: 'freedom-platform-workerd-sync-metrics', ...workerBundle(bundleDir),
     compatibilityDate, compatibilityFlags: ['nodejs_compat'],
     bindings: { FREEDOM_ENV: 'local', APP_ORIGIN: origin, GITHUB_METRICS_TOKEN: 'synthetic-metrics-token' },
     hyperdrives: { HYPERDRIVE: workerDatabase.href },
@@ -539,7 +540,7 @@ test('workerd: the maintainer webhook is 503 without a secret and 401 for a bad 
   assert.equal(((await missing.json()) as any).code, 'maintainer_webhook_unavailable');
   const secret = 'workerd-maintainer-webhook-secret-32';
   const withSecret = new Miniflare(convertV4MiniflareOptions({ workers: [{
-    name: 'freedom-platform-workerd-maintainer-webhook', modules: true, scriptPath: resolve(bundleDir, 'worker.js'),
+    name: 'freedom-platform-workerd-maintainer-webhook', ...workerBundle(bundleDir),
     compatibilityDate, compatibilityFlags: ['nodejs_compat'],
     bindings: { FREEDOM_ENV: 'local', APP_ORIGIN: origin, GITHUB_MAINTAINER_WEBHOOK_SECRET: secret },
     hyperdrives: { HYPERDRIVE: workerDatabase.href },
@@ -560,7 +561,7 @@ test('workerd registers a hosted tool, proves its origin and exchanges identity 
   const generated=execFileSync(process.execPath,['scripts/generate-guild-tool-signing-key.mjs'],{encoding:'utf8'});
   let proof='';const requests:{url:string;method:string;cookie:string|null;authorization:string|null}[]=[];
   const hosted=new Miniflare(convertV4MiniflareOptions({workers:[{
-    name:'guild-tool-hosting-test',modules:true,scriptPath:resolve(bundleDir,'worker.js'),
+    name:'guild-tool-hosting-test',...workerBundle(bundleDir),
     compatibilityDate,compatibilityFlags:['nodejs_compat'],
     bindings:{FREEDOM_ENV:'local',APP_ORIGIN:origin,FREEDOM_GUILD_TOOL_SIGNING_KEY:generated},
     hyperdrives:{HYPERDRIVE:workerDatabase.href},
@@ -605,17 +606,13 @@ test('workerd registers a hosted tool, proves its origin and exchanges identity 
 
 test('workerd nodejs_compat derives the email proof key and issues a code with the Worker binding',async()=>{
   // A local wrapper supplies only the mail binding. No external send or test mailbox endpoint.
-  const wrapper=resolve(bundleDir,'email-test.js');
   const email='workerd@example.test';
   const instance=new Miniflare(convertV4MiniflareOptions({workers:[{
     name:'email-code-workerd',compatibilityDate,compatibilityFlags:['nodejs_compat'],
-    modules:[
-      {type:'ESModule',path:wrapper,contents:`import worker from './worker.js';
+    ...workerBundle(bundleDir, `import worker from './worker.js';
         export default {fetch(request,env,ctx){
           return worker.fetch(request,{...env,EMAIL:{async send(){return {messageId:'local'}}}},ctx);
-        }};`},
-      {type:'ESModule',path:resolve(bundleDir,'worker.js')}
-    ],
+        }};`),
     bindings:{FREEDOM_ENV:'local',APP_ORIGIN:origin,FREEDOM_EMAIL_CODE_LOGIN_ENABLED:'true',
       FREEDOM_PASSWORD_RESET_EMAIL_ENABLED:'true',TOTP_ENCRYPTION_KEY:Buffer.alloc(32).toString('base64')},
     hyperdrives:{HYPERDRIVE:workerDatabase.href},
@@ -647,8 +644,7 @@ test('workerd retries a failed build and isolates overlapping queries and waitUn
     name: 'worker-request-scope', compatibilityDate, compatibilityFlags: ['nodejs_compat'],
     bindings: { FREEDOM_ENV: 'local', APP_ORIGIN: origin, HYPERDRIVE: { connectionString: 'unused' } },
     serviceBindings: { ASSETS: async () => new Response(null, { status: 404 }) },
-    modules: [
-      { type: 'ESModule', path: resolve(bundleDir, 'scope-test.js'), contents: `
+    ...workerBundle(bundleDir, `
         import { createWorkerHandler, workerRuntime } from './worker.js';
         const pools = [];
         let builds = 0, runtimes = 0;
@@ -685,9 +681,7 @@ test('workerd retries a failed build and isolates overlapping queries and waitUn
               return Response.json({ id, builds, runtimes });
             }};
           },
-        });` },
-      { type: 'ESModule', path: resolve(bundleDir, 'worker.js') },
-    ],
+        });`),
     outboundService: async (request: Request) => {
       const path = new URL(request.url).pathname.slice(1);
       if (path === 'pause') { pause(); await released; }

@@ -1570,6 +1570,10 @@ test('Worker publish preserves bindings/secrets/routes, records stale reads, and
   assert(!('TOTP_ENCRYPTION_KEY' in config.vars));
   assert.deepEqual(config.alias, { sharp: join(f.args.sourceRoot, 'packages/shared/sharp-unavailable.ts'),
     './model-step-node-transport.js': join(f.args.sourceRoot, 'modules/agent-execution/model-step-worker-transport-unavailable.ts') });
+  assert.deepEqual(config.rules, [{ type: 'Text', globs: ['**/share-introductions/*.json'], fallthrough: true }]);
+  const broad = { ...f.args.source, rules: [{ type: 'Text', globs: ['**/*.json'], fallthrough: true }] };
+  assert.throws(() => renderWorkerConfig({ ...f.args, target: 'staging-next', source: broad }),
+    { code: 'release_deploy_module_rules_invalid' });
   const result = await f.deployer.publish({ ...f.args, async execute(input) {
     calls++; assert.equal(input.sourceSha, f.sourceSha);
     assert.deepEqual(JSON.parse(await readFile(input.configPath)), config);
@@ -3404,7 +3408,9 @@ test('missing decision file retains every config byte and the old retained bindi
   const fixture = JSON.parse(await readFile(new URL('../../shared-release/test/fixtures/pre-flag-floor.json', import.meta.url)));
   const baselineConfig = JSON.parse(JSON.stringify(fixture.workerConfig).replaceAll('/fixture/source', f.args.sourceRoot));
   baselineConfig.vars.FREEDOM_RELEASE_SHA = f.sourceSha;
-  assert.equal(JSON.stringify(expected.config), JSON.stringify(baselineConfig));
+  // The source's single admitted Text rule is the only key added to the pre-flag baseline.
+  assert.deepEqual(expected.config.rules, [{ type: 'Text', globs: ['**/share-introductions/*.json'], fallthrough: true }]);
+  assert.equal(JSON.stringify({ ...expected.config, rules: undefined }), JSON.stringify(baselineConfig));
   assert.equal(expected.bindingsSha256, f.before.bindingsSha256); assert.deepEqual(expected.flagChanges, []);
   // An untracked decision, even a malformed one, is not released-source authority.
   await mkdir(join(f.args.sourceRoot, 'deploy/shared-release'), { recursive: true });

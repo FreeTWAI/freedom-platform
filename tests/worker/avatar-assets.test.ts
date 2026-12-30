@@ -2,6 +2,7 @@
 // low-fidelity IMAGES (Node sharp). No cloud bindings, credentials or deployment.
 // Build the current platform Worker dry-run bundle first. TEST_DATABASE_URL is
 // REQUIRED and must explicitly name a disposable loopback/socket fp_* database.
+import { workerBundle } from './worker-bundle.js';
 import { test, before, after, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
@@ -81,7 +82,7 @@ before(async () => {
 
 async function runtime(options: { media?: boolean; images?: boolean } = {}) {
   const instance = new Miniflare(convertV4MiniflareOptions({ workers: [{
-    name: 'fp-avatar-media-' + randomUUID(), modules: true, scriptPath: resolve(bundleDir, 'worker.js'),
+    name: 'fp-avatar-media-' + randomUUID(), ...workerBundle(bundleDir),
     compatibilityDate, compatibilityFlags: ['nodejs_compat'],
     bindings: { FREEDOM_ENV: 'local', APP_ORIGIN: origin },
     hyperdrives: { HYPERDRIVE: hyperdriveUrl },

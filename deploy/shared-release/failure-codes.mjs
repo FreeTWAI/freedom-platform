@@ -169,6 +169,7 @@ export const RELEASE_FAILURE_CODES = Object.freeze([
   'release_deploy_hyperdrive_invalid',
   'release_deploy_input_invalid',
   'release_deploy_live_variables_invalid',
+  'release_deploy_module_rules_invalid',
   'release_deploy_observability_inconsistent',
   'release_deploy_observability_unsupported',
   'release_deploy_outcome_unknown',

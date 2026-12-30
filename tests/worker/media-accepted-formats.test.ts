@@ -1,5 +1,6 @@
 // Native local workerd coverage for a decodable MP4 and highlight link/photo/poster.
 // Fixtures are synthetic files in this repo. They are not live R2 acceptance.
+import { workerBundle } from './worker-bundle.js';
 import assert from 'node:assert/strict';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -112,8 +113,7 @@ after(async () => {
 
 function worker(options: { video?: boolean; highlight?: boolean; media?: boolean; images?: boolean } = {}) {
   const instance = new Miniflare(convertV4MiniflareOptions({ workers: [{
-    name: 'native-format-' + randomUUID(), modules: true,
-    scriptPath: resolve(process.env.FREEDOM_WORKERD_BUNDLE_DIR ?? '.wrangler/dry-run/local', 'worker.js'),
+    name: 'native-format-' + randomUUID(), ...workerBundle(),
     compatibilityDate: '2026-09-21', compatibilityFlags: ['nodejs_compat'],
     bindings: {
       FREEDOM_ENV: 'local', APP_ORIGIN: origin, FREEDOM_REGISTRATION_COMMUNITY_ID: community,

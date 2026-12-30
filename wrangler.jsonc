@@ -45,6 +45,8 @@
   // tests/worker/workerd.test.ts runs the bundle at exactly this date.
   "compatibility_date": "2026-09-21",
   "compatibility_flags": ["nodejs_compat"],
+  // Keep each book outside the JS entry. Node still imports the same files as JSON.
+  "rules": [{ "type": "Text", "globs": ["**/share-introductions/*.json"], "fallthrough": true }],
   // Native libvips cannot load in Workers. Any `sharp` import resolves to a stub that
   // throws 503 image_processing_unavailable; image uploads never store raw bytes.
   "alias": { "sharp": "./packages/shared/sharp-unavailable.ts",
