@@ -1,7 +1,13 @@
 import { useState } from 'react';
 import './MemberAvatar.css';
 
-const initials = new Intl.Segmenter('zh-TW', { granularity: 'grapheme' });
+let initials: Intl.Segmenter | undefined;
+
+function firstInitial(name: string) {
+  if (!name) return '?';
+  initials ??= new Intl.Segmenter('zh-TW', { granularity: 'grapheme' });
+  return initials.segment(name)[Symbol.iterator]().next().value?.segment;
+}
 
 export type AvatarMetadata = { avatar_url: string | null; aggregate_version: number };
 
@@ -12,6 +18,6 @@ export function MemberAvatar({ nickname, avatarUrl, className = '' }: { nickname
   return <div className={`member-avatar member-avatar-photo ${className}`}>
     {safeUrl && failedUrl !== safeUrl
       ? <img src={safeUrl} alt={`${nickname}的頭像`} width="256" height="256" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailedUrl(safeUrl)}/>
-      : <span aria-hidden="true">{initials.segment(nickname.trim())[Symbol.iterator]().next().value?.segment || '?'}</span>}
+      : <span aria-hidden="true">{firstInitial(nickname.trim())}</span>}
   </div>;
 }

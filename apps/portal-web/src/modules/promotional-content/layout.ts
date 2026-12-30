@@ -7,12 +7,18 @@ export type TextBlock = {
   field: PromoField; lines: string[]; size: number; weight: number;
   x: number; y: number; width: number; height: number; lineHeight: number;
 };
-const graphemes = new Intl.Segmenter(undefined, {granularity: 'grapheme'});
-const words = new Intl.Segmenter(undefined, {granularity: 'word'});
+let graphemes: Intl.Segmenter | undefined;
+let words: Intl.Segmenter | undefined;
 const closingPunctuation = /^[、。，．！？：；）］｝〉》」』】〕…,.!?;:)\]}]/u;
+
+function splitGraphemes(text: string) {
+  graphemes ??= new Intl.Segmenter(undefined, {granularity: 'grapheme'});
+  return graphemes.segment(text);
+}
 
 /** Wrap at word boundaries; split oversized words only between graphemes. */
 export function wrapPromoText(text: string, width: number, measure: (text: string) => number): string[] {
+  words ??= new Intl.Segmenter(undefined, {granularity: 'word'});
   const lines: string[] = [];
   for (const paragraph of text.split('\n')) {
     let current = '';
@@ -20,7 +26,7 @@ export function wrapPromoText(text: string, width: number, measure: (text: strin
       const candidate = current + segment;
       if (measure(candidate.trimEnd()) <= width) {current = candidate; continue;}
       if (current && closingPunctuation.test(segment)) {
-        const previous = Array.from(graphemes.segment(current.trimEnd()), value => value.segment);
+        const previous = Array.from(splitGraphemes(current.trimEnd()), value => value.segment);
         const last = previous.pop();
         if (last && previous.length && measure(last + segment) <= width) {
           lines.push(previous.join('')); current = last + segment; continue;
@@ -28,7 +34,7 @@ export function wrapPromoText(text: string, width: number, measure: (text: strin
       }
       if (current.trim()) {lines.push(current.trimEnd()); current = '';}
       if (!segment.trim()) continue;
-      for (const {segment: character} of graphemes.segment(segment)) {
+      for (const {segment: character} of splitGraphemes(segment)) {
         if (measure(character) > width) throw new PromoError('overflow');
         if (current && measure(current + character) > width) {lines.push(current); current = '';}
         current += character;

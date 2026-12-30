@@ -4,6 +4,12 @@ import {readFileSync} from 'node:fs';
 import postcss from 'postcss';
 import {transformSync} from 'esbuild';
 import {runInNewContext} from 'node:vm';
+import React from 'react';
+import * as jsxRuntime from 'react/jsx-runtime';
+import {createRoot} from 'react-dom/client';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {registerReactDomTeardown} from './react-dom-teardown.js';
+import {beginRequest, requestActivity} from '../../apps/portal-web/src/request-activity.js';
 const read=(name:string)=>readFileSync(new URL('../../apps/portal-web/src/'+name,import.meta.url),'utf8');
 const sheets=['styles.css','rpg-theme.css','light-theme.css','versefolk-theme.css'].map(read);
 function declarations(source:string,selector:string){const values:Record<string,string>={};postcss.parse(source).walkRules(rule=>{if(rule.selector===selector)rule.walkDecls(d=>{values[d.prop]=d.value;});});return values;}
@@ -109,6 +115,91 @@ test('actual native control evaluator composites alpha layers and rejects unread
   const regressed=runInNewContext(discardAlpha,{getComputedStyle:(node:any)=>node.style});
   assert.ok(regressed(element('rgba(255, 255, 255, 0.0431373)',undefined,dialog)).contrast<4.5);
   assert.ok(contrast('#f4f6ef','#ffffff')<4.5);assert.ok(hover.contrast>contrast('#f4f6ef','#ffffff'));
+});
+
+function loadControl(file:string, globals:Record<string,unknown>, imports:Record<string,unknown>={}){
+  const module={exports:{} as any};
+  const dependencies:Record<string,unknown>={react:React,'react/jsx-runtime':jsxRuntime,...imports};
+  runInNewContext(transformSync(read(file),{loader:'tsx',format:'cjs',jsx:'automatic'}).code,{
+    ...globals,module,exports:module.exports,
+    require(name:string){
+      if(name.endsWith('.css'))return {};
+      assert.ok(name in dependencies,name);
+      return dependencies[name];
+    },
+  });
+  return module.exports;
+}
+
+test('RequestFeedback commits only when the visible request status changes',async t=>{
+  const teardown=registerReactDomTeardown(t,{window:globalThis.window,IS_REACT_ACT_ENVIRONMENT:Reflect.get(globalThis,'IS_REACT_ACT_ENVIRONMENT')});
+  const window=Object.assign(new EventTarget(),{HTMLIFrameElement:class {}});
+  const navigator={onLine:true};
+  Object.assign(globalThis,{window,IS_REACT_ACT_ENVIRONMENT:true});
+  // ReactDOM handles subscriptions and commits. Only the host nodes are synthetic.
+  const doc={
+    nodeType:9,defaultView:window,addEventListener(){},
+    createElement(tag:string){
+      return {nodeType:1,tagName:tag.toUpperCase(),ownerDocument:doc,addEventListener(){},
+        appendChild(){},removeChild(){},setAttribute(){},removeAttribute(){}};
+    },
+  };
+  const root=createRoot(doc.createElement('div') as unknown as HTMLElement);
+  teardown.setRoot(root);
+  const labels:string[]=[];
+  const {RequestFeedback}=loadControl('RequestFeedback.tsx',{window,navigator},{
+    './request-activity':{requestActivity},
+    './language':{useLanguage:()=>({t:(key:string)=>{labels.push(key);return key;}})},
+  });
+  let commits=0;
+  await React.act(()=>root.render(React.createElement(React.Profiler,{id:'status',onRender:()=>{commits++;}},
+    React.createElement(RequestFeedback))));
+  assert.equal(commits,1);
+  async function start(mutation:boolean){
+    let finish!:()=>void;
+    await React.act(()=>{finish=beginRequest(mutation);});
+    teardown.onRestore(finish);
+    return finish;
+  }
+  const read=await start(false);
+  assert.equal(commits,2);
+  const secondRead=await start(false);
+  assert.equal(commits,2,'another read still shows reading');
+  const write=await start(true);
+  assert.equal(commits,3);
+  const secondWrite=await start(true);
+  await React.act(read);
+  await React.act(write);
+  assert.equal(commits,3,'remaining mutation still shows working');
+  await React.act(secondWrite);
+  assert.equal(commits,4);
+  await React.act(()=>{navigator.onLine=false;window.dispatchEvent(new Event('offline'));});
+  assert.equal(commits,5);
+  const offlineWrite=await start(true);
+  assert.equal(commits,5,'offline requests stay hidden');
+  await React.act(()=>{navigator.onLine=true;window.dispatchEvent(new Event('online'));});
+  assert.equal(commits,6);
+  await React.act(offlineWrite);
+  await React.act(secondRead);
+  assert.equal(commits,8);
+  assert.deepEqual(labels,['request.reading','request.working','request.reading','request.working','request.reading']);
+});
+
+test('MemberAvatar only segments fallback names and keeps the first complete grapheme',()=>{
+  let created=0;
+  class Segmenter extends Intl.Segmenter {
+    constructor(...args:ConstructorParameters<typeof Intl.Segmenter>){super(...args);created++;}
+  }
+  const {MemberAvatar}=loadControl('modules/MemberAvatar.tsx',{Intl:{Segmenter}});
+  const render=(nickname:string,avatarUrl?:string)=>renderToStaticMarkup(React.createElement(MemberAvatar,{nickname,avatarUrl}));
+  assert.match(render('Photo','/api/v1/members/00000000-0000-0000-0000-000000000000/avatar?v=1'),/<img /);
+  assert.match(render(''),/>\?<\/span>/);
+  assert.equal(created,0);
+  for(const [name,initial] of [['  小明','小'],['Alice','A'],['42','4'],['👩‍💻 Dev','👩‍💻'],
+    ['🇹🇼台灣','🇹🇼'],['👍🏽 OK','👍🏽'],['e\u0301clair','e\u0301'],['   ','?']]){
+    assert.equal(render(name).match(/<span aria-hidden="true">(.*?)<\/span>/)?.[1],initial,name);
+  }
+  assert.equal(created,1);
 });
 
 // Execute the production ConnectionStatus component with controlled
