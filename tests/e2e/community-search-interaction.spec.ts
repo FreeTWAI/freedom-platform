@@ -24,6 +24,56 @@ async function pause(page:Page){
 
 // Requires the existing FREEDOM_E2E_COMMUNITY_SEARCH=1 mode. These intercepts
 // exercise the UI only; existing community-search.spec.ts covers real API ACLs.
+const flags='/api/v1/site/flags';
+const session='/api/v1/session/optional';
+const guestSearch='/#community-search?q=Workshop';
+for(const held of [flags,session])test(`guest search waits for ${held} without loading the login view`,async({page})=>{
+  const gate=barrier();
+  const loginRequests:string[]=[];
+  page.on('request',request=>{
+    const path=new URL(request.url()).pathname;
+    if(/^\/assets\/(auth-entry|storefront-return|storefront|primitives|GoogleAccount)-[^/]+\.js$/.test(path)
+      ||path==='/brand/freedom-workshop-compact-transparent.png'||path==='/api/v1/public/events')loginRequests.push(path);
+  });
+  await page.route(held,async route=>{await gate.promise;await route.continue();});
+  const first=page.waitForResponse(held===flags?session:flags);
+  await page.goto(guestSearch);
+  await (await first).finished();
+  try{
+    await expect(page.locator('.app-frame').getByRole('status')).toHaveText(held===flags?'正在確認公開頁面…':'正在確認登入狀態…');
+    await expect(page.locator('.login-card')).toHaveCount(0);
+  }finally{gate.release();}
+  await expect(input(page)).toBeEditable();
+  await expect(input(page)).toHaveValue('Workshop');
+  await expect(results(page)).toHaveAttribute('aria-busy','false');
+  await expect(page.locator('.login-card')).toHaveCount(0);
+  expect(loginRequests).toEqual([]);
+});
+
+test('disabled guest search falls back to sign-in',async({page})=>{
+  await page.route(flags,async route=>{
+    const response=await route.fetch();
+    await route.fulfill({response,json:{...await response.json(),community_search_enabled:false}});
+  });
+  await page.goto(guestSearch);
+  await expect(page.locator('.login-card')).toBeVisible();
+  await expect(input(page)).toHaveCount(0);
+});
+
+test('failed flags fall back to sign-in and the home retry restores guest search',async({page})=>{
+  await page.route(flags,route=>route.fulfill({status:503,body:''}),{times:1});
+  await page.goto(guestSearch);
+  await expect(page.locator('.login-card')).toBeVisible();
+  await expect(input(page)).toHaveCount(0);
+  // Only the plain landing page offers the flags retry. Stay in this document.
+  await page.evaluate(()=>{location.hash='#home';});
+  const retry=page.getByRole('button',{name:'再試一次',exact:true});
+  await retry.click();
+  await expect(retry).toHaveCount(0);
+  await page.goBack();
+  await expect(input(page)).toHaveValue('Workshop');
+});
+
 test('search text debounces while Enter submits without waiting for the timer',async({page})=>{
   const requests:string[]=[];
   await page.route(url=>url.pathname===endpoint,route=>{
