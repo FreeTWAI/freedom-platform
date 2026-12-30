@@ -56,7 +56,9 @@ test('published candidate introduction has own illustration metadata, persistent
 
 test('optional illustration and invalid share query do not manufacture metadata or a numbered introduction',()=>{
   const html=submittedSkillHtml({...skill,illustration_url:null},'101');
-  assert.ok(!html.includes('property="og:image"'));assert.ok(!html.includes('?intro=101'));
+  // Without an illustration the link preview uses the generic brand card, never an invented illustration.
+  assert.deepEqual([...html.matchAll(/<meta property="og:image" content="([^"]*)">/g)].map(match=>match[1]),['https://freetwai.com/brand/freedom-workshop.webp']);
+  assert.ok(!html.includes(skill.illustration_url));assert.ok(!html.includes('?intro=101'));
   assert.ok(html.includes('整理素材 &amp; 檢查時間軸'));
   const noDemo=submittedSkillHtml({...skill,demo_url:null});
   assert.ok(!noDemo.includes('開啟專案線上示範'));assert.ok(noDemo.includes('到 GitHub 看原始碼'));
