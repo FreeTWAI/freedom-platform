@@ -6,6 +6,9 @@ import type {Pool} from 'pg';
 import {Hono} from 'hono';
 import type {PlatformEnv} from '../../apps/platform-api/src/module-context.js';
 import {hostedPaymentHarness} from '../e2e/hosted-payment-fixture.js';
+import {canSendAfterResponse} from '../../apps/platform-api/src/mail-send-limit.js';
+import {MemoryEffectJournal} from '../../modules/agent-commerce/operations/journal/memory.js';
+import {FixtureEmailSender} from '../../modules/agent-commerce/operations/notifications/email-port.js';
 import {getAfterResponseSignal,getAfterResponseTimeLeft,runDueCommerceWork,runAfterResponseWork,detachAfterResponse} from '../../modules/agent-commerce/operations/due-work.js';
 import {createFixtureQueryTransport} from '../../modules/agent-commerce/payments/query-transport.js';
 import {CommerceCredentialKeyring} from '../../modules/agent-commerce/payments/credentials.js';
@@ -25,6 +28,13 @@ test('quarantine skips before claiming and a missing keyring claims only offline
   }}),query:async()=>({rowCount:0})} as unknown as Pool;
   assert.equal((await runDueCommerceWork(pool,{transport,freedomEnv:'local',keyring:null,contactRetention:'all'})).claimed,0);
   assert.deepEqual(kinds,['offline_payment_window_end','checkout_contact_retention']);
+  const email={emailEnabled:true,emailSender:new FixtureEmailSender(),journal:new MemoryEffectJournal('local'),
+    origin:'https://shop.test',canSend:canSendAfterResponse,freedomEnv:'local' as const};
+  await runAfterResponseWork(async()=>{
+    await runDueCommerceWork(pool,{...email,transport,keyring:ring()});
+    assert.deepEqual(kinds,['payment_query','payment_window_end','offline_payment_window_end']);
+    assert.equal((await runDueCommerceWork(blocked,email,{kinds:['email']})).claimed,0);
+  },12_999);
 });
 test('claim filters exactly the handler kinds and leases only the returned rows',async()=>{
   const rows=[{due_work_id:'a',tenant_id:'b',target_id:'c',kind:'payment_query',token:'2026-10-16 00:00:00+00'},
