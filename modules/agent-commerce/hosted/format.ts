@@ -1,3 +1,5 @@
+import type {CartDeliveryOptionSchema, ShippingMethodRef, ShippingUnavailableReason} from '../../../contracts/guild-launchpad/v1/hosted-checkout.js';
+
 /** Same integer-minor display convention as the portal; conformance values are tested. */
 export function formatMinor(amountMinor: string | number, currency: string): string {
   const raw = String(amountMinor).trim()
@@ -81,4 +83,22 @@ export function formatOrderLifecycle(order: BuyerLifecycle): string {
   if (order.lifecycle_state === 'closed') return '已完成';
   const reason = order.cancel_reason ? CANCEL_REASON_COPY[order.cancel_reason] : undefined;
   return reason ? `已取消（${reason}）` : '已取消';
+}
+
+export const DELIVERY_NAMES: Record<ShippingMethodRef, string> = {self_ship:'宅配（店家自行寄送）',meetup: '面交取貨', home: '宅配', 'cvs:UNIMARTC2C': '7-ELEVEN 取貨', 'cvs:FAMIC2C': '全家取貨', 'cvs:HILIFEC2C': '萊爾富取貨'};
+export const SHIPPING_REASON_COPY: Record<ShippingUnavailableReason, string> = {
+  fulfilment_mixed_shippers: '這些商品由不同出貨者寄送，請分開下單。',
+  fulfilment_not_agreed: '目前無法配送',
+  shipping_attributes_missing: '店家尚未補齊配送資料，暫時無法使用這個取貨方式。',
+  method_unsupported: '這項商品不支援這個取貨方式。',
+  temperature_unsupported: '這個取貨方式不支援商品需要的溫層。',
+  too_large: '商品尺寸或重量超過這個取貨方式的限制。',
+  cvs_value_limit: '商品金額超過超商取貨上限。',
+  outlying_unsupported: '這個取貨方式不配送到此地區。',
+};
+
+export function cartDeliveryNote(options: readonly ReturnType<typeof CartDeliveryOptionSchema.parse>[], sku: string): string | null {
+  if (!options.length || options.some(option => !option.lines.some(line => line.sku === sku))) return null;
+  return options.some(option => option.lines.some(line => line.sku === sku && line.reason === 'fulfilment_not_agreed'))
+    ? SHIPPING_REASON_COPY.fulfilment_not_agreed : '目前沒有可用的取貨方式。';
 }

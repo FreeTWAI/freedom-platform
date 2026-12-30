@@ -1,5 +1,5 @@
 import type { PublicOrder } from '../../../../contracts/guild-launchpad/v1/hosted-checkout.js';
-import { MAX_LINE_QUANTITY } from './cart-store.js';
+import { ORDER_LOAD_ERROR } from './load-errors.js';
 import {
   classifyQueryPaymentResponse,
   classifyStartPaymentResponse,
@@ -9,10 +9,8 @@ import {
 } from './payment-view.js';
 
 export const OPAQUE_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-export const ACCESS_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
-export const NON_NEGATIVE_INT_PATTERN = /^(0|[1-9][0-9]*)$/;
-export const POSITIVE_INT_PATTERN = /^[0-9]+$/;
-export const QUOTE_DEBOUNCE_MS = 600;
+export { ACCESS_TOKEN_PATTERN, consumeAccessHash } from './access-hash.js';
+export { NON_NEGATIVE_INT_PATTERN, POSITIVE_INT_PATTERN, QUOTE_DEBOUNCE_MS, parseQuantityInput } from './cart-store.js';
 
 export type ErrorKind = 'rate_limited' | 'paused' | 'failed';
 export type OrderResult =
@@ -23,16 +21,8 @@ export type OrderResult =
 export const ERROR_COPY: Record<ErrorKind, string> = {
   rate_limited: '嘗試次數太多，請稍後再試。',
   paused: '商店服務暫停中，請稍後再試。',
-  failed: '無法取得訂單，請稍後重試。',
+  failed: ORDER_LOAD_ERROR,
 };
-
-export function parseQuantityInput(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (!POSITIVE_INT_PATTERN.test(trimmed)) return null;
-  const value = Number(trimmed);
-  if (!Number.isInteger(value) || value < 1 || value > MAX_LINE_QUANTITY) return null;
-  return value;
-}
 
 export async function classifyOrderResponse(response: Response): Promise<OrderResult> {
   if (response.status >= 200 && response.status < 300) {
@@ -152,18 +142,6 @@ export async function queryPayment(storeSlug: string, orderRef: string): Promise
   } catch {
     return { kind: 'failed' };
   }
-}
-
-export function consumeAccessHash(): { kind: 'none' } | { kind: 'valid'; token: string } | { kind: 'malformed' } {
-  if (!window.location.hash.startsWith('#access=')) {
-    return { kind: 'none' };
-  }
-  const raw = window.location.hash.slice('#access='.length);
-  window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
-  if (ACCESS_TOKEN_PATTERN.test(raw)) {
-    return { kind: 'valid', token: raw };
-  }
-  return { kind: 'malformed' };
 }
 
 export interface TokenBox {

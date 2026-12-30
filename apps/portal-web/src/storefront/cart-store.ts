@@ -1,5 +1,8 @@
-import {isValidStoreSlug} from '../../../../modules/agent-commerce/storefront-return.js';
-export {STORE_SLUG_PATTERN, isValidStoreSlug} from '../../../../modules/agent-commerce/storefront-return.js';
+export const STORE_SLUG_PATTERN = /^[a-z][a-z0-9-]{1,38}[a-z0-9]$/;
+
+export function isValidStoreSlug(value: string): boolean {
+  return STORE_SLUG_PATTERN.test(value);
+}
 
 export type CartCurrency = 'TWD' | 'USD';
 
@@ -16,8 +19,11 @@ export interface StoredCart {
   lines: StoredCartLine[];
 }
 
+export const NON_NEGATIVE_INT_PATTERN = /^(0|[1-9][0-9]*)$/;
+export const POSITIVE_INT_PATTERN = /^[0-9]+$/;
 export const PRODUCT_SKU_PATTERN = /^P[0-9]{4,23}$/;
 export const REVISION_PATTERN = /^[1-9][0-9]{0,18}$/;
+export const QUOTE_DEBOUNCE_MS = 600;
 export const MAX_CART_LINES = 50;
 export const MAX_LINE_QUANTITY = 99;
 export const MAX_TITLE_LENGTH = 120;
@@ -50,6 +56,13 @@ export function isValidCurrency(value: unknown): value is CartCurrency {
 
 export function isValidQuantity(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_LINE_QUANTITY;
+}
+
+export function parseQuantityInput(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!POSITIVE_INT_PATTERN.test(trimmed)) return null;
+  const value = Number(trimmed);
+  return isValidQuantity(value) ? value : null;
 }
 
 export function emptyCart(): StoredCart {
