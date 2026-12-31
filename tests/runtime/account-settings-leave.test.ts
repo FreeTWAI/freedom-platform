@@ -193,6 +193,7 @@ test('requested page view opens only public page with one primary button and int
   const mod={exports:{} as any};
   const stub=(names:string[])=>Object.fromEntries(names.map(n=>[n,()=>null]));
   const stubMap:Record<string,any>={
+   './OpenedDetails':await import('../../apps/portal-web/src/modules/OpenedDetails.js'),
    '../portal-route':portalRoute,'./shared':shared,'./account-settings-leave':leaveMod,'./account-settings-view':accountViews,'./authoring-drafts':authoringDrafts,
    './AccountDeactivation':stub(['AccountDeactivation']),'./EmailChange':stub(['EmailChangePanel']),'./AvatarEditor':stub(['AvatarEditor']),
    './GitHubSocial':stub(['GitHubConnectionPanel']),'./TotpSettings':stub(['TotpSettings']),'./MemberSocialLinks':stub(['MemberSocialLinks']),

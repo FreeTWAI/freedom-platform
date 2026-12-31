@@ -1,4 +1,5 @@
 import {test,expect,type Page} from './fixtures.js';
+import {test as featureTest} from './member-feature-fixture.js';
 import {openAccountSettings} from './navigation.js';
 
 async function login(page:Page){
@@ -8,6 +9,68 @@ async function login(page:Page){
   await page.getByRole('button',{name:'登入',exact:true}).click();
   await expect(page.getByLabel('社群顯示名稱',{exact:true})).toBeVisible();
 }
+
+function settingsReads(page:Page){
+  const reads:string[]=[];
+  page.on('request',request=>{
+    if(request.method()!=='GET')return;
+    const {pathname,searchParams}=new URL(request.url());
+    const path=pathname.replace(/^\/api\/v1/,'');
+    if(/^\/members\/[^/]+\/social-links$/.test(path))reads.push('card-links');
+    if(path==='/assessment-definition')reads.push('labels');
+    if(path==='/me/channels'&&searchParams.get('kind')==='guild')reads.push('channels');
+    if(/^\/me\/(social-links|member-card-share|sessions|google|totp|notification-preferences|github)$/.test(path))reads.push(path.slice(4));
+  });
+  return reads;
+}
+
+featureTest.describe('settings section reads',()=>{
+  featureTest.use({memberFeatures:{notificationPreferencesEnabled:true}});
+  featureTest('only the first open of each disclosure reads its settings',async({page})=>{
+    const reads=settingsReads(page);
+    await login(page);
+    expect(reads).toEqual([]);
+    const expected:string[]=[];
+    for(const [label,...paths] of [
+      ['個人網站與社群連結','social-links'],['查看目前的會員名片','card-links','labels'],
+      ['分享名片設定（免登入）','member-card-share'],['帳號與安全','sessions','google'],
+      ['兩步驟驗證','totp'],['連結 GitHub 與其他工具','github'],
+      ['通知設定','notification-preferences','channels'],
+    ]){
+      await openAccountSettings(page,label);
+      expected.push(...paths);
+      await expect.poll(()=>reads.slice().sort()).toEqual(expected.sort());
+      const summary=page.locator('.account-panel summary').filter({hasText:label}).first();
+      await summary.click();
+      await summary.press('Enter');
+      await expect(summary.locator('..')).toHaveJSProperty('open',true);
+    }
+    await expect(page.getByLabel('好友邀請與結果')).toBeVisible();
+    expect(reads.slice().sort()).toEqual(expected.sort());
+  });
+});
+
+test('a nested account link opens immediately and a collapsed social draft still guards navigation',async({page})=>{
+  const reads=settingsReads(page);
+  await login(page);
+  await page.goto('/#account?view=twoFactor');
+  const factor=page.locator('[data-settings-view="twoFactor"]');
+  await expect(factor.locator('summary')).toBeFocused();
+  await expect(factor.getByRole('button',{name:'設定驗證器'})).toBeVisible();
+  expect(reads.sort()).toEqual(['google','sessions','totp']);
+  await page.goto('/#me/settings?view=socialLinks');
+  const links=page.locator('[data-settings-view="socialLinks"]');
+  await links.getByRole('button',{name:'＋ 新增連結'}).click();
+  const name=links.getByLabel('連結名稱');
+  await name.fill('保留中的連結');
+  await links.locator('summary').click();
+  page.once('dialog',dialog=>dialog.dismiss());
+  await page.getByRole('combobox',{name:'我的檢視',exact:true}).selectOption('#me');
+  await expect(page).toHaveURL(/#me\/settings\?view=socialLinks$/);
+  await links.locator('summary').click();
+  await expect(name).toHaveValue('保留中的連結');
+  expect(reads.filter(path=>path==='social-links')).toHaveLength(1);
+});
 
 test('account puts profile and public page first, keeps existing account groups, and disclosures preserve drafts without writes',async({page})=>{
   const recommendations:string[]=[],writes:string[]=[];

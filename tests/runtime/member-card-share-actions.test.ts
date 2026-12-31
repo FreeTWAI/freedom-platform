@@ -93,7 +93,7 @@ function compile(relative:string):any{
  if(relative.endsWith('/AccountSettingsPanel.tsx')){
   if(name==='./Membership')return {MemberCard:({member}:any)=>React.createElement('output',{'data-avatar':member.avatar_url},member.nickname),Status:()=>null,identityLabels:{},contactLabels:{}};
   // Mount the real settings owner and share editor, omitting unrelated sibling editors.
-  if(!['./account-settings-view','./account-settings-leave','../portal-route','./shared','./MemberShare','./authoring-drafts','./member-labels'].includes(name))return new Proxy({},{get:()=>()=>null});
+  if(!['./OpenedDetails','./account-settings-view','./account-settings-leave','../portal-route','./shared','./MemberShare','./authoring-drafts','./member-labels'].includes(name))return new Proxy({},{get:()=>()=>null});
  }
  if(name.startsWith('.')){
   const resolved=path.resolve(path.dirname(file),name);const target=[resolved,resolved+'.ts',resolved+'.tsx'].find(existsSync);assert(target,`missing dependency ${name}`);return compile(path.relative(base,target));
@@ -102,6 +102,46 @@ function compile(relative:string):any{
  throw Error('Unexpected dependency: '+name);
  }});modules.set(file,module.exports);return module.exports;
 }
+const {OpenedDetails}=compile('apps/portal-web/src/modules/OpenedDetails.tsx');
+
+function disclosure(t:TestContext,initialOpen?:boolean){
+ const container=document.createElement('div'),root=createRoot(container as unknown as HTMLElement);
+ t.after(()=>{flush(()=>root.unmount());});
+ const render=(open?:boolean)=>flush(()=>root.render(React.createElement(OpenedDetails,
+   {open,summary:React.createElement('summary',null,'More')},React.createElement('input'))));
+ render(initialOpen);
+ return {details:container.firstChild!,render};
+}
+
+test('OpenedDetails mounts on the first toggle and keeps the same body after closing',t=>{
+ const {details}=disclosure(t),summary=details.firstChild!;
+ assert.equal(summary.nodeName,'SUMMARY');
+ assert.equal(details.childNodes.length,1,'closed body must not mount');
+ const toggle=(open:boolean)=>flush(()=>{
+   details.open=open;
+   props(details).onToggle({currentTarget:details});
+ });
+ toggle(true);
+ const input=details.lastChild!;
+ assert.equal(input.nodeName,'INPUT');
+ toggle(false);
+ assert.equal(details.childNodes.length,2,'closing must keep the mounted body');
+ toggle(true);
+ assert.equal(details.firstChild,summary);
+ assert.equal(details.lastChild,input);
+});
+
+test('OpenedDetails honors initial and subsequent open props before a native toggle',t=>{
+ assert.equal(disclosure(t,true).details.lastChild?.nodeName,'INPUT');
+ const {details,render}=disclosure(t,false);
+ assert.equal(details.childNodes.length,1);
+ render(true);
+ const input=details.lastChild!;
+ assert.equal(input.nodeName,'INPUT');
+ render(false);
+ assert.equal(details.lastChild,input);
+});
+
 const {AccountPanel}=compile('apps/portal-web/src/modules/AccountSettingsPanel.tsx');
 const {loadOwnCard}=compile('apps/portal-web/src/modules/member-labels.ts');
 const {setSharingDraftAccount}=compile('apps/portal-web/src/modules/authoring-drafts.ts');
@@ -125,10 +165,17 @@ function fixture(t:TestContext){
  const render=(next=activeClient,nextKey=key,id=ID)=>{
    activeClient=next;key=nextKey;setSharingDraftAccount(id,next.sessionGeneration);
    flush(()=>root.render(React.createElement(AccountPanel,{client:activeClient,key,session:{user:{user_id:id}}})));
+   const share=descendants(container).find(node=>node.getAttribute('data-settings-view')==='cardSharing')!;
+   if(!props(share).open)flush(()=>props(share.firstChild!).onClick({preventDefault(){}}));
  };
  const unmount=()=>{if(mounted){flush(()=>root.unmount());document.body.removeChild(container);mounted=false;}};t.after(()=>{unmount();scheduled.clear();effects.copies=[];effects.shares=[];});
  render();
  const all=(f:(n:HostNode)=>boolean)=>descendants(document.body).filter(f),find=(f:(n:HostNode)=>boolean)=>all(f)[0];
+ const openCard=()=>{
+   const details=find(n=>n.nodeName==='SUMMARY'&&n.textContent==='查看目前的會員名片')!.parentNode!;
+   details.open=true;
+   flush(()=>props(details).onToggle({currentTarget:details}));
+ };
  const button=(text:string)=>find(n=>n.nodeName==='BUTTON'&&n.textContent===text)!;
  const assertReachable=(node:HostNode)=>{assert(node,'node exists');assert(document.body.contains(node),'node is in current rendered tree (the share dialog is portaled to body)');assert(!props(node).disabled,'node is enabled');for(let n:HostNode|null=node;n;n=n.parentNode){assert(!props(n)?.hidden,'node ancestor is not hidden');if(n.nodeName==='DIALOG')assert(n.open,'dialog is open');}const modal=find(n=>n.nodeName==='DIALOG'&&n.open);if(modal)assert(modal.contains(node),'cannot interact behind modal');};
  const click=(node:HostNode)=>{assertReachable(node);assert(['BUTTON','A'].includes(node.nodeName));let prevented=false;flush(()=>props(node).onClick?.({preventDefault(){prevented=true;}}));return prevented;};
@@ -153,7 +200,7 @@ function fixture(t:TestContext){
   await settle(req,{path:'/go/fixture123',points:{week:0,all:0}});click(button(kind==='copy'?'複製連結':'分享'));await React.act(async()=>{await new Promise(r=>setImmediate(r));});return req;
  };
  const close=()=>click(find(n=>n.nodeName==='BUTTON'&&n.getAttribute('aria-label')==='關閉分享')!);
- return{client,requests,container,render,unmount,all,find,button,click,design,activeDesign,headlineText,headlineLink,check,settle,pending,start,openLink,status,state,share,close};
+ return{client,requests,container,render,unmount,openCard,all,find,button,click,design,activeDesign,headlineText,headlineLink,check,settle,pending,start,openLink,status,state,share,close};
 }
 function assertShareBlocked(h:ReturnType<typeof fixture>){
  const button=h.button('分享名片');assert(button);assert.equal(props(button).disabled,true);assert.equal(props(button).onClick,undefined);
@@ -174,6 +221,7 @@ test('the topbar, settings and preview share one mount read each and wait for la
 
 test('post-save reload reads a fresh account and card independently of the profile event',async t=>{
  const h=fixture(t);await h.start();
+ h.openCard();
  const input=h.find(n=>n.getAttribute('data-guide-anchor')==='account:display-name')!;
  const form=h.find(n=>n.getAttribute('aria-label')==='修改個人資料')!;
  flush(()=>props(input).onChange({target:{value:'修改名字'}}));
@@ -227,6 +275,20 @@ test('failed shared reads leave sharing disabled and retry on the next mount',as
  assert.equal(h.state().shareDisabled,false);
 });
 
+test('retrying a failed card read enables the already open share preview',async t=>{
+ const h=fixture(t);
+ await h.settle(h.pending('GET','/me/member-card-share')[0],initialSettings());
+ await h.settle(h.pending('GET','/me/account')[0],account(ID));
+ await h.settle(h.pending('GET','/assessment-definition')[0],definition);
+ await h.settle(h.pending('GET',`/members/${ID}`)[0],Error('offline'),true);
+ assertShareBlocked(h);
+ h.click(h.button('重新載入我的資料'));
+ await h.settle(h.pending('GET','/me/account')[1],account(ID));
+ await h.settle(h.pending('GET',`/members/${ID}`)[1],card(ID));
+ assert.equal(h.pending('GET',`/members/${ID}`).length,2);
+ assert.equal(h.state().shareDisabled,false);
+});
+
 test('a failed label read alone still shows the preview with raw capability IDs and allows sharing',async t=>{
  const h=fixture(t);
  await h.settle(h.pending('GET','/me/member-card-share')[0],initialSettings());
@@ -250,6 +312,7 @@ test('switching member IDs within a generation clears the panel and preview, inc
  await h.start({...initialSettings(),include_avatar:true},OTHER);
  await h.settle(pending,account(ID));
  assert.equal(h.pending('GET',`/members/${ID}`).length,1,'an old account response cannot start a card request under the next login');
+ h.openCard();
  assert.equal(h.find(n=>n.nodeName==='OUTPUT')?.getAttribute('data-avatar'),avatar(OTHER));
  assert.equal(props(h.find(n=>n.getAttribute('data-guide-anchor')==='account:display-name')!).value,'新會員');
  assert.match(preview(h).textContent,/新會員/);

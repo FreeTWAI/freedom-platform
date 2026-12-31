@@ -26,6 +26,8 @@ export function revealSettingsView(details: HTMLDetailsElement | null, view: Set
   const doc = details.ownerDocument;
   const win = doc.defaultView!;
   const parent = details.parentElement?.closest('details');
+  // A late feature flag can reveal a deep link after the user collapsed its parent.
+  const reopening = parent && !parent.open;
   if (parent) parent.open = true;
   details.open = true;
   const frame = win.requestAnimationFrame(() => {
@@ -33,7 +35,8 @@ export function revealSettingsView(details: HTMLDetailsElement | null, view: Set
     if (doc.querySelector('dialog[open],[aria-modal="true"]')) return;
     const target = focusTarget ?? details.querySelector('summary');
     const active = doc.activeElement;
-    if (active === doc.body || active?.id === 'main-content' || active === target) target?.focus();
+    const onParent = reopening && active?.tagName === 'SUMMARY' && active.parentElement === parent;
+    if (active === doc.body || active?.id === 'main-content' || active === target || onParent) target?.focus();
   });
   return () => win.cancelAnimationFrame(frame);
 }
