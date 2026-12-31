@@ -96,13 +96,13 @@ const base=fileURLToPath(new URL('../../',import.meta.url));
 // exports. PublicMemberPage, MemberCardDownload, MemberECard, Membership.loadLabels,
 // Membership.MemberCard, QR, avatar, report/social-link render dependencies remain real.
 // Only the browser host, injected transport, font readiness and raster/download sinks are fake.
-const bundled=buildSync({stdin:{contents:"export {PublicMemberPage} from './apps/portal-web/src/modules/PublicMemberPage'; export {MemberCardDownload} from './apps/portal-web/src/modules/MemberCardDownload'; export {MemberECard} from './apps/portal-web/src/modules/MemberECard';",resolveDir:base,loader:'tsx'},bundle:true,write:false,platform:'node',format:'cjs',packages:'external',jsx:'automatic',loader:{'.css':'empty'},supported:{'dynamic-import':false}});
+const bundled=buildSync({stdin:{contents:"export {PublicMemberPage} from './apps/portal-web/src/modules/PublicMemberPage'; export {MemberCardDownload} from './apps/portal-web/src/modules/MemberCardDownload'; export {MemberECard} from './apps/portal-web/src/modules/MemberECard'; export {MemberCardQr} from './apps/portal-web/src/modules/MemberCardQr';",resolveDir:base,loader:'tsx'},bundle:true,write:false,platform:'node',format:'cjs',packages:'external',jsx:'automatic',loader:{'.css':'empty'},supported:{'dynamic-import':false}});
 const production={exports:{} as any};
 runInNewContext(bundled.outputFiles[0].text,{module:production,exports:production.exports,crypto:webcrypto,Intl,URL:FakeURL,URLSearchParams,Error,Event,Blob,console,window,document,navigator,fetch:noNetwork,localStorage:{getItem(){return null;},setItem:noNetwork},setTimeout:window.setTimeout.bind(window),clearTimeout:window.clearTimeout.bind(window),require(name:string){
  if(name==='html-to-image')return {toBlob(node:any,options:any){events.push({event:'toBlob-start',text:node.textContent});return new Promise((resolve,reject)=>effects.toBlob.push({node,options,resolve,reject}));}};
  return require(name);
 }});
-const {PublicMemberPage,MemberCardDownload,MemberECard}=production.exports;
+const {PublicMemberPage,MemberCardDownload,MemberECard,MemberCardQr}=production.exports;
 const TOKEN='a'.repeat(43),TOKEN_B='b'.repeat(43),OWNER='30000000-0000-4000-8000-000000000001',PEER='30000000-0000-4000-8000-000000000002';
 const publicCard=()=>({nickname:'合成名片作者',primary_guild:{name:'活動公會',guild_key:'events'},capabilities:['公開專長'],avatar_url:null,design:'editorial',headline:'已保存的公開介紹',links:[],profile_links:[]});
 const privateCard=()=>({user_id:PEER,nickname:'合成名片作者',primary_guild:{name:'活動公會',guild_key:'events'},secondary_guilds:[],capabilities:['skill-id'],equipment:[],contacts:{},is_self:false,positioning_title:null,is_online:false,last_seen_at:null,friendship:{state:'none'}});
@@ -207,7 +207,7 @@ test('refresh with unchanged empty headline still updates every other public car
 // remain required even when parent memoization avoids unrelated renders.
 function exporter(t:TestContext){
  const container=document.createElement('div');document.body.appendChild(container);const root=createRoot(container as unknown as HTMLElement);let mounted=true;
- const card=(nickname='合成名片')=>React.createElement(MemberECard,{design:'editorial',nickname,headline:null,guildName:'公會',capabilities:[],avatarUrl:null,links:[],shareUrl:`https://fixture.invalid/member-cards/${TOKEN}`});
+ const card=(nickname='合成名片')=>React.createElement(MemberECard,{design:'editorial',nickname,headline:null,guildName:'公會',capabilities:[],avatarUrl:null,links:[],qr:React.createElement(MemberCardQr,{url:`https://fixture.invalid/member-cards/${TOKEN}`})});
  let props={shareUrl:`https://fixture.invalid/member-cards/${TOKEN}`,disabled:false,children:card()};
  const render=(patch:any={})=>{props={...props,...patch};flush(()=>root.render(React.createElement(MemberCardDownload,props)));};
  const unmount=()=>{if(mounted){flush(()=>root.unmount());document.body.removeChild(container);mounted=false;}};
@@ -254,4 +254,5 @@ test('public card static dependency graph keeps the member directory lazy',()=>{
   assert(!visited.has(`apps/portal-web/src/modules/${sheet}.css`),`public card statically imports ${sheet}.css`);
  }
  assert(!visited.has('apps/portal-web/src/modules/Membership.tsx'),'public card must not load the member directory statically');
+ assert(!visited.has('apps/portal-web/src/modules/member-inbox.ts'),'guest card must not preload the signed-in inbox');
 });

@@ -4,9 +4,9 @@ import {ApiError,type PortalClient} from '../api';
 import type {SessionPayload} from '../types';
 import {BrandPoster} from './CommunityBrand';
 import {MemberCardDownload} from './MemberCardDownload';
+import {MemberCardQr} from './MemberCardQr';
 import {MemberECard,type CardDesign,type CardLink,type CardProfileLink} from './MemberECard';
 import type {MemberCardData} from './Membership';
-import {announceInboxChange} from './member-inbox';
 import './MemberConnections.css';
 type PublicCard={nickname:string;primary_guild:{name:string;guild_key:string}|null;capabilities:string[];avatar_url:string|null;design?:CardDesign;headline?:string|null;links?:CardLink[];profile_links?:CardProfileLink[]};
 type Props={client:PortalClient;token:string;session?:SessionPayload;onLogin:()=>void;onReturn:()=>void;onEdit?:()=>void};
@@ -19,7 +19,7 @@ export function PublicMemberPage(props:Props){
 }
 function PublicMemberContent({client,token,session,onLogin,onReturn,onEdit}:Props){
   const [card,setCard]=useState<PublicCard|null>(null),[member,setMember]=useState<MemberCardData|null>(null),[labels,setLabels]=useState<Record<string,string>>({}),[loadError,setLoadError]=useState(''),[notice,setNotice]=useState(''),[loading,setLoading]=useState(true);
-  const [MemberCardView,setMemberCardView]=useState<typeof import('./Membership').MemberCard|null>(null);
+  const [memberView,setMemberView]=useState<typeof import('./Membership')|null>(null);
   const [memberCodeFailed,setMemberCodeFailed]=useState(false);
   const generation=useRef(0),mounted=useRef(false),owner=useRef(client.sessionGeneration),sending=useRef(false),pending=useRef<FriendCommand|null>(null);
   const [busy,setBusy]=useState(false),[unknown,setUnknown]=useState(false),[error,setError]=useState(''),[stale,setStale]=useState(false);
@@ -35,7 +35,7 @@ function PublicMemberContent({client,token,session,onLogin,onReturn,onEdit}:Prop
         if(!full.is_self){
           const view=await import('./Membership').catch(()=>null);if(!readCurrent(current))return;
           if(!view){setMemberCodeFailed(true);throw new Error('會員名片元件暫時無法開啟，請重新載入網頁。');}
-          setMemberCardView(()=>view.MemberCard);
+          setMemberView(view);
         }
         setMember(full);
       }
@@ -62,7 +62,7 @@ function PublicMemberContent({client,token,session,onLogin,onReturn,onEdit}:Prop
     return()=>{active=false;mounted.current=false;generation.current++;window.removeEventListener('focus',refresh);window.removeEventListener('pageshow',refresh);document.removeEventListener('visibilitychange',visible);window.removeEventListener('freedom-game-console-session-end',ended);window.removeEventListener('beforeunload',beforeUnload);};
   },[client,token,session?.user.user_id]);
   async function send(command:FriendCommand){
-    if(!live()||sending.current)return;
+    if(!memberView||!live()||sending.current)return;
     // Own intent synchronously, before React renders disabled buttons. Never
     // rebuild an unknown command from a newer friendship read/version.
     sending.current=true;pending.current=command;generation.current++;setBusy(true);setLoading(false);setMember(null);setError('');setNotice('');
@@ -72,7 +72,7 @@ function PublicMemberContent({client,token,session,onLogin,onReturn,onEdit}:Prop
       const row=result as {state?:unknown;aggregate_version?:unknown;low_ref?:unknown;high_ref?:unknown;requester_ref?:unknown};
       const pair=[session!.user.user_id,command.peer].sort();
       if(!row||typeof row!=='object'||(command.action==='accept'?row.state!=='accepted':row.state!=='pending'&&row.state!=='accepted')||!validVersion(row.aggregate_version)||row.low_ref!==pair[0]||row.high_ref!==pair[1]||!pair.includes(row.requester_ref as string))throw new Error('好友操作回覆不完整。');
-      pending.current=null;setUnknown(false);setStale(true);setNotice('原好友操作已確認；好友關係以下方重新讀取的資料為準。');announceInboxChange();
+      pending.current=null;setUnknown(false);setStale(true);setNotice('原好友操作已確認；好友關係以下方重新讀取的資料為準。');memberView.announceInboxChange();
       // A historical receipt is not the current friendship or contact ACL.
       await load();
     }catch(cause){
@@ -96,7 +96,7 @@ function PublicMemberContent({client,token,session,onLogin,onReturn,onEdit}:Prop
   const shareUrl=new URL(`/member-cards/${token}`,window.location.origin).href;
   // Private member labels can arrive after export starts. Only a changed public
   // snapshot or share URL should replace the download's content and cancel it.
-  const downloadCard=useMemo(()=>card?<MemberECard design={card.design??'calm'} nickname={card.nickname} headline={card.headline??null} guildName={card.primary_guild?.name??null} capabilities={card.capabilities} avatarUrl={card.avatar_url} links={card.links??[]} profileLinks={card.profile_links??[]} heading="h1" shareUrl={shareUrl}/>:null,[card,shareUrl]);
+  const downloadCard=useMemo(()=>card?<MemberECard design={card.design??'calm'} nickname={card.nickname} headline={card.headline??null} guildName={card.primary_guild?.name??null} capabilities={card.capabilities} avatarUrl={card.avatar_url} links={card.links??[]} profileLinks={card.profile_links??[]} heading="h1" qr={<MemberCardQr url={shareUrl}/>}/>:null,[card,shareUrl]);
   // The poster's box depends on the card's design, which arrives with the card: size it for the
   // widest box (loading, error and every design but the narrower editorial) so it loads at once.
   return <main className="public-member-page" data-design={!loading&&!loadError&&card?design:undefined}><BrandPoster compact slot="card"/>
@@ -108,7 +108,7 @@ function PublicMemberContent({client,token,session,onLogin,onReturn,onEdit}:Prop
         ? <MemberCardCases key={`${token}:${session?.user.user_id??'guest'}`} client={client}/>
         : <MemberCardCaseForm key={`${token}:${session?.user.user_id??'guest'}`} client={client} token={token} name={card.nickname}/>}
       {member?.is_self&&<p className="ecard-owner-note">這是你的名片，訪客看到的就是這個樣子。<button type="button" className="btn btn-ghost" disabled={busy||unknown} onClick={()=>leave(onEdit)}>編輯名片</button></p>}
-      {member&&!member.is_self&&MemberCardView&&<MemberCardView member={member} labels={labels} client={client}/>}
+      {member&&!member.is_self&&memberView&&<memberView.MemberCard member={member} labels={labels} client={client}/>}
       {session&&!member&&<p className="field-hint public-card-fallback-hint">這是作者目前公開的名片；會員資訊與好友邀請暫不可用。</p>}
       {session?<div className="actions">{member&&!member.is_self&&(member.friendship.state==='accepted'?<span className="badge">你們已是好友</span>:member.friendship.state==='pending'?(member.friendship.requester_ref===member.user_id&&validVersion(member.friendship.aggregate_version)?<div><p>對方已邀請你成為好友。接受後，雙方可看見彼此設定為「好友」可見的內容。</p><button type="button" className="btn btn-secondary btn-small" disabled={blocked} onClick={()=>act('accept')}>接受好友邀請</button></div>:<span>好友邀請待回覆</span>):['none','removed'].includes(member.friendship.state)?<button type="button" className="btn btn-primary" disabled={blocked} onClick={()=>act('request')}>邀請成為好友</button>:null)}<button type="button" className="btn btn-ghost" disabled={busy||unknown} onClick={()=>leave(onReturn)}>返回會員首頁</button></div>:<section className="public-card-invite"><h2>和社群夥伴一起把想法做出來</h2><p>加入感興趣的公會、閱讀免費技能書，找到擅長不同事情的人一起學習、創作與合作。</p><button type="button" className="btn btn-primary" onClick={onLogin}>加入自由工坊／登入</button><p className="field-hint">Email、密碼即可建立帳號，名稱選填；再選一個公會就能開始。完整定位可稍後補做。</p></section>}
     </>}{error&&<div role="alert" className="banner banner-error"><p>{error}</p>{unknown&&<button type="button" className="btn btn-secondary btn-small" disabled={busy||!live()} onClick={()=>{if(pending.current)void send(pending.current);}}>重試原好友操作</button>}<button type="button" className="btn btn-ghost btn-small" disabled={busy||loading||!live()} onClick={()=>void load()}>重新讀取好友狀態</button></div>}{notice&&<p role="status" className="banner status-note">{notice}</p>}

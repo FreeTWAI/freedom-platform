@@ -227,3 +227,5 @@ export function MembersPanel({client,session,focusRequest,onIncomingFriends,onMe
 }
 export {Status} from './MemberStatus';
 export {loadLabels} from './member-labels';
+// Only the signed-in peer view needs inbox updates on a public card.
+export {announceInboxChange} from './member-inbox';
