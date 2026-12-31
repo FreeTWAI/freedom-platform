@@ -830,7 +830,7 @@ for(const width of [320,390,1440])test(`AD-brand public lobby preserves the late
   const logo=page.getByRole('img',{name:'自由工坊',exact:true});
   const header=page.locator('header').filter({has:logo}),brand=logo.locator('..');
   await expect(logo).toBeVisible();
-  await expect(logo).toHaveAttribute('src','/brand/freedom-workshop-compact-transparent.png');
+  await expect(logo).toHaveAttribute('src','/brand/freedom-workshop-compact-transparent.webp');
   await expect(logo).toHaveJSProperty('naturalWidth',396);await expect(logo).toHaveJSProperty('naturalHeight',132);
   await expect(logo).toHaveCSS('object-fit','contain');await expect(logo).toHaveCSS('width','132px');await expect(logo).toHaveCSS('height','44px');
   await expect(header).toHaveCSS('flex-wrap','wrap');

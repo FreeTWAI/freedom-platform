@@ -705,6 +705,8 @@ test('UX-V-15: /works/:id has one btn-primary, unique hrefs, short pre-action co
   assert.match(foundCsp, /script-src 'self'/);
   assert.match(foundCsp, /style-src 'self'/);
   const foundHtml = await found.text();
+  const logo = '<img src="/brand/freedom-workshop-compact-transparent.webp" alt="自由工坊" width="396" height="132">';
+  assert.ok(foundHtml.includes(logo));
   assert.equal((foundHtml.match(/\bbtn-primary\b/g) ?? []).length, 1);
   assert.doesNotMatch(foundHtml, /<script(?![^>]*\bsrc=)/i);
   assert.doesNotMatch(foundHtml, /<style\b/i);
@@ -724,6 +726,7 @@ test('UX-V-15: /works/:id has one btn-primary, unique hrefs, short pre-action co
     assert.equal(miss.status, 404);
     for (const h of headerNames) assert.equal(miss.headers.get(h), found.headers.get(h), `header mismatch for ${h}`);
     const html = await miss.text();
+    assert.ok(html.includes(logo));
     assert.equal(html.includes(badId), false);
     assert.equal((html.match(/\bbtn-primary\b/g) ?? []).length, 1);
     assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)/i);

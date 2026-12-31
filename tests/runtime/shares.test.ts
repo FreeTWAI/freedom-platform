@@ -814,12 +814,14 @@ test('unknown /s/:id and /events/:id return a Chinese 404 page with security hea
   const badId = '<script>alert(1)</script>';
   const headerNames = ['cache-control', 'x-content-type-options', 'referrer-policy', 'content-security-policy'];
 
+  const logo = '<img class="logo" src="/brand/freedom-workshop-compact-transparent.webp" alt="自由工坊" width="132" height="44">';
   for (const [foundPath, missingPath, invalidPath, extraHeaders] of [
     [`/s/${share.share_id}`, `/s/${unknownId}`, `/s/${encodeURIComponent(badId)}`, [] as string[]],
     [`/events/${openEvent.event_id}`, `/events/${unknownId}`, `/events/${encodeURIComponent(badId)}`, ['vary']],
   ] as const) {
     const found = await app.request(origin + foundPath, { headers: { Accept: 'text/html,application/xhtml+xml' } });
     assert.equal(found.status, 200, foundPath);
+    assert.ok((await found.text()).includes(logo), foundPath);
 
     for (const probePath of [missingPath, invalidPath]) {
       const htmlRes = await app.request(origin + probePath, { headers: { Accept: 'text/html,application/xhtml+xml' } });
@@ -829,6 +831,7 @@ test('unknown /s/:id and /events/:id return a Chinese 404 page with security hea
         assert.equal(htmlRes.headers.get(h), found.headers.get(h), `${probePath} header ${h}`);
       }
       const html = await htmlRes.text();
+      assert.ok(html.includes(logo), probePath);
       assert.match(html, /找不到這個頁面/, probePath);
       assert.match(html, /<a[^>]*class="[^"]*\bbtn-primary\b[^"]*"[^>]*href="\/"[^>]*>回到首頁<\/a>/, probePath);
       assert.equal((html.match(/<a\b[^>]*href="\//g) ?? []).length, 1, `${probePath} should link to / once`);
