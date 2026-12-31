@@ -1,6 +1,7 @@
 import type {PortalClient} from '../api';
 import type {RecentEventsRead} from '../share/RecentEvents';
 import type {MemberCardData} from './Membership';
+import type {OnboardingView} from './Onboarding';
 
 export type SkillGroup={id:string;label:string;options:{id:string;label:string}[]};
 export async function loadDirectoryDefinition(client:PortalClient){const definition=await client.get<{capability_categories:SkillGroup[];equipment_categories:{options:{id:string;label:string}[]}[]}>('/assessment-definition');return {skills:definition.capability_categories,labels:Object.fromEntries([...definition.capability_categories,...definition.equipment_categories].flatMap(c=>c.options).map(o=>[o.id,o.label]))};}
@@ -21,46 +22,63 @@ export function loadHomeLabels(client: PortalClient) {
 }
 
 export type HomeOnboarding = {entry_mode?: string; assessment_completed?: boolean; skill_books?: unknown[]};
-type HomeEntry = {
+// Only the first page may consume the gate read and its matching header card.
+type MemberEntry = {
   generation: number;
   userId: string;
-  onboarding: HomeOnboarding;
   card?: Promise<MemberCardData>;
-  events?: RecentEventsRead;
-};
-const homeEntries = new WeakMap<PortalClient, HomeEntry>();
+} & (
+  | {tab: 'home'; onboarding: HomeOnboarding; events?: RecentEventsRead}
+  | {tab: 'positioning'; onboarding: OnboardingView}
+);
+const entries = new WeakMap<PortalClient, MemberEntry>();
 
 export function offerHomeEntry(client: PortalClient, userId: string, onboarding: HomeOnboarding, events?: RecentEventsRead) {
-  homeEntries.set(client, {generation: client.sessionGeneration, userId, onboarding, events});
+  entries.set(client, {generation: client.sessionGeneration, userId, tab: 'home', onboarding, events});
 }
 
-export function dropHomeEntry(client: PortalClient) {
-  homeEntries.delete(client);
+export function offerPositioningEntry(client: PortalClient, userId: string, onboarding: OnboardingView) {
+  entries.set(client, {generation: client.sessionGeneration, userId, tab: 'positioning', onboarding});
+}
+
+export function dropMemberEntry(client: PortalClient) {
+  entries.delete(client);
+}
+
+function currentEntry(client: PortalClient, userId: string) {
+  const entry = entries.get(client);
+  if (entry?.generation === client.sessionGeneration && entry.userId === userId) return entry;
 }
 
 export function peekHomeEntry(client: PortalClient, userId: string) {
-  const entry = homeEntries.get(client);
-  if (entry?.generation === client.sessionGeneration && entry.userId === userId) return entry;
+  const entry = currentEntry(client, userId);
+  if (entry?.tab === 'home') return entry;
 }
 
 export function takeHomeEntry(client: PortalClient, userId: string) {
   const entry = peekHomeEntry(client, userId);
-  dropHomeEntry(client);
+  entries.delete(client);
   return entry;
+}
+
+export function takePositioningEntry(client: PortalClient, userId: string) {
+  const entry = currentEntry(client, userId);
+  entries.delete(client);
+  if (entry?.tab === 'positioning') return entry;
 }
 
 // Settings can mount after the topbar has finished. A profile update replaces even an in-flight read.
 const ownCards = new WeakMap<PortalClient, {generation: number; userId: string; read: Promise<MemberCardData>}>();
 export function loadOwnCard(client: PortalClient, userId: string, refresh = false) {
   const generation = client.sessionGeneration;
-  if (refresh) dropHomeEntry(client);
+  if (refresh) dropMemberEntry(client);
   const cached = ownCards.get(client);
   if (!refresh && cached?.generation === generation && cached.userId === userId) return cached.read;
   const read = client.get<MemberCardData>(`/members/${userId}`);
   ownCards.set(client, {generation, userId, read});
-  // The lazy home can mount after even a rejected header read has left ownCards.
-  const entry = homeEntries.get(client);
-  if (entry?.generation === generation && entry.userId === userId) entry.card = read;
+  // A lazy page can mount after even a rejected header read has left ownCards.
+  const entry = currentEntry(client, userId);
+  if (entry) entry.card = read;
   void read.catch(() => {
     if (ownCards.get(client)?.read === read) ownCards.delete(client);
   });

@@ -211,6 +211,7 @@ html[data-theme="dark"] .guilds-panel .guild-application-status.is-declined { ba
 }
 
 /* Show the confirmed result once; detailed abilities remain optional. */
+.positioning-result-loading { min-height: 27rem; }
 .positioning-panel .positioning-result {
   display: grid;
   gap: 16px;
@@ -252,6 +253,8 @@ html[data-theme="dark"] .guilds-panel .guild-application-status.is-declined { ba
 .positioning-preferences > .muted { max-width: 48em; font-size: .9rem; }
 .positioning-preferences .positioning-next { margin-top: 24px; }
 @media (max-width: 760px) {
+  /* The guilds and book actions stack above the answers on phones. */
+  .positioning-result-loading { min-height: 36rem; }
   .positioning-panel .positioning-result { gap: 16px; padding: 16px; }
   .positioning-panel .positioning-preferences { padding: 16px 22px; }
   .positioning-result-guilds { grid-template-columns: 1fr; gap: 18px; }
@@ -366,6 +369,9 @@ html[data-theme="dark"] .guilds-panel .guild-application-status.is-declined { ba
 .guilds-panel .guild-filter-result { margin: 0; color: var(--muted); font-size: .875rem; }
 
 /* A compact guild destination, using the active Freedom theme rather than new assets. */
+/* Reserve a guild name, first step and gap in the hero grid, and the counts before Apply. */
+.guild-hub-hero[aria-busy="true"]::after { content: ""; min-height: calc(1.95lh + .4rem); }
+.guild-hub-hero[aria-busy="true"] + .guild-hub-heading::before { content: ""; flex-basis: 12.25rem; min-height: 1.45rem; }
 .guild-hub-hero{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:1rem;padding:1rem;border:1px solid var(--line);border-radius:20px;background:linear-gradient(120deg,color-mix(in srgb,var(--blue-ink) 10%,var(--bg-elev)),var(--bg-elev) 65%);overflow:hidden;color:var(--ink)}
 .guild-hub-hero::before{content:"";position:absolute;z-index:-1;width:min(15rem,65%);height:15rem;border:1px solid color-mix(in srgb,var(--focus) 30%,transparent);border-radius:50%;top:-9rem;right:0;box-shadow:0 0 0 2.5rem color-mix(in srgb,var(--focus) 5%,transparent);pointer-events:none}
 .guild-hub-intro,.guild-hub-next{display:grid;align-content:center;gap:.4rem;min-width:0;overflow-wrap:anywhere}
