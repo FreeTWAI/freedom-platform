@@ -7,7 +7,7 @@ const ShowcasePanel = lazy(() => import('../modules/ShowcasePanel').then(m => ({
 const EngagementPanel = lazy(() => import('../modules/EngagementPanel').then(m => ({default: m.EngagementPanel})))
 const CoCreationPanel = lazy(() => import('../modules/CoCreationPanel').then(m => ({default: m.CoCreationPanel})))
 const OpenSourcePanel = lazy(() => import('../modules/OpenSourcePanels').then(m => ({default: m.OpenSourcePanel})))
-const MarketingPanel = lazy(() => import('../modules/OpenSourcePanels').then(m => ({default: m.MarketingPanel})))
+const MarketingPanel = lazy(() => import('../modules/MarketingPanel').then(m => ({default: m.MarketingPanel})))
 const PrivateWorkAI = lazy(() => import('../modules/PrivateWorkAI').then(m => ({default: m.PrivateWorkAI})))
 
 // Page entries only compose existing features. Session, navigation and leave guards stay in the shell.

@@ -1,14 +1,62 @@
 import { fillSkillPageContent } from './skill-page-content-fixture.js';
 import { randomUUID } from 'node:crypto';
 import { e2eOrigin } from '../../packages/testing/e2e-origin.js';
-import { navigate, signOut } from './navigation.js';
-import { test,expect,type Page } from './fixtures.js';
+import { findFeature, navigate, signOut } from './navigation.js';
+import { test,expect,type Page,type Response } from './fixtures.js';
 
 async function login(page:Page,email='maker@local.test'){
   await page.goto('/');await page.getByLabel('電子郵件',{exact:true}).fill(email);
   await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');await page.getByRole('button',{name:'登入',exact:true}).click();
   await expect(page.getByRole('heading',{name:'動態',exact:true})).toBeVisible();
 }
+
+test('Marketing loads its shelf only on first open and leaves submission code for Open Source',async({page})=>{
+  await login(page);
+  const shelfPaths=['/api/v1/community/cards','/api/v1/community/book-sources','/api/v1/skills/author-claims'];
+  const reads:string[]=[],scripts:Response[]=[];
+  page.on('request',request=>{
+    const path=new URL(request.url()).pathname;
+    if(shelfPaths.includes(path))reads.push(path);
+  });
+  page.on('response',response=>{
+    if(new URL(response.url()).pathname.endsWith('.js'))scripts.push(response);
+  });
+  // The bundler can move SkillSubmission into a shared chunk with a different name.
+  async function submissionChunks(){
+    const paths:string[]=[];
+    for(const script of scripts)if((await script.text()).includes('data-manual-source'))paths.push(new URL(script.url()).pathname);
+    return paths;
+  }
+  let release!:()=>void;
+  const gate=new Promise<void>(resolve=>{release=resolve;});
+  await page.route('**/api/v1/community/cards',async route=>{await gate;await route.continue();});
+  const summary=page.getByText('行銷與影音公會的技能書',{exact:true});
+  const shelf=page.locator('.community-library');
+  try{
+    await findFeature(page,'行銷工作室');
+    await expect(page.getByRole('button',{name:'儲存私人草稿',exact:true})).toBeEnabled();
+    await expect(summary).toBeVisible();
+    expect(reads).toEqual([]);
+    await expect(shelf).toHaveCount(0);
+    await summary.press('Enter');
+    await expect(shelf.getByRole('status')).toHaveText('正在載入技能書…');
+    await expect(summary).toBeFocused();
+  }finally{release();}
+  const search=shelf.getByRole('searchbox',{name:'搜尋技能書'});
+  await expect(shelf.getByRole('heading',{name:'Hao 的行銷與影音技能書'})).toBeVisible();
+  await expect.poll(()=>reads.slice().sort()).toEqual(shelfPaths.sort());
+  await search.fill('影片');
+  await summary.click();
+  await expect(shelf).toBeHidden();
+  await expect(shelf).toHaveCount(1);
+  await summary.click();
+  await expect(search).toHaveValue('影片');
+  expect(reads).toHaveLength(3);
+  expect(await submissionChunks()).toEqual([]);
+  await findFeature(page,'開源投稿');
+  await expect(page.getByLabel('GitHub 專案網址',{exact:true})).toBeEditable();
+  expect(await submissionChunks()).toHaveLength(1);
+});
 
 test('member writes a private campaign, revises it and records a manual share that persists',async({page})=>{
   const title=`手動行銷驗證 ${Date.now()}`;
@@ -147,6 +195,7 @@ test(`campaign ${first} serializes the other operation without skipping older dr
 test('open-source entry clearly collects GitHub/use/license context and rejects arbitrary fetch targets',async({page})=>{
   await login(page);await navigate(page, '開源投稿');
   await expect(page.getByRole('heading',{name:'投稿你的開源工具',exact:true})).toBeVisible();
+  await expect(page.getByLabel('GitHub 專案網址',{exact:true})).toBeFocused();
   await page.getByLabel('GitHub 專案網址',{exact:true}).fill('https://untrusted.example/owner/repository');
   await page.getByRole('button',{name:'下一步',exact:true}).click();
   await page.getByRole('button',{name:'我自己填',exact:true}).click();

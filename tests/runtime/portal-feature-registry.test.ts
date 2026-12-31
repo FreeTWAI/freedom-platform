@@ -164,6 +164,11 @@ function staticModuleInputs(relative:string,append='') {
 const accountOnlyModules=['AccountSettingsPanel','AccountDeactivation','AccountSecurity','AvatarEditor','ClientConnections','MemberShare','TotpSettings'];
 const hasModule=(paths:string[],name:string)=>paths.some(path=>path.endsWith(`/modules/${name}.tsx`));
 
+test('only the open-source panel imports the submission form with its first render',()=>{
+  assert.equal(hasModule(staticModuleInputs('modules/MarketingPanel.tsx'),'SkillSubmission'),false,'Marketing eagerly imports SkillSubmission');
+  assert.equal(hasModule(staticModuleInputs('modules/OpenSourcePanels.tsx'),'SkillSubmission'),true,'Open Source must load the form without a second import');
+});
+
 test('home and member-card consumers do not statically download account editors',()=>{
   for(const entry of ['App.tsx','modules/MemberHome.tsx','modules/Membership.tsx','modules/PublicMemberPage.tsx','modules/GuildMembers.tsx']){
     const paths=staticModuleInputs(entry);
