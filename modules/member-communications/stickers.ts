@@ -7,7 +7,8 @@ export const WORKSHOP_STICKERS=[
   {id:'workshop-v1-together',label:'一起共創',pack:'workshop-v1',keywords:'合作 夥伴 拼圖 together',column:1,row:1},
 ] as const;
 export const CHAT_STICKERS=[...WORKSHOP_STICKERS,...FREETWAI_STICKERS] as const;
-export const CHAT_STICKER_ATLAS='/art/chat/workshop-v1.png';
+// sharp('workshop-v1.png').webp({lossless:true,effort:6,exact:true}) preserves RGB even under zero alpha.
+export const CHAT_STICKER_ATLAS='/art/chat/workshop-v1/atlas-642f37748ced.webp';
 export type ChatStickerId=typeof CHAT_STICKERS[number]['id'];
 export type ChatSticker={id:ChatStickerId;label:string};
 export function findChatSticker(id:string|null|undefined){return CHAT_STICKERS.find(sticker=>sticker.id===id);}
