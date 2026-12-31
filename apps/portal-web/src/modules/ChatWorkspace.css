@@ -149,3 +149,36 @@ html[data-theme="versefolk"] .member-messages .messages-tabs [aria-selected=true
   .messages-hub .messages-thread[data-chat-open=true] .chat-message-actions{display:grid}
   .messages-hub .messages-thread[data-chat-open=true] .chat-message-actions>.btn.chat-retract::before{content:'✕'}
 }
+
+/* Keep the drawer overrides after the shared rules, regardless of when chat loads. */
+.floating-message-panel .messages-hub{grid-template-columns:minmax(0,1fr);height:100%;grid-template-rows:auto minmax(0,1fr);align-items:stretch}
+.floating-message-panel .messages-categories{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 0 8px;border:0;border-bottom:1px solid var(--line);border-radius:0}
+.floating-message-panel .messages-tabs{display:flex;flex-wrap:nowrap;flex:1;min-width:0;gap:4px;overflow-x:auto}
+.floating-message-panel .messages-tabs [role=tab]{display:flex;align-items:center;justify-content:center;flex-shrink:0;white-space:nowrap;gap:6px;min-height:44px;padding:8px 12px}
+.floating-message-panel .messages-new-group{display:flex;align-items:center;gap:6px;min-height:44px;padding:8px;border:0}
+.floating-message-panel .messages-hub>[role=tabpanel]{min-height:0;overflow:auto}
+.floating-message-panel .chat-workspace{height:100%;min-height:0}
+.floating-message-panel .messages-side{overflow:auto}
+.floating-message-panel .messages-thread{display:flex;flex-direction:column;min-height:0;overflow:auto}
+.floating-message-panel .messages-thread[hidden]{display:none}
+.floating-message-panel .messages-thread>:not(.messages-scroll){flex-shrink:0}
+.floating-message-panel .messages-scroll{flex:1;height:auto;min-height:80px;overflow:auto;overscroll-behavior:contain}
+@media(max-width:760px){
+  .floating-message-panel .messages-categories{flex-wrap:wrap;gap:4px;padding:8px max(8px,var(--app-safe-right,0px)) 8px max(8px,var(--app-safe-left,0px))}
+  .floating-message-panel .messages-tabs{flex:1 0 100%;justify-content:space-between}
+  .floating-message-panel .messages-tabs [role=tab]{padding:8px;flex:1 0 auto}
+  .floating-message-panel .messages-new-group{margin-inline-start:auto}
+  .floating-message-panel .messages-tabs svg{width:18px;height:18px}
+  .floating-message-panel .messages-hub>[role=tabpanel],.floating-message-panel .messages-thread{overflow:hidden}
+  .floating-message-panel .messages-scroll{min-height:0}
+  /* Rich drafts can exceed the keyboard's remaining space; keep every control reachable. */
+  .floating-message-panel .messages-thread[data-chat-open=true]>.messages-compose{flex-shrink:1;min-height:0;max-height:70%;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;align-content:start;scrollbar-gutter:stable}
+  /* A single outer composer scroll is easier to operate with the software keyboard
+     than two competing nested scroll regions around the sticker search. */
+  .floating-message-panel .messages-thread[data-chat-open=true] .chat-sticker-picker{max-height:none;overflow:visible}
+
+  /* The outer header owns the top safe area; a conversation must not add it again. */
+  html .floating-message-panel .messages-thread[data-chat-open=true]>.chat-header{padding-top:10px}
+  html .floating-message-panel .messages-thread[data-chat-open=true] .chat-search-trigger,
+  html .floating-message-panel .messages-thread[data-chat-open=true] .messages-refresh{top:10px}
+}

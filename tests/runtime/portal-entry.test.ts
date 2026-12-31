@@ -33,7 +33,7 @@ for(const entry of ['main.tsx','Portal.tsx'])test(`${entry} keeps member code ou
   }
 });
 
-test('production entries isolate language, Zod, the email confirmation views and member-only card styles',async()=>{
+test('production entries isolate language, Zod, the email confirmation views, member-only card styles and the chat workspace',async()=>{
   const {build}=await import('vite');
   const preloads=new Map<string,string[]>();
   const result=await build({configFile:'apps/portal-web/vite.config.ts',logLevel:'silent',build:{
@@ -56,34 +56,42 @@ test('production entries isolate language, Zod, the email confirmation views and
     assert.equal(deps.includes(language.fileName),name==='Portal',`${name} preload of ${language.fileName}`);
   }
 
-  const seen=new Set<string>();
-  const modules=new Set<string>();
-  const styles=new Set<string>();
-  function visit(name:string){
-    if(seen.has(name))return;
-    seen.add(name);
-    const chunk=chunks.find(c=>c.fileName===name);
-    assert.ok(chunk,name);
-    for(const [id,info] of Object.entries(chunk.modules))if(info.renderedLength)modules.add(id);
-    chunk.viteMetadata?.importedCss.forEach(file=>styles.add(file));
-    chunk.imports.forEach(visit);
+  function staticGraph(...entries:string[]){
+    const seen=new Set<string>();
+    const modules=new Set<string>();
+    const styles=new Set<string>();
+    function visit(name:string){
+      if(seen.has(name))return;
+      seen.add(name);
+      const chunk=chunks.find(c=>c.fileName===name);
+      assert.ok(chunk,name);
+      for(const [id,info] of Object.entries(chunk.modules))if(info.renderedLength)modules.add(id);
+      chunk.viteMetadata?.importedCss.forEach(file=>styles.add(file));
+      chunk.imports.forEach(visit);
+    }
+    for(const file of entries){
+      const entry=chunks.find(c=>c.facadeModuleId?.endsWith('/portal-web/'+file));
+      assert.ok(entry,file);
+      visit(entry.fileName);
+    }
+    return {modules,styles,seen};
   }
-  function visitEntry(file:string){
-    const entry=chunks.find(c=>c.facadeModuleId?.endsWith('/portal-web/'+file));
-    assert.ok(entry,file);
-    visit(entry.fileName);
-  }
-  visitEntry('index.html');
-  visitEntry('src/Portal.tsx');
+  const guest=['index.html','src/Portal.tsx'];
+  const {modules}=staticGraph(...guest);
   assert.ok([...modules].some(id=>id.includes('/zod/v4/mini/')));
   for(const id of modules)assert.doesNotMatch(id,/\/zod\/v4\/classic\//);
   for(const view of ['EmailChange','EmailVerification']){
     assert(![...modules].some(id=>id.endsWith('/'+view+'.tsx')),`guest entry loads ${view}`);
   }
 
-  // Both routes start with the guest graph. Check the public card before adding member code.
-  visitEntry('src/modules/PublicMemberPage.tsx');
-  for(const file of styles){
+  const card=staticGraph(...guest,'src/modules/PublicMemberPage.tsx');
+  for(const file of card.styles){
     assert(!/\/(ProfilePublication|MemberDirectory|ModuleDiscovery|Membership)-/.test(file),`public card loads ${file}`);
   }
+
+  // CSS modules can have zero rendered JS bytes and share a differently named asset.
+  const home=staticGraph(...guest,'src/App.tsx','src/modules/MemberHome.tsx');
+  const chatFiles=chunks.filter(chunk=>home.seen.has(chunk.fileName)).flatMap(chunk=>chunk.moduleIds)
+    .filter(id=>/\/modules\/ChatWorkspace\.(tsx|css)$/.test(id));
+  assert.deepEqual(chatFiles,[],'member home loads the chat workspace');
 });

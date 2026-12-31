@@ -13,7 +13,7 @@ const jsx = (type: unknown, props: any): Element => ({type, props});
 const source = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const contentSource = source('apps/portal-web/src/modules/ChatContent.tsx');
 const floatingSource = source('apps/portal-web/src/modules/FloatingMessages.tsx');
-const workspaceSource = source('apps/portal-web/src/modules/ChatWorkspace.tsx');
+const viewportSource = source('apps/portal-web/src/modules/useChatViewport.ts');
 const placementSource = source('modules/member-communications/portal/floating-message-placement.ts');
 const stickerSource = source('modules/member-communications/stickers.ts');
 const freetwaiStickerSource = source('modules/member-communications/freetwai-stickers.ts');
@@ -87,12 +87,12 @@ function fixture(mobile: boolean) {
   const freetwaiStickers = compile(freetwaiStickerSource, name => commonImport(name, contentHooks));
   const stickers = compile(stickerSource, name => name === './freetwai-stickers.js' ? freetwaiStickers : commonImport(name, contentHooks));
   const {ChatExtras} = compile(contentSource, name => name === '../../../../modules/member-communications/stickers' ? stickers : commonImport(name, contentHooks));
-  const workspace = compile(workspaceSource, name => commonImport(name, outerHooks));
+  const viewport = compile(viewportSource, name => commonImport(name, outerHooks));
   const placement = compile(placementSource, name => commonImport(name, outerHooks));
   const {FloatingMessages} = compile(floatingSource, name => {
     if (name === '../language') return {useLanguage: () => ({t: (key: string) => key})};
     if (name === './member-inbox') return {useInboxUnread: () => ({total: 0})};
-    if (name === './ChatWorkspace') return workspace;
+    if (name === './useChatViewport') return viewport;
     if (name === '../../../../modules/member-communications/portal/floating-message-placement') return placement;
     return commonImport(name, outerHooks);
   });
