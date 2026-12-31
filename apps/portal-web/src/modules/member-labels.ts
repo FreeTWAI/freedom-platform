@@ -20,7 +20,7 @@ export function loadHomeLabels(client: PortalClient) {
   return read;
 }
 
-export type HomeOnboarding = {entry_mode?: string; assessment_completed?: boolean};
+export type HomeOnboarding = {entry_mode?: string; assessment_completed?: boolean; skill_books?: unknown[]};
 type HomeEntry = {
   generation: number;
   userId: string;

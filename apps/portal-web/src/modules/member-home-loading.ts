@@ -125,7 +125,7 @@ function bookId(value: unknown): string | null {
 }
 
 /**
- * All four reads start together, but unrelated sections do not wait for each
+ * All required reads start together, but unrelated sections do not wait for each
  * other. The task board may only be used after the dashboard has ruled out an
  * unfinished claim (or failed); a positive claim never waits for the board.
  * The promise is a cleanup/testing join, not a UI publication barrier.
@@ -134,6 +134,7 @@ export async function loadHomeNextSteps<Book extends BookReference>(options: {
   client: HomeReadClient;
   guildKey: string;
   signal: AbortSignal;
+  grants?: unknown[];
   /** Keep the last same-guild projection when an automatic read is unknown. */
   preserveOnFailure?: boolean;
   onBook: (book: Book | null) => void;
@@ -148,7 +149,9 @@ export async function loadHomeNextSteps<Book extends BookReference>(options: {
     catch { return {ok: false}; }
   };
   const directory = read(`/guilds/directory?projection=books&guild_key=${encodeURIComponent(guildKey)}`);
-  const grants = read('/me/skill-books');
+  const grants = Array.isArray(options.grants) && options.grants.every(row => bookId(row) !== null)
+    ? {ok: true, value: {items: options.grants}} as const
+    : read('/me/skill-books');
   const board = read('/task-board/preview');
   const dashboard = read('/dashboard');
 

@@ -1,4 +1,5 @@
 import * as memberLabels from '../../apps/portal-web/src/modules/member-labels.js';
+import {PortalClient} from '../../apps/portal-web/src/api.js';
 import * as creditSummary from '../../apps/portal-web/src/share/credit-summary.js';
 import {portalHash} from '../../apps/portal-web/src/portal-route.js';
 import assert from 'node:assert/strict';
@@ -37,7 +38,7 @@ function fixture(file: string, edit: (code: string) => string = code => code) {
     useId: () => 'synthetic-home',
   };
   const doc = {visibilityState: 'visible', addEventListener() {}, removeEventListener() {}};
-  const win = {...doc, location: {pathname: '/', hash: '#home'}, matchMedia: () => ({matches: true, addEventListener() {}, removeEventListener() {}})};
+  const win = Object.assign(new EventTarget(), {location: {pathname: '/', hash: '#home'}, matchMedia: () => ({matches: true, addEventListener() {}, removeEventListener() {}})});
   const compile = (code: string, require: (name: string) => unknown) => {
     const module = {exports: {} as any};
     runInNewContext(transformSync(code, {loader: 'tsx', format: 'cjs', jsx: 'automatic', logLevel: 'silent'}).code,
@@ -89,7 +90,7 @@ function fixture(file: string, edit: (code: string) => string = code => code) {
     if (!dirty) return tree;
     render();
   } throw Error('hook render did not settle'); };
-  return {render, flush, disclosure, toggle(open: boolean) {
+  return {render, flush, win, disclosure, toggle(open: boolean) {
     disclosure.open = open;
     find(tree, node => node.props?.className === 'home-participation-disclosure')!.props.onToggle?.({target: disclosure, currentTarget: disclosure});
     render(); flush();
@@ -112,6 +113,56 @@ test('home no longer mounts the duplicate participation grid when opened or when
  f.render(props(second));f.flush();assert.equal(f.active(),false);
  second.sessionGeneration++;f.render(props(second));f.flush();assert.equal(f.disclosure.open,false);assert.equal(f.active(),false);f.dispose();
 });
+const grants = [{book_id: 'granted'}];
+for (const [scenario, skill_books, expectedReads] of [
+  ['granted', grants, 0], ['empty', [], 0], ['missing', undefined, 1],
+  ['malformed', {}, 1], ['bad row', [null], 1], ['other user', grants, 1],
+  ['old generation', grants, 1], ['dropped', grants, 1], ['retry', grants, 1],
+] as const) {
+  test(`home grant requests with ${scenario} entry`, async () => {
+    const f = fixture('MemberHome.tsx'), client = new PortalClient();
+    const book = {book_id: 'granted', title: 'Granted book'};
+    const guild = {guild_key: 'guild_security', skill_books: [{book_id: 'locked'}, book]};
+    memberLabels.offerHomeEntry(client, scenario === 'other user' ? 'other' : 'member', {skill_books} as memberLabels.HomeOnboarding);
+    if (scenario === 'old generation') client.csrfToken = 'next';
+    if (scenario === 'dropped') memberLabels.dropHomeEntry(client);
+    let grantReads = 0, failCard = scenario === 'retry';
+    client.get = (async (path: string) => {
+      if (path === '/members/member') {
+        if (failCard) throw Error('retry');
+        return {primary_guild: guild, capabilities: []};
+      }
+      if (path.startsWith('/guilds/directory?')) return {items: [guild]};
+      if (path === '/me/skill-books') { grantReads++; return {items: grants}; }
+      if (path === '/me/onboarding') return {skill_books: []};
+      return {};
+    }) as PortalClient['get'];
+    const settle = async () => {
+      await new Promise<void>(resolve => setImmediate(resolve));
+      f.render();
+      return f.flush();
+    };
+    f.render({client, session: {user: {user_id: 'member'}}, openHomeJournal: () => false});
+    f.flush();
+    const initial = await settle();
+    if (failCard) {
+      failCard = false;
+      find(initial, node => node.type === 'button' && text(node) === '重新載入名片')!.props.onClick();
+      await settle();
+    }
+    const shown = (tree: Element) => find(tree, node => (node.type as any)?.displayName === 'SkillBookIntro')?.props.book;
+    assert.equal(shown(await settle()), scenario === 'empty' ? undefined : book);
+    assert.equal(grantReads, expectedReads);
+    if (scenario === 'granted') {
+      f.win.dispatchEvent(new Event('freedom-profile-updated'));
+      await settle();
+      assert.equal(shown(await settle()), book);
+      assert.equal(grantReads, 1);
+    }
+    f.dispose();
+  });
+}
+
 function inactiveRead(edit?: (source: string) => string) {
   const f = fixture('HomeParticipation.tsx', edit), value = client();
   f.render({...props(value), active: false}); f.flush(); assert.equal(value.calls.length, 0);
