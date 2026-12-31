@@ -178,6 +178,17 @@ test('guild answers belong to the member and require an active membership',async
   assert.equal(JSON.stringify((await request('/me/guild-answers',other)).data).includes(marker),false);
   const joined=await request('/guilds/guild_music_mv/join',owner,{});
   assert.equal(joined.status,200,JSON.stringify(joined.data));
+  const projected='/me/guild-answers?projection=questions';
+  assert.equal((await request(projected)).status,401);
+  const ordinary=await request('/me/guild-answers',owner);
+  assert.equal(ordinary.data.items.length,2);
+  assert.equal(ordinary.data.items[1].answers,null);
+  for(const item of ordinary.data.items)assert.ok(!('entry_questions' in item));
+  const expanded=await request(projected,owner);
+  assert.match(expanded.response.headers.get('cache-control')??'',/no-store/);
+  assert.deepEqual(expanded.data.items,ordinary.data.items.map((item:any)=>({...item,entry_questions:entryQuestionsForGuild(item.guild_key)})));
+  assert.deepEqual((await request(projected+'&projection=questions',owner)).data,ordinary.data);
+  assert.deepEqual((await request(projected,other)).data.items.map((item:any)=>item.guild_key),['guild_ai_vibe']);
   const blocked=await request('/me/guild-answers/guild_music_mv',owner,{answers:sampleGuildAnswers('guild_music_mv')},1);
   assert.equal(blocked.status,412);assert.equal(blocked.data.code,'version_conflict');
   assert.equal((await pool.query(`SELECT count(*) FROM member_guild_answers WHERE user_id=$1 AND guild_key='guild_music_mv'`,[owner.id])).rows[0].count,'0');
@@ -185,11 +196,13 @@ test('guild answers belong to the member and require an active membership',async
   assert.equal(absent.status,409);assert.equal(absent.data.code,'active_guild_required');
   const saved=await request('/me/guild-answers/guild_music_mv',owner,{answers:sampleGuildAnswers('guild_music_mv')});
   assert.equal(saved.status,200,JSON.stringify(saved.data));assert.equal(saved.data.aggregate_version,1);assert.equal(saved.etag,'"1"');
+  assert.ok(!('entry_questions' in saved.data));
   assert.equal((await request(`/guilds/guild_music_mv/leave`,owner,{},joined.data.aggregate_version)).status,200);
   const left=await request('/me/guild-answers/guild_music_mv',owner,{answers:sampleGuildAnswers('guild_music_mv')},1);
   assert.equal(left.status,409);assert.equal(left.data.code,'active_guild_required');
   assert.equal((await pool.query(`SELECT count(*) FROM member_guild_answers WHERE user_id=$1 AND guild_key='guild_music_mv'`,[owner.id])).rows[0].count,'1');
   assert.ok(!(await request('/me/guild-answers',owner)).data.items.some((item:any)=>item.guild_key==='guild_music_mv'));
+  assert.deepEqual((await request(projected,owner)).data.items.map((item:any)=>item.guild_key),['guild_ai_vibe']);
 });
 
 test('saving guild answers checks If-Match and replays the same command',async()=>{
@@ -225,6 +238,8 @@ test('a stored question hash that no longer matches is outdated',async()=>{
   assert.equal(stale.data.items[0].outdated,true);
   assert.equal(stale.data.items[0].question_set_version,GUILD_ENTRY_QUESTIONS_VERSION);
   assert.equal(stale.data.items[0].answers[0].prompt.length>0,true);
+  const projected=await request('/me/guild-answers?projection=questions',session);
+  assert.deepEqual(projected.data.items[0],{...stale.data.items[0],entry_questions:entryQuestionsForGuild('guild_ai_vibe')});
 });
 
 test('guild answers stay out of cards, recommendations, admin lists, the journal and the outbox',async()=>{

@@ -288,12 +288,12 @@ export async function quickStartOnboarding(pool:Pool,input:Command){
  });
 }
 const GuildAnswersInput=z.object({answers:z.unknown().optional()}).strict();
-export async function listGuildAnswers(pool:Pool,actor:Actor){
+export async function listGuildAnswers(pool:Pool,actor:Actor,includeQuestions=false){
  const rows=(await pool.query(`SELECT g.guild_key,g.name,a.question_set_version,a.question_set_sha256,a.answers,a.aggregate_version,a.updated_at
    FROM positioning_profession_memberships m JOIN positioning_guild_catalog g ON g.guild_key=m.guild_key
    LEFT JOIN member_guild_answers a ON a.community_id=m.community_id AND a.user_id=m.user_id AND a.guild_key=m.guild_key
    WHERE m.community_id=$1 AND m.user_id=$2 AND m.state='active' ORDER BY g.guild_key`,[actor.community_id,actor.user_id])).rows;
- return {items:rows.map(row=>presentGuildAnswers(row.guild_key,row.name,row.question_set_sha256?row:null))};
+ return {items:rows.map(row=>presentGuildAnswers(row.guild_key,row.name,row.question_set_sha256?row:null,includeQuestions))};
 }
 export async function saveGuildAnswers(pool:Pool,input:Command,guildKey:string){
  z.string().min(1).max(100).parse(guildKey);

@@ -5,7 +5,7 @@ import type {GuildSummary} from './Onboarding';
 
 export type GuildEntryQuestion={id:string;prompt:string;options:{id:string;label:string}[]};
 type GuildQuestionSet=Pick<GuildSummary,'guild_key'|'entry_questions'>;
-type GuildAnswerItem={guild_key:string;name:string;question_set_version:string;outdated:boolean;answers:{question_id:string;prompt:string;option_id:string;label:string}[]|null;aggregate_version:number|null;updated_at:string|null};
+type GuildAnswerItem=GuildQuestionSet&{name:string;question_set_version:string;outdated:boolean;answers:{question_id:string;prompt:string;option_id:string;label:string}[]|null;aggregate_version:number|null;updated_at:string|null};
 
 export function GuildQuestionFields({questions,answers,onChange,disabled=false,namePrefix='guild-q'}:{questions:GuildEntryQuestion[];answers:Record<string,string>;onChange:(questionId:string,optionId:string)=>void;disabled?:boolean;namePrefix?:string}){
   return <>{questions.map(question=><fieldset className="guild-question" key={question.id} disabled={disabled}><legend>{question.prompt}</legend><div className="guild-question-options">{question.options.map(option=><label className={`guild-question-option${answers[question.id]===option.id?' is-selected':''}`} key={option.id}><input type="radio" name={`${namePrefix}-${question.id}`} value={option.id} checked={answers[question.id]===option.id} onChange={()=>onChange(question.id,option.id)}/><span>{option.label}</span></label>)}</div></fieldset>)}</>;
@@ -26,10 +26,24 @@ export function GuildAnswersSection({client,onRiskChange}:{client:PortalClient;o
   const questionsFor=useCallback((guildKey:string)=>directory.find(guild=>guild.guild_key===guildKey)?.entry_questions?.questions??[],[directory]);
   const load=useCallback(async(initial:boolean)=>{
     const sequence=++generation.current;if(initial)setLoading(true);setLoadError('');setDirectoryError('');
-    const [answers,guilds]=await Promise.allSettled([client.get<{items:GuildAnswerItem[]}>('/me/guild-answers'),client.get<{items:GuildQuestionSet[]}>('/guilds/directory?projection=questions')]);
-    if(sequence!==generation.current||session.current!==client.sessionGeneration)return;
-    if(answers.status==='fulfilled')setItems(answers.value.items);else setLoadError(answers.reason instanceof Error?answers.reason.message:'公會小問答暫時無法載入。');
-    if(guilds.status==='fulfilled')setDirectory(guilds.value.items);else setDirectoryError(guilds.reason instanceof Error?guilds.reason.message:'題目暫時無法載入。');
+    const current=()=>sequence===generation.current&&session.current===client.sessionGeneration;
+    const answers=await client.get<{items:GuildAnswerItem[]}>('/me/guild-answers?projection=questions').catch(reason=>{
+      if(current())setLoadError(reason instanceof Error?reason.message:'公會小問答暫時無法載入。');
+      return null;
+    });
+    if(!current())return;
+    if(answers){
+      // Older servers ignore the projection and return only the member's saved answers.
+      const guilds=answers.items.every(item=>item.entry_questions?.questions?.length)
+        ?answers
+        :await client.get<{items:GuildQuestionSet[]}>('/guilds/directory?projection=questions').catch(reason=>{
+          if(current())setDirectoryError(reason instanceof Error?reason.message:'題目暫時無法載入。');
+          return null;
+        });
+      if(!current())return;
+      setItems(answers.items);
+      if(guilds)setDirectory(guilds.items);
+    }
     if(initial)setLoading(false);
   },[client]);
   useEffect(()=>{alive.current=true;void load(true);return()=>{alive.current=false;generation.current++;};},[load]);

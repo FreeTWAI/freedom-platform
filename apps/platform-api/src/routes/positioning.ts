@@ -31,7 +31,12 @@ export function createPositioningRoutes(pool:Pool,options:{guildLaunchpadEnabled
   });
   app.get('/me/onboarding',async c=>c.json(await onboardingView(pool,c.get('actor'))));
   app.post('/me/onboarding/quick-start',async c=>c.json(await quickStartOnboarding(pool,await moduleCommand(c))));
-  app.get('/me/guild-answers',async c=>c.json(await listGuildAnswers(pool,c.get('actor'))));
+  app.get('/me/guild-answers',async c=>{
+    const params=new URL(c.req.url).searchParams;
+    const includeQuestions=params.size===1&&params.get('projection')==='questions';
+    if(includeQuestions){c.header('Cache-Control','private, no-store');c.header('Vary','Cookie');}
+    return c.json(await listGuildAnswers(pool,c.get('actor'),includeQuestions));
+  });
   app.post('/me/guild-answers/:guild_key',async c=>{
     const item=await saveGuildAnswers(pool,await moduleCommand(c),c.req.param('guild_key'));
     c.header('ETag',`"${item.aggregate_version}"`);return c.json(item);

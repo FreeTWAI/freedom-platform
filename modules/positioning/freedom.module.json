@@ -11,6 +11,8 @@
     "tests/runtime/guild-search-access.test.ts",
     "tests/runtime/guild-member-tier-fixture.test.ts",
     "tests/runtime/guild-directory-focus.test.ts",
+    "tests/runtime/guild-entry-questions.test.ts",
+    "tests/runtime/onboarding.test.ts",
     "tests/runtime/guild-category-retry.test.ts",
     "contracts/guild-launchpad/v1/guild-preferences.ts",
     "scripts/guild-preferences-backfill.ts",
@@ -44,6 +46,8 @@
     "tests/e2e/guild-member-operations.spec.ts",
     "tests/e2e/guild-members.spec.ts",
     "tests/e2e/onboarding-members.spec.ts",
+    "tests/e2e/guild-entry-questions.spec.ts",
+    "tests/e2e/positioning-modules.spec.ts",
     "migrations/206_creative_tool_guilds.sql",
     "tests/runtime/creative-tool-guilds.test.ts"
   ],

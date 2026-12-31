@@ -63,12 +63,19 @@ test('my positioning lists guild answers and saves an edit',async({page})=>{
   await register(page,'定位小問答');
   await quickJoin(page);
   await expect(page.getByRole('heading',{name:'動態',level:1})).toBeVisible();
+  const reads:string[]=[];
+  page.on('request',request=>{
+    const url=new URL(request.url());
+    if(url.pathname==='/api/v1/me/guild-answers'||url.pathname==='/api/v1/guilds/directory'&&url.searchParams.get('projection')==='questions')reads.push(url.pathname+url.search);
+  });
+  const projected='/api/v1/me/guild-answers?projection=questions';
   await navigate(page,'我的定位');
   const section=page.getByRole('region',{name:'公會小問答'});
   await expect(section.getByRole('heading',{name:'公會小問答',exact:true})).toBeVisible();
   const card=section.getByRole('article',{name:'AI 開發公會'});
   await expect(card.getByText('還沒做過專案',{exact:true})).toBeVisible();
   await expect(card.getByRole('button',{name:'修改',exact:true})).toBeVisible();
+  expect(reads).toEqual([projected]);
   await paint(section,'positioning-1280');
   await page.setViewportSize({width:390,height:844});
   await expect(section).toBeVisible();
@@ -80,6 +87,7 @@ test('my positioning lists guild answers and saves an edit',async({page})=>{
   await card.getByRole('button',{name:'儲存小問答',exact:true}).click();
   await expect(section.getByText('已儲存AI 開發公會的小問答。',{exact:true})).toBeVisible();
   await expect(card.getByText('寫可重現說明',{exact:true})).toBeVisible();
+  expect(reads).toEqual([projected,projected]);
   await expect(card.getByRole('button',{name:'修改',exact:true})).toBeVisible();
 });
 
