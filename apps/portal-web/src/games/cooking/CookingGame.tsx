@@ -7,6 +7,7 @@ import { FoodArt, foodPreview } from './FoodArt';
 import { CookingScene } from './CookingScene';
 import {kitchenWorkZoom,kitchenInputPoint,kitchenPanStart,kitchenPanStroke} from './kitchen-presentation';
 import {cookingCue} from './cues';
+import './immersive-kitchen.css';
 
 export const storagePort=(kind:'localStorage'|'sessionStorage'):CookingStorage=>({getItem:key=>window[kind].getItem(key),setItem:(key,value)=>window[kind].setItem(key,value),removeItem:key=>window[kind].removeItem(key)});
 type Command=CookingAction extends infer A?A extends {step:number}?Omit<A,'step'>:never:never;

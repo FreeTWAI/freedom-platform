@@ -1,3 +1,4 @@
+import {staticImports} from './static-imports.js';
 import * as kitchenPresentation from '../../apps/portal-web/src/games/cooking/kitchen-presentation.js';
 import {createCoatingHold,coatingKeyOwner} from '../../apps/portal-web/src/games/cooking/coating-hold.js';
 import * as jsxRuntime from 'react/jsx-runtime';
@@ -131,6 +132,20 @@ test('UX-15f actual worker acknowledges only completed owned frames and rejects 
  const first=scope.onmessage({data:{version:1,kind:'view',owner:7,sequence:1,angle:0,zoom:1}});assert.equal(views,1);assert.equal(messages.length,1);pending.shift()!.resolve();await first;assert.equal(messages[1].kind,'rendered');assert.equal(messages[1].sequence,1);
  const second=scope.onmessage({data:{version:1,kind:'view',owner:7,sequence:2,angle:0,zoom:1}});const held=pending.shift()!;
  await scope.onmessage({data:{version:1,kind:'view',owner:7,sequence:3,angle:0,zoom:1}});await second;assert.equal(held.signal.aborted,true);held.resolve();await Promise.resolve();assert.equal(messages.at(-1).kind,'failed');assert.equal(messages.filter(m=>m.kind==='rendered').length,1);assert.equal(disposed,1);assert.equal(closed,1);
+});
+
+test('arcade loads play styles with the corresponding game',()=>{
+  const root='apps/portal-web/src/games/';
+  const lobby=staticImports(root+'AbsurdDaily.tsx').staticPaths;
+  assert.ok(lobby.has(root+'party/party-cards.css'));
+  for(const [entry,style] of [
+    ['cooking/MarketGame.tsx','cooking/market.css'],
+    ['cooking/CookingGame.tsx','cooking/immersive-kitchen.css'],
+    ['party/PartyGame.tsx','party/party.css'],
+  ]){
+    assert.ok(staticImports(root+entry).staticPaths.has(root+style),`${entry} must load ${style}`);
+    assert.ok(!lobby.has(root+style),`lobby must not load ${style}`);
+  }
 });
 
 test('built dish worker shares the kitchen Three chunk without fragmenting guest or member startup',async()=>{

@@ -1,5 +1,6 @@
 import './zod-csp'
 import React from 'react'
+import {prepareDailyStyles} from './games/daily-styles'
 import {beginPortalSession} from './member-entry'
 import './styles.css'
 import './rpg-theme.css'
@@ -65,7 +66,9 @@ async function play(){
     history.replaceState(null,'',location.pathname+location.search+'#guilds/guild_games/tools/arcade')
     return portal()
   }
-  const {AbsurdDaily}=await import('./games/AbsurdDaily')
+  const entry=import('./games/AbsurdDaily')
+  if(['photo','stamp','cash'].includes(new URLSearchParams(location.search).get('game')??''))void prepareDailyStyles()
+  const {AbsurdDaily}=await entry
   return <AbsurdDaily/>
 }
 

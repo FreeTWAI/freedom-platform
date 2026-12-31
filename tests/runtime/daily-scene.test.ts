@@ -19,7 +19,8 @@ function board(game:domain.GameId){
  const loads:{mode:string;resolve:(value:any)=>void;reject:(error:Error)=>void}[]=[],results:any[]=[];
  const same=(a:any[]|undefined,b:any[]|undefined)=>!!a&&!!b&&a.length===b.length&&a.every((v,i)=>Object.is(v,b[i]));
  const effect=(fn:()=>any,deps?:any[])=>{const i=index++,old=slots[i];if(!old||!same(old.deps,deps)){slots[i]={deps,cleanup:old?.cleanup};effects.push(()=>{slots[i].cleanup?.();slots[i].cleanup=fn();});}};
- const hooks={useRef:(value:any)=>{const i=index++;return slots[i]??(slots[i]={current:value});},useState:(value:any)=>{const i=index++;if(!slots[i])slots[i]={value:typeof value==='function'?value():value};return [slots[i].value,(next:any)=>{const v=typeof next==='function'?next(slots[i].value):next;if(!Object.is(v,slots[i].value)){slots[i].value=v;dirty=true;}}];},useEffect:effect,useLayoutEffect:effect};
+ const hooks={dailyStylesReady:false,loadDailyStyles:async()=>{},flushSync:(fn:()=>void)=>fn(),
+  useRef:(value:any)=>{const i=index++;return slots[i]??(slots[i]={current:value});},useState:(value:any)=>{const i=index++;if(!slots[i])slots[i]={value:typeof value==='function'?value():value};return [slots[i].value,(next:any)=>{const v=typeof next==='function'?next(slots[i].value):next;if(!Object.is(v,slots[i].value)){slots[i].value=v;dirty=true;}}];},useEffect:effect,useLayoutEffect:effect};
  const owned=new Set<number>(),target={dataset:{},focus(){},getBoundingClientRect:()=>({left:0,top:0,width:400,height:300}),setPointerCapture:(id:number)=>owned.add(id),hasPointerCapture:(id:number)=>owned.has(id),releasePointerCapture:(id:number)=>owned.delete(id),open:false,showModal(){this.open=true;},close(){this.open=false;}};
  const jsx=(type:any,props:any)=>{if(props.ref)props.ref.current=target;const node={type,props};nodes.push(node);return node;};
  const create=(_host:unknown,onLost:()=>void)=>{lost=onLost;created++;return {update(){if(failUpdate)throw Error('controlled update failure');},framing:()=>({visible:['head','feet'],blocked:false,lift:0}),point:()=>domain.stampTarget(42,api.live.current.stamps.index),capture(){captures++;if(failCapture)throw Error('capture unavailable');return 'controlled-image';},stats:()=>({calls:1,triangles:2,geometries:3,textures:0}),dispose(){disposed++;}};};
@@ -418,6 +419,7 @@ test('CASH dynamic two-action recovery keeps completed facts while unavailable r
 
 for(const game of ['photo','stamp','cash'] as const)test(`recovery mode focus exclusion is scoped to covered CASH: ${game}`,async()=>{
  const h=board(game),mode=()=>h.nodes.find(n=>n.props.className==='daily-scene-mode');
+ assert.equal(mode(),undefined,'controls wait for their stylesheet');await h.flush();
  assert.equal(mode().props.inert,false,'loading alone does not cover the mode control');await h.resolve();await h.start();assert.equal(mode().props.inert,false);
  h.failUpdate(true);h.listeners.get('media:change')!();await h.flush();assert.equal(mode().props.inert,game==='cash');
  assert.equal(typeof h.button('用輕量畫面繼續').onClick,'function','explicit recovery fallback remains available');h.unmount();

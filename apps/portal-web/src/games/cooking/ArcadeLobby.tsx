@@ -4,7 +4,7 @@ import { CATEGORIES, RECIPES, recipeSearch, TECHNIQUES, type Recipe } from './ca
 import {GameCover} from '../GameCover';
 import type { Cookbook } from './storage';
 import './lobby.css';
-import '../party/party.css';
+import '../party/party-cards.css';
 
 export type LobbyState = {category:string;query:string;filter:string;limit:number;collection:'all'|'kitchen'|'observe'|'reflex'};
 const PAGE_SIZE = 8;

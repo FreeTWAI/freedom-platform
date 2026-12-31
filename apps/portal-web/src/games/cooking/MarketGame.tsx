@@ -7,6 +7,7 @@ import type {MarketStage} from './market-stage';
 import type {RunResult} from '../result-card';
 import {syncDiagnostics} from '../diagnostics';
 import {IngredientIcon} from './IngredientIcon';
+import './market.css';
 
 const marketStorage={getItem:(key:string)=>sessionStorage.getItem(key),setItem:(key:string,value:string)=>sessionStorage.setItem(key,value)};
 const INTRO:Record<MarketId,{name:string;hint:string;action:string}>={

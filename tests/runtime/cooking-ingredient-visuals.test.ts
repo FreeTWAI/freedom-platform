@@ -155,11 +155,11 @@ test('preparation capture awaits attachment completion and propagates capture or
   await started;assert.equal(resolved,false,'capture must not resolve before attach finishes');release();await pending;assert.equal(resolved,true);
 });
 
-// StrictMode/export probes bundle the real component directly without a CSS
-// output target. Presentation CSS belongs to the arcade entry, not this module.
-test('guided kitchen retains its JavaScript-only component bundle boundary',()=>{
-  const bundle=buildSync({entryPoints:['apps/portal-web/src/games/cooking/CookingGame.tsx'],bundle:true,write:false,platform:'browser',format:'iife'});
-  assert.equal(bundle.outputFiles.length,1);assert.ok(bundle.outputFiles[0].contents.length>0);
+test('guided kitchen bundles its own stylesheet alongside the component',()=>{
+  const bundle=buildSync({entryPoints:['apps/portal-web/src/games/cooking/CookingGame.tsx'],bundle:true,write:false,outdir:'out',platform:'browser',format:'iife'});
+  assert.equal(bundle.outputFiles.length,2);
+  assert.ok(bundle.outputFiles.some(file=>file.path.endsWith('.js')&&file.contents.length>0));
+  assert.ok(bundle.outputFiles.some(file=>file.path.endsWith('.css')&&file.text.includes('.ck-immersive')));
 });
 
 test('only explicit mushroom slice guides move, with independent coordinates and unchanged cut scoring',()=>{
@@ -270,7 +270,8 @@ test('actual guide observer accepts current clipping ancestry and transforms nat
   // These source checks bind the fixture's allowed effects to actual production
   // rules. This CPU fixture is not a DOM layout or browser-rendering substitute.
   const immersive=readFileSync(new URL('../../apps/portal-web/src/games/cooking/immersive-kitchen.css',import.meta.url),'utf8');
-  assert.match(immersive,/\.fullscreen-game\.fullscreen-game--integrated\s*\{[^}]*overflow: hidden;[^}]*border-radius: 20px;/s);
+  const integrated=readFileSync(new URL('../../apps/portal-web/src/games/integrated-game.css',import.meta.url),'utf8');
+  assert.match(integrated,/\.fullscreen-game\.fullscreen-game--integrated\s*\{[^}]*overflow: hidden;[^}]*border-radius: 20px;/s);
   assert.match(immersive,/\.ck-live-scene\s*\{[^}]*transform: translate\(-50%, -50%\);[^}]*border-radius: 0;[^}]*overflow: hidden;/s);
   const toy=readFileSync(new URL('../../apps/portal-web/src/games/toy-console.css',import.meta.url),'utf8');
   assert.match(toy,/\.ck-toy-guides\{[^}]*pointer-events:none/);
