@@ -4,7 +4,16 @@ import type {MemberCardData} from './Membership';
 import type {OnboardingView} from './Onboarding';
 
 export type SkillGroup={id:string;label:string;options:{id:string;label:string}[]};
-export async function loadDirectoryDefinition(client:PortalClient){const definition=await client.get<{capability_categories:SkillGroup[];equipment_categories:{options:{id:string;label:string}[]}[]}>('/assessment-definition');return {skills:definition.capability_categories,labels:Object.fromEntries([...definition.capability_categories,...definition.equipment_categories].flatMap(c=>c.options).map(o=>[o.id,o.label]))};}
+export async function loadDirectoryDefinition(client: PortalClient) {
+  const definition = await client.get<{capability_categories: SkillGroup[]; equipment_categories: SkillGroup[]}>(
+    '/assessment-definition?projection=labels',
+  );
+  const categories = [...definition.capability_categories, ...definition.equipment_categories];
+  return {
+    skills: definition.capability_categories,
+    labels: Object.fromEntries(categories.flatMap(category => category.options).map(option => [option.id, option.label])),
+  };
+}
 export async function loadLabels(client:PortalClient){return (await loadDirectoryDefinition(client)).labels;}
 
 // Home, recommendations and settings share one definition per login, including in-flight reads.

@@ -6,7 +6,7 @@ import { command, journal, checkVersion, type Command } from '../../packages/db/
 import { requireCondition } from '../../packages/shared/problem.js';
 import type { Actor } from '../identity-membership/service.js';
 import { avatarUrl } from '../identity-membership/avatars.js';
-import { skillBooksForGuild, officialGuildKeys, communityCatalog, capabilityCategories, equipmentCategories, type SkillBook } from '../community/catalog.js';
+import { skillBooksForGuild, officialGuildKeys, communityCatalog, capabilityCategories, equipmentCategories, type CatalogCategory, type SkillBook } from '../community/catalog.js';
 import { ASSESSMENT_VERSION, ASSESSMENT_SHA256, assessmentQuestions, publicAssessmentDefinition, evaluateAssessment, guildTitles } from './assessment.js';
 import { BUILTIN_GUILD_QUESTION_KEYS, assertGuildAnswers, entryQuestionsForGuild, presentGuildAnswers } from './guild-questions.js';
 import { assertLegacyPreferenceWritable, lockGuildCatalogShared, projectOnboardingGuild, recomputeLegacyProjection, switchedPositioningCard, positioningCardFromRows } from './guild-categories.js';
@@ -26,6 +26,10 @@ const AnswerInput=z.object({assessment_version:z.literal(ASSESSMENT_VERSION),ass
  answers:z.record(z.string().max(100),z.string().max(100)),occupation:z.string().trim().max(160),founding_interest:z.boolean(),
  capabilities:distinct(500),equipment:distinct(500),custom_capabilities:customValues.optional(),custom_equipment:customValues.optional(),
  featured_capabilities:distinct(3).optional(),question_notes:QuestionNotes.optional(),}).strict();
+export function assessmentLabels(){
+ const labels=({id,label,items}:CatalogCategory)=>({id,label,options:items.map(({id,label})=>({id,label}))});
+ return {capability_categories:capabilityCategories.map(labels),equipment_categories:equipmentCategories.map(labels)};
+}
 export function assessmentDefinition(){return {...publicAssessmentDefinition(),
  capability_categories:capabilityCategories.map(({id,label,items,subcategories})=>({id,label,options:items,subcategories:(subcategories??[{id:'all',label,items}]).map(group=>({id:group.id,label:group.label,options:group.items}))})),
  equipment_categories:equipmentCategories.map(({id,label,items,subcategories})=>({id,label,options:items,subcategories:(subcategories??[{id:'all',label,items}]).map(group=>({id:group.id,label:group.label,options:group.items}))})),

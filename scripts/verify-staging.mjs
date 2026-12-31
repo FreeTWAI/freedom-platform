@@ -90,7 +90,8 @@ try {
   await page.goto(origin, { waitUntil: 'networkidle' });
   await page.getByLabel('電子郵件', { exact: true }).fill('maker@local.test');
   await page.getByLabel('密碼', { exact: true }).fill('freedom-local-demo');
-  const homeReads = readResponses(['/assessment-definition']);
+  const labelPath = '/assessment-definition?projection=labels';
+  const homeReads = readResponses([labelPath]);
   await page.getByRole('button', { name: '登入', exact: true }).click();
   await homeReads;
   await expect(page.getByRole('heading', { name: '會員首頁', exact: true })).toBeVisible();
@@ -99,7 +100,7 @@ try {
   expect(cookie?.httpOnly).toBe(true);
   // Arm after the reload commits. The old page can still be finishing its own reads,
   // and their bodies are gone once it unloads.
-  const reloadReads = page.waitForEvent('framenavigated', frame => frame === page.mainFrame()).then(() => readResponses(['/assessment-definition']));
+  const reloadReads = page.waitForEvent('framenavigated', frame => frame === page.mainFrame()).then(() => readResponses([labelPath]));
   await page.reload();
   await reloadReads;
   await expect(page.getByRole('heading', { name: '會員首頁', exact: true })).toBeVisible();
@@ -109,7 +110,7 @@ try {
   console.log('HTTPS browser login, secure session and reload: PASS');
 
   const modules = [
-    ['我的定位', '我的定位', 'positioning', ['/me/onboarding', '/assessment-definition']],
+    ['我的定位', '我的定位', 'positioning', ['/me/onboarding', labelPath]],
     ['職業公會', '職業公會', 'guilds', ['/guilds/directory', '/me/guild-preferences']],
     ['技能書架', '技能書架', 'skills', ['/me/skill-books']],
     ['我有東西要賣', '我有東西要賣', 'supplier', ['/commerce/shops', '/commerce/catalog', '/commerce/distribution-acceptances']],

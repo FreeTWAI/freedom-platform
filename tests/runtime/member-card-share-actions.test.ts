@@ -156,6 +156,7 @@ const avatar=(id:string)=>`/api/v1/members/${id}/avatar?v=1`;
 const account=(id:string)=>({user_id:id,nickname:id===ID?'合成會員':'新會員',avatar:{avatar_url:avatar(id)},aggregate_version:7,login_email:'test@example.test',
  contacts:Object.fromEntries(['email','discord','github','line'].map(k=>[k,{value:'',audiences:[]}]))});
 const card=(id:string)=>({user_id:id,nickname:account(id).nickname,primary_guild:{name:'合成公會'},capabilities:['skill'],avatar_url:avatar(id)});
+const labelPath='/assessment-definition?projection=labels';
 const definition={capability_categories:[{options:[{id:'skill',label:'能力名稱'}]}],equipment_categories:[]};
 function fixture(t:TestContext){
  const requests:any[]=[],container=document.createElement('div');document.body.appendChild(container);const root=createRoot(container as unknown as HTMLElement);
@@ -190,7 +191,7 @@ function fixture(t:TestContext){
  const start=async(settings=initialSettings(),id=ID,failPreview=false)=>{
    await settle(pending('GET','/me/member-card-share').at(-1),settings);
    await settle(pending('GET','/me/account').at(-1),failPreview?new ApiError({status:503,message:'Preview unavailable'}):account(id),failPreview);
-   if(!failPreview){await settle(pending('GET',`/members/${id}`).at(-1),card(id));await settle(pending('GET','/assessment-definition').at(-1),definition);}
+   if(!failPreview){await settle(pending('GET',`/members/${id}`).at(-1),card(id));await settle(pending('GET',labelPath).at(-1),definition);}
  };
  const openLink=()=>find(n=>n.nodeName==='A'&&n.getAttribute('class')==='btn btn-ghost'&&n.getAttribute('href')?.includes('/member-cards/'))!;
  const status=()=>find(n=>n.getAttribute('class')==='ecard-save-status')!.textContent;
@@ -214,9 +215,9 @@ test('the topbar, settings and preview share one mount read each and wait for la
  await h.settle(h.pending('GET',`/members/${ID}`)[0],card(ID));
  assert.equal(await owner,await loadOwnCard(h.client,ID));
  assertShareBlocked(h);
- await h.settle(h.pending('GET','/assessment-definition')[0],definition);
+ await h.settle(h.pending('GET',labelPath)[0],definition);
  assert.match(preview(h).textContent,/能力名稱/);
- for(const path of [`/members/${ID}`,'/me/account','/assessment-definition'])assert.equal(h.pending('GET',path).length,1,path);
+ for(const path of [`/members/${ID}`,'/me/account',labelPath])assert.equal(h.pending('GET',path).length,1,path);
 });
 
 test('post-save reload reads a fresh account and card independently of the profile event',async t=>{
@@ -243,14 +244,14 @@ for(const event of ['focus','freedom-profile-updated','freedom-social-links-upda
  const h=fixture(t);
  await h.settle(h.pending('GET','/me/member-card-share')[0],initialSettings());
  flush(()=>window.dispatchEvent({type:event}));
- for(const [path,data] of [['/me/account',account(ID)],[`/members/${ID}`,{...card(ID),nickname:'最新名片'}],['/assessment-definition',definition]] as const){
+ for(const [path,data] of [['/me/account',account(ID)],[`/members/${ID}`,{...card(ID),nickname:'最新名片'}],[labelPath,definition]] as const){
   const reads=h.pending('GET',path);assert.equal(reads.length,2,path);
   await h.settle(reads[1],data);
  }
  assert.match(preview(h).textContent,/最新名片/);
  await h.settle(h.pending('GET','/me/account')[0],account(ID));
  await h.settle(h.pending('GET',`/members/${ID}`)[0],card(ID));
- await h.settle(h.pending('GET','/assessment-definition')[0],definition);
+ await h.settle(h.pending('GET',labelPath)[0],definition);
  assert.match(preview(h).textContent,/最新名片/);
 });
 
@@ -260,18 +261,18 @@ test('mount results cannot enable sharing while a newer preview refresh is pendi
  flush(()=>window.dispatchEvent({type:'focus'}));
  await h.settle(h.pending('GET','/me/account')[0],account(ID));
  await h.settle(h.pending('GET',`/members/${ID}`)[0],card(ID));
- await h.settle(h.pending('GET','/assessment-definition')[0],definition);
+ await h.settle(h.pending('GET',labelPath)[0],definition);
  assertShareBlocked(h);
 });
 
 test('failed shared reads leave sharing disabled and retry on the next mount',async t=>{
  const h=fixture(t);
  await h.settle(h.pending('GET','/me/member-card-share')[0],initialSettings());
- for(const path of ['/me/account',`/members/${ID}`,'/assessment-definition'])await h.settle(h.pending('GET',path)[0],Error('offline'),true);
+ for(const path of ['/me/account',`/members/${ID}`,labelPath])await h.settle(h.pending('GET',path)[0],Error('offline'),true);
  assertShareBlocked(h);
  h.render(h.client,'reopened');
  await h.start();
- for(const path of ['/me/account',`/members/${ID}`,'/assessment-definition'])assert.equal(h.pending('GET',path).length,2,path);
+ for(const path of ['/me/account',`/members/${ID}`,labelPath])assert.equal(h.pending('GET',path).length,2,path);
  assert.equal(h.state().shareDisabled,false);
 });
 
@@ -279,7 +280,7 @@ test('retrying a failed card read enables the already open share preview',async 
  const h=fixture(t);
  await h.settle(h.pending('GET','/me/member-card-share')[0],initialSettings());
  await h.settle(h.pending('GET','/me/account')[0],account(ID));
- await h.settle(h.pending('GET','/assessment-definition')[0],definition);
+ await h.settle(h.pending('GET',labelPath)[0],definition);
  await h.settle(h.pending('GET',`/members/${ID}`)[0],Error('offline'),true);
  assertShareBlocked(h);
  h.click(h.button('重新載入我的資料'));
@@ -294,7 +295,7 @@ test('a failed label read alone still shows the preview with raw capability IDs 
  await h.settle(h.pending('GET','/me/member-card-share')[0],initialSettings());
  await h.settle(h.pending('GET','/me/account')[0],account(ID));
  await h.settle(h.pending('GET',`/members/${ID}`)[0],card(ID));
- await h.settle(h.pending('GET','/assessment-definition')[0],Error('offline'),true);
+ await h.settle(h.pending('GET',labelPath)[0],Error('offline'),true);
  assert.match(preview(h).textContent,/skill/);
  assert.equal(h.state().shareDisabled,false);
 });

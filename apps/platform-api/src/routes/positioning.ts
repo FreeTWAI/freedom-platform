@@ -9,7 +9,7 @@ import { searchGuildDirectory } from '../../../../modules/positioning/guild-sear
 import { entryQuestionsForGuild } from '../../../../modules/positioning/guild-questions.js';
 import { requireCondition } from '../../../../packages/shared/problem.js';
 
-import { assessmentDefinition,onboardingView,saveAssessmentAnswers,evaluateSavedAssessment,completeOnboarding,guildDirectory,guildDirectoryLabels,guildPreferences,setSecondaryGuilds,setPrimaryGuild,listSkillBooks,createGuildApplication,listGuildApplications,listGuildAnswers,saveGuildAnswers } from '../../../../modules/positioning/onboarding.js';
+import { assessmentDefinition,assessmentLabels,onboardingView,saveAssessmentAnswers,evaluateSavedAssessment,completeOnboarding,guildDirectory,guildDirectoryLabels,guildPreferences,setSecondaryGuilds,setPrimaryGuild,listSkillBooks,createGuildApplication,listGuildApplications,listGuildAnswers,saveGuildAnswers } from '../../../../modules/positioning/onboarding.js';
 
 export function createPositioningRoutes(pool:Pool,options:{guildLaunchpadEnabled?:boolean;communitySearchEnabled?:boolean}={}) {
   const app=new Hono<PlatformEnv>();
@@ -24,7 +24,11 @@ export function createPositioningRoutes(pool:Pool,options:{guildLaunchpadEnabled
     const membership=await changeGuildMembership(pool,await moduleCommand(c),c.req.param('key'),action);
     c.header('ETag',`"${membership.aggregate_version}"`);return c.json(membership);
   });
-  app.get('/assessment-definition',c=>c.json(assessmentDefinition()));
+  app.get('/assessment-definition',c=>{
+    const params=new URL(c.req.url).searchParams;
+    if(params.size===1&&params.get('projection')==='labels')return c.json(assessmentLabels());
+    return c.json(assessmentDefinition());
+  });
   app.get('/me/onboarding',async c=>c.json(await onboardingView(pool,c.get('actor'))));
   app.post('/me/onboarding/quick-start',async c=>c.json(await quickStartOnboarding(pool,await moduleCommand(c))));
   app.get('/me/guild-answers',async c=>c.json(await listGuildAnswers(pool,c.get('actor'))));
