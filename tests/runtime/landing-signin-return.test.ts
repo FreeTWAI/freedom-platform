@@ -24,7 +24,7 @@ async function loadAppExports(){
     plugins:[{
       name:'ignore-css',
       setup(build){
-        build.onResolve({filter:/\.css$/},args=>({path:args.path,namespace:'ignore-css'}));
+        build.onResolve({filter:/\.css(\?url)?$/},args=>({path:args.path,namespace:'ignore-css'}));
         build.onLoad({filter:/.*/,namespace:'ignore-css'},()=>({contents:'',loader:'js'}));
       },
     }],
