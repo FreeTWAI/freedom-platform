@@ -296,6 +296,54 @@ test('memberships projection requires a single exact parameter and preserves sea
   await rejected(await app.request(`${origin}/api/v1/guilds/directory?projection=memberships`), 401, 'login_required', false);
 });
 
+test('questions and cards partition the same ordered directory, including only visible guilds', async () => {
+  const custom = 'guild_custom_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+  async function check(session: Session, listed: boolean) {
+    const full = await request(new URLSearchParams(), session);
+    assert.equal(full.status, 200);
+    const items: {guild_key: string; entry_questions: unknown}[] = (await full.json()).items;
+    assert.equal(items.some(item => item.guild_key === custom), listed);
+    for (const projection of ['questions', 'cards']) {
+      const response = await request(new URLSearchParams({projection}), session);
+      assert.equal(response.status, 200);
+      privateResponse(response);
+      const body = await response.json();
+      assert.deepEqual(body.items.map((item: {guild_key: string}) => item.guild_key), items.map(item => item.guild_key));
+      const expected = projection === 'questions'
+        ? items.map(({guild_key, entry_questions}) => ({guild_key, entry_questions}))
+        : items.map(({entry_questions, ...card}) => card);
+      assert.deepEqual(body, {items: expected});
+    }
+  }
+  const {community_id, user_id} = member.actor;
+  await insertGuild(custom, '自訂問題公會');
+  try {
+    await pool.query(`INSERT INTO positioning_profession_memberships(membership_id,community_id,user_id,guild_key,state)
+      VALUES($1,$2,$3,$4,'active')`, [randomUUID(), community_id, user_id, custom]);
+    await check(member, true);
+    await check(otherMember, true);
+  } finally {
+    await pool.query('DELETE FROM positioning_profession_memberships WHERE guild_key=$1', [custom]);
+    await pool.query('DELETE FROM positioning_guild_catalog WHERE guild_key=$1', [custom]);
+  }
+  await check(member, false);
+});
+
+test('questions and cards require one exact parameter and leave search validation intact', async () => {
+  const raw = await (await request(new URLSearchParams())).text();
+  for (const projection of ['questions', 'cards']) {
+    const param = `projection=${projection}`;
+    for (const params of [param + '%20', `projection=${projection.toUpperCase()}`, param + '&extra=1', param + '&guild_key=guild_security',
+      param + '&projection=questions', param + '&projection=cards', param + '&projection=labels']) {
+      const response = await request(new URLSearchParams(params));
+      assert.equal(response.status, 200);
+      assert.ok(await response.text() === raw, params);
+    }
+    await rejected(await request(query('資安', {projection})), 422, 'invalid_guild_search');
+    await rejected(await app.request(`${origin}/api/v1/guilds/directory?${param}`), 401, 'login_required', false);
+  }
+});
+
 test('member search returns the real Chinese catalog metadata, exact launchpad paths and no authority or metric writes', async () => {
   const before = await writeFacts();
   const expected = (await pool.query<{ guild_key: string; name: string; purpose: string }>(`

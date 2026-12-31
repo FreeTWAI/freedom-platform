@@ -63,7 +63,7 @@ test('result-only positioning fits a phone and retries its authoritative assessm
   await expectSinglePositioningFlow(page);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.screenshot({path:'test-results/positioning-phone.png',fullPage:true});
-  await page.route('**/api/v1/guilds/directory',route=>route.abort());
+  await page.route('**/api/v1/guilds/directory?projection=cards',route=>route.abort());
   await navigate(page, '職業公會');
   await expect(page.getByRole('alert')).toContainText('無法連線');
 });

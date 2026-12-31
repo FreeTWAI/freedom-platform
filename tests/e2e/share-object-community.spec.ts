@@ -24,13 +24,13 @@ async function createObject(pool: Pool) {
   return id;
 }
 
-test('Explore reads only ordered guild labels, while the guild directory still reads full records at 390px',async({page})=>{
+test('Explore reads only ordered guild labels, while the guild directory reads cards without questions at 390px',async({page})=>{
   await page.setViewportSize({width:390,height:844});
   await signIn(page,0);
-  let fullReads=0,labelsReads=0;
+  let otherReads=0,labelsReads=0;
   page.on('request',request=>{
     const url=new URL(request.url());if(url.pathname!=='/api/v1/guilds/directory')return;
-    if(labelsUrl(url))labelsReads++;else if(!url.search)fullReads++;
+    if(labelsUrl(url))labelsReads++;else otherReads++;
   });
   const labelsResponse=page.waitForResponse(response=>labelsUrl(new URL(response.url())));
   await page.goto('/#explore');
@@ -38,15 +38,17 @@ test('Explore reads only ordered guild labels, while the guild directory still r
   const bytes=await res.body(),labels=JSON.parse(bytes.toString()) as {items:{guild_key:string;name:string}[]};
   for(const item of labels.items)expect(Object.keys(item).sort()).toEqual(['guild_key','name']);
   await expect(page.getByLabel('分享公會',{exact:true}).locator('option')).toHaveText(['全部',...labels.items.map(item=>item.name)]);
-  expect(labelsReads).toBe(1);expect(fullReads).toBe(0);
-  const fullResponse=page.waitForResponse(response=>{const url=new URL(response.url());return url.pathname==='/api/v1/guilds/directory'&&!url.search;});
-  await navigate(page,'職業公會');const full=await fullResponse;expect(full.status()).toBe(200);
-  const fullBytes=await full.body(),rich=JSON.parse(fullBytes.toString()) as {items:{guild_key:string;name:string;skill_books:unknown[]}[]};
+  expect(labelsReads).toBe(1);expect(otherReads).toBe(0);
+  const cardsResponse=page.waitForResponse(response=>{const url=new URL(response.url());return url.pathname==='/api/v1/guilds/directory'&&url.search==='?projection=cards';});
+  await navigate(page,'職業公會');const cards=await cardsResponse;expect(cards.status()).toBe(200);
+  const cardBytes=await cards.body(),rich=JSON.parse(cardBytes.toString()) as {items:{guild_key:string;name:string;skill_books:unknown[]}[]};
   expect(rich.items.every(item=>Array.isArray(item.skill_books))).toBe(true);
+  expect(rich.items.every(item=>!('entry_questions' in item))).toBe(true);
   expect(labels.items).toEqual(rich.items.map(({guild_key,name})=>({guild_key,name})));
   await expect(page.locator('.guild-card').first()).toBeVisible();
-  expect(bytes.length).toBeLessThan(fullBytes.length/10);
-  console.log(JSON.stringify({guildLabels:labels.items.length,fullDecoded:fullBytes.length,labelsDecoded:bytes.length,fullGzip:gzipSync(fullBytes,{level:6}).length,labelsGzip:gzipSync(bytes,{level:6}).length}));
+  expect(otherReads).toBe(1);
+  expect(bytes.length).toBeLessThan(cardBytes.length/10);
+  console.log(JSON.stringify({guildLabels:labels.items.length,cardsDecoded:cardBytes.length,labelsDecoded:bytes.length,cardsGzip:gzipSync(cardBytes,{level:6}).length,labelsGzip:gzipSync(bytes,{level:6}).length}));
 });
 test('a failed category save reloads the stored selection once', async ({ page, e2eAuthPool }) => {
   const id = await createObject(e2eAuthPool);

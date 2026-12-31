@@ -121,14 +121,14 @@ test('new member completes required positioning, chooses primary guild and gets 
   await expect(intro.getByRole('link',{name:'閱讀核對版本說明 ↗',exact:true})).toHaveAttribute('href',/^https:\/\/github\.com\//);
   await intro.getByRole('button',{name:'關閉技能書介紹',exact:true}).click();await expect(intro).not.toBeVisible();
   // Only display metadata is augmented here; real membership records and guild commands remain untouched.
-  await page.route('**/api/v1/guilds/directory',async route=>{
+  await page.route('**/api/v1/guilds/directory?projection=cards',async route=>{
     const response=await route.fetch(),value=await response.json();
     value.items=value.items.map((guild:any)=>({...guild,guild_master:guild.is_primary?null:{display_name:'測試正式會長'},guild_master_nominee:{display_name:'測試預定會長',state:'pending'}}));
     await route.fulfill({response,json:value});
   });
   await page.reload();await expect(page.locator('.primary-guild .guild-master .guild-leadership-name')).toHaveText('測試預定會長（待連結會員帳號）');
   await expect(page.locator('.guild-card:not(.primary-guild) .guild-master .guild-leadership-name').first()).toHaveText('測試正式會長');
-  await page.unroute('**/api/v1/guilds/directory');
+  await page.unroute('**/api/v1/guilds/directory?projection=cards');
 
 
   await navigate(page, '工坊夥伴');await expect(page.getByRole('heading',{name:/工坊新夥伴/})).toBeVisible();
@@ -582,7 +582,7 @@ test('private guild answers distinguish return from discard and retain an unknow
   await register(page,'公會答案草稿');await completeOrientation(page);
   const item={guild_key:'test_guild',name:'測試公會',question_set_version:'v1',outdated:false,answers:null,aggregate_version:null,updated_at:null};
   await page.route('**/api/v1/me/guild-answers',route=>route.fulfill({json:{items:[item]}}));
-  await page.route('**/api/v1/guilds/directory',route=>route.fulfill({json:{items:[{guild_key:'test_guild',name:'測試公會',entry_questions:{questions:[{id:'q1',prompt:'想練習什麼？',options:[{id:'a',label:'練習寫作'},{id:'b',label:'練習設計'}]}]}}]}}));
+  await page.route('**/api/v1/guilds/directory?projection=questions',route=>route.fulfill({json:{items:[{guild_key:'test_guild',entry_questions:{questions:[{id:'q1',prompt:'想練習什麼？',options:[{id:'a',label:'練習寫作'},{id:'b',label:'練習設計'}]}]}}]}}));
   await navigate(page,'我的定位');const card=page.getByRole('article',{name:'測試公會',exact:true});
   await card.getByRole('button',{name:'回答',exact:true}).click();await card.getByRole('radio',{name:'練習寫作',exact:true}).check();
   await card.getByRole('button',{name:'返回清單，保留輸入',exact:true}).click();
@@ -596,7 +596,7 @@ test('private guild answers distinguish return from discard and retain an unknow
   await card.getByRole('button',{name:'儲存小問答',exact:true}).click();
   const retry=page.getByRole('button',{name:'重試原小問答',exact:true});await expect(retry).toBeEnabled();
   await expect(card.getByRole('button',{name:'捨棄未儲存答案',exact:true})).toBeDisabled();
-  await page.route('**/api/v1/guilds/directory',route=>route.fulfill({json:{items:[]}}));
+  await page.route('**/api/v1/guilds/directory?projection=questions',route=>route.fulfill({json:{items:[]}}));
   await page.getByRole('button',{name:'更新題目與已儲存答案',exact:true}).click();
   await expect(page.getByRole('button',{name:'更新題目與已儲存答案',exact:true})).toBeEnabled();
   await retry.click();await expect(retry).toBeEnabled();await retry.click();
@@ -625,7 +625,8 @@ test('guilds place renders partial directory items without skill_books before op
   await register(page,'部分公會目錄');await completeOrientation(page);
   const item={guild_key:'test_guild',name:'測試公會',question_set_version:'v1',outdated:false,answers:null,aggregate_version:null,updated_at:null};
   await page.route('**/api/v1/me/guild-answers',route=>route.fulfill({json:{items:[item]}}));
-  await page.route('**/api/v1/guilds/directory',route=>route.fulfill({json:{items:[{guild_key:'test_guild',name:'測試公會',entry_questions:{questions:[{id:'q1',prompt:'想練習什麼？',options:[{id:'a',label:'練習寫作'},{id:'b',label:'練習設計'}]}]}}]}}));
+  await page.route('**/api/v1/guilds/directory?projection=cards',route=>route.fulfill({json:{items:[{guild_key:'test_guild',name:'測試公會'}]}}));
+  await page.route('**/api/v1/guilds/directory?projection=questions',route=>route.fulfill({json:{items:[{guild_key:'test_guild',entry_questions:{questions:[{id:'q1',prompt:'想練習什麼？',options:[{id:'a',label:'練習寫作'},{id:'b',label:'練習設計'}]}]}}]}}));
   await navigate(page,'職業公會');
   const directoryCard=page.locator('.guild-card').filter({hasText:'測試公會'});
   await expect(directoryCard).toBeVisible();

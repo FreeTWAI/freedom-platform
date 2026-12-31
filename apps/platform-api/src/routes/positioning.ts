@@ -6,6 +6,7 @@ import { positioningView,saveProfile,listTracks,listGuilds,changeGuildMembership
 import {isGuildDirectoryKey,quickStartOnboarding} from '../../../../modules/positioning/onboarding.js';
 import { communitySwitched, getPreferenceView, setCategoryPreference } from '../../../../modules/positioning/guild-categories.js';
 import { searchGuildDirectory } from '../../../../modules/positioning/guild-search.js';
+import { entryQuestionsForGuild } from '../../../../modules/positioning/guild-questions.js';
 import { requireCondition } from '../../../../packages/shared/problem.js';
 
 import { assessmentDefinition,onboardingView,saveAssessmentAnswers,evaluateSavedAssessment,completeOnboarding,guildDirectory,guildDirectoryLabels,guildPreferences,setSecondaryGuilds,setPrimaryGuild,listSkillBooks,createGuildApplication,listGuildApplications,listGuildAnswers,saveGuildAnswers } from '../../../../modules/positioning/onboarding.js';
@@ -37,23 +38,27 @@ export function createPositioningRoutes(pool:Pool,options:{guildLaunchpadEnabled
   });
   app.get('/guilds/directory',async c=>{
     const params=new URL(c.req.url).searchParams;
-    const labels=params.size===1&&params.get('projection')==='labels';
-    const memberships=params.size===1&&params.get('projection')==='memberships';
+    const projection=params.size===1?params.get('projection'):null;
     const key=params.get('guild_key');
     const books=params.size===2&&params.get('projection')==='books'&&key&&isGuildDirectoryKey(key);
-    if(params.has('view')||labels||memberships||books){
+    if(params.has('view')||projection==='labels'||projection==='memberships'||projection==='questions'||projection==='cards'||books){
       c.header('Cache-Control','private, no-store');c.header('Vary','Cookie');c.header('X-Robots-Tag','noindex, nofollow');
     }
     if(params.has('view')){
       requireCondition(options.communitySearchEnabled===true&&options.guildLaunchpadEnabled===true,404,'not_found','找不到這個頁面。');
       return c.json(await searchGuildDirectory(pool,c.get('actor'),params));
     }
-    if(labels){
+    if(projection==='labels'){
       const actor=c.get('actor');
       return c.json({items:await readWithMemberSession(pool,actor,q=>guildDirectoryLabels(q,actor))});
     }
+    if(projection==='questions'){
+      const guilds=await guildDirectoryLabels(pool,c.get('actor'));
+      return c.json({items:guilds.map(({guild_key})=>({guild_key,entry_questions:entryQuestionsForGuild(guild_key)}))});
+    }
     const items=await guildDirectory(pool,c.get('actor'),books?key:undefined);
-    if(memberships)return c.json({items:items.map(({guild_key,name,alias,membership})=>({
+    if(projection==='cards')return c.json({items:items.map(({entry_questions,...card})=>card)});
+    if(projection==='memberships')return c.json({items:items.map(({guild_key,name,alias,membership})=>({
       guild_key,name,alias,membership:membership?{state:membership.state,member_tier:membership.member_tier}:null
     }))});
     return c.json({items});

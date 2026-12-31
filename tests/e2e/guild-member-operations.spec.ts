@@ -25,7 +25,7 @@ for(const change of ['close-and-reopen','logout-and-login'] as const)test('a hel
  const requested=new Promise<void>(resolve=>started=resolve);
  const guild=()=>({guild_key:guildKey,name:'活動與空間公會',guild_master:{user_id:viewer,display_name:'Synthetic master'},guild_experts:[],purpose:'Synthetic guild',first_step:'Read members',track_count:0,is_primary:false,skill_books:[],membership:null});
  const member=()=>({user_id:memberId,nickname:'目前合成成員',positioning_title:'Synthetic member',primary_guild:{guild_key:guildKey,name:'活動與空間公會'},secondary_guilds:[],capabilities:[],equipment:[],contacts:{},is_self:false,friendship:{state:'none'},last_seen_at:null,is_online:false,guild_roster:{member_tier:tier,aggregate_version:3,expert_aggregate_version:null,expert_active:false}});
- await page.route('**/api/v1/guilds/directory',route=>route.fulfill({json:{items:[guild()]}}));
+ await page.route('**/api/v1/guilds/directory?projection=cards',route=>route.fulfill({json:{items:[guild()]}}));
  await page.route('**/api/v1/me/guild-preferences',route=>route.fulfill({json:{primary_guild_key:null,secondary_guild_keys:[],aggregate_version:1}}));
  await page.route('**/api/v1/me/guild-preferences/v2',route=>route.fulfill({json:{migration_state:'legacy'}}));
  await page.route('**/api/v1/me/skill-books',route=>route.fulfill({json:{items:[]}}));

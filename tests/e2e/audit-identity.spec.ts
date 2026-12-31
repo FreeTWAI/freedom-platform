@@ -186,7 +186,7 @@ test('keyboard users land on a squad after creating or opening it and return on 
 test('a failed guild directory load offers a styled retry that recovers', async ({ page }) => {
   await register(page, '公會重試'); await onboard(page);
   let fail = true;
-  await page.route('**/api/v1/guilds/directory', route => fail ? route.fulfill({ status: 503, body: '' }) : route.fallback());
+  await page.route('**/api/v1/guilds/directory?projection=cards', route => fail ? route.fulfill({ status: 503, body: '' }) : route.fallback());
   await navigate(page, '職業公會');
   const alert = page.getByRole('alert').filter({ has: page.getByRole('button', { name: '重新載入公會', exact: true }) });
   await expect(alert).toHaveClass(/banner-error/);
