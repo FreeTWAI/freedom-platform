@@ -1,3 +1,4 @@
+import * as memberLabels from '../../apps/portal-web/src/modules/member-labels.js';
 import * as creditSummary from '../../apps/portal-web/src/share/credit-summary.js';
 import {portalHash} from '../../apps/portal-web/src/portal-route.js';
 import assert from 'node:assert/strict';
@@ -61,7 +62,7 @@ function fixture(file: string, edit: (code: string) => string = code => code) {
       throw Error(`unexpected recent events import: ${dependency}`);
     });
     if (name === '../language') return {useLanguage: () => ({t: (key: string) => key})};
-    if (name === './member-labels') return {loadLabels: () => new Promise(() => {})};
+    if (name === './member-labels') return memberLabels;
     if (name === '../game-console-core') return {logConsoleEvent() {}};
     if (name === '../game-console-routing') return {consoleChannel: (value: unknown) => value};
     if (name.endsWith('guild-preferences')) return {SECTION_LABELS: {}};

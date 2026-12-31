@@ -19,14 +19,41 @@ export function loadHomeLabels(client: PortalClient) {
   return read;
 }
 
+export type HomeOnboarding = {entry_mode?: string; assessment_completed?: boolean};
+type HomeEntry = {
+  generation: number;
+  userId: string;
+  onboarding: HomeOnboarding;
+  card?: Promise<MemberCardData>;
+};
+const homeEntries = new WeakMap<PortalClient, HomeEntry>();
+
+export function offerHomeEntry(client: PortalClient, userId: string, onboarding: HomeOnboarding) {
+  homeEntries.set(client, {generation: client.sessionGeneration, userId, onboarding});
+}
+
+export function dropHomeEntry(client: PortalClient) {
+  homeEntries.delete(client);
+}
+
+export function takeHomeEntry(client: PortalClient, userId: string) {
+  const entry = homeEntries.get(client);
+  dropHomeEntry(client);
+  if (entry?.generation === client.sessionGeneration && entry.userId === userId) return entry;
+}
+
 // Settings can mount after the topbar has finished. A profile update replaces even an in-flight read.
 const ownCards = new WeakMap<PortalClient, {generation: number; userId: string; read: Promise<MemberCardData>}>();
 export function loadOwnCard(client: PortalClient, userId: string, refresh = false) {
   const generation = client.sessionGeneration;
+  if (refresh) dropHomeEntry(client);
   const cached = ownCards.get(client);
   if (!refresh && cached?.generation === generation && cached.userId === userId) return cached.read;
   const read = client.get<MemberCardData>(`/members/${userId}`);
   ownCards.set(client, {generation, userId, read});
+  // The lazy home can mount after even a rejected header read has left ownCards.
+  const entry = homeEntries.get(client);
+  if (entry?.generation === generation && entry.userId === userId) entry.card = read;
   void read.catch(() => {
     if (ownCards.get(client)?.read === read) ownCards.delete(client);
   });

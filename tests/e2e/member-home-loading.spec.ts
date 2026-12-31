@@ -371,7 +371,10 @@ test('failed automatic card and onboarding reads keep good values quiet and retr
 
 test('initial and manual retry card failures still show the home alert', async ({page}) => {
   await prepare(page);
-  let reads = 0;
+  let reads = 0, onboardingReads = 0;
+  page.on('request', request => {
+    if (new URL(request.url()).pathname === '/api/v1/me/onboarding') onboardingReads++;
+  });
   await page.route(url => url.pathname === `/api/v1/members/${memberId}`, route => {
     reads++;
     return route.fulfill({status: 503, json: {}});
@@ -380,8 +383,11 @@ test('initial and manual retry card failures still show the home alert', async (
   const alert = page.getByRole('alert').filter({hasText: '名片暫時無法載入'});
   await expect(alert).toBeVisible();
   const before = reads;
+  expect(before).toBe(1);
+  expect(onboardingReads).toBe(1);
   await alert.getByRole('button', {name: '重新載入名片', exact: true}).click();
   await expect.poll(() => reads).toBe(before + 1);
+  await expect.poll(() => onboardingReads).toBe(2);
   await expect(alert.getByRole('button', {name: '重新載入名片', exact: true})).toHaveAttribute('aria-disabled', 'false');
   await expect(alert).toBeVisible();
 });

@@ -1,3 +1,4 @@
+import * as memberLabels from '../../apps/portal-web/src/modules/member-labels.js';
 import * as creditSummary from '../../apps/portal-web/src/share/credit-summary.js';
 import {portalHash} from '../../apps/portal-web/src/portal-route.js';
 import {createHomeReadCycle} from '../../apps/portal-web/src/modules/member-home-loading.js';
@@ -19,6 +20,7 @@ type MockEl = {
   focused: boolean;
   focus: () => void;
   closest: () => null;
+  contains: (node: unknown) => boolean;
 };
 
 function createHookHarness() {
@@ -45,6 +47,7 @@ function createHookHarness() {
         activeEl = el;
       },
       closest() { return null; },
+      contains(node) { return node === el; },
     };
     return el;
   }
@@ -259,7 +262,7 @@ function loadMemberHome(harness: ReturnType<typeof createHookHarness>) {
     '../share/RecentEvents': { RecentEvents: () => null },
     '../language': { useLanguage: () => ({ t: (k: string) => k }) },
     './FirstParticipation': { FirstParticipation: () => null },
-    './member-labels': { loadLabels: async () => ({}) },
+    './member-labels': memberLabels,
     './MemberAvatar': { MemberAvatar: () => null },
     '../share/ShareButton': { promotionLink: () => async () => '', ShareButton: () => null },
     '../game-console-core': { logConsoleEvent: () => {} },
@@ -438,4 +441,75 @@ test('home credit refresh cancels older reads, throttles returns and drops stale
   assert.equal(line(),'我的貢獻：首次分享 0 次、再分享 0 次、認領成功 0 次');
   harness.render(()=>null);
   assert.equal(requests[4].signal.aborted,true);
+});
+
+function homeReads() {
+  const harness = createHookHarness();
+  const {MemberHome, win} = loadMemberHome(harness);
+  const client = new PortalClient();
+  const session = {user: {user_id: 'member', display_name: '會員'}};
+  const reads: {path: string; signal?: AbortSignal}[] = [];
+  const quick = {entry_mode: 'quick', assessment_completed: false};
+  client.get = (async (path: string, options?: {signal?: AbortSignal}) => {
+    if (path.includes('/credit')) return {credits: []};
+    reads.push({path, signal: options?.signal});
+    if (path === '/me/onboarding') return {...quick, assessment_completed: true};
+    return {nickname: '新名片', capabilities: [], secondary_guilds: []};
+  }) as PortalClient['get'];
+  const render = () => harness.render(() => harness.reactStub.createElement(MemberHome, {client, session, openHomeJournal: () => false}));
+  const settle = async () => {
+    await new Promise<void>(resolve => setImmediate(resolve));
+    return render();
+  };
+  return {client, render, settle, win, reads, unmount: () => harness.render(() => null),
+    offer: (user = session.user.user_id) => memberLabels.offerHomeEntry(client, user, quick)};
+}
+
+test('first home takes header and gate once, second mount and profile update each read fresh', async () => {
+  const h = homeReads();
+  h.offer();
+  await memberLabels.loadOwnCard(h.client, 'member');
+  h.render();
+  assert.match(nodeText(await h.settle()), /補做定位測驗/);
+  assert.deepEqual(h.reads.map(r => r.path), ['/members/member']);
+  h.unmount();
+  h.render();
+  assert.doesNotMatch(nodeText(await h.settle()), /補做定位測驗/);
+  const fresh = ['/members/member', '/me/onboarding'];
+  assert.deepEqual(h.reads.slice(1).map(r => r.path), fresh);
+  h.win.dispatchEvent({type: 'freedom-profile-updated'});
+  assert.deepEqual(h.reads.slice(3).map(r => r.path), fresh);
+  assert.ok(h.reads[1].signal?.aborted && h.reads[2].signal?.aborted);
+  assert.ok(h.reads[3].signal && !h.reads[3].signal.aborted);
+  h.unmount();
+});
+
+for (const mismatch of ['generation', 'user', 'client']) test(`home ignores a hand-off from another ${mismatch}`, async () => {
+  const h = homeReads();
+  if (mismatch === 'client') homeReads().offer();
+  else h.offer(mismatch === 'user' ? 'other' : 'member');
+  if (mismatch === 'generation') h.client.csrfToken = 'next';
+  h.render();
+  assert.deepEqual(h.reads.map(r => r.path), ['/members/member', '/me/onboarding']);
+  assert.doesNotMatch(nodeText(await h.settle()), /補做定位測驗/);
+  h.unmount();
+});
+
+test('a shared header rejection reaches home even before mount and retry recovers with fresh reads', async () => {
+  const h = homeReads();
+  h.offer();
+  const get = h.client.get;
+  h.client.get = async () => {throw Error('unavailable');};
+  await assert.rejects(memberLabels.loadOwnCard(h.client, 'member'), /unavailable/);
+  h.client.get = get;
+  h.render();
+  const failed = await h.settle();
+  assert.match(nodeText(failed), /名片暫時無法載入/);
+  assert.equal(h.reads.length, 0);
+  collectNodes(failed).find(node => node.type === 'button' && nodeText(node) === '重新載入名片')!.props.onClick();
+  assert.deepEqual(h.reads.map(r => r.path), ['/members/member', '/me/onboarding']);
+  const recovered = nodeText(await h.settle());
+  assert.match(recovered, /新名片/);
+  assert.doesNotMatch(recovered, /名片暫時無法載入|補做定位測驗/);
+  h.unmount();
 });

@@ -9,7 +9,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { ModulePanelProps } from './shared';
 import type { TabId } from '../types';
 import type { MemberCardData } from './Membership';
-import {loadHomeLabels} from './member-labels';
+import {loadHomeLabels, loadOwnCard, takeHomeEntry, type HomeOnboarding} from './member-labels';
 import { MemberAvatar } from './MemberAvatar';
 import { promotionLink, ShareButton } from '../share/ShareButton';
 import { logConsoleEvent } from '../game-console-core';
@@ -66,7 +66,6 @@ const taskActions = {
   showcase: { tab: 'showcase', label: '分享作品與需求', hint: null },
 } satisfies Record<string, { tab: TabId; label: string; hint: string | null }>;
 
-type HomeOnboarding = { entry_mode?: string; assessment_completed?: boolean };
 type HomeScope = ReturnType<typeof createHomeReadCycle>;
 type HomeValue<T> = {scope: HomeScope; value: T};
 type HomeMember = HomeValue<MemberCardData> & {reason: HomeRefreshReason};
@@ -182,7 +181,11 @@ export function MemberHome({ listingEnabled=false, client, session, onNavigate, 
     setLoadState(previous => ({scope, loading: true, error: previous?.scope === scope ? previous.error : null}));
     // Automatic reads retain normal client diagnostics; only home UI errors are quiet.
     const options = {signal: ticket.signal};
-    void client.get<MemberCardData>(`/members/${session.user.user_id}`, options).then(data => {
+    const userId = session.user.user_id;
+    const entry = reason === 'initial' ? takeHomeEntry(client, userId) : undefined;
+    const card = entry ? entry.card ?? loadOwnCard(client, userId)
+      : client.get<MemberCardData>(`/members/${userId}`, options);
+    void card.then(data => {
       if (!ticket.isCurrent()) return;
       const priorFocus = document.activeElement;
       const retrying = reason === 'manual' && alertRef.current?.contains(priorFocus);
@@ -207,7 +210,8 @@ export function MemberHome({ listingEnabled=false, client, session, onNavigate, 
         error: reason === 'automatic' ? (previous?.scope === scope ? previous.error : null)
           : `名片暫時無法載入。${error instanceof Error ? error.message : ''}`}));
     });
-    void client.get<HomeOnboarding>('/me/onboarding', options).then(data => {
+    const progress = entry ? Promise.resolve(entry.onboarding) : client.get<HomeOnboarding>('/me/onboarding', options);
+    void progress.then(data => {
       if (ticket.isCurrent()) setOnboardingValue({scope, value: data});
     }).catch(() => {
       if (ticket.isCurrent() && reason !== 'automatic') setOnboardingValue({scope, value: null});
@@ -218,7 +222,13 @@ export function MemberHome({ listingEnabled=false, client, session, onNavigate, 
     setMemberValue(null); setLabelValue(null); setOnboardingValue(null);
     setBookValue(null); setTaskValue(null);
     load('initial');
+    const profileUpdated = () => {
+      scope.cancel();
+      load('automatic');
+    };
+    window.addEventListener('freedom-profile-updated', profileUpdated);
     return () => {
+      window.removeEventListener('freedom-profile-updated', profileUpdated);
       scope.cancel();
       if (focusFrame.current !== null) cancelAnimationFrame(focusFrame.current);
       focusFrame.current = null;
