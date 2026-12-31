@@ -34,6 +34,14 @@ function staticModuleInputs(relative: string) {
 
 const hasSuffix = (paths: string[], suffix: string) => paths.some(path => path.endsWith(suffix));
 
+test('the native tool registry excludes the frame host and game dependencies', () => {
+  const paths = staticModuleInputs('frame-tools/RegisteredTools.tsx');
+  assert.ok(hasSuffix(paths, '/guild-tools/GuildToolPage.tsx'));
+  for (const excluded of ['/frame-tools/FrameTool.tsx', '/frame-tools/legacy-arcade.ts', '/games/MemberGameUpload.tsx', '/games/cooking/catalog.ts']) {
+    assert.equal(hasSuffix(paths, excluded), false, `native registry eagerly imports ${excluded}`);
+  }
+});
+
 test('PERF-12: App.tsx keeps RegisteredTools, ShareRoute, SharePage, MyContent, and HostedOrder out of static entry graph', () => {
   const paths = [...staticModuleInputs('App.tsx'), ...staticModuleInputs('Portal.tsx')];
   for (const excluded of [
