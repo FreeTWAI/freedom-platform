@@ -258,8 +258,8 @@ html[data-theme="dark"] .guilds-panel .guild-application-status.is-declined { ba
   .positioning-panel .positioning-result { gap: 16px; padding: 16px; }
   .positioning-panel .positioning-preferences { padding: 16px 22px; }
   .positioning-result-guilds { grid-template-columns: 1fr; gap: 18px; }
+  .positioning-result-next .actions,
   .positioning-result-adjust { flex-direction: column; align-items: flex-start; gap: 8px; }
-  .positioning-result-next .actions { align-items: stretch; }
 }
 
 /* Keep the mobile guild entrance compact so its people are within reach. */

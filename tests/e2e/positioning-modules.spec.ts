@@ -75,6 +75,48 @@ for(const [title,hash,read,ready] of [
   });
 }
 
+test('positioning actions stay in place when skill badges arrive late on a phone',async({page,baseURL})=>{
+  await page.setViewportSize({width:390,height:844});
+  const user=await signInForDirectVisit(page,baseURL!);
+  const guild={guild_key:'guild_marketing',name:'成長與行銷公會'};
+  const book={book_id:'positioning-example',title:'測試技能書',guild_keys:[guild.guild_key]};
+  await page.route(`**/api/v1/members/${user.user_id}`,async route=>{
+    const response=await route.fetch();
+    await route.fulfill({response,json:{...await response.json(),primary_guild:guild}});
+  });
+  await page.route('**/api/v1/me/onboarding',async route=>{
+    const response=await route.fetch();
+    await route.fulfill({response,json:{...await response.json(),skill_books:[book]}});
+  });
+  let release!:()=>void;
+  const held=new Promise<void>(resolve=>{release=resolve;});
+  await page.route('**/api/v1/skills/discovery',async route=>{
+    const response=await route.fetch();
+    await held;
+    await route.fulfill({response,json:{...await response.json(),books:[{
+      book_id:book.book_id,published_at:null,official_guild_keys:book.guild_keys,official_guilds:[guild],
+      is_new_today:false,week_rank:2,month_rank:1,week_stars:2,month_stars:7,
+    }]}});
+  });
+  await page.goto(`/${assessmentHash}`);
+  const actions=page.locator('.positioning-result-next');
+  const buttons=actions.getByRole('button');
+  const positions=()=>buttons.evaluateAll(nodes=>nodes.map(node=>{
+    const {x,y,width,height}=node.getBoundingClientRect();
+    return {x,y,width,height};
+  }));
+  await expect(buttons).toHaveText(['前往我的公會','閱讀我的技能書']);
+  await expect(actions.locator('.skill-badge')).toHaveCount(0);
+  await paint(page);
+  const before=await positions();
+  release();
+  await expect(actions.locator('.skill-badge')).toHaveCount(3);
+  await paint(page);
+  expect(await positions()).toEqual(before);
+  await page.setViewportSize({width:320,height:844});
+  expect(await actions.evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true);
+});
+
 test('positioning refreshes both reads on return without a profile event, and on profile updates',async({page,baseURL})=>{
   const user=await signInForDirectVisit(page,baseURL!);
   let title='首次載入',assessments=0;
