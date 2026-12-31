@@ -190,6 +190,9 @@ export async function listMembers(pool:Pick<Pool,'query'>,actor:Actor,limit:numb
   // occupation, drafts and contact handles/email are never search predicates.
   // Count and page selection share one snapshot; filtering happens before LIMIT.
   const switched=(await pool.query(`SELECT 1 FROM guild_preference_switch WHERE community_id=$1 AND state='switched'`,[actor.community_id])).rowCount===1;
+  // Search reads the title from visible. Only project the extra sort column into matched.
+  const sortColumn=input.sort==='positioning'?',positioning_title':input.sort==='guild'
+    ?",CASE WHEN positioning_title IS NOT NULL THEN NULLIF($6::jsonb->>primary_guild_key,'') END AS primary_guild_name":'';
   const result=(await pool.query(`WITH visible AS (
     SELECT u.user_id,u.display_name,u.created_at,a.published_profile,
       CASE WHEN $11::bool THEN display_primary.guild_key ELSE p.primary_guild_key END AS primary_guild_key,
@@ -218,8 +221,7 @@ export async function listMembers(pool:Pick<Pool,'query'>,actor:Actor,limit:numb
       ) ELSE p.primary_guild_key=$8 AND EXISTS(SELECT 1 FROM positioning_profession_memberships pm WHERE pm.community_id=u.community_id
         AND pm.user_id=u.user_id AND pm.guild_key=$8 AND pm.state='active') END)
   ), matched AS (
-    SELECT user_id,display_name,created_at,positioning_title,
-      CASE WHEN positioning_title IS NOT NULL THEN NULLIF($6::jsonb->>primary_guild_key,'') END AS primary_guild_name FROM visible
+    SELECT user_id,display_name,created_at${sortColumn} FROM visible
     WHERE ($4='' OR strpos(lower(display_name),lower($4))>0 OR strpos(lower(positioning_title),lower($4))>0
       OR EXISTS(SELECT 1 FROM jsonb_array_elements_text(COALESCE(published_profile->'capabilities','[]'::jsonb)) AS capability(id)
         WHERE strpos(lower(COALESCE($7::jsonb->>capability.id,capability.id)),lower($4))>0
