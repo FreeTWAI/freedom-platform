@@ -1,6 +1,7 @@
 import {MemberGameUpload} from './MemberGameUpload';
 import { flushSync } from 'react-dom';
 import { FullscreenGame, type FullscreenGameHandle } from './FullscreenGame';
+import {dailyStylesReady,loadDailyStyles} from './daily-styles';
 import {GameCover} from './GameCover';
 import {CommunityGameSubmission} from './CommunityGameSubmission';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type MouseEvent, type ReactNode } from 'react';
@@ -22,13 +23,7 @@ import './toy-theme.css';
 import './illustration-theme.css';
 import './toy-console.css';
 import './shotengai.css';
-import './daily-scene.css';
-import './cooking/immersive-kitchen.css';
-import './cooking/market.css';
-import './daily-photo.css';
-import './daily-stamp.css';
-import './daily-cash.css';
-import './daily-result.css';
+import './integrated-game.css';
 import { ArcadeLobby, type LobbyState } from './cooking/ArcadeLobby';
 import { RECIPES, recipeOf, type Recipe } from './cooking/catalog';
 import { emptyCookbook, readCookbook, readCookingRun, updateCookbook, COOKBOOK_KEY, type Cookbook, type CookingStorage } from './cooking/storage';
@@ -102,6 +97,7 @@ function GameBoard({ game, seed, onBack, onResult, onStart, resultView }: {
     const initialLive = (): Live => ({ game, seed, clock: { elapsed: 0, last: null, running: false }, client: 0, roundAt: 0, film: 0, photos: [], pan: { x: 0, y: game === 'photo' ? .35 : 0 }, targetPan: { x: 0, y: game === 'photo' ? .35 : 0 }, fov: game === 'photo' ? 60 : 44, stamps: newStamps(seed), cash: newCash(seed), stampPoint: stampTarget(seed, 0), raised: false, pointer: null, cashDrag: {x:0,y:0}, done: false, started: false, paused: false });
     const live = useRef<Live>(initialLive());
     const [, repaint] = useState(0), [ready, setReady] = useState(false), [error, setError] = useState(''), [retry, setRetry] = useState(0), [notice, setNotice] = useState(''), [sound, setSound] = useState(false), [flash, setFlash] = useState(0);
+    const [styled,setStyled] = useState(dailyStylesReady);
     const pendingResult = useRef<Omit<RunResult, 'image'> | null>(null), [captureError, setCaptureError] = useState(false);
     const captureFailures = useRef(0);
     const [renderer, setRenderer] = useState<'native'|'light'>('native'), [rendererNotice, setRendererNotice] = useState('');
@@ -244,7 +240,9 @@ function GameBoard({ game, seed, onBack, onResult, onStart, resultView }: {
         const fail=(message:string)=>{if(!currentOwner())return;syncClock();stop();if(live.current.started)live.current.paused=true;setReady(false);setError(message);updateUi();};
         const timeout=window.setTimeout(()=>{if(currentOwner()){generation.current++;setError('遊戲場景載入較久。請重試，或回遊樂場。');}},15000);
         const load=renderer==='light'?import('./daily-scene').then(m=>()=>m.createDailyLightStage(host.current!,()=>fail('輕量畫面暫時中斷。請重試場景，這局進度仍保留。'))):import('./stage').then(m=>()=>m.createStage(host.current!,()=>fail('3D 畫面暫時中斷。按重試恢復這一局。')));
-        void load.then(create=>{if(!currentOwner())return;try{
+        // Mount the styled host before the renderer measures it, in either load order.
+        const styles=styled?undefined:loadDailyStyles(retry>0).then(()=>{if(currentOwner())flushSync(()=>setStyled(true));});
+        void Promise.all([load,styles]).then(([create])=>{if(!currentOwner())return;try{
             owned=create();stage.current=owned;owned.update(view());clearTimeout(timeout);setReady(true);
         }catch{owned?.dispose();owned=null;stage.current=null;clearTimeout(timeout);
             if(renderer==='native')fail('此瀏覽器暫時無法開啟 3D 場景。可重試，或用輕量畫面繼續。');
@@ -337,6 +335,12 @@ function GameBoard({ game, seed, onBack, onResult, onStart, resultView }: {
     } }
     const l = live.current, remaining = Math.max(0, RULES.photoMs - (l.clock.elapsed - l.roundAt)), cashCard = cashDeck(seed)[Math.min(l.cash.index, 29)];
     const stampSeconds=Math.floor(Math.max(0,(l.stamps.endedAt??l.clock.elapsed)-(l.stamps.startedAt??l.clock.elapsed))/1000),stampTime=`${Math.floor(stampSeconds/60)}:${String(stampSeconds%60).padStart(2,'0')}`;
+    const recovery=error&&<><button onClick={()=>setRetry(n=>n+1)}>重試場景</button><button className="fw-arcade-secondary" aria-label="用輕量畫面繼續" onClick={()=>changeRenderer('light')}>用插畫繼續</button></>;
+    if(!styled)return <section ref={section} data-game-content tabIndex={0} className="ck-empty">
+      <p role={error?'alert':'status'}>{error||'正在佈置現場…'}</p>
+      {recovery}
+      <button className="fw-arcade-secondary" onClick={onBack}>回遊樂場</button>
+    </section>;
     return <section ref={section} data-game-content className={`fw-arcade-board daily-scene${game==='photo'?' daily-photo':game==='stamp'?' daily-stamp':' daily-cash'}`} data-daily-game={game} data-playing={l.started&&!l.paused&&!l.done} data-completed={l.done} tabIndex={l.done?-1:0} onKeyDown={keyboard} aria-label={GAMES.find(g => g.id === game)!.title}>
       <div className="fw-arcade-play-layout"><div className="fw-arcade-stage-wrap" data-daily-stage>
         <div className="daily-scene-top" hidden={l.done} inert={l.done}>
@@ -366,7 +370,7 @@ function GameBoard({ game, seed, onBack, onResult, onStart, resultView }: {
         {!l.done&&(!ready||!l.started||l.paused||captureError)&&<div className="fw-arcade-stage-cover" data-daily-overlay>
           <>
             <div className={game==='photo'?'daily-photo-overlay-copy':game==='stamp'?'daily-stamp-overlay-copy':'daily-cash-overlay-copy'}>{!l.started&&notice&&<p className="fw-arcade-notice" role="status">{notice}</p>}{captureError?<><strong>這局已完成，先保存成果。</strong><p role="alert">{notice}</p></>:error?<p role="alert">{error}</p>:!ready?<p role="status">正在佈置現場…</p>:<><strong>{l.paused?'休息一下，怪事等你。':GAMES.find(g=>g.id===game)!.subtitle}</strong>{game==='photo'&&<p>{CLIENTS[l.client].request}</p>}<p>{hints[game]}</p></>}</div>
-            {captureError?<><button disabled={!ready} onClick={()=>{if(pendingResult.current)settle(pendingResult.current);}}>重試產生成果圖片</button>{!ready&&<button onClick={()=>changeRenderer('light')}>用輕量畫面恢復</button>}</>:error?<><button onClick={()=>setRetry(n=>n+1)}>重試場景</button><button className="fw-arcade-secondary" aria-label="用輕量畫面繼續" onClick={()=>changeRenderer('light')}>用插畫繼續</button></>:ready&&<button onClick={start}>{l.paused?'繼續這一局':game==='stamp'?'先蓋一張練習紙':'開始這一局'}</button>}
+            {captureError?<><button disabled={!ready} onClick={()=>{if(pendingResult.current)settle(pendingResult.current);}}>重試產生成果圖片</button>{!ready&&<button onClick={()=>changeRenderer('light')}>用輕量畫面恢復</button>}</>:error?recovery:ready&&<button onClick={start}>{l.paused?'繼續這一局':game==='stamp'?'先蓋一張練習紙':'開始這一局'}</button>}
           </>
         </div>}
         {l.done&&resultView?.(!ready)}

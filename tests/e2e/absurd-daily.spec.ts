@@ -362,7 +362,7 @@ test('UX-15c: completed guided export survives development StrictMode replay and
         unmount:()=>{root.unmount();window.Image=NativeImage;}};
       root.render(<React.StrictMode><ReplaySentinel/><CookingGame recipe={recipeOf(run.recipeId)} seed={run.seed}
         onBack={()=>{}} onComplete={value=>completed.push(value.id)} onResult={value=>results.push(value)}/></React.StrictMode>);
-    `},bundle:true,write:false,format:'iife',platform:'browser',define:{'process.env.NODE_ENV':'"development"'}}).outputFiles[0].text;
+    `},bundle:true,write:false,loader:{'.css':'empty'},format:'iife',platform:'browser',define:{'process.env.NODE_ENV':'"development"'}}).outputFiles[0].text;
     await replay.addScriptTag({content:script});
     type Probe={effects:string[];loads:{ready:boolean;released:boolean}[];results:RunResult[];completed:string[];release:(index:number)=>Promise<void>;unmount:()=>void};
     const snapshot=()=>replay.evaluate(()=>{const p=(window as unknown as {cookingReplay:Probe}).cookingReplay;return {effects:p.effects,loads:p.loads.map(x=>({ready:x.ready,released:x.released})),results:p.results,completed:p.completed};});
@@ -1421,7 +1421,9 @@ test('CK-2/7: unavailable artwork and storage have usable fallbacks, while an un
   await page.route('**/games/absurd-daily/cooking/3d/*.webp',route=>route.abort());await page.route('**/games/absurd-daily/illustrated/*.webp',route=>route.abort());
   await page.route('**/assets/kitchen-stage-*.js',route=>route.abort());
   await page.goto('/play?game=kitchen&practice=1&recipe=unknown&seed=42');await expect(page.getByRole('status').filter({hasText:'這道料理連結無法辨識'})).toBeVisible();
-  const fallback=await page.locator('.ck-recipe-card').first().locator('.sg-cover-fallback').boundingBox(),owner=await page.locator('.ck-recipe-card').first().locator('.ck-recipe-visual').boundingBox();expect(fallback!.y+fallback!.height).toBeLessThanOrEqual(owner!.y+owner!.height);
+  const card=page.locator('.ck-recipe-card').first();
+  await card.scrollIntoViewIfNeeded();
+  const fallback=await card.locator('.sg-cover-fallback').boundingBox(),owner=await card.locator('.ck-recipe-visual').boundingBox();expect(fallback!.y+fallback!.height).toBeLessThanOrEqual(owner!.y+owner!.height);
   await page.getByRole('button',{name:'收藏黃金蛋炒飯',exact:true}).click();await expect(page.getByRole('button',{name:'重試保存食譜本',exact:true})).toBeVisible();
   await page.goto('/play?game=kitchen&practice=1&recipe=egg-fried-rice&seed=42');
   // The guided ready screen is the live kitchen, no longer a decorative cover.
@@ -1448,6 +1450,148 @@ test('CK-8: enlarged real recipe text keeps the start/resume action inside its o
     await testInfo.attach(`immersive-${viewport.width}x${viewport.height}-double-text-paused-help.png`,{body:await page.screenshot(),contentType:'image/png'});
     await page.getByRole('button',{name:'繼續料理',exact:true}).click();await page.getByRole('button',{name:'← 遊戲大廳',exact:true}).click();await page.evaluate(()=>sessionStorage.removeItem('freedom.cooking.run.v1'));
   }
+});
+
+for(const game of ['photo','stamp'])test(`cold direct ${game} keeps layout shifts below 0.05 through stage ready`,async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.addInitScript(()=>{
+    let total=0;
+    new PerformanceObserver(list=>{
+      for(const entry of list.getEntries())total+=(entry as PerformanceEntry & {value:number}).value;
+    }).observe({type:'layout-shift',buffered:true});
+    Object.assign(window,{dailyShifts:()=>total});
+  });
+  // Give a late stylesheet a painted frame to displace, even on loopback.
+  let held:Route|undefined;
+  await page.route('**/assets/daily-*.css',route=>{held=route;});
+  await page.goto('/play?game='+game,{waitUntil:'domcontentloaded'});
+  await expect(page.locator('.fullscreen-game')).toBeVisible();
+  await expect.poll(()=>!!held).toBe(true);
+  const paint=()=>page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+  await paint();
+  await held!.continue();
+  await expect(page.locator('[data-game-stage="ready"]')).toBeVisible(sceneReady);
+  await paint();
+  expect(await page.evaluate(()=>(window as typeof window & {dailyShifts:()=>number}).dailyShifts())).toBeLessThan(.05);
+});
+
+test('a timed-out daily stylesheet can be retried before its late response',async({page})=>{
+  await page.clock.install({time:new Date('2026-12-25T00:00:00Z')});
+  await page.clock.pauseAt(new Date('2026-12-25T00:01:00Z'));
+  let held:Route|undefined,requests=0;
+  await page.route(/\/assets\/daily-[^/]+\.css(?:\?.*)?$/,route=>{
+    if(++requests===1){held=route;return;}
+    return route.continue();
+  });
+  await page.goto('/play?game=stamp',{waitUntil:'domcontentloaded'});
+  await expect(page.getByText('正在佈置現場…',{exact:true})).toBeVisible();
+  await expect.poll(()=>!!held).toBe(true);
+  await page.clock.fastForward(15_000);
+  await expect(page.getByRole('alert')).toContainText('遊戲場景載入較久');
+  await page.getByRole('button',{name:'重試場景'}).click();
+  await expect.poll(()=>requests).toBe(2);
+  const canvas=page.locator('[data-game-stage="ready"] canvas');
+  await expect(canvas).toBeVisible(sceneReady);
+  const original=await canvas.elementHandle();
+  await held!.continue();
+  await page.waitForLoadState('load');
+  await expect(page.locator('link[rel="stylesheet"][href*="/daily-"]')).toHaveCount(1);
+  expect(await canvas.evaluate((node,first)=>node===first,original)).toBe(true);
+});
+
+test('a failed daily stylesheet can be requested again from the board',async({page})=>{
+  let requests=0;
+  await page.route('**/assets/daily-*.css',route=>++requests===1?route.abort():route.continue());
+  await page.goto('/play?game=cash');
+  await expect(page.getByRole('alert')).toHaveText('遊戲素材未能載入。請重試。');
+  await expect(page.locator('[data-daily-stage]')).toHaveCount(0);
+  await page.getByRole('button',{name:'重試場景'}).click();
+  await expect(page.locator('[data-game-stage="ready"]')).toBeVisible(sceneReady);
+  expect(requests).toBe(2);
+  await expect(page.locator('.daily-cash .daily-scene-viewport')).toHaveCSS('position','absolute');
+});
+
+for(const [sheet,query,ready] of [
+  ['MarketGame','game=kitchen&recipe=egg-fried-rice','.mk-canvas canvas'],
+  ['CookingGame','game=kitchen&recipe=egg-fried-rice&practice=1','.ck-visual-3d'],
+  ['PartyGame','game=chair','[data-party-stage="ready"]'],
+  ['daily','game=photo','[data-game-stage="ready"]'],
+])test(`arcade waits for ${sheet} styles before reporting ready`,async({page})=>{
+  let held:Route|undefined;
+  const sheets:string[]=[];
+  await page.route('**/assets/*.css',route=>{
+    const name=new URL(route.request().url()).pathname.split('/').pop()!;
+    if(/^(MarketGame|CookingGame|PartyGame|daily)-/.test(name))sheets.push(name.split('-')[0]);
+    if(name.startsWith(sheet+'-'))held=route;
+    else return route.continue();
+  });
+  await page.goto('/play?'+query+'&seed=42',{waitUntil:'domcontentloaded'});
+  await expect.poll(()=>!!held).toBe(true);
+  const response=await held!.fetch();
+  await expect(page.locator(ready)).toHaveCount(0);
+  await held!.fulfill({response});
+  await expect(page.locator(ready)).toBeVisible(sceneReady);
+  expect(sheets).toEqual([sheet]);
+});
+
+test('lobby covers wait below the look-ahead and load on keyboard approach or focus',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const requests:string[]=[];
+  page.on('request',request=>{if(request.url().includes('/illustrated/'))requests.push(request.url().split('/').pop()!);});
+  let held:Route|undefined;
+  await page.route('**/illustrated/holiday.webp',route=>{held=route;});
+  await page.goto('/play');
+  const cover=(id:string)=>page.locator(`[data-cover-id="${id}"] img`);
+  const holiday=cover('holiday');
+  await expect(cover('tofu')).toHaveCSS('opacity','1');
+  expect(requests.sort()).toEqual(['chair.webp','tofu.webp']);
+  const box=(await holiday.boundingBox())!;
+  expect(box.y).toBeGreaterThan(844+600);
+  await expect(holiday).toHaveAttribute('alt','假日保衛戰的原創插畫封面');
+  await expect(holiday).not.toHaveAttribute('src',/.+/);
+
+  for(let i=0;i<8;i++)await page.keyboard.press('ArrowDown');
+  await expect.poll(()=>requests.includes('holiday.webp')).toBe(true);
+  expect((await holiday.boundingBox())!.y).toBeGreaterThan(844);
+  await holiday.scrollIntoViewIfNeeded();
+  await expect(holiday).toBeInViewport();
+  await expect(page.locator('[data-cover-id=holiday] strong')).toHaveText('假日保衛戰');
+  await expect.poll(()=>!!held).toBe(true);
+  await held!.continue();
+  await expect(holiday).toHaveCSS('opacity','1');
+  expect(await holiday.evaluate(img=>(img as HTMLImageElement).naturalWidth)).toBe(512);
+  expect(await holiday.boundingBox()).toMatchObject({width:box.width,height:box.height});
+
+  const last=page.locator('.ck-recipe-open').last(),image=last.locator('img');
+  const id=(await last.getAttribute('data-arcade-open'))!.split(':')[1];
+  expect((await image.boundingBox())!.y).toBeGreaterThan(844+600);
+  await expect(image).not.toHaveAttribute('src',/.+/);
+  await last.evaluate(button=>button.focus({preventScroll:true}));
+  await expect(image).toHaveAttribute('src',`/games/absurd-daily/illustrated/${id}.webp`);
+  await expect(image).toHaveCSS('opacity','1');
+});
+
+test('lobby cover follows its card through category changes and browser Back',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/play');
+  await page.getByRole('button',{name:'觀察攝影 1',exact:true}).click();
+  await expect(page.locator('.ck-lobby .sg-cover img')).toHaveAttribute('src',/\/photo\.webp$/);
+  await page.getByRole('button',{name:'反應手速 5',exact:true}).click();
+  const open=page.locator('[data-arcade-open="game:holiday"]');
+  await open.click();
+  await expect(page.locator('[data-party-stage="ready"]')).toBeVisible();
+  await page.goBack();
+  await expect(open).toBeFocused();
+  const img=page.locator('[data-cover-id=holiday] img');
+  await expect(img).toHaveAttribute('src',/\/holiday\.webp$/);
+  await expect(img).toHaveCSS('opacity','1');
+  await expect(img).toBeInViewport();
+});
+
+test('lobby loads every cover when observation is unavailable',async({page})=>{
+  await page.addInitScript(()=>{Reflect.deleteProperty(window,'IntersectionObserver');});
+  await page.goto('/play');
+  await expect(page.locator('.ck-lobby [data-cover-id] img[src]')).toHaveCount(14);
 });
 
 test('CK-3: the playroom browses all game types, pages dishes and separates favorite hit areas from starting a game',async({page})=>{

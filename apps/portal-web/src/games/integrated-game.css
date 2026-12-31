@@ -1,0 +1,60 @@
+.fw-arcade-root.fw-arcade-toy-console .fullscreen-game.fullscreen-game--integrated {
+  /* Shared production insets also permit deterministic nonzero-inset tests. */
+  --game-safe-top: env(safe-area-inset-top, 0px);
+  --game-safe-right: env(safe-area-inset-right, 0px);
+  --game-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --game-safe-left: env(safe-area-inset-left, 0px);
+  position: relative;
+  isolation: isolate;
+  padding: 0;
+  overflow: hidden;
+  height: min(860px, calc(100dvh - 86px));
+  min-height: 480px;
+  border-radius: 20px;
+  background: #dfab72;
+}
+.fw-arcade-root.fw-arcade-toy-console .fullscreen-game.fullscreen-game--integrated:is(:fullscreen,.fullscreen-game--viewport) {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  min-height: 0;
+  padding: 0;
+  border-radius: 0;
+  overflow: hidden;
+}
+.fw-arcade-root.fw-arcade-toy-console .fullscreen-game.fullscreen-game--integrated .fullscreen-game__bar {
+  position: absolute;
+  z-index: 12;
+  top: max(10px, var(--game-safe-top));
+  right: max(12px, var(--game-safe-right));
+  padding: 0;
+  background: none;
+  gap: 6px;
+  max-width: calc(100% - 24px);
+}
+.fw-arcade-root.fw-arcade-toy-console .fullscreen-game.fullscreen-game--integrated .fullscreen-game__button {
+  background: #fff9eaeF;
+  color: #49362f;
+  border: 1px solid #92734d;
+  box-shadow: 0 2px 7px #49362f25;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.fw-arcade-root.fw-arcade-toy-console .fullscreen-game.fullscreen-game--integrated>.fw-arcade-result { height: 100%; max-width: none; margin: 0; padding: calc(max(10px, var(--game-safe-top)) + 60px) max(18px, var(--game-safe-right)) max(20px, var(--game-safe-bottom)) max(18px, var(--game-safe-left)); overflow: auto; box-sizing: border-box; background: var(--ad-bg); }
+@media(max-width: 370px) and (orientation: portrait) {
+  .fw-arcade-root.fw-arcade-toy-console .fullscreen-game.fullscreen-game--integrated .fullscreen-game__button { padding: 8px; }
+}
+/* Presentation actions remain thumb-sized without competing with the recipe. */
+.fw-arcade-root.fw-arcade-toy-console .fullscreen-game.fullscreen-game--integrated .fullscreen-game__button:first-child { width: 44px; padding: 8px; font-size: 0; }
+.fw-arcade-root.fw-arcade-toy-console .fullscreen-game.fullscreen-game--integrated .fullscreen-game__button:first-child::before { content: '⛶'; font-size: 22px; }
+.fw-arcade-root.fw-arcade-toy-console .fullscreen-game.fullscreen-game--integrated .fullscreen-game__button:first-child[aria-pressed=true]::before { content: '↙'; }
+.fw-arcade-root.fw-arcade-toy-console .fullscreen-game.fullscreen-game--integrated .fullscreen-game__mode-help { width: 44px; flex: 0 0 44px; }
+.fw-arcade-root.fw-arcade-toy-console .fullscreen-game.fullscreen-game--integrated .fullscreen-game__mode-help summary { width: 44px; min-height: 44px; display: grid; place-items: center; font-size: 0; background: #fff9eaef; border: 1px solid #92734d; border-radius: 12px; }
+.fw-arcade-root.fw-arcade-toy-console .fullscreen-game.fullscreen-game--integrated .fullscreen-game__mode-help summary::before { content: '?'; font-size: 20px; }
+
+/* Fixed icon targets reserve room even at 200% text size. Their explicit names
+   and titles retain the complete action; renderer text can wrap in its own lane. */
+.fw-arcade-root.fw-arcade-toy-console .fullscreen-game.fullscreen-game--integrated .fullscreen-game__button:nth-child(2) { width: 44px; flex: 0 0 44px; padding: 8px; font-size: 0; }
+.fw-arcade-root.fw-arcade-toy-console .fullscreen-game.fullscreen-game--integrated .fullscreen-game__button:nth-child(2)::before { content: '↗'; font-size: 22px; }
+.fw-arcade-root.fw-arcade-toy-console .fullscreen-game.fullscreen-game--integrated .fullscreen-game__button:first-child { flex: 0 0 44px; }
