@@ -125,7 +125,7 @@ for (const [scenario, skill_books, expectedReads] of [
     const guild = {guild_key: 'guild_security', skill_books: [{book_id: 'locked'}, book]};
     memberLabels.offerHomeEntry(client, scenario === 'other user' ? 'other' : 'member', {skill_books} as memberLabels.HomeOnboarding);
     if (scenario === 'old generation') client.csrfToken = 'next';
-    if (scenario === 'dropped') memberLabels.dropHomeEntry(client);
+    if (scenario === 'dropped') memberLabels.dropMemberEntry(client);
     let grantReads = 0, failCard = scenario === 'retry';
     client.get = (async (path: string) => {
       if (path === '/members/member') {

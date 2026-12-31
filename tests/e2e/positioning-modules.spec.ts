@@ -1,3 +1,4 @@
+import { DEMO_PASSWORD, DEMO_USERS } from '../../packages/testing/seed.js';
 import { navigate } from './navigation.js';
 import { test,expect,type Page } from './fixtures.js';
 async function login(page:Page){await page.goto('/');await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');await page.getByRole('button',{name:'登入',exact:true}).click();await expect(page.getByRole('button',{name:'設定',exact:true})).toBeVisible();}
@@ -9,6 +10,110 @@ async function expectSinglePositioningFlow(page:Page){
   await expect(page.getByLabel('我現在想完成的事')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'保存合作偏好',exact:true})).toHaveCount(0);
 }
+
+const assessmentHash='#guilds/guild_talent_direction/tools/assessment';
+async function signInForDirectVisit(page:Page,baseURL:string){
+  const user=DEMO_USERS[0];
+  const response=await page.request.post('/api/v1/auth/login',{
+    headers:{Origin:new URL(baseURL).origin},data:{email:user.email,password:DEMO_PASSWORD},
+  });
+  expect(response.status()).toBe(200);
+  return user;
+}
+
+type MeasuredWindow = typeof window & {shift: number};
+
+function observeShifts(){
+  const measured=window as MeasuredWindow;
+  measured.shift=0;
+  new PerformanceObserver(list=>{
+    for(const entry of list.getEntries()){
+      const shift=entry as PerformanceEntry & {hadRecentInput:boolean;value:number};
+      if(!shift.hadRecentInput)measured.shift+=shift.value;
+    }
+  }).observe({type:'layout-shift',buffered:true});
+}
+
+async function paint(page:Page){
+  await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+}
+
+for(const [title,hash,read,ready] of [
+  ['職業公會','#guilds','guilds/directory?projection=cards','.guild-card'],
+  ['我的定位',assessmentHash,'assessment-definition','.positioning-result'],
+] as const){
+  test(`${title} stays still on a cold phone visit`,async({page,baseURL})=>{
+    await page.setViewportSize({width:390,height:844});
+    const user=await signInForDirectVisit(page,baseURL!);
+    await page.addInitScript(observeShifts);
+    await page.route('**/api/v1/site/flags',async route=>{
+      const response=await route.fetch();
+      await route.fulfill({response,json:{...await response.json(),demo_accounts_enabled:false}});
+    });
+    let cards=0,assessments=0;
+    page.on('request',request=>{
+      const path=new URL(request.url()).pathname;
+      if(path===`/api/v1/members/${user.user_id}`)cards++;
+      if(path==='/api/v1/me/onboarding')assessments++;
+    });
+    // Paint the loading state even on loopback, then let the result replace it.
+    let release!:()=>void;
+    const held=new Promise<void>(resolve=>{release=resolve;});
+    await page.route(`**/api/v1/${read}`,async route=>{await held;await route.continue();});
+    await page.goto(`/${hash}`);
+    await expect(page.getByText(`正在載入${title==='我的定位'?'你的定位結果':title}…`)).toBeVisible();
+    if(title==='我的定位')await expect(page.getByRole('button',{name:'更新題目與已儲存答案'})).toBeEnabled();
+    await paint(page);
+    release();
+    await expect(page.locator(ready).first()).toBeVisible();
+    if(title==='我的定位'){
+      expect.soft(cards).toBe(1);
+      expect.soft(assessments).toBe(1);
+    }
+    await paint(page);
+    expect(await page.evaluate(()=>(window as MeasuredWindow).shift)).toBeLessThan(0.05);
+  });
+}
+
+test('positioning refreshes both reads on return without a profile event, and on profile updates',async({page,baseURL})=>{
+  const user=await signInForDirectVisit(page,baseURL!);
+  let title='首次載入',assessments=0;
+  await page.route(`**/api/v1/members/${user.user_id}`,async route=>{
+    const response=await route.fetch();
+    await route.fulfill({response,json:{...await response.json(),positioning_title:title}});
+  });
+  await page.route('**/api/v1/me/onboarding',async route=>{
+    assessments++;
+    await route.continue();
+  });
+  const role=page.locator('.positioning-result-role');
+  await page.goto(`/${assessmentHash}`);
+  await expect(role).toHaveText(title);
+  expect(assessments).toBe(1);
+  await page.evaluate(()=>{location.hash='guilds';});
+  await expect(page.locator('.guild-card').first()).toBeVisible();
+  title='其他分頁已修改';
+  await page.goBack();
+  await expect(role).toHaveText(title);
+  expect(assessments).toBe(2);
+  title='名片已更新';
+  await page.evaluate(()=>window.dispatchEvent(new Event('freedom-profile-updated')));
+  await expect(role).toHaveText(title);
+  expect(assessments).toBe(3);
+});
+
+test('a failed header card is shared once and positioning retries both reads',async({page,baseURL})=>{
+  const user=await signInForDirectVisit(page,baseURL!);
+  let cards=0,assessments=0;
+  await page.route(`**/api/v1/members/${user.user_id}`,route=>++cards===1?route.abort():route.continue());
+  await page.route('**/api/v1/me/onboarding',route=>{assessments++;return route.continue();});
+  await page.goto(`/${assessmentHash}`);
+  await expect(page.getByRole('button',{name:'重新載入定位結果'})).toBeVisible();
+  expect([cards,assessments]).toEqual([1,1]);
+  await page.getByRole('button',{name:'重新載入定位結果'}).click();
+  await expectSinglePositioningFlow(page);
+  expect([cards,assessments]).toEqual([2,2]);
+});
 
 test('positioning has one assessment entry and guild membership remains independently editable',async({page})=>{
   await login(page);await navigate(page, '我的定位');

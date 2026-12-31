@@ -18,7 +18,7 @@ import { RequestFeedback } from './RequestFeedback'
 import { MEMBER_ACCESS_EXPIRED_MESSAGE } from './access-fetch'
 import { ApiError } from './api'
 import {EntryResources} from './modules/EntryResources'
-import {dropHomeEntry, offerHomeEntry} from './modules/member-labels'
+import {dropMemberEntry, offerHomeEntry, offerPositioningEntry} from './modules/member-labels'
 import type { OnboardingView } from './modules/Onboarding'
 import { PlatformPurpose, entryIntentFromHash, entryIntentLabel, type EntryIntent } from './PlatformPurpose'
 import {readEventParticipationToken} from './modules/event-participation-token'
@@ -222,8 +222,10 @@ function MemberApp({initialGoogleCallback,storefront}:PortalEntry) {
   const sessionGeneration = useRef(0)
   const pendingMemberReturnRef = useRef<string | null>(null)
   const gateRead = useRef(0)
+  const entryRoute = useRef(0)
   const loadOnboarding = useCallback(async () => {
     if (!session) return
+    const route = entryRoute.current
     const request = ++gateRead.current, generation = sessionGeneration.current, login = client.sessionGeneration
     const current = () => request === gateRead.current && generation === sessionGeneration.current && login === client.sessionGeneration
     setGateError('')
@@ -231,15 +233,16 @@ function MemberApp({initialGoogleCallback,storefront}:PortalEntry) {
       const value = await client.get<OnboardingView>('/me/onboarding')
       if (!current()) return
       const {tab} = resolvePortalRoute(window.location.hash)
-      if ((!value.required || value.completed) && (tab === 'home' || tab === 'messages')) {
-        offerHomeEntry(client, session.user.user_id, value, readRecentEvents(client))
+      if ((!value.required || value.completed) && route === entryRoute.current) {
+        if (tab === 'home' || tab === 'messages') offerHomeEntry(client, session.user.user_id, value, readRecentEvents(client))
+        if (tab === 'positioning') offerPositioningEntry(client, session.user.user_id, value)
       }
       setOnboarding(value)
     } catch (error) {
       if (current()) setGateError(describeError(error).message)
     }
   }, [session])
-  useEffect(() => () => dropHomeEntry(client), [session, locationHash])
+  useEffect(() => () => { entryRoute.current++; dropMemberEntry(client) }, [session, locationHash])
   const loadSite=useCallback(() => { void client.get<SiteConfig>('/site/flags').then(value => { setSite(value); setSiteLoaded(true) }).catch(() => { setSite(null); setSiteLoaded(true) }) }, [])
   useEffect(loadSite,[loadSite])
   useEffect(() => { if (session) void loadOnboarding(); else setOnboarding(null) }, [session, loadOnboarding])

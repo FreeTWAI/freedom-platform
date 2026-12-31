@@ -4,7 +4,8 @@ import type { ModulePanelProps } from './shared';
 import { SkillBookIntro } from './SkillBookIntro';
 import { Onboarding, type OnboardingView } from './Onboarding';
 import type { MemberCardData } from './Membership';
-import { loadLabels } from './member-labels';
+import { loadLabels,loadOwnCard,takePositioningEntry } from './member-labels';
+import { refreshSkillDiscovery } from './skill-discovery-client';
 import {GuildAnswersSection} from './GuildQuestions';
 import {failure} from './positioning-shared';
 import './GuildDesign.css';
@@ -27,16 +28,28 @@ export function PositioningPanel({client,session,onNavigate,registerPendingLeave
     return !Object.values(risks.current).some(r=>r.dirty)||window.confirm('定位或小問答有尚未儲存的輸入。要捨棄並離開嗎？');
   });return()=>registerPendingLeave?.(null);},[registerPendingLeave]);
   const [summaryLoading,setSummaryLoading]=useState(true),[summaryError,setSummaryError]=useState<string|null>(null),summaryGeneration=useRef(0);
-  const loadSummary=useCallback(async()=>{
-    const generation=++summaryGeneration.current;
+  const loadSummary=useCallback(async(initial=false)=>{
+    const generation=++summaryGeneration.current,login=client.sessionGeneration;
+    const current=()=>generation===summaryGeneration.current&&login===client.sessionGeneration;
+    const userId=session.user.user_id;
+    const entry=initial?takePositioningEntry(client,userId):undefined;
     setSummaryLoading(true);setSummaryError(null);
     try {
-      const [assessment,member,labels]=await Promise.all([client.get<OnboardingView>('/me/onboarding'),client.get<MemberCardData>(`/members/${session.user.user_id}`),loadLabels(client)]);
-      if(generation===summaryGeneration.current)setSummary({assessment,member,labels});
-    } catch(e) {if(generation===summaryGeneration.current)setSummaryError(failure(e));}
-    finally {if(generation===summaryGeneration.current)setSummaryLoading(false);}
+      const card=entry?entry.card??loadOwnCard(client,userId):client.get<MemberCardData>(`/members/${userId}`);
+      const [assessment,member,labels]=await Promise.all([
+        entry?.onboarding??client.get<OnboardingView>('/me/onboarding'),
+        card.then(value=>{
+          // Start guild badges before the book action lays out without delaying the result.
+          if(current()&&value.primary_guild)void refreshSkillDiscovery();
+          return value;
+        }),
+        loadLabels(client),
+      ]);
+      if(current())setSummary({assessment,member,labels});
+    } catch(e) {if(current())setSummaryError(failure(e));}
+    finally {if(current())setSummaryLoading(false);}
   },[client,session.user.user_id]);
-  useEffect(()=>{void loadSummary();const refresh=()=>{void loadSummary();};window.addEventListener('freedom-profile-updated',refresh);return()=>{summaryGeneration.current++;window.removeEventListener('freedom-profile-updated',refresh);};},[loadSummary]);
+  useEffect(()=>{void loadSummary(true);const refresh=()=>{void loadSummary();};window.addEventListener('freedom-profile-updated',refresh);return()=>{summaryGeneration.current++;window.removeEventListener('freedom-profile-updated',refresh);};},[loadSummary]);
   useEffect(()=>{if(!retaking&&!summaryLoading&&retakeButton.current&&focusResult.current){focusResult.current=false;retakeButton.current.focus();}},[retaking,summaryLoading,summary]);
   const assessment=summary?.assessment,member=summary?.member,books=assessment?.skill_books??[];
   const abilityLabels=member?[...(member.capabilities??[]).map(id=>summary?.labels[id]??id),...(member.custom_capabilities??[])]:[];
@@ -50,7 +63,7 @@ export function PositioningPanel({client,session,onNavigate,registerPendingLeave
     <div hidden={retaking}><div className="stack">
     <p className="field-hint">查看已確認的公會方向，補充能力，或繼續上次的定位答案。推薦不是資格認證；加入公會仍由你最後確認。</p>
     {assessmentDraft&&<div className="actions"><button type="button" className="btn btn-ghost" ref={retakeButton} onClick={()=>{if(risks.current.questions.locked){setLeaveNotice('小問答操作尚未確認，請先重試原小問答。');return;}setRetaking(true);setLeaveNotice('');}}>繼續本頁的定位草稿</button></div>}
-    {summaryLoading&&<p role="status">正在載入你的定位結果…</p>}
+    {summaryLoading&&<p role="status" className="positioning-result-loading">正在載入你的定位結果…</p>}
     {summaryError&&<div className="banner banner-error" role="alert"><p>定位結果暫時無法載入：{summaryError}</p><button type="button" className="btn btn-ghost" onClick={()=>void loadSummary()}>重新載入定位結果</button></div>}
     {!summaryLoading&&!summaryError&&assessment&&member&&<section className="card positioning-result" aria-labelledby="positioning-result-title">
       <div className="positioning-result-heading"><h2 id="positioning-result-title" data-guide-anchor="positioning:result">我的定位結果</h2>{assessment.completed&&<span className="badge">{assessment.entry_mode==='quick'?'已選擇公會':'已完成定位'}</span>}</div>

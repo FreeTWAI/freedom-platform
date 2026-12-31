@@ -234,7 +234,7 @@ export function GuildsPanel({client,session,onNavigate,site,locationHash,registe
   }
   if(launchpadKey)return <GuildLaunchpad blockLoaders={blockLoaders} key={launchpadKey} client={client} guildKey={launchpadKey} entryAction={guildActionFromHash(locationHash)} mode="member" supplierConsoleEnabled={site?.supplier_console_enabled===true} userId={session.user.user_id} registerPendingLeave={registerPendingLeave} onBack={()=>{window.location.hash='guilds';}}/>;
   return <section className="module-panel guilds-panel" aria-label="公會目錄" onClickCapture={()=>setJoinedNotice(false)} onChangeCapture={()=>setJoinedNotice(false)}>
-    <section className="guild-hub-hero" aria-labelledby="guild-hub-title">
+    <section className="guild-hub-hero" aria-labelledby="guild-hub-title" aria-busy={loading}>
       <div className="guild-hub-intro"><h2 id="guild-hub-title">一起把專長做成作品</h2></div>
       {!loading&&!loadError&&<div className="guild-hub-next">
         <strong>{entryGuild?.name??'挑選你的第一個公會'}</strong>
