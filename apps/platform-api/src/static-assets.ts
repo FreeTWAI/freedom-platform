@@ -1,4 +1,5 @@
 import { FREETWAI_STICKERS } from '../../../modules/member-communications/freetwai-stickers.js';
+import { CHAT_STICKER_ATLAS } from '../../../modules/member-communications/stickers.js';
 
 export const IMMUTABLE_ASSET_CACHE_CONTROL = 'public, max-age=31536000, immutable';
 // Checked against the portal's Vite entryFileNames in static-cache-policy.test.ts.
@@ -10,9 +11,10 @@ const PUBLIC_IMAGE_PREFIXES = [
 ];
 const FAST_PATH_ASSET_EXTENSIONS = new Set(['js', 'css', 'woff', 'woff2', 'png', 'jpg', 'jpeg', 'webp', 'svg', 'ico']);
 // Exact public catalog entries only. A hash-shaped URL elsewhere is not approval to cache it.
-const HASHED_PUBLIC_STICKER_PATHS = new Set<string>(FREETWAI_STICKERS
-  .flatMap(sticker => [sticker.image, sticker.thumbnail])
-  .filter(path => /^\/art\/chat\/[^/]+\/[^/]+-[a-f0-9]{12}\.webp$/.test(path)));
+const HASHED_PUBLIC_STICKER_PATHS = new Set<string>([
+  CHAT_STICKER_ATLAS,
+  ...FREETWAI_STICKERS.flatMap(sticker => [sticker.image, sticker.thumbnail]),
+].filter(path => /^\/art\/chat\/[^/]+\/[^/]+-[a-f0-9]{12}\.webp$/.test(path)));
 
 export function isFastPathBuildAsset(pathname: string) {
   if (!pathname.startsWith('/assets/')) return false;

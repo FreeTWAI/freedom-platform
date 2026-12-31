@@ -102,6 +102,7 @@
     "tests/runtime/chat-content.test.ts",
     "tests/runtime/chat-sticker-image-retry.test.ts",
     "tests/e2e/chat-sticker-image-retry.spec.ts",
+    "apps/portal-web/public/art/chat/workshop-v1/atlas-642f37748ced.webp",
     "migrations/182_commerce_order_notifications.sql",
     "modules/member-communications/**"
   ],

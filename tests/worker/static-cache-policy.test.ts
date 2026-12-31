@@ -74,11 +74,13 @@ test('Node immutable policy uses the completed direct response, preserving 416 a
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
-const stickerPaths = FREETWAI_STICKERS.flatMap(sticker => [sticker.image, sticker.thumbnail]);
-const stickerVariants = [FREETWAI_STICKERS[0].image, FREETWAI_STICKERS[0].thumbnail];
+const legacyPng = '/art/chat/workshop-v1.png';
+const stickerPaths = [...FREETWAI_STICKERS.flatMap(sticker => [sticker.image, sticker.thumbnail]), CHAT_STICKER_ATLAS];
+const stickerVariants = [FREETWAI_STICKERS[0].image, FREETWAI_STICKERS[0].thumbnail, CHAT_STICKER_ATLAS];
 const privateImage = '/api/v1/me/conversations/00000000-0000-4000-8000-000000000001/messages/00000000-0000-4000-8000-000000000002/image';
 const unregisteredPaths = [
-  CHAT_STICKER_ATLAS,
+  legacyPng,
+  CHAT_STICKER_ATLAS.replace(/-[a-f0-9]{12}\.webp$/, '-000000000000.webp'),
   stickerVariants[0].replace(/-[a-f0-9]{12}\.webp$/, '-000000000000.webp'),
   '/art/chat/freetwai-v2/unregistered-image-0123456789ab.webp',
   stickerVariants[0].replace('/art/chat/', '/art/other/'),
@@ -127,7 +129,7 @@ function stickerWorker(assets: WorkerEnv['ASSETS']) {
 
 test('every registered sticker image and thumbnail has its exact content hash and stays outside the build fast path', async t => {
   assert.ok(stickerPaths.length > 0);
-  assert.equal(new Set(stickerPaths).size, FREETWAI_STICKERS.length * 2);
+  assert.equal(new Set(stickerPaths).size, FREETWAI_STICKERS.length * 2 + 1);
   for (const path of stickerPaths) {
     const hash = path.match(/^\/art\/chat\/[^/]+\/[^/]+-([a-f0-9]{12})\.webp$/)?.[1];
     assert.ok(hash, path);
@@ -138,7 +140,7 @@ test('every registered sticker image and thumbnail has its exact content hash an
     assert.equal(isHashedBuildAsset(path), false, path);
     assert.equal(isFastPathBuildAsset(path), false, path);
   }
-  t.diagnostic(`${FREETWAI_STICKERS.length} registered stickers, ${stickerPaths.length} distinct image/thumbnail files verified`);
+  t.diagnostic(`${FREETWAI_STICKERS.length} registered stickers plus the workshop atlas, ${stickerPaths.length} distinct files verified`);
 });
 
 test('Worker mounted assets cache every registered sticker for GET and HEAD, including ordinary query strings', async () => {
@@ -494,6 +496,7 @@ test('Worker cache overrides require a direct success, canonical public path and
     ['/brand//logo.png', 'image/png', 'no-store'],
     ['/journal-assets/other.webp', 'image/webp', short],
     ['/journal-assets/other.gif', 'image/gif', 'no-store'],
+    [legacyPng, 'image/png', 'no-store'],
     [CHAT_STICKER_ATLAS, 'image/png', 'no-store'],
     ['/go.js', 'text/javascript', revalidate],
     ['/go.js', 'text/css', 'no-store'],
@@ -541,6 +544,7 @@ test('Node and Worker classify every built file, with fixed scripts and styles r
   const policies: [RegExp, string][] = [
     [/^\/assets\/[^/]+-[\w-]{8}\.(js|css)$/, IMMUTABLE_ASSET_CACHE_CONTROL],
     [/^\/art\/chat\/freetwai-v2\/[^/]+\.webp$/, IMMUTABLE_ASSET_CACHE_CONTROL],
+    [/^\/art\/chat\/workshop-v1\/atlas-[a-f0-9]{12}\.webp$/, IMMUTABLE_ASSET_CACHE_CONTROL],
     [/^\/brand\/[^/]+\.(png|jpe?g|webp)$/, short],
     [/^\/brand\/skill-illustrations\/[^/]+\.webp$/, short],
     [/^\/art\/versefolk-[^/]+\.webp$/, short],

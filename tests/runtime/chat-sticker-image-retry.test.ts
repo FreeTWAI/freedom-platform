@@ -6,6 +6,7 @@ import {webcrypto} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {transformSync} from 'esbuild';
 import React from 'react';
+import sharp from 'sharp';
 import * as stickers from '../../modules/member-communications/stickers';
 import ts from '@typescript/typescript6';
 class HostNode {
@@ -141,11 +142,18 @@ function standalone(t:TestContext,component:any,initial:any){
  const render=(value=current)=>{current=value;flush(()=>root.render(React.createElement(component,current)));};t.after(()=>{flush(()=>root.unmount());document.body.removeChild(container);});render();
  const all=()=>descendants(container),find=(predicate:(n:HostNode)=>boolean)=>all().find(predicate);return {container,render,all,find};
 }
-test('legacy stickers reserve the intrinsic dimensions of the atlas',t=>{
- const atlas=readFileSync(new URL('../../apps/portal-web/public'+stickers.CHAT_STICKER_ATLAS,import.meta.url));
+test('legacy stickers reserve the intrinsic dimensions of the pixel-identical WebP atlas',async t=>{
+ const decode=(path:string)=>sharp(readFileSync(new URL('../../apps/portal-web/public'+path,import.meta.url))).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+ const original=await decode('/art/chat/workshop-v1.png');
+ const atlas=await decode(stickers.CHAT_STICKER_ATLAS);
+ assert.match(stickers.CHAT_STICKER_ATLAS,/\.webp$/);
+ assert.equal(atlas.info.width,original.info.width);
+ assert.equal(atlas.info.height,original.info.height);
+ assert.ok(atlas.data.equals(original.data),'atlas RGBA must match the PNG including fully transparent pixels');
  const h=standalone(t,module.exports.ChatSticker,{id:legacy.id}),image=h.find(n=>n.nodeName==='IMG')!;
- assert.equal(image.getAttribute('width'),String(atlas.readUInt32BE(16)));
- assert.equal(image.getAttribute('height'),String(atlas.readUInt32BE(20)));
+ assert.equal(image.getAttribute('src'),stickers.CHAT_STICKER_ATLAS);
+ assert.equal(image.getAttribute('width'),String(atlas.info.width));
+ assert.equal(image.getAttribute('height'),String(atlas.info.height));
 });
 test('the default sticker renderer remains non-interactive, including legacy social-comment hosts',t=>{
  const h=standalone(t,module.exports.ChatSticker,{id:supplied.id}),image=h.find(n=>n.nodeName==='IMG')!;flush(()=>props(image).onError());assert(h.container.textContent.includes(`[貼圖] ${supplied.label}`));assert.equal(h.all().filter(n=>n.nodeName==='BUTTON').length,0);
