@@ -68,7 +68,7 @@ const taskActions = {
 
 type HomeScope = ReturnType<typeof createHomeReadCycle>;
 type HomeValue<T> = {scope: HomeScope; value: T};
-type HomeMember = HomeValue<MemberCardData> & {reason: HomeRefreshReason};
+type HomeMember = HomeValue<MemberCardData> & {reason: HomeRefreshReason; grants?: unknown[]};
 type HomeGuildScope = {scope: HomeScope; guildKey: string | null};
 type HomeGuildValue<T> = {guildScope: HomeGuildScope; value: T};
 
@@ -191,7 +191,7 @@ export function MemberHome({ listingEnabled=false, client, session, onNavigate, 
       if (!ticket.isCurrent()) return;
       const priorFocus = document.activeElement;
       const retrying = reason === 'manual' && alertRef.current?.contains(priorFocus);
-      setMemberValue({scope, value: data, reason});
+      setMemberValue({scope, value: data, reason, grants: entry?.onboarding.skill_books});
       setLoadState({scope, loading: false, error: null});
       ticket.complete(true);
       if (retrying) focusFrame.current = requestAnimationFrame(() => {
@@ -270,7 +270,7 @@ export function MemberHome({ listingEnabled=false, client, session, onNavigate, 
     if (!currentMember || !guildScope.guildKey) return;
     const controller = new AbortController();
     void loadHomeNextSteps<IntroBook>({client, guildKey: guildScope.guildKey, signal: controller.signal,
-      preserveOnFailure: currentMember.reason === 'automatic',
+      grants: currentMember.grants, preserveOnFailure: currentMember.reason === 'automatic',
       onBook: value => setBookValue({guildScope, value}),
       onTask: value => setTaskValue({guildScope, value}),
     });

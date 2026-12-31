@@ -24,6 +24,8 @@ const booksUrl = (key: string) => (url: URL) =>
   url.pathname === '/api/v1/guilds/directory' && url.search === `?projection=books&guild_key=${key}`;
 async function prepare(page: Page, currentBook = () => book) {
   await stub(page, `/api/v1/members/${memberId}`, memberCard);
+  // These fixtures exercise the separate grant read, including held and failed replies.
+  await stub(page, '/api/v1/me/onboarding', {required: false, completed: true});
   await page.route(booksUrl(guild.guild_key), async route => {
     if (route.request().method() !== 'GET') return route.fallback();
     const response = await route.fetch();

@@ -376,7 +376,13 @@ test('a granted primary-guild book opens from the same next-step region', async 
     else items.push({ guild_key: guild.guild_key, skill_books: [skipped, granted] });
     await route.fulfill({ json: { ...data, items } });
   });
-  await stubJson(page, '/api/v1/me/skill-books', { items: [{ book_id: 'book-other', id: 'book-other' }, { book_id: granted.book_id }] });
+  const grants = [{ book_id: 'book-other', id: 'book-other' }, { book_id: granted.book_id }];
+  let grantReads = 0;
+  page.on('request', request => {
+    if (new URL(request.url()).pathname === '/api/v1/me/skill-books') grantReads++;
+  });
+  await stubJson(page, '/api/v1/me/onboarding', { required: false, completed: true, skill_books: grants });
+  await stubJson(page, '/api/v1/me/skill-books', { items: grants });
   await stubJson(page, '/api/v1/task-board/preview', { items: [] });
   await stubJson(page, '/api/v1/dashboard', { now: [] });
   await login(page);
@@ -395,6 +401,9 @@ test('a granted primary-guild book opens from the same next-step region', async 
   await expect(dialog.getByRole('heading', { name: granted.title, exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: '關閉技能書介紹', exact: true }).click();
   await expect(dialog).toBeHidden();
+  expect(grantReads).toBe(0);
+  await page.evaluate(() => window.dispatchEvent(new Event('freedom-profile-updated')));
+  await expect.poll(() => grantReads).toBe(1);
   await prompt.getByRole('button', { name: '分享作品與需求', exact: true }).click();
   await expect(page).toHaveURL(/#explore\/works$/);
   await expect(page.getByRole('heading', { name: '探索', level: 1, exact: true })).toBeVisible();
