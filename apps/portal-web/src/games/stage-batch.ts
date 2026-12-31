@@ -1,4 +1,4 @@
-import {BufferAttribute,Material,Matrix4,Mesh,MeshStandardMaterial,MeshPhysicalMaterial,MeshToonMaterial,Object3D,type BufferGeometry,type Group} from 'three';
+import {BufferAttribute,Uint16BufferAttribute,Uint32BufferAttribute,Material,Matrix4,Mesh,MeshStandardMaterial,MeshPhysicalMaterial,MeshToonMaterial,Object3D,type BufferGeometry,type Group} from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 
@@ -28,17 +28,20 @@ export function indexExactAttributes(geometry:BufferGeometry):boolean {
   const comparisonBudget=Math.min(inputBytes*4,32*1024*1024);
   const attributes=entries.map(([name,a])=>({name,a:a as BufferAttribute,
     bytes:new Uint8Array(a.array.buffer,a.array.byteOffset,a.array.byteLength),stride:a.itemSize*a.array.BYTES_PER_ELEMENT}));
-  const seen=new Map<number,number[]>(),sources:number[]=[],indices:number[]=[];
+  const seen=new Map<number,number|number[]>(),sources:number[]=[];
+  let indices=new Uint16BufferAttribute(count,1);
   for(let i=0;i<count;i++){
     let hash=2166136261;
     for(const {bytes,stride} of attributes)for(let j=i*stride;j<(i+1)*stride;j++)hash=Math.imul(hash^bytes[j],16777619);
-    const bucket=seen.get(hash)??[];
+    const bucket=seen.get(hash);
+    const size=bucket===undefined?0:typeof bucket==='number'?1:bucket.length;
     // Hashes only select candidates: collisions never merge unequal bits.
     let index:number|undefined;
-    for(const candidate of bucket){
+    for(let k=0;k<size;k++){
+      const candidate=typeof bucket==='number'?bucket:bucket![k];
+      const source=sources[candidate];
       let equal=true;
       for(const {bytes,stride} of attributes){
-        const source=sources[candidate];
         for(let j=0;j<stride;j++){
           if(++comparisons>comparisonBudget)return false;
           if(bytes[source*stride+j]!==bytes[i*stride+j]){equal=false;break;}
@@ -49,17 +52,25 @@ export function indexExactAttributes(geometry:BufferGeometry):boolean {
     }
     if(index===undefined){
       // A bounded bucket avoids collision-heavy quadratic comparison growth.
-      if(bucket.length>=64)return false;
-      index=sources.length;sources.push(i);bucket.push(index);seen.set(hash,bucket);
+      if(size>=64)return false;
+      index=sources.length;sources.push(i);
+      if(bucket===undefined)seen.set(hash,index);
+      else if(typeof bucket==='number')seen.set(hash,[bucket,index]);
+      else bucket.push(index);
+      // Match Three's arrayNeedsUint32: 0xffff is reserved for primitive restart.
+      if(index===65535)indices=new Uint32BufferAttribute(indices.array,1);
     }
-    indices.push(index);
+    indices.array[i]=index;
   }
-  const stride=attributes.reduce((sum,a)=>sum+a.stride,0),indexBytes=sources.length>65535?4:2;
+  const stride=attributes.reduce((sum,a)=>sum+a.stride,0),indexBytes=indices.array.BYTES_PER_ELEMENT;
   if(sources.length*stride+count*indexBytes>=count*stride)return false;
   const replacements=attributes.map(({name,a,bytes,stride})=>{
     const array=new (a.array.constructor as {new(length:number):typeof a.array})(sources.length*a.itemSize);
     const target=new Uint8Array(array.buffer,array.byteOffset,array.byteLength);
-    sources.forEach((source,i)=>target.set(bytes.subarray(source*stride,(source+1)*stride),i*stride));
+    for(let i=0;i<sources.length;i++){
+      const offset=sources[i]*stride;
+      for(let j=0;j<stride;j++)target[i*stride+j]=bytes[offset+j];
+    }
     const attribute=new BufferAttribute(array,a.itemSize,a.normalized);attribute.name=a.name;attribute.setUsage(a.usage);attribute.gpuType=a.gpuType;
     return {name,attribute};
   });
@@ -98,7 +109,11 @@ export function bakeRigidGroup(root:Group,owned:Set<BufferGeometry>,exclude=new 
     const eligible=canIndexMaterial(material,batch.meshes)&&batch.meshes.every(mesh=>hasExactIndexLayout(mesh.geometry));
     const pieces:BufferGeometry[]=[];
     try{
-      for(const mesh of batch.meshes){const cloned=mesh.geometry.clone(),piece=cloned.index?cloned.toNonIndexed():cloned;if(piece!==cloned)cloned.dispose();pieces.push(piece);piece.applyMatrix4(new Matrix4().multiplyMatrices(inverse,mesh.matrixWorld));}
+      for(const mesh of batch.meshes){
+        const piece=mesh.geometry.index?mesh.geometry.toNonIndexed():mesh.geometry.clone();
+        pieces.push(piece);
+        piece.applyMatrix4(new Matrix4().multiplyMatrices(inverse,mesh.matrixWorld));
+      }
       const merged=mergeGeometries(pieces,false);if(!merged)throw Error('模型合批未能完成。');
       if(eligible)indexExactAttributes(merged);
       owned.add(merged);const combined=new Mesh(merged,material);combined.castShadow=batch.cast;combined.receiveShadow=batch.receive;

@@ -18,6 +18,7 @@ import {newMarket,applyMarket} from '../../apps/portal-web/src/games/cooking/mar
 const PREVIEW_TOOLCHAIN=/^(?:three|vite|sharp|@img\/[^/]+|@playwright\/test|playwright|playwright-core)$/;
 // Preserve the original capture receipts. Pin the full portal config after changing worker chunking.
 const PREVIEW_TOOLCHAIN_PINS:Record<string,string>={
+  'apps/portal-web/src/games/stage-batch.ts':'cc183c266ad9402aa7f8a5de71fdcbbc471ee5b425425b53702cf78ccf3b6d17',
   'apps/portal-web/vite.config.ts':'402175de9d2f1948e7aba558492981a491e2b1ace1de003568da0d5c5640a0fd',
   'package.json':'18288335bce29ed36bfa8d4d1c20eecb4a5961d75b830c918881b1531915e993',
   'package-lock.json':'02b43f1ee54e93f8891bb5ab111b6aff097dde85396fa7ac6e6851a8d13d4404',
@@ -458,12 +459,17 @@ test('UX-8: all 66 native assemblies have finite bounded geometry, distinct real
   const signatures=new Set<string>();for(const r of RECIPES){const model=createDishModel(r.id),bounds=new Box3().setFromObject(model.root);assert.ok(bounds.min.y>=-.3,r.id);assert.ok(bounds.max.y<3.7,r.id);assert.ok(bounds.min.x>-3.5&&bounds.max.x<3.5&&bounds.min.z>-3.5&&bounds.max.z<3.5,r.id);assert.ok(model.geometries.size<80,r.id);const hash=createHash('sha256');model.root.traverse(o=>{if((o as DishMesh).isMesh){const mesh=o as DishMesh,p=mesh.geometry.getAttribute('position');assert.ok(p.count>0);for(const n of p.array)assert.ok(Number.isFinite(n),r.id);hash.update(Buffer.from(p.array.buffer,p.array.byteOffset,p.array.byteLength));const m=Array.isArray(mesh.material)?mesh.material[0]:mesh.material;hash.update((m as any).color.getHexString());}});signatures.add(hash.digest('hex'));let disposed=0;for(const g of model.geometries)g.addEventListener('dispose',()=>disposed++);model.dispose();model.dispose();assert.equal(disposed,model.geometries.size);assert.equal(model.root.children.length,0);}
   assert.equal(signatures.size,66);
 });
-// The retained capture receipts pin the pre-revamp package.json. The exact new
-// digest below changes only agent-contract build/check scripts; dependencies,
-// renderer source, lockfile and every captured image retain their receipt pins.
+// Keep the captured baker pinned to both receipts as well as checking the
+// optimized source. The stage batch tests compare the two implementations.
+async function checkPreviewInput(input:{path:string;sha256:string}){
+  if(input.path==='apps/portal-web/src/games/stage-batch.ts'){
+    assert.equal(await sourceInputHash('tests/runtime/fixtures/stage-batch-index-baseline.ts'),input.sha256);
+  }
+  assert.equal(await sourceInputHash(input.path),PREVIEW_TOOLCHAIN_PINS[input.path]??input.sha256);
+}
 test('UX-8: all 66 3D previews bind to the real model factory, native dimensions and immutable bytes',async()=>{
   const manifest=JSON.parse(await readFile(new URL('../../modules/absurd-daily/cooking-3d-art.json',import.meta.url),'utf8'));assert.equal(manifest.format,'freedom.cooking-3d-art/v1');assert.equal(manifest.previews.length,66);assert.deepEqual(manifest.previews.map((p:{recipe:string})=>p.recipe).sort(),RECIPES.map(r=>r.id).sort());
-  for(const input of manifest.source_inputs)assert.equal(await sourceInputHash(input.path),PREVIEW_TOOLCHAIN_PINS[input.path]??input.sha256);
+  for(const input of manifest.source_inputs)await checkPreviewInput(input);
   let bytes=0;for(const r of RECIPES){const entry=manifest.previews.find((p:{recipe:string})=>p.recipe===r.id),raw=await readFile(new URL(`../../${entry.path}`,import.meta.url)),info=await sharp(raw).metadata();assert.deepEqual([info.width,info.height],[512,384]);assert.equal(raw.length,entry.bytes);assert.equal(createHash('sha256').update(raw).digest('hex'),entry.sha256);assert.ok(entry.native.calls>0&&entry.native.calls<=100);assert.ok(entry.native.geometries<100);bytes+=raw.length;}assert.ok(bytes<=2.5*1024*1024);assert.equal(bytes,manifest.total_bytes);
 });
 
@@ -651,7 +657,7 @@ test('PT-7: party results extend the bounded v1 whitelist and strip untrusted pu
 test('PT-6: each tiny lobby preview binds to the actual procedural renderer, dimensions and immutable bytes',async()=>{
   const manifest=JSON.parse(await readFile(new URL('../../modules/absurd-daily/party-art.json',import.meta.url),'utf8'));
   assert.equal(manifest.format,'freedom.party-art/v1');assert.equal(manifest.previews.length,3);assert.equal(createHash('sha256').update(await readFile(new URL(`../../${manifest.source}`,import.meta.url))).digest('hex'),manifest.source_sha256);
-  for(const input of manifest.source_inputs??[])assert.equal(await sourceInputHash(input.path),PREVIEW_TOOLCHAIN_PINS[input.path]??input.sha256);
+  for(const input of manifest.source_inputs??[])await checkPreviewInput(input);
   let bytes=0;for(const g of PARTY_GAMES){const a=manifest.previews.find((p:{game:string})=>p.game===g.id);assert.ok(a);const raw=await readFile(new URL(`../../${a.path}`,import.meta.url)),info=await sharp(raw).metadata();assert.deepEqual([info.width,info.height],[640,480]);assert.equal(raw.length,a.bytes);assert.equal(createHash('sha256').update(raw).digest('hex'),a.sha256);bytes+=raw.length;}assert.ok(bytes<100000);
 });
 
