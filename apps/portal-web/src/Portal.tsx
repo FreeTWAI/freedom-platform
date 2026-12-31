@@ -497,7 +497,7 @@ function MemberApp({initialGoogleCallback,storefront}:PortalEntry) {
 }
 
 function LoginEntryBrand() {
-  return <img className="login-entry-logo" src="/brand/freedom-workshop-compact-transparent.png" alt="自由工坊" width="396" height="132" fetchPriority="high"/>;
+  return <img className="login-entry-logo" src="/brand/freedom-workshop-compact-transparent.webp" alt="自由工坊" width="396" height="132" fetchPriority="high"/>;
 }
 
 export function isPublicShareReturn(path: string | null): path is string {

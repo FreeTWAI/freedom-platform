@@ -2,7 +2,7 @@
 
 ## 最高視覺錨點
 
-使用者提供的自由工坊品牌圖 `apps/portal-web/public/brand/freedom-workshop.webp` 是整站與 RPG 的原始錨點。登入／註冊入口沿用既有透明字標 `apps/portal-web/public/brand/freedom-workshop-compact-transparent.png`（396×132），不重新生成或改寫原圖。保留原圖、中文字標與比例；不可重畫、裁掉字標，或被第三方品牌取代。
+使用者提供的自由工坊品牌圖 `apps/portal-web/public/brand/freedom-workshop.webp` 是整站與 RPG 的原始錨點。登入／註冊入口使用透明字標 `apps/portal-web/public/brand/freedom-workshop-compact-transparent.webp`，與保留的原圖 `apps/portal-web/public/brand/freedom-workshop-compact-transparent.png` 像素完全相同（396×132，無損轉檔），不重新生成或改寫原圖。保留原圖、中文字標與比例；不可重畫、裁掉字標，或被第三方品牌取代。
 
 原始品牌圖與 RPG 圖像保留。介面有「自由工坊－明亮」（預設）、「自由工坊－夜航」與「自由工坊－敘生」三種主題；品牌圖、中文字標及比例不變。原有 RPG 是未來工坊：公會基地、科技技能書、協作任務、角色名片。第三款敘生主題採 Ted 的 VERSEFOLK 治癒村落情緒與原創可愛插圖，不改原有 RPG 資產。圖像可有世界觀，資料不能捏造 XP、等級、人物、成就或成交。
 

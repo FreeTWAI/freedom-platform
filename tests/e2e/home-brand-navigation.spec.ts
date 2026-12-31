@@ -17,7 +17,7 @@ test('the wordmark is a guarded native home link and exploration never forces it
   await page.goto('/');
   const entryLogo=page.locator('.login-entry-logo');
   await expect(entryLogo).toBeVisible();
-  await expect(entryLogo).toHaveAttribute('src','/brand/freedom-workshop-compact-transparent.png');
+  await expect(entryLogo).toHaveAttribute('src','/brand/freedom-workshop-compact-transparent.webp');
   await expect(page.locator('.brand-home')).toHaveCount(0);
   await login(page);
   const home=page.locator('.brand-home'), exploration=page.locator('.home-participation-disclosure');
@@ -27,6 +27,7 @@ test('the wordmark is a guarded native home link and exploration never forces it
   await expect(exploration).toHaveJSProperty('open',false);
   await expect(page.getByRole('button',{name:/^(想分享什麼？|繼續編輯你的貼文…|繼續確認剛才的貼文…) 建立貼文$/})).toBeInViewport();
   const logo=home.locator('.brand-home-logo');
+  await expect(logo).toHaveAttribute('src','/brand/freedom-workshop-compact-transparent.webp');
   await expect(logo).toHaveJSProperty('naturalWidth',396);
   await expect(logo).toHaveJSProperty('naturalHeight',132);
   const cornerAlpha=await logo.evaluate(element=>{
@@ -86,7 +87,7 @@ test('compact header reserves its image space while loading and when the asset f
   await page.setViewportSize({width:320,height:844});
   let release!:()=>void;
   const held=new Promise<void>(resolve=>{release=resolve});
-  await page.route('**/brand/freedom-workshop-compact-transparent.png',async route=>{await held;await route.continue();});
+  await page.route('**/brand/freedom-workshop-compact-transparent.webp',async route=>{await held;await route.continue();});
   try{
     await login(page);
     const home=page.locator('.brand-home'),logo=home.locator('img');
@@ -95,8 +96,8 @@ test('compact header reserves its image space while loading and when the asset f
     release();
     await expect(logo).toHaveJSProperty('naturalWidth',396);
     expect(await logo.boundingBox()).toEqual(before);
-    await page.unroute('**/brand/freedom-workshop-compact-transparent.png');
-    await page.route('**/brand/freedom-workshop-compact-transparent.png',route=>route.abort());
+    await page.unroute('**/brand/freedom-workshop-compact-transparent.webp');
+    await page.route('**/brand/freedom-workshop-compact-transparent.webp',route=>route.abort());
     await page.reload();
     await expect(home).toHaveAccessibleName('自由工坊 · 會員首頁');
     for(const theme of ['light','dark','versefolk']){
@@ -167,7 +168,7 @@ for(const width of [320,390,768,1440])for(const theme of ['light','dark','versef
     await page.evaluate(value=>document.documentElement.dataset.theme=value,theme);
     const logo=page.locator('.login-entry-logo');
     await expect(logo).toBeVisible();
-    await expect(logo).toHaveAttribute('src','/brand/freedom-workshop-compact-transparent.png');
+    await expect(logo).toHaveAttribute('src','/brand/freedom-workshop-compact-transparent.webp');
     await expect(logo).toHaveAccessibleName('自由工坊');
     await expect(logo).toHaveJSProperty('naturalWidth',396);
     await expect(logo).toHaveJSProperty('naturalHeight',132);
@@ -203,7 +204,7 @@ for(const width of [320,390,768,1440])for(const theme of ['light','dark','versef
 
 test('login wordmark failure retains its space and accessible name through registration and reload',async({page})=>{
   await page.setViewportSize({width:390,height:844});
-  await page.route('**/brand/freedom-workshop-compact-transparent.png',route=>route.abort());
+  await page.route('**/brand/freedom-workshop-compact-transparent.webp',route=>route.abort());
   await page.goto('/');
   const logo=page.locator('.login-entry-logo');
   for(const action of ['login','register','reload']){

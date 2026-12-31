@@ -33,7 +33,8 @@ for(const held of [flags,session])test(`guest search waits for ${held} without l
   page.on('request',request=>{
     const path=new URL(request.url()).pathname;
     if(/^\/assets\/(auth-entry|storefront-return|storefront|primitives|GoogleAccount)-[^/]+\.js$/.test(path)
-      ||path==='/brand/freedom-workshop-compact-transparent.png'||path==='/api/v1/public/events')loginRequests.push(path);
+      ||path==='/brand/freedom-workshop-compact-transparent.png'||path==='/brand/freedom-workshop-compact-transparent.webp'
+      ||path==='/api/v1/public/events')loginRequests.push(path);
   });
   await page.route(held,async route=>{await gate.promise;await route.continue();});
   const first=page.waitForResponse(held===flags?session:flags);
