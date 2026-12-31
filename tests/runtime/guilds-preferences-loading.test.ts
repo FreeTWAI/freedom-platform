@@ -173,7 +173,7 @@ test('UX-V-14: unswitched #guilds skips /me/guild-preferences/v2 and omits the p
   const client = new PortalClient();
   client.get = (async (path: string) => {
     paths.push(path);
-    if (path === '/guilds/directory') return {items: [makeGuild(1, false), makeGuild(2, false)]};
+    if (path === '/guilds/directory?projection=cards') return {items: [makeGuild(1, false), makeGuild(2, false)]};
     if (path === '/me/guild-preferences') return {primary_guild_key: null, secondary_guild_keys: [], aggregate_version: 1};
     if (path === '/guild-applications') return {items: []};
     if (path === '/me/guild-preferences/v2') throw Error('503 preference_mapping_unavailable');
@@ -194,6 +194,7 @@ test('UX-V-14: unswitched #guilds skips /me/guild-preferences/v2 and omits the p
   });
   await act(async () => { await new Promise(r => setTimeout(r, 10)); });
 
+  assert.deepEqual(paths.filter(path => path.startsWith('/guilds/directory')), ['/guilds/directory?projection=cards']);
   assert.equal(paths.includes('/me/guild-preferences/v2'), false);
   assert.equal(paths.includes('/guild-categories'), false);
   const heroNext = findAll(container, n => /\bguild-hub-next\b/.test(n.className))[0];
@@ -211,7 +212,7 @@ test('UX-V-14: switched #guilds with compatibility legacy_projection loads /me/g
   const client = new PortalClient();
   client.get = (async (path: string) => {
     paths.push(path);
-    if (path === '/guilds/directory') return {items: guilds};
+    if (path === '/guilds/directory?projection=cards') return {items: guilds};
     if (path === '/me/guild-preferences') return {primary_guild_key: 'guild_1', secondary_guild_keys: [], aggregate_version: 1, compatibility: 'legacy_projection'};
     if (path === '/guild-applications') return {items: []};
     if (path === '/me/guild-preferences/v2') {

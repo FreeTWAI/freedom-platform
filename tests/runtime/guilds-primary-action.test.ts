@@ -164,7 +164,7 @@ function makeGuild(index: number, active: boolean, isPrimary = false): GuildSumm
 function makeClient(guilds: GuildSummary[]) {
   const client = new PortalClient();
   client.get = (async (path: string) => {
-    if (path === '/guilds/directory') return {items: guilds};
+    if (path === '/guilds/directory?projection=cards') return {items: guilds};
     if (path === '/me/guild-preferences') return {primary_guild_key: guilds.find(g => g.is_primary)?.guild_key ?? null, secondary_guild_keys: [], aggregate_version: 1};
     if (path === '/guild-applications') return {items: []};
     if (path === '/me/onboarding') return {completed: true, assessment_completed: true, required: true, state: 'completed', draft: null, result: null, primary_guild_key: guilds.find(g => g.is_primary)?.guild_key ?? null, skill_books: []};

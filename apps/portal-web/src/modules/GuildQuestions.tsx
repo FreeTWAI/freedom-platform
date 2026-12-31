@@ -4,6 +4,7 @@ import {useModuleMutation} from './shared';
 import type {GuildSummary} from './Onboarding';
 
 export type GuildEntryQuestion={id:string;prompt:string;options:{id:string;label:string}[]};
+type GuildQuestionSet=Pick<GuildSummary,'guild_key'|'entry_questions'>;
 type GuildAnswerItem={guild_key:string;name:string;question_set_version:string;outdated:boolean;answers:{question_id:string;prompt:string;option_id:string;label:string}[]|null;aggregate_version:number|null;updated_at:string|null};
 
 export function GuildQuestionFields({questions,answers,onChange,disabled=false,namePrefix='guild-q'}:{questions:GuildEntryQuestion[];answers:Record<string,string>;onChange:(questionId:string,optionId:string)=>void;disabled?:boolean;namePrefix?:string}){
@@ -11,7 +12,7 @@ export function GuildQuestionFields({questions,answers,onChange,disabled=false,n
 }
 
 export function GuildAnswersSection({client,onRiskChange}:{client:PortalClient;onRiskChange?:(dirty:boolean,locked:boolean)=>void}){
-  const [items,setItems]=useState<GuildAnswerItem[]|null>(null),[directory,setDirectory]=useState<GuildSummary[]>([]);
+  const [items,setItems]=useState<GuildAnswerItem[]|null>(null),[directory,setDirectory]=useState<GuildQuestionSet[]>([]);
   const [loading,setLoading]=useState(true),[loadError,setLoadError]=useState(''),[directoryError,setDirectoryError]=useState(''),[notice,setNotice]=useState('');
   const [editing,setEditing]=useState(''),[draft,setDraft]=useState<Record<string,string>>({});
   const [drafts,setDrafts]=useState<Record<string,{answers:Record<string,string>;item:GuildAnswerItem}>>({});
@@ -25,7 +26,7 @@ export function GuildAnswersSection({client,onRiskChange}:{client:PortalClient;o
   const questionsFor=useCallback((guildKey:string)=>directory.find(guild=>guild.guild_key===guildKey)?.entry_questions?.questions??[],[directory]);
   const load=useCallback(async(initial:boolean)=>{
     const sequence=++generation.current;if(initial)setLoading(true);setLoadError('');setDirectoryError('');
-    const [answers,guilds]=await Promise.allSettled([client.get<{items:GuildAnswerItem[]}>('/me/guild-answers'),client.get<{items:GuildSummary[]}>('/guilds/directory')]);
+    const [answers,guilds]=await Promise.allSettled([client.get<{items:GuildAnswerItem[]}>('/me/guild-answers'),client.get<{items:GuildQuestionSet[]}>('/guilds/directory?projection=questions')]);
     if(sequence!==generation.current||session.current!==client.sessionGeneration)return;
     if(answers.status==='fulfilled')setItems(answers.value.items);else setLoadError(answers.reason instanceof Error?answers.reason.message:'公會小問答暫時無法載入。');
     if(guilds.status==='fulfilled')setDirectory(guilds.value.items);else setDirectoryError(guilds.reason instanceof Error?guilds.reason.message:'題目暫時無法載入。');

@@ -78,13 +78,14 @@ type PreferenceView={aggregate_version:number;primaries:{category:CategoryName;g
 type CatalogItem={guild_key:string;name:string;category:CategoryName|null;category_review:'pending'|'approved';catalog_revision:string|null};
 type CategoryCatalog={catalog_revision:string;categories:{category:CategoryName;section:string;items:CatalogItem[]}[];pending:CatalogItem[]};
 type CategoryBoard={view:PreferenceView;catalog:CategoryCatalog};
+type GuildDirectoryCard=Omit<GuildSummary,'entry_questions'>;
 type PreferenceDraft={category:CategoryName;guild_key:string|null;catalog_revision:string;guildName:string;actionGuild:string};
 type LeaveRetry={guild:GuildSummary;clearPrimary:boolean;section?:string;membershipVersion:number;preferenceVersion:string};
 const CATEGORY_ORDER=['internal','external','professional_industry'] as const;
 
 export function GuildsPanel({client,session,onNavigate,site,locationHash,registerPendingLeave,blockLoaders}:ModulePanelProps&{blockLoaders?:GuildBlockLoaders;site?:{guild_launchpad_enabled?:boolean;supplier_console_enabled?:boolean}|null;locationHash:string;registerPendingLeave:(guard:(()=>boolean)|null)=>void}) {
   const [query,setQuery]=useState(''),[scope,setScope]=useState<'all'|'joined'>('all'),[topic,setTopic]=useState<GuildTopic|''>('');
-  const [guilds,setGuilds]=useState<GuildSummary[]>([]),[loading,setLoading]=useState(true),[loadError,setLoadError]=useState<string|null>(null),[notice,setNotice]=useState(''),[answerGuild,setAnswerGuild]=useState('');
+  const [guilds,setGuilds]=useState<GuildDirectoryCard[]>([]),[loading,setLoading]=useState(true),[loadError,setLoadError]=useState<string|null>(null),[notice,setNotice]=useState(''),[answerGuild,setAnswerGuild]=useState('');
   const [joinedNotice,setJoinedNotice]=useState(false);
   const [preferences,setPreferences]=useState<GuildPreferences|null>(null),[editing,setEditing]=useState(false),[secondaryDraft,setSecondaryDraft]=useState<string[]>([]);
   const [applications,setApplications]=useState<GuildApplication[]>([]),[showApply,setShowApply]=useState(false),[showAllApplications,setShowAllApplications]=useState(false);
@@ -106,7 +107,7 @@ export function GuildsPanel({client,session,onNavigate,site,locationHash,registe
   const load=useCallback(async(quiet=false)=>{
     const sequence=++generation.current;if(!quiet){setLoading(true);setLoadError(null);setError(null);}
     try{
-      const [g,p,a]=await Promise.all([client.get<{items:GuildSummary[]}>('/guilds/directory'),client.get<GuildPreferences>('/me/guild-preferences'),client.get<{items:GuildApplication[]}>('/guild-applications')]);
+      const [g,p,a]=await Promise.all([client.get<{items:GuildDirectoryCard[]}>('/guilds/directory?projection=cards'),client.get<GuildPreferences>('/me/guild-preferences'),client.get<{items:GuildApplication[]}>('/guild-applications')]);
       if(sequence!==generation.current)return;
       setGuilds(g.items??[]);setPreferences(p);setApplications(a.items??[]);if(quiet)setLoadError(null);
       if(!launchpadEnabled||p.compatibility!=='legacy_projection'){setBoard(null);return;}

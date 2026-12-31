@@ -30,7 +30,7 @@ async function setupGuilds(page: Page, masterId?: string, compatibility?: 'legac
     guild_experts: Array.from({ length: [0, 3, 1, 2, 3, 0][index] }, (_, expert) => ({ user_id: `expert-${index}-${expert}`, display_name: expert === 2 ? '專注跨領域音樂影像與內容共創的測試專家' : `測試專家 ${index}-${expert}`, avatar_url: null })),
     skill_books: index === 0 ? books : [books[index % books.length]],
   }));
-  await page.route('**/api/v1/guilds/directory', async route => {
+  await page.route('**/api/v1/guilds/directory?projection=cards', async route => {
     if(writes.length)await new Promise(resolve=>setTimeout(resolve,120));
     await route.fulfill({ json: { items: directory() } });
   });
@@ -412,7 +412,7 @@ test('directory disclosures preserve filters, joined totals and the visible crea
 
 test('an unfiltered directory says all joined only when every guild is joined', async ({ page }) => {
   const fixture = await setupGuilds(page);
-  await page.route('**/api/v1/guilds/directory', route => route.fulfill({ json: { items: fixture.directory().map((guild, index) => ({ ...guild, membership: { membership_id: `all-joined-${index}`, state: 'active', aggregate_version: 1 } })) } }));
+  await page.route('**/api/v1/guilds/directory?projection=cards', route => route.fulfill({ json: { items: fixture.directory().map((guild, index) => ({ ...guild, membership: { membership_id: `all-joined-${index}`, state: 'active', aggregate_version: 1 } })) } }));
   await login(page);
   await expect(group(page, '未加入公會')).toContainText('所有公會都已加入。');
   await expect(group(page, '公會目錄').getByLabel('我的公會概況', { exact: true })).toContainText('已加入 6 個公會');
@@ -450,7 +450,7 @@ for(const kind of ['set','leave'] as const)for(const denied of [403,412])test(`u
   const view=()=>({aggregate_version:committed?99:7,migration_state:'switched',invalidated:[],legacy:null,primaries:categories.map((category,index)=>({category,guild_key:kind==='leave'&&committed?null:index===0?keys[0]:kind==='set'&&committed&&index===1?keys[1]:null}))});
   await page.route('**/api/v1/me/guild-preferences/v2',route=>route.fulfill({json:view()}));
   await page.route('**/api/v1/guild-categories',route=>route.fulfill({json:{catalog_revision:'1',pending:[],categories:categories.map((category,index)=>({category,items:fixture.directory().filter((_,i)=>i%3===index).map(guild=>({guild_key:guild.guild_key,name:guild.name,category,category_review:'approved',catalog_revision:'1'}))}))}}));
-  await page.route('**/api/v1/guilds/directory',route=>route.fulfill({json:{items:fixture.directory().map((guild,index)=>kind==='leave'&&committed&&index===0?{...guild,membership:{...guild.membership,state:'left',aggregate_version:2}}:guild)}}));
+  await page.route('**/api/v1/guilds/directory?projection=cards',route=>route.fulfill({json:{items:fixture.directory().map((guild,index)=>kind==='leave'&&committed&&index===0?{...guild,membership:{...guild.membership,state:'left',aggregate_version:2}}:guild)}}));
   const writes:{path:string;body:unknown;key:string|undefined;version:string|undefined;preferenceVersion:string|undefined}[]=[];
   const commandPath=kind==='set'?'/me/guild-preferences/v2/set':`/guilds/${keys[0]}/leave-v2`;
   await page.route(`**/api/v1${commandPath}`,route=>{

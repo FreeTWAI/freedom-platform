@@ -19,7 +19,7 @@ async function login(page: Page) {
   await navigate(page, '職業公會');
 }
 async function fixtureGuilds(page: Page) {
-  await page.route('**/api/v1/guilds/directory', route => route.fulfill({ json: { items: guilds } }));
+  await page.route('**/api/v1/guilds/directory?projection=cards', route => route.fulfill({ json: { items: guilds } }));
   await page.route('**/api/v1/me/guild-preferences', route => route.fulfill({ json: { primary_guild_key: null, secondary_guild_keys: [], aggregate_version: 1 } }));
   await page.route('**/api/v1/me/skill-books', route => route.fulfill({ json: { items: [] } }));
   await page.route('**/api/v1/guild-applications', route => route.fulfill({ json: { items: [] } }));
@@ -173,7 +173,7 @@ test('onboarding recommendations show the master above three separate expert row
 
 test('leadership avatars fall back safely and the phone layout keeps names readable with compact guild controls',async({page})=>{
   const missingId='aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',missingUrl=`/api/v1/members/${missingId}/avatar?v=1`;let imageReads=0,externalReads=0;
-  await fixtureGuilds(page);await page.route('**/api/v1/guilds/directory',route=>route.fulfill({json:{items:[{...guilds[0],guild_master:{user_id:missingId,display_name:'圖片已移除的會長',avatar_url:missingUrl},guild_experts:[{user_id:'emoji-expert',display_name:'👩🏽‍💻 跨領域創作者',avatar_url:null},{user_id:'external-expert',display_name:'活動影像設計專家',avatar_url:'https://avatars.example.invalid/untrusted-photo.png'},{user_id:'missing-expert',display_name:'長名字也應該可以清楚閱讀的專業協作者',avatar_url:null}]},{...guilds[1],guild_master_nominee:{display_name:'預定會長',state:'pending'}}]}}));
+  await fixtureGuilds(page);await page.route('**/api/v1/guilds/directory?projection=cards',route=>route.fulfill({json:{items:[{...guilds[0],guild_master:{user_id:missingId,display_name:'圖片已移除的會長',avatar_url:missingUrl},guild_experts:[{user_id:'emoji-expert',display_name:'👩🏽‍💻 跨領域創作者',avatar_url:null},{user_id:'external-expert',display_name:'活動影像設計專家',avatar_url:'https://avatars.example.invalid/untrusted-photo.png'},{user_id:'missing-expert',display_name:'長名字也應該可以清楚閱讀的專業協作者',avatar_url:null}]},{...guilds[1],guild_master_nominee:{display_name:'預定會長',state:'pending'}}]}}));
   await page.route(`**${missingUrl}`,route=>{imageReads++;return route.fulfill({status:404,json:{detail:'頭像已移除'}});});await page.route('https://avatars.example.invalid/**',route=>{externalReads++;return route.abort();});
   await login(page);const card=page.getByRole('article',{name:'活動與空間公會',exact:true}),team=card.locator('.guild-leadership');await team.scrollIntoViewIfNeeded();await expect.poll(()=>imageReads).toBe(1);await expect(card.locator('.guild-master img')).toHaveCount(0);await expect(card.locator('.guild-master .member-avatar > span')).toHaveText('圖');await expect(card.locator('[data-user-id="emoji-expert"] .member-avatar > span')).toHaveText('👩🏽‍💻');await expect(card.locator('[data-user-id="external-expert"] img')).toHaveCount(0);expect(externalReads).toBe(0);
   await expect(page.getByRole('article',{name:'資安公會',exact:true}).locator('.guild-master .member-avatar > span')).toHaveText('預');
@@ -228,7 +228,7 @@ test('guild partner cards keep consent-filtered data, keyboard disclosure and th
 
 test('guild card admin retry after a lost response reuses the original operation tuple',async({page})=>{
   await fixtureGuilds(page);let viewer='',tier='intern';const id='bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb';
-  await page.route('**/api/v1/guilds/directory',route=>route.fulfill({json:{items:[{...guilds[0],guild_master:{user_id:viewer,display_name:'合成會長'},guild_experts:[]}]}}));
+  await page.route('**/api/v1/guilds/directory?projection=cards',route=>route.fulfill({json:{items:[{...guilds[0],guild_master:{user_id:viewer,display_name:'合成會長'},guild_experts:[]}]}}));
   await page.route('**/api/v1/members?*',route=>route.fulfill({json:{items:[{...member(1,'待設定的合成成員'),user_id:id,guild_roster:{member_tier:tier,aggregate_version:3,expert_aggregate_version:null,expert_active:false}}],total:1,next_offset:null}}));
   const writes:{body:string|null;key:string|undefined;version:string|undefined}[]=[];
   await page.route(`**/api/v1/guilds/guild_event_space/members/${id}/tier`,route=>{
