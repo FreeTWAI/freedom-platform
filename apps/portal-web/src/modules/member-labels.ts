@@ -1,4 +1,5 @@
 import type {PortalClient} from '../api';
+import type {RecentEventsRead} from '../share/RecentEvents';
 import type {MemberCardData} from './Membership';
 
 export type SkillGroup={id:string;label:string;options:{id:string;label:string}[]};
@@ -25,21 +26,27 @@ type HomeEntry = {
   userId: string;
   onboarding: HomeOnboarding;
   card?: Promise<MemberCardData>;
+  events?: RecentEventsRead;
 };
 const homeEntries = new WeakMap<PortalClient, HomeEntry>();
 
-export function offerHomeEntry(client: PortalClient, userId: string, onboarding: HomeOnboarding) {
-  homeEntries.set(client, {generation: client.sessionGeneration, userId, onboarding});
+export function offerHomeEntry(client: PortalClient, userId: string, onboarding: HomeOnboarding, events?: RecentEventsRead) {
+  homeEntries.set(client, {generation: client.sessionGeneration, userId, onboarding, events});
 }
 
 export function dropHomeEntry(client: PortalClient) {
   homeEntries.delete(client);
 }
 
-export function takeHomeEntry(client: PortalClient, userId: string) {
+export function peekHomeEntry(client: PortalClient, userId: string) {
   const entry = homeEntries.get(client);
-  dropHomeEntry(client);
   if (entry?.generation === client.sessionGeneration && entry.userId === userId) return entry;
+}
+
+export function takeHomeEntry(client: PortalClient, userId: string) {
+  const entry = peekHomeEntry(client, userId);
+  dropHomeEntry(client);
+  return entry;
 }
 
 // Settings can mount after the topbar has finished. A profile update replaces even an in-flight read.

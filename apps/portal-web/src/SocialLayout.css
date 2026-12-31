@@ -32,7 +32,8 @@
 /* Keep the new place picker compact so the first content item stays on screen. */
 .app-frame.social-layout .place-view-picker{flex-direction:row;align-items:center;gap:8px}
 .app-frame.social-layout .place-view-picker select{flex:1;width:auto}
-.app-frame.social-layout .workspace-main:has(.place-view-picker) .workspace-topbar{margin-bottom:0}
+/* Account always has a view picker, even while the page boundary is loading. */
+.app-frame.social-layout .workspace-main:is([data-page="account"],:has(.place-view-picker)) .workspace-topbar{margin-bottom:0}
 .app-frame.social-layout .workspace-page:has(>.place-view-picker){gap:8px}
 .app-frame.social-layout .place-view-picker+.stack{margin-top:0}
 .app-frame.social-layout .card{border-color:var(--line);background:var(--bg-elev);box-shadow:none;border-radius:14px}

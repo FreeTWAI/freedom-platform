@@ -1,7 +1,7 @@
 // Public routes, sign-in and the session and onboarding gates for the member workspace.
 import { GuestWallHome } from './modules/PublicObjectWall'
 import {mayHaveGuestTesterProgress} from '../../../modules/tester-map/progress-storage';
-import {RecentEvents} from './share/RecentEvents';
+import {RecentEvents, readRecentEvents} from './share/RecentEvents';
 import {guildTool} from './guild-tools/catalog';
 import {canonicalHash,currentLegacyHash,legacyHash,replaceLegacyAddress,resolvePortalRoute,safePortalReturn} from './portal-route';
 import {parseProfileRoute,canOpenGuestProfile} from './modules/profile-publication-route';
@@ -232,7 +232,7 @@ function MemberApp({initialGoogleCallback,storefront}:PortalEntry) {
       if (!current()) return
       const {tab} = resolvePortalRoute(window.location.hash)
       if ((!value.required || value.completed) && (tab === 'home' || tab === 'messages')) {
-        offerHomeEntry(client, session.user.user_id, value)
+        offerHomeEntry(client, session.user.user_id, value, readRecentEvents(client))
       }
       setOnboarding(value)
     } catch (error) {

@@ -153,9 +153,11 @@ function AccountSettings({client,session,lineEnabled,registerLeave,children,prof
     if(next==='public-page')setPublicPageVisited(true);
     setOpenSection(next);
   }
+  const loadingProfile=!account&&!loadError&&openSection==='profile';
+  const loadingStatus=!account&&!loadError&&<span role="status">載入會員資料…</span>;
   const locked=busy||saveLoading||lastFailureUnknown;
   const saveClass=loadError?'btn btn-secondary':'btn btn-primary';
-  const saveButton=<button type="submit" form={formId} className={saveClass} disabled={locked}>{busy||saveLoading?'儲存中…':'儲存修改'}</button>;
+  const saveButton=<button type="submit" form={formId} className={saveClass} disabled={locked||loadingProfile}>{busy||saveLoading?'儲存中…':'儲存修改'}</button>;
   return <section ref={panel} className="module-panel account-panel account-settings" onInvalidCapture={event=>{
     // Native validation must be able to reveal/focus a field in a closed disclosure.
     let parent=(event.target as HTMLElement).parentElement;
@@ -172,24 +174,24 @@ function AccountSettings({client,session,lineEnabled,registerLeave,children,prof
 
     <Status error={loadError||error} notice={notice}/>
     {loadError&&<button type="button" className="btn btn-small btn-ghost" disabled={locked} onClick={()=>{if(!dirty||window.confirm('放棄尚未儲存的修改，重新載入？'))void load();}}>重新載入我的資料</button>}
-    {!account&&!loadError&&<p role="status">載入會員資料…</p>}
+    {!loadingProfile&&loadingStatus}
     {lastFailureUnknown&&<div className="banner" role="alert"><p>儲存結果還沒確認，請先留在這裡。再次確認不會重複儲存。</p><button type="button" className="btn btn-small" disabled={busy} onClick={()=>void submit(undefined,true)}>確認儲存結果</button></div>}
     <details className="card account-settings-section" data-settings-section="profile" open={openSection==='profile'}>
       <summary onClick={event=>{event.preventDefault();selectSection('profile');}}><strong>個人資料</strong><span>名字、頭像和聯絡方式</span></summary>
-      <div className="stack account-settings-body">
-        {account&&contacts&&<>
+      <div className="stack account-settings-body" data-loading-profile={loadingProfile||undefined}>
+        {(accountReady||loadingProfile)&&<>
           <form id={formId} onSubmit={event=>void submit(event)} className="stack" aria-label="修改個人資料">
-            <label className="field">社群顯示名稱<input required minLength={1} maxLength={60} disabled={locked} aria-describedby="community-name-hint" data-guide-anchor="account:display-name" value={nickname} onChange={e=>setNickname(e.target.value)}/></label>
+            <label className="field">社群顯示名稱{loadingProfile&&loadingStatus}<input required minLength={1} maxLength={60} disabled={locked||loadingProfile} aria-describedby="community-name-hint" data-guide-anchor="account:display-name" value={nickname} onChange={e=>setNickname(e.target.value)}/></label>
             <p id="community-name-hint" className="field-hint">大家會看到這個名字。</p>
             <details className="account-settings-more"><summary>更多個人資料（選填）</summary><div className="stack">
-              <label className="field">我是（選填）<select disabled={locked} value={identityLabel} aria-describedby="member-identity-hint" onChange={e=>setIdentityLabel(e.target.value as IdentityLabel|'')}><option value="">不顯示</option>{Object.entries(identityLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+              <label className="field">我是（選填）<select disabled={locked||loadingProfile} value={identityLabel} aria-describedby="member-identity-hint" onChange={e=>setIdentityLabel(e.target.value as IdentityLabel|'')}><option value="">不顯示</option>{Object.entries(identityLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
               <p id="member-identity-hint" className="field-hint">由你自行選擇，會顯示在已登入夥伴可見的名片上；可隨時修改或選擇不顯示。</p>
 
             </div></details>
             <div className="actions">{saveButton}{dirty&&<span role="status">有修改尚未儲存</span>}</div>
             <p className="field-hint">儲存名字、聯絡方式和分享對象的修改；其他設定各自儲存。</p>
           </form>
-          <details data-settings-view="avatar" className="account-settings-more"><summary>更換頭像</summary><AvatarEditor client={client} nickname={account.nickname} initial={account.avatar} onSaved={avatar=>{setAccount(current=>current?{...current,avatar}:current);setMember(current=>current?{...current,avatar_url:avatar.avatar_url}:current);}}/></details>
+          <details inert={loadingProfile} data-settings-view="avatar" className="account-settings-more"><summary>更換頭像</summary>{account&&<AvatarEditor client={client} nickname={account.nickname} initial={account.avatar} onSaved={avatar=>{setAccount(current=>current?{...current,avatar}:current);setMember(current=>current?{...current,avatar_url:avatar.avatar_url}:current);}}/>}</details>
         </>}
         {profileExtras&&<OpenedDetails data-settings-view="recognition" className="account-settings-more" data-profile-recognition summary={<summary>我的稱號與社群認證</summary>}>
           <p>是否累積、是否展示，都由你自己選擇；不會自動公開個人頁。</p>
@@ -198,8 +200,8 @@ function AccountSettings({client,session,lineEnabled,registerLeave,children,prof
         <OpenedDetails data-settings-view="socialLinks" className="account-settings-more" summary={<summary>個人網站與社群連結</summary>}>
           <MemberSocialLinks registerLeave={childGuards.register} client={client} memberId={session.user.user_id}/>
         </OpenedDetails>
-        {member&&<OpenedDetails className="account-settings-more" summary={<summary>查看目前的會員名片</summary>}>
-          <CardData client={client}>{labels=><MemberCard member={member} labels={labels} client={client}/>}</CardData>
+        {(member||loadingProfile)&&<OpenedDetails inert={loadingProfile} className="account-settings-more" summary={<summary>查看目前的會員名片</summary>}>
+          {member&&<CardData client={client}>{labels=><MemberCard member={member} labels={labels} client={client}/>}</CardData>}
         </OpenedDetails>}
         <MemberCardCases client={client}/>
       </div>

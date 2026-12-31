@@ -520,7 +520,7 @@ function Workspace({
               }}/>
             <NotificationBell key={session.user.user_id+':'+session.csrf_token} client={client} preferencesEnabled={site?site.notification_preferences_enabled===true:null} onNavigate={navigateNotification}/><SettingsMenu seasonalPreference={seasonal.preference} onSeasonalPreference={seasonal.selectPreference} current={tab} onSelect={selectTab} name={headerMember?.nickname??session.user.display_name} avatar={<MemberAvatar nickname={headerMember?.nickname??session.user.display_name} avatarUrl={headerMember?.avatar_url} className="topbar-avatar"/>} onLogout={() => void logout()} logoutDisabled={Boolean(pending)}/></div>
           </header>
-          <section className="main workspace-main">
+          <section className="main workspace-main" data-page={tab}>
             <header ref={workspaceTopbar} className="topbar workspace-topbar">
               <div>
                 {launchpadOpen ? null : <h1 id="workspace-page-title">{workspaceTitle()}</h1>}
