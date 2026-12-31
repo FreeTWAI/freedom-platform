@@ -42,7 +42,7 @@ function deferred(){
 async function holdLabels(page:Page,origin:string,fail:boolean){
   const arrived=deferred(),release=deferred();
   const pending=new Set<Promise<void>>();
-  const matches=(url:URL)=>url.origin===origin&&url.pathname==='/api/v1/assessment-definition'&&url.search==='';
+  const matches=(url:URL)=>url.origin===origin&&url.pathname==='/api/v1/assessment-definition'&&url.search==='?projection=labels';
   const handler=async(route:Route)=>{
     if(route.request().method()!=='GET'){await route.continue();return;}
     const work=(async()=>{

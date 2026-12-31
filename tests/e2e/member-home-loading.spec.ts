@@ -106,7 +106,7 @@ test('a custom-only card displays its name before recommendations request labels
   await page.route(/\/assets\/MemberRecommendations-[^/]+\.js$/,async route=>{
     waiting=true;await held.promise;await route.continue();
   });
-  await page.route('**/api/v1/assessment-definition',route=>{
+  await page.route('**/api/v1/assessment-definition?projection=labels',route=>{
     labelReads++;
     return route.fulfill({json:{capability_categories:[],equipment_categories:[]}});
   });

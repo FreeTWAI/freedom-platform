@@ -211,7 +211,7 @@ test('requested page view opens only public page with one primary button and int
   const {AccountPanel}=mod.exports;
   const client=new PortalClient();
   const account={user_id:'10000000-0000-4000-8000-000000000001',avatar:{avatar_url:null,variant_version:null},nickname:'原本名字',identity_label:null,login_email:'a@local.test',email_verified:true,has_password:true,contacts:{email:{value:'a@local.test',audiences:[]},discord:{value:'',audiences:[]},github:{value:'',audiences:[]},line:{value:'',audiences:[]}},aggregate_version:1};
-  client.get=(async(p:string)=>p==='/me/account'?account:p==='/assessment-definition'?{capability_categories:[],equipment_categories:[]}:{user_id:account.user_id,nickname:account.nickname,avatar_url:null,primary_guild:null,capabilities:[]}) as typeof client.get;
+  client.get=(async(p:string)=>p==='/me/account'?account:p==='/assessment-definition?projection=labels'?{capability_categories:[],equipment_categories:[]}:{user_id:account.user_id,nickname:account.nickname,avatar_url:null,primary_guild:null,capabilities:[]}) as typeof client.get;
   const descendants=(n:NodeEl):NodeEl[]=>[n,...n.childNodes.flatMap(descendants)];
   const rProps=(n:NodeEl)=>n[Object.keys(n).find(k=>k.startsWith('__reactProps$'))!];
   const container=doc.createElement('div');doc.body.appendChild(container);

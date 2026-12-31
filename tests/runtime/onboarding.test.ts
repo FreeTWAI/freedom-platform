@@ -41,6 +41,24 @@ test('original assessment deterministically recommends three of eighteen guilds 
  assert.ok(definition.data.capability_categories.length>5);assert.ok(definition.data.equipment_categories.length>2);
 });
 
+test('directory labels preserve ordered assessment categories and options only on explicit opt-in',async()=>{
+ const member=await signIn(),path='/assessment-definition',full=await request(path,member);
+ const labels=await request(path+'?projection=labels',member);
+ assert.equal(labels.status,200);
+ assert.equal((await request(path+'?projection=labels')).status,401);
+ const categories=(groups:{id:string;label:string;options:{id:string;label:string}[]}[])=>
+   groups.map(({id,label,options})=>({id,label,options:options.map(({id,label})=>({id,label}))}));
+ assert.deepEqual(labels.data,{
+   capability_categories:categories(full.data.capability_categories),
+   equipment_categories:categories(full.data.equipment_categories),
+ });
+ for(const query of ['?projection=unknown','?projection=labels&projection=labels','?projection=labels&extra=1']){
+   const fallback=await request(path+query,member);
+   assert.equal(fallback.status,200);
+   assert.deepEqual(fallback.data,full.data,query);
+ }
+});
+
 test('every guild can be the first recommendation for at least one preference combination',()=>{
  const preferences=assessmentQuestions.filter(question=>question.kind==='preference');
  const reachable=new Set<string>();

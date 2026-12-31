@@ -151,7 +151,7 @@ function fixture(t:TestContext,initialScope:'accepted'|'incoming'='incoming'){
  const isIncomingCount=(r:any)=>r.method==='GET'&&r.path.startsWith('/friends/directory?')&&new URL('https://fixture.invalid'+r.path).searchParams.get('limit')==='1';
  const directory=()=>requests.filter(r=>r.method==='GET'&&r.path.startsWith('/friends/directory?')&&!isIncomingCount(r)&&!r.settled);
  const incomingCount=()=>requests.filter(r=>isIncomingCount(r)&&!r.settled);
- const rows=async(state='pending')=>{await settle();for(const r of pending('/assessment-definition'))await resolve(r,definition());const r=directory().at(-1);assert(r,'directory request');await resolve(r,{items:[privateCard(state)],total:1,next_offset:null});};
+ const rows=async(state='pending')=>{await settle();for(const r of pending('/assessment-definition?projection=labels'))await resolve(r,definition());const r=directory().at(-1);assert(r,'directory request');await resolve(r,{items:[privateCard(state)],total:1,next_offset:null});};
  const posts=()=>requests.filter(r=>r.method==='POST');
  render();return{client,container,button,click,clickRaw,requests,pending,directory,incomingCount,rows,resolve,reject,posts,render,unmount,navigations,shell,transport,
   back(){shell.selectTab('friends');},get route(){return route;},get messagesOpen(){return messagesOpen;}};

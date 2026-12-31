@@ -212,7 +212,7 @@ test('a failed member card load keeps quick links, claims nothing and recovers i
     return route.fallback();
   });
   // Skill labels only decorate the card; their failure never adds an alert.
-  await page.route('**/api/v1/assessment-definition', route => route.fulfill({ status: 503, body: '' }));
+  await page.route('**/api/v1/assessment-definition?projection=labels', route => route.fulfill({ status: 503, body: '' }));
   await page.reload();
   const summary = page.getByRole('region', { name: '我的會員摘要', exact: true, includeHidden: true });
   const guide = page.locator('.home-personal');

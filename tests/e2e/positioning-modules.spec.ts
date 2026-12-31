@@ -40,7 +40,7 @@ async function paint(page:Page){
 
 for(const [title,hash,read,ready] of [
   ['職業公會','#guilds','guilds/directory?projection=cards','.guild-card'],
-  ['我的定位',assessmentHash,'assessment-definition','.positioning-result'],
+  ['我的定位',assessmentHash,'assessment-definition?projection=labels','.positioning-result'],
 ] as const){
   test(`${title} stays still on a cold phone visit`,async({page,baseURL})=>{
     await page.setViewportSize({width:390,height:844});
