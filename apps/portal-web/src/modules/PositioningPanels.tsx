@@ -4,7 +4,8 @@ import { SECTION_LABELS } from '../../../../contracts/guild-launchpad/v1/guild-p
 import { useModuleMutation,type ModulePanelProps } from './shared';
 import { SkillBookIntro } from './SkillBookIntro';
 import { Onboarding, guildMasterLabel, type GuildSummary, type OnboardingView } from './Onboarding';
-import { loadLabels, type MemberCardData } from './Membership';
+import type { MemberCardData } from './Membership';
+import { loadLabels } from './member-labels';
 import './GuildDesign.css';
 import {GuildCard,useUniformGuildCards,type GuildCategorySlot} from './GuildCard';
 import {GuildLaunchpad} from './GuildLaunchpad';

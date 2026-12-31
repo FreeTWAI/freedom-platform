@@ -23,6 +23,7 @@
     "apps/portal-web/src/skill-social.tsx",
     "apps/portal-web/src/skill-social-guest.ts",
     "apps/portal-web/src/skill-social-widget.tsx",
+    "apps/portal-web/src/skill-author-card.ts",
     "tests/runtime/public-skill-social-loading.test.ts",
     "tests/e2e/public-skill-social-loading.spec.ts"
   ],

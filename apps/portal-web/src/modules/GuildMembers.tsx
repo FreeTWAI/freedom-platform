@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import type { PortalClient } from '../api';
 import { useModuleMutation } from './shared';
-import { loadLabels, type MemberCardData } from './Membership';
+import type { MemberCardData } from './Membership';
+import { loadLabels } from './member-labels';
+import './MemberDirectory.css';
 import { GuildMemberCard } from './GuildMemberCard';
 import './GuildMembers.css';
 

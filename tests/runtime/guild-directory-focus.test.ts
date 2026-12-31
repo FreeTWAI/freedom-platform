@@ -67,7 +67,7 @@ test('public verifier opens the search form advanced filters before selecting th
   assert.doesNotMatch(section, /\.member-directory\s+\.directory-advanced/, 'advanced filters are not descendants of the results container');
 });
 
-test('guild directory production preloads leave out the management workspace', async () => {
+test('guild and member production preloads exclude unrelated workspaces, directories and QR code', async () => {
   const { build } = await import('vite');
   const preloads = new Map<string, string[]>();
   const result = await build({ configFile: 'apps/portal-web/vite.config.ts', logLevel: 'silent', build: {
@@ -79,14 +79,27 @@ test('guild directory production preloads leave out the management workspace', a
   } });
   assert(!Array.isArray(result) && 'output' in result);
   const chunks = result.output.filter(asset => asset.type === 'chunk');
-  for (const entry of ['GuildDirectoryPage', 'PositioningPanels']) {
+  function modulesFor(entry: string) {
     const page = chunks.find(chunk => chunk.name === entry);
     assert.ok(page, entry);
     const files = preloads.get(page.fileName);
     assert.ok(files, `missing preloads for ${entry}`);
-    const modules = chunks.filter(chunk => chunk.fileName === page.fileName || files.includes(chunk.fileName)).flatMap(chunk => chunk.moduleIds);
+    return chunks.filter(chunk => chunk.fileName === page.fileName || files.includes(chunk.fileName)).flatMap(chunk => chunk.moduleIds);
+  }
+  const qrLibrary = /\/node_modules\/qrcode\//;
+  for (const entry of ['GuildDirectoryPage', 'PositioningPanels']) {
+    const modules = modulesFor(entry);
     assert.ok(modules.some(id => id.endsWith('/GuildAnnouncements.tsx')), entry);
     // Guild cards read announcements; writing them stays in the lazy workspace.
-    for (const id of modules) assert.doesNotMatch(id, /\/(GuildWorkspace|GuildReviews|AdminReviewCenter)\.tsx$/, `${entry} preloads ${id.split('/').pop()}`);
+    for (const id of modules) {
+      assert.doesNotMatch(id, /\/(GuildWorkspace|GuildReviews|AdminReviewCenter|Membership|MemberECard|MemberCardQr)\.tsx$/, `${entry} preloads ${id.split('/').pop()}`);
+      assert.doesNotMatch(id, qrLibrary, `${entry} preloads qrcode`);
+    }
+  }
+  for (const entry of ['Membership', 'FriendsPanel', 'MemberRecommendations', 'skill-social-widget']) {
+    for (const id of modulesFor(entry)) assert.doesNotMatch(id, qrLibrary, `${entry} preloads qrcode`);
+  }
+  for (const entry of ['PublicMemberPage', 'skill-author-card']) {
+    assert.ok(modulesFor(entry).some(id => qrLibrary.test(id)), `${entry} must preload qrcode`);
   }
 });
