@@ -609,7 +609,7 @@ export function AbsurdDaily() {
     const partyGame:PartyGameId|null=partyOf(game);
     const isMarket=game==='kitchen'&&!!recipe&&!!marketOf(recipe.id)&&new URLSearchParams(location.search).get('practice')!=='1';
     const bookNotice=saveNotice?<div className="ck-save-warning" role="status"><p>{saveNotice}</p>{bookFailed&&<button className="fw-arcade-secondary" onClick={()=>changeBook({kind:'retry'})}>重試保存食譜本</button>}</div>:null;
-    return <div className="fw-arcade-root fw-arcade-toy-console fw-arcade-shotengai"><a className="fw-arcade-skip" href="#fw-arcade-main">跳到遊戲內容</a><header className="fw-arcade-header" style={{flexWrap:'wrap'}}><a className="fw-arcade-brand" href="/"><img src="/brand/freedom-workshop-compact-transparent.png" alt="自由工坊" width="396" height="132" style={{width:132,height:44,maxWidth:'none',flexShrink:0}}/><span>遊戲大廳</span></a><a className="fw-arcade-home-link" href="/">回自由工坊 ↗</a></header><main id="fw-arcade-main" ref={main} tabIndex={-1}>
+    return <div className="fw-arcade-root fw-arcade-toy-console fw-arcade-shotengai"><a className="fw-arcade-skip" href="#fw-arcade-main">跳到遊戲內容</a><header className="fw-arcade-header" style={{flexWrap:'wrap'}}><a className="fw-arcade-brand" href="/"><img src="/brand/freedom-workshop-compact-transparent.webp" alt="自由工坊" width="396" height="132" style={{width:132,height:44,maxWidth:'none',flexShrink:0}}/><span>遊戲大廳</span></a><a className="fw-arcade-home-link" href="/">回自由工坊 ↗</a></header><main id="fw-arcade-main" ref={main} tabIndex={-1}>
       <MemberGameUpload hidden={Boolean(game)}/>
       <CommunityGameSubmission hidden={Boolean(game)}/>
       {!isMarket&&bookNotice}

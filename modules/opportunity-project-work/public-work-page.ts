@@ -53,7 +53,7 @@ export function publicWorkHtml(work: PublicWorkView, origin: string): string {
 <body>
   <a class="skip-link" href="#content">跳至作品內容</a>
   <header class="site-header">
-    <a class="brand" href="/" aria-label="自由工坊首頁"><img src="/brand/freedom-workshop-compact-transparent.png" alt="自由工坊"></a>
+    <a class="brand" href="/" aria-label="自由工坊首頁"><img src="/brand/freedom-workshop-compact-transparent.webp" alt="自由工坊" width="396" height="132"></a>
     <span class="site-label">公開作品</span>
   </header>
   <main id="content" tabindex="-1">
@@ -101,7 +101,7 @@ export function unavailableWorkHtml(): string {
 </head>
 <body>
   <header class="site-header">
-    <span class="brand"><img src="/brand/freedom-workshop-compact-transparent.png" alt="自由工坊"></span>
+    <span class="brand"><img src="/brand/freedom-workshop-compact-transparent.webp" alt="自由工坊" width="396" height="132"></span>
     <span class="site-label">公開作品</span>
   </header>
   <main id="content" tabindex="-1">

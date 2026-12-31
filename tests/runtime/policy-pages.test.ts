@@ -72,7 +72,7 @@ for(const wall of flags)test(`anonymous documents ignore identity and parameters
         assert.ok(html.includes('<p>'+tags.get('description')+'</p>'));
         assert.match(html,/<time datetime="2026-12-27">/);
         assert.match(html,/本頁依自由工坊 0\.16\.0（2026-12-27）的實際功能撰寫，尚未經法律專業審閱。/);
-        assert.ok(html.includes('href="/event-page.css"')&&html.includes('/brand/freedom-workshop-compact-transparent.png'));
+        assert.ok(html.includes('href="/event-page.css"')&&html.includes('<img class="logo" src="/brand/freedom-workshop-compact-transparent.webp"'));
         assert.ok(html.includes(`href="/${kind==='rules'?'privacy':'rules'}"`));
         assert.ok(html.includes(`href="${discord.url}" rel="noopener noreferrer"`));
         assert.doesNotMatch(html,/<script|<style|<form|id="root"|\/assets\/|private-fixture|other\.invalid/);

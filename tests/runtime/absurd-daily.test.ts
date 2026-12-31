@@ -1228,7 +1228,7 @@ test('AD-brand uses the approved transparent wordmark with local sizing and nati
   const tree=module.exports.default!(),[brand,home]=tree.props.children,logo=brand.props.children[0];
   assert.equal(brand.type,'a');assert.equal(brand.props.href,'/');assert.equal(brand.props.onClick,undefined);
   assert.equal(home.type,'a');assert.equal(home.props.href,'/');assert.equal(home.props.onClick,undefined);
-  assert.equal(logo.type,'img');assert.equal(logo.props.src,'/brand/freedom-workshop-compact-transparent.png');
+  assert.equal(logo.type,'img');assert.equal(logo.props.src,'/brand/freedom-workshop-compact-transparent.webp');
   assert.equal(logo.props.alt,'自由工坊');assert.equal(logo.props.width,'396');assert.equal(logo.props.height,'132');
   assert.equal(tree.props.style?.flexWrap,'wrap');
   assert.equal(logo.props.style?.width,132);assert.equal(logo.props.style?.height,44);

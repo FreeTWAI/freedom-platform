@@ -7,10 +7,10 @@
 
 - 重用 [#1201](https://github.com/FreeTWAI/freedom-platform/pull/1201) 的既有透明 PNG，
   來源提交 `4bbcdfcc2b59aa8ca6a48c3f60052c48c58226da`。
-- 原路徑：`apps/portal-web/public/brand/freedom-workshop-compact-transparent.png`。
-- Git blob：`feff6c97dc59d0a4a849d6d1754994cce53cea7f`。
-- SHA-256：`f33136a09613c25752b1a24ad8aa9ef76dde93f31425bb6c5e201fe6d51aa10e`。
-- 85,753 bytes，396×132 RGBA。圖片與 #1201 逐 byte 相同；原作者、品牌權利、
+- 遊戲大廳使用 `apps/portal-web/public/brand/freedom-workshop-compact-transparent.webp`（69,138 bytes），與保留的原圖 `apps/portal-web/public/brand/freedom-workshop-compact-transparent.png` 像素完全相同。
+- PNG 原圖的 Git blob 為 `feff6c97dc59d0a4a849d6d1754994cce53cea7f`。
+- PNG 原圖的 SHA-256 為 `f33136a09613c25752b1a24ad8aa9ef76dde93f31425bb6c5e201fe6d51aa10e`。
+- PNG 原圖為 85,753 bytes，396×132 RGBA。檔案與 #1201 逐 byte 相同。原作者、品牌權利、
   AI 去背及輸出來源說明仍以該 PR 為準，不把素材重新標為本次原創或 MIT。
 
 main 尚無該 PNG，因此本候選帶入相同檔案；與 #1201／Ted 的

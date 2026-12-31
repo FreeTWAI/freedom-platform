@@ -113,7 +113,7 @@ ${publicPageMeta({origin,path:'/'+kind,title,documentTitle:title,description:int
 <link rel="stylesheet" href="/event-page.css">
 </head><body>
 <header><nav aria-label="自由工坊">
-<a href="/"><img class="logo" src="/brand/freedom-workshop-compact-transparent.png" alt="自由工坊首頁" width="132" height="44"></a>
+<a href="/"><img class="logo" src="/brand/freedom-workshop-compact-transparent.webp" alt="自由工坊首頁" width="132" height="44"></a>
 <a class="btn" href="/${other}">${titles[other]}</a>
 </nav></header>
 <main><h1>${titles[kind]}</h1>
