@@ -72,9 +72,10 @@ export function assertGuildAnswers(guildKey:string,raw:unknown):Record<string,st
   }
   return answers;
 }
-export function presentGuildAnswers(guildKey:string,name:string,row:GuildAnswerRow|null){
+export function presentGuildAnswers(guildKey:string,name:string,row:GuildAnswerRow|null,includeQuestions=false){
   const current=entryQuestionsForGuild(guildKey);
-  if(!row)return {guild_key:guildKey,name,question_set_version:current.version,outdated:false,answers:null,aggregate_version:null,updated_at:null};
+  const guild={guild_key:guildKey,name,...(includeQuestions?{entry_questions:current}:{})};
+  if(!row)return {...guild,question_set_version:current.version,outdated:false,answers:null,aggregate_version:null,updated_at:null};
   const stored=row.answers??{},known=new Set(current.questions.map(item=>item.id));
   const answers:StoredGuildAnswer[]=[
     ...current.questions.filter(item=>Object.prototype.hasOwnProperty.call(stored,item.id)).map(item=>{
@@ -83,5 +84,5 @@ export function presentGuildAnswers(guildKey:string,name:string,row:GuildAnswerR
     }),
     ...Object.entries(stored).filter(([id])=>!known.has(id)).map(([questionId,optionId])=>({question_id:questionId,prompt:questionId,option_id:String(optionId),label:String(optionId)})),
   ];
-  return {guild_key:guildKey,name,question_set_version:row.question_set_version,outdated:row.question_set_sha256!==current.sha256,answers,aggregate_version:Number(row.aggregate_version),updated_at:new Date(row.updated_at).toISOString()};
+  return {...guild,question_set_version:row.question_set_version,outdated:row.question_set_sha256!==current.sha256,answers,aggregate_version:Number(row.aggregate_version),updated_at:new Date(row.updated_at).toISOString()};
 }

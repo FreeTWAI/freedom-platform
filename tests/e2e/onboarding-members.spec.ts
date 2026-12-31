@@ -578,10 +578,31 @@ test('positioning preserves the original command after a lost ACK and later refu
   expect(attempts).toHaveLength(3);expect(attempts[1]).toEqual(attempts[0]);expect(attempts[2]).toEqual(attempts[0]);
 });
 
+test('positioning retries answer and old-server question failures separately',async({page})=>{
+  await register(page,'題目重試');await completeOrientation(page);
+  const answers='**/api/v1/me/guild-answers?projection=questions';
+  const directory='**/api/v1/guilds/directory?projection=questions';
+  const item={guild_key:'guild_ai_vibe',name:'測試公會',question_set_version:'v1',outdated:false,answers:null,aggregate_version:null,updated_at:null};
+  await page.route(answers,route=>route.fulfill({json:{items:[item]}}));
+  await page.route(answers,route=>route.abort(),{times:1});
+  await page.route(directory,route=>route.abort(),{times:1});
+  await navigate(page,'我的定位');
+  const section=page.getByRole('region',{name:'公會小問答'});
+  await section.getByRole('button',{name:'重新載入小問答'}).click();
+  await expect(section.getByRole('article',{name:'測試公會'})).toBeVisible();
+  await expect(section.getByRole('button',{name:'重新載入小問答'})).toHaveCount(0);
+  const loaded=page.waitForResponse(response=>response.url().endsWith('/guilds/directory?projection=questions')&&response.ok());
+  await section.getByRole('button',{name:'重新載入題目'}).click();
+  await (await loaded).finished();
+  await expect(section.getByRole('button',{name:'重新載入題目'})).toHaveCount(0);
+  await section.getByRole('button',{name:'回答',exact:true}).click();
+  await expect(section.getByRole('group')).toHaveCount(4);
+});
+
 test('private guild answers distinguish return from discard and retain an unknown save',async({page})=>{
   await register(page,'公會答案草稿');await completeOrientation(page);
   const item={guild_key:'test_guild',name:'測試公會',question_set_version:'v1',outdated:false,answers:null,aggregate_version:null,updated_at:null};
-  await page.route('**/api/v1/me/guild-answers',route=>route.fulfill({json:{items:[item]}}));
+  await page.route('**/api/v1/me/guild-answers?projection=questions',route=>route.fulfill({json:{items:[item]}}));
   await page.route('**/api/v1/guilds/directory?projection=questions',route=>route.fulfill({json:{items:[{guild_key:'test_guild',entry_questions:{questions:[{id:'q1',prompt:'想練習什麼？',options:[{id:'a',label:'練習寫作'},{id:'b',label:'練習設計'}]}]}}]}}));
   await navigate(page,'我的定位');const card=page.getByRole('article',{name:'測試公會',exact:true});
   await card.getByRole('button',{name:'回答',exact:true}).click();await card.getByRole('radio',{name:'練習寫作',exact:true}).check();
@@ -624,7 +645,7 @@ test('removing saved custom choices alone protects unsaved positioning changes',
 test('guilds place renders partial directory items without skill_books before opening positioning',async({page})=>{
   await register(page,'部分公會目錄');await completeOrientation(page);
   const item={guild_key:'test_guild',name:'測試公會',question_set_version:'v1',outdated:false,answers:null,aggregate_version:null,updated_at:null};
-  await page.route('**/api/v1/me/guild-answers',route=>route.fulfill({json:{items:[item]}}));
+  await page.route('**/api/v1/me/guild-answers?projection=questions',route=>route.fulfill({json:{items:[item]}}));
   await page.route('**/api/v1/guilds/directory?projection=cards',route=>route.fulfill({json:{items:[{guild_key:'test_guild',name:'測試公會'}]}}));
   await page.route('**/api/v1/guilds/directory?projection=questions',route=>route.fulfill({json:{items:[{guild_key:'test_guild',entry_questions:{questions:[{id:'q1',prompt:'想練習什麼？',options:[{id:'a',label:'練習寫作'},{id:'b',label:'練習設計'}]}]}}]}}));
   await navigate(page,'職業公會');
