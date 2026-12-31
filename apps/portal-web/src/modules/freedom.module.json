@@ -46,6 +46,7 @@
     "tests/e2e/member-status-boundary.spec.ts",
     "apps/portal-web/src/modules/member-labels.ts",
     "apps/portal-web/src/modules/AccountSettingsPanel.tsx",
+    "apps/portal-web/src/modules/OpenedDetails.tsx",
     "apps/portal-web/src/modules/PublicMemberPage.tsx",
     "tests/runtime/public-member-download-stability.test.ts",
     "tests/e2e/public-member-download-stability.spec.ts",

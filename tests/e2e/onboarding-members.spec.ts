@@ -237,7 +237,9 @@ test('skill trees preserve choices across screen sizes and show only three featu
   const details=page.locator('.member-full-profile');await expect(details).not.toHaveAttribute('open');
   await details.locator('summary').click();for(const choice of choices)await expect(details).toContainText(choice.label);
   await expect(details).toContainText('我的錄音設備');
-  await page.reload();await expect(page.locator('.member-profile-card .ecard-capabilities li')).toHaveCount(3);
+  // Settings sections mount when first opened, so open the card section again after the reload.
+  await page.reload();await openAccountSettings(page,'查看目前的會員名片');
+  await expect(page.locator('.member-profile-card .ecard-capabilities li')).toHaveCount(3);
   const draft=(await (await page.request.get('/api/v1/me/onboarding')).json()).draft;
   expect(draft.featured_capabilities).toEqual([choices[0].id,choices[1].id,'custom:手工皮革製作']);
   expect(Object.values(draft.question_notes)).toContain('這是我的私人補充，不公開在名片。');

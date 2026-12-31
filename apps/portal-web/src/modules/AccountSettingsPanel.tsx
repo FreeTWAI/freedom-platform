@@ -1,4 +1,5 @@
 import {settingsSection, revealSettingsView, type SettingsSection, type SettingsView} from './account-settings-view';
+import {OpenedDetails} from './OpenedDetails';
 import {MemberCardCases} from './MemberCardCases';
 import {legacyHash} from '../portal-route';
 import {Suspense,useEffect,useId,useRef,useState,type FormEvent,type ReactNode} from 'react';
@@ -36,7 +37,7 @@ export function AccountPanel(props:AccountPanelProps){
   return <AccountSettings key={`${props.session.user.user_id}:${props.client.sessionGeneration}`} {...props}/>;
 }
 function AccountSettings({client,session,lineEnabled,registerLeave,children,profileExtras,requestedView=null,selection,notifications,publicPage}:AccountPanelProps){
-  const [account,setAccount]=useState<Account|null>(null),[nickname,setNickname]=useState(''),[identityLabel,setIdentityLabel]=useState<IdentityLabel|''>(''),[contacts,setContacts]=useState<Account['contacts']|null>(null),[loadError,setLoadError]=useState(''),[notice,setNotice]=useState(''),[member,setMember]=useState<MemberCardData|null>(null),[labels,setLabels]=useState<Record<string,string>>();
+  const [account,setAccount]=useState<Account|null>(null),[nickname,setNickname]=useState(''),[identityLabel,setIdentityLabel]=useState<IdentityLabel|''>(''),[contacts,setContacts]=useState<Account['contacts']|null>(null),[loadError,setLoadError]=useState(''),[notice,setNotice]=useState(''),[member,setMember]=useState<MemberCardData|null>(null);
   const mutationScope={userId:session.user.user_id,type:'account-settings'};
   const {mutate,busy,error,lastFailureUnknown}=useModuleMutation(client,mutationScope);
   const mutationState=sharingMutationState(mutationScope);
@@ -92,14 +93,13 @@ function AccountSettings({client,session,lineEnabled,registerLeave,children,prof
     try{
       const [a,m]=await Promise.all([
         client.get<Account>('/me/account'),
-        mount?loadOwnCard(client,userId):client.get<MemberCardData>(`/members/${userId}`),
+        loadOwnCard(client,userId,!mount),
       ]);
       if(!live()||sequence!==request.current)return;
       fill(a);setMember(m);
     }catch(e){if(live()&&sequence===request.current)setLoadError(fail(e));}
   }
-  // A failed label read still lets the share preview show raw capability IDs, as before.
-  useEffect(()=>{void load(true);void loadHomeLabels(client).then(value=>{if(live())setLabels(value);}).catch(()=>{if(live())setLabels({});});},[client,session.user.user_id]);
+  useEffect(()=>{void load(true);},[client,session.user.user_id]);
   function sameAccountProfile(first:Account|null,second:Account){
     if(!first)return false;
     const {aggregate_version:_first,...before}=first,{aggregate_version:_second,...after}=second;
@@ -191,17 +191,30 @@ function AccountSettings({client,session,lineEnabled,registerLeave,children,prof
           </form>
           <details data-settings-view="avatar" className="account-settings-more"><summary>更換頭像</summary><AvatarEditor client={client} nickname={account.nickname} initial={account.avatar} onSaved={avatar=>{setAccount(current=>current?{...current,avatar}:current);setMember(current=>current?{...current,avatar_url:avatar.avatar_url}:current);}}/></details>
         </>}
-        {profileExtras&&<details data-settings-view="recognition" className="account-settings-more" data-profile-recognition><summary>我的稱號與社群認證</summary><p>是否累積、是否展示，都由你自己選擇；不會自動公開個人頁。</p>{profileExtras(childGuards.register)}</details>}
-        <details data-settings-view="socialLinks" className="account-settings-more"><summary>個人網站與社群連結</summary><MemberSocialLinks registerLeave={childGuards.register} client={client} memberId={session.user.user_id}/></details>
-        {member&&<details className="account-settings-more"><summary>查看目前的會員名片</summary><MemberCard member={member} labels={labels} client={client}/></details>}
+        {profileExtras&&<OpenedDetails data-settings-view="recognition" className="account-settings-more" data-profile-recognition summary={<summary>我的稱號與社群認證</summary>}>
+          <p>是否累積、是否展示，都由你自己選擇；不會自動公開個人頁。</p>
+          <Suspense fallback={<p role="status">載入中…</p>}>{profileExtras(childGuards.register)}</Suspense>
+        </OpenedDetails>}
+        <OpenedDetails data-settings-view="socialLinks" className="account-settings-more" summary={<summary>個人網站與社群連結</summary>}>
+          <MemberSocialLinks registerLeave={childGuards.register} client={client} memberId={session.user.user_id}/>
+        </OpenedDetails>
+        {member&&<OpenedDetails className="account-settings-more" summary={<summary>查看目前的會員名片</summary>}>
+          <CardData client={client}>{labels=><MemberCard member={member} labels={labels} client={client}/>}</CardData>
+        </OpenedDetails>}
         <MemberCardCases client={client}/>
       </div>
     </details>
     {publicPage&&<details data-settings-view="page" className="card account-settings-section" data-settings-section="public-page" data-public-page open={openSection==='public-page'}><summary onClick={event=>{event.preventDefault();selectSection('public-page');}}><strong>公開個人頁</strong><span>誰能看你的個人頁、介紹、封面和版面</span></summary><div className="stack account-settings-body">{publicPageVisited && <Suspense fallback={<p role="status">載入公開個人頁…</p>}>
       {publicPage(publicPageGuards.register)}
     </Suspense>}</div></details>}
-    <details className="card account-settings-section" data-settings-section="member-share" data-settings-view="cardSharing" open={openSection==='member-share'}><summary onClick={event=>{event.preventDefault();selectSection('member-share');}}><strong>分享名片設定（免登入）</strong><span>見面時出示 QR Code，先確認你願意公開的內容</span></summary><div className="stack account-settings-body"><MemberShare client={client}
-      account={account&&{user_id:account.user_id,nickname:account.nickname,avatar:account.avatar}} member={member} labels={labels}/></div></details>
+    <OpenedDetails className="card account-settings-section" data-settings-section="member-share" data-settings-view="cardSharing" open={openSection==='member-share'}
+      summary={<summary onClick={event=>{event.preventDefault();selectSection('member-share');}}><strong>分享名片設定（免登入）</strong><span>見面時出示 QR Code，先確認你願意公開的內容</span></summary>}>
+      <div className="stack account-settings-body">
+        <CardData client={client} userId={member?.user_id}>{(labels,currentMember)=>
+          <MemberShare client={client} account={account&&{user_id:account.user_id,nickname:account.nickname,avatar:account.avatar}} member={currentMember} labels={labels}/>}
+        </CardData>
+      </div>
+    </OpenedDetails>
     <details className="card account-settings-section" data-settings-section="visibility" data-settings-view="privacy" open={openSection==='visibility'}>
       <summary data-guide-anchor="account:email-visibility" onClick={event=>{event.preventDefault();selectSection('visibility');}}><strong>誰能看到我</strong><span>聯絡方式和分享名片</span></summary>
       <div className="stack account-settings-body">
@@ -217,26 +230,50 @@ function AccountSettings({client,session,lineEnabled,registerLeave,children,prof
         </>}
       </div>
     </details>
-    <details className="card account-settings-section" data-settings-section="security" data-settings-view="security" open={openSection==='security'}>
-      <summary onClick={event=>{event.preventDefault();selectSection('security');}}><strong>帳號與安全</strong><span>密碼、登入裝置和進階設定</span></summary>
-      <div className="stack account-settings-body">
+    <OpenedDetails className="card account-settings-section" data-settings-section="security" data-settings-view="security" open={openSection==='security'}
+      summary={<summary onClick={event=>{event.preventDefault();selectSection('security');}}><strong>帳號與安全</strong><span>密碼、登入裝置和進階設定</span></summary>}>
+      {visited=><div className="stack account-settings-body">
         {account&&<EmailVerificationPanel client={client} email={account.login_email} verified={account.email_verified}/>}
-        {account&&<GoogleAccount client={client} hasPassword={account.has_password!==false}/>}
-        {account&&lineEnabled&&<LineAccount client={client} hasPassword={account.has_password!==false}/>}
+        {visited&&account&&<GoogleAccount client={client} hasPassword={account.has_password!==false}/>}
+        {visited&&account&&lineEnabled&&<LineAccount client={client} hasPassword={account.has_password!==false}/>}
         {account?.has_password===false&&<PasswordSetup client={client} email={account.login_email}/>}
-        <AccountSecurity client={client} hasPassword={account?account.has_password!==false:false} secondary={Boolean(loadError)} onAccountChanged={refreshSecurityVersion}/>
-        {account&&account.has_password!==false&&<details data-settings-view="twoFactor" className="account-settings-more"><summary>兩步驟驗證</summary><TotpSettings key={session.user.user_id} client={client} email={account.login_email}/></details>}
+        {visited&&<AccountSecurity client={client} hasPassword={account?account.has_password!==false:false} secondary={Boolean(loadError)} onAccountChanged={refreshSecurityVersion}/>}
+        {account&&account.has_password!==false&&<OpenedDetails data-settings-view="twoFactor" className="account-settings-more" summary={<summary>兩步驟驗證</summary>}>
+          <TotpSettings key={session.user.user_id} client={client} email={account.login_email}/>
+        </OpenedDetails>}
         {account&&account.has_password!==false&&<details data-settings-view="loginEmail" className="account-settings-more"><summary>更換登入信箱</summary><EmailChangePanel client={client} email={account.login_email}/></details>}
-        {notifications && <details className="account-settings-more" data-settings-view="notifications">
-          <summary>通知設定</summary>{notifications}
-        </details>}
+        {notifications && <OpenedDetails className="account-settings-more" data-settings-view="notifications" summary={<summary>通知設定</summary>}>
+          <Suspense fallback={<p role="status">載入中…</p>}>{notifications}</Suspense>
+        </OpenedDetails>}
         {typeof children==='function'?children(childGuards.register):children}
-        <details data-settings-view="connections" className="account-settings-more" data-account-connections><summary>連結 GitHub 與其他工具</summary><GitHubConnectionPanel/><a className="btn btn-secondary btn-small" href="#automation/connections">工具連線</a></details>
+        <OpenedDetails data-settings-view="connections" className="account-settings-more" data-account-connections summary={<summary>連結 GitHub 與其他工具</summary>}>
+          <GitHubConnectionPanel/><a className="btn btn-secondary btn-small" href="#automation/connections">工具連線</a>
+        </OpenedDetails>
         <OwnReports client={client}/>
         {account&&account.has_password!==false&&<details className="account-settings-more"><summary>停用帳號</summary><AccountDeactivation client={client} version={account.aggregate_version} disabled={locked}/></details>}
-      </div>
-    </details>
+      </div>}
+    </OpenedDetails>
   </section>;
+}
+
+// The topbar replaces the cached card on profile updates, including avatar saves
+// before sharing first opens. Wait for the panel's initial load or retry to succeed.
+function CardData({client,userId,children}:Pick<ModulePanelProps,'client'>&{
+  userId?:string;
+  children:(labels:Record<string,string>|undefined,member:MemberCardData|null)=>ReactNode;
+}){
+  const [labels,setLabels]=useState<Record<string,string>>();
+  const [member,setMember]=useState<MemberCardData|null>(null);
+  useEffect(()=>{
+    let active=true;
+    const generation=client.sessionGeneration;
+    const live=()=>active&&generation===client.sessionGeneration;
+    // A failed label read still lets the preview show raw capability IDs.
+    void loadHomeLabels(client).catch(()=>({})).then(value=>{if(live())setLabels(value);});
+    if(userId)void loadOwnCard(client,userId).then(value=>{if(live())setMember(value);}).catch(()=>{});
+    return()=>{active=false;};
+  },[client,userId]);
+  return children(labels,member);
 }
 
 function AudienceChoices({label,audiences,onChange,form,disabled}:{label:string;audiences:Audience[];onChange:(value:Audience[])=>void;form?:string;disabled?:boolean}){
