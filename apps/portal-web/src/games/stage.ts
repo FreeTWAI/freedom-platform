@@ -51,16 +51,14 @@ export function createStage(host: HTMLElement, onLost: () => void): Stage {
     const geometries = new Set<BufferGeometry>(), materials = new Set<Material>(), textures = new Set<Texture>(), shadows = new Set<DirectionalLight['shadow']>();
     let disposed = false, observer: ResizeObserver | undefined;
     const lost = (event: Event) => { event.preventDefault(); if (!disposed) onLost(); };
-    // A restored WebGL context has no usable depth contents, even if Three
-    // retains the light's render-target object and renderer shadow settings.
-    const restored = () => { if (!disposed) shadows.forEach(shadow => { shadow.needsUpdate = true; }); };
+    let restored: (() => void) | undefined;
     // AD-6: initialization can fail before the caller receives a Stage to dispose.
     function dispose() {
         if (disposed) return;
         disposed = true;
         observer?.disconnect();
         renderer.domElement.removeEventListener('webglcontextlost', lost);
-        renderer.domElement.removeEventListener('webglcontextrestored', restored);
+        if (restored) renderer.domElement.removeEventListener('webglcontextrestored', restored);
         instances.forEach(mesh => mesh.dispose());
         geometries.forEach(g => g.dispose());
         materials.forEach(m => m.dispose());
@@ -71,7 +69,8 @@ export function createStage(host: HTMLElement, onLost: () => void): Stage {
         renderer.domElement.remove();
     }
     try {
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, RULES.maxDpr));
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, RULES.maxDpr);
+    renderer.setPixelRatio(pixelRatio);
     renderer.toneMapping = NoToneMapping;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = PCFShadowMap;
@@ -183,8 +182,7 @@ export function createStage(host: HTMLElement, onLost: () => void): Stage {
           const pieces=batches.get(object.material)??[];
           let batch=pieces.find(b=>b.cast===object.castShadow&&b.receive===object.receiveShadow);
           if(!batch){batch={cast:object.castShadow,receive:object.receiveShadow,pieces:[]};pieces.push(batch);batches.set(object.material,pieces);}
-          const cloned=object.geometry.clone(),piece=cloned.index?cloned.toNonIndexed():cloned;
-          if(piece!==cloned)cloned.dispose();
+          const piece=object.geometry.index?object.geometry.toNonIndexed():object.geometry.clone();
           batch.pieces.push(piece.applyMatrix4(object.matrixWorld));
         });
         const baked:Mesh[]=[];
@@ -565,15 +563,30 @@ export function createStage(host: HTMLElement, onLost: () => void): Stage {
         renderer.render(scene, camera);
         ready = true;
     }
-    function resize() { if (disposed)
-        return;
+    function resize(force = false) {
+        if (disposed) return;
         // Bound software rendering/readback work without shrinking the CSS scene.
         // At maxDpr this is at most 960 x 720, matching the capture dimensions.
         const width = Math.max(1, host.clientWidth), height = Math.max(1, host.clientHeight);
         const scale = Math.min(1, 640 / width, 480 / height);
-        renderer.setSize(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)), false); if (lastView)
-        update(lastView); }
-    observer = new ResizeObserver(() => { try { resize(); } catch { if (!disposed) onLost(); } });
+        const w = Math.max(1, Math.round(width * scale)), h = Math.max(1, Math.round(height * scale));
+        // setSize clears the canvas. A rounded buffer can still have a new camera aspect.
+        const canvas = renderer.domElement;
+        if (canvas.width !== Math.floor(w * pixelRatio) || canvas.height !== Math.floor(h * pixelRatio)) {
+            renderer.setSize(w, h, false);
+        } else if (!force && camera.aspect === width / height) return;
+        if (lastView) update(lastView);
+    }
+    function onResize(force = false) {
+        try { resize(force); } catch { if (!disposed) onLost(); }
+    }
+    restored = () => {
+        if (disposed) return;
+        // Even a retained shadow target has lost its depth contents.
+        shadows.forEach(shadow => { shadow.needsUpdate = true; });
+        onResize(true);
+    };
+    observer = new ResizeObserver(() => onResize());
     observer.observe(host);
     resize();
     renderer.domElement.addEventListener('webglcontextlost', lost);

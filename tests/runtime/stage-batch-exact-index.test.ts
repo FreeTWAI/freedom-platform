@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {BufferGeometry,BufferAttribute,Float16BufferAttribute,InstancedBufferAttribute,Float32BufferAttribute,Uint8BufferAttribute,InterleavedBuffer,InterleavedBufferAttribute,Group,Mesh,SphereGeometry,MeshStandardMaterial,ShaderMaterial,Vector3,Raycaster,DoubleSide} from 'three';
 import {indexExactAttributes,bakeRigidGroup} from '../../apps/portal-web/src/games/stage-batch.js';
 import {bakeRigidGroup as baselineBake} from './fixtures/stage-batch-baseline.js';
+import {indexExactAttributes as referenceIndex} from './fixtures/stage-batch-index-baseline.js';
 import {createDishModel} from '../../apps/portal-web/src/games/cooking/dish-model.js';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -71,4 +72,78 @@ test('collision-heavy inputs fall back unchanged within bounded hashing work',()
  const before=g.attributes.position,original=Math.imul;let calls=0;
  try{Math.imul=()=>{calls++;return 0;};assert.equal(indexExactAttributes(g),false);}finally{Math.imul=original;}
  assert.equal(g.attributes.position,before);assert.equal(g.index,null);assert.ok(calls<=65*12,`hashed ${calls} bytes`);
+});
+
+// Frozen at 7a1f2e940. Unlike the older unindexed fixture above, this also
+// checks candidate order, work limits and Three's choice of index width.
+const referenceSource=readFileSync(new URL('./fixtures/stage-batch-index-baseline.ts',import.meta.url));
+assert.equal(createHash('sha256').update(referenceSource).digest('hex'),'c87936287eebda9a55310b6a864623df23d3aba3f9d83342b8b5a36b80a20fd0');
+
+function checkIndex(position:BufferAttribute,expected:boolean,collide=false){
+ const run=(index:typeof referenceIndex)=>{
+  const original=position.clone(),g=new BufferGeometry().setAttribute('position',original);
+  const imul=Math.imul;let hashed=0;
+  try{
+   if(collide)Math.imul=()=>{hashed++;return 0;};
+   assert.equal(index(g),expected);
+  }finally{Math.imul=imul;}
+  if(!expected){assert.equal(g.index,null);assert.equal(g.attributes.position,original);}
+  const digest=(a:BufferAttribute)=>createHash('sha256').update(a.array).digest('hex');
+  return {hashed,positions:digest(g.attributes.position as BufferAttribute),type:g.index?.array.constructor.name,indices:g.index&&digest(g.index)};
+ };
+ const before=run(referenceIndex),after=run(indexExactAttributes);
+ assert.deepEqual(after,before);
+ return after;
+}
+test('exact index matches the base for duplicates and a one-byte collision, including signed zero',()=>{
+ const tuples=new Float32BufferAttribute([0,0,0, -0,0,0, 0,0,0, -0,0,0, -0,0,0, 0,0,0],3);
+ for(const collide of [false,true])checkIndex(tuples,true,collide);
+});
+test('exact index keeps the base 64-entry bucket, byte budget and unchanged fallbacks',()=>{
+ // Differing first bytes keep 64-way collisions inside the comparison budget.
+ const positions=new Uint8Array(3000*12);
+ for(let i=0;i<64;i++)positions[i*12]=i;
+ positions[64*12]=63;
+ checkIndex(new BufferAttribute(positions,12),true,true);
+ positions[64*12]=64;
+ assert.equal(checkIndex(new BufferAttribute(positions,12),false,true).hashed,65*12);
+ // Differing last bytes exhaust the byte budget with only 12 candidates.
+ const costly=new Uint8Array(144*12);
+ for(let i=0;i<144;i++)costly[i*12+11]=i%12;
+ const {hashed}=checkIndex(new BufferAttribute(costly,12),false,true);
+ assert.ok(hashed>12*12&&hashed<costly.length);
+ checkIndex(new Float32BufferAttribute([0,0,0,1,1,1,2,2,2],3),false);
+});
+test('exact index promotes at the first 0xffff index even for long duplicate streams',()=>{
+ for(const unique of [65535,65536]){
+  const positions=new Float32Array(unique*9);
+  for(let i=0;i<positions.length;i+=3)positions[i]=(i/3)%unique;
+  assert.equal(checkIndex(new BufferAttribute(positions,3),true).type,unique===65535?'Uint16Array':'Uint32Array');
+ }
+});
+
+test('rigid batches convert indexed sources directly and dispose only their own pieces, including on failure',()=>{
+ for(const fail of [false,true]){
+  const indexed=new SphereGeometry(1,8,6),flat=indexed.toNonIndexed(),material=new MeshStandardMaterial();
+  const root=new Group().add(new Mesh(indexed,material),new Mesh(flat,material)),owned=new Set<BufferGeometry>();
+  const pieces=new Map<BufferGeometry,number>();
+  let disposed=0;
+  const watch=(piece:BufferGeometry)=>{
+   pieces.set(piece,0);
+   piece.addEventListener('dispose',()=>pieces.set(piece,pieces.get(piece)!+1));
+   if(fail&&pieces.size===2)piece.applyMatrix4=()=>{throw Error('controlled transform failure');};
+   return piece;
+  };
+  for(const source of [indexed,flat])source.addEventListener('dispose',()=>disposed++);
+  indexed.clone=()=>assert.fail('indexed source was cloned');
+  indexed.toNonIndexed=()=>watch(BufferGeometry.prototype.toNonIndexed.call(indexed));
+  flat.clone=()=>watch(new BufferGeometry().copy(flat));
+  if(fail)assert.throws(()=>bakeRigidGroup(root,owned),/controlled transform/);
+  else bakeRigidGroup(root,owned);
+  assert.deepEqual([...pieces.values()],[1,1]);
+  assert.equal(owned.size,fail?0:1);
+  owned.forEach(g=>g.dispose());
+  assert.equal(disposed,0);
+  indexed.dispose();flat.dispose();material.dispose();
+ }
 });

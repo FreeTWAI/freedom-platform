@@ -13,7 +13,7 @@ export function createDailyLightStage(host: HTMLElement, onLost?: () => void): S
     canvas.className = 'daily-light-canvas'; canvas.setAttribute('aria-hidden', 'true');
     canvas.style.width = '100%'; canvas.style.height = '100%'; canvas.style.display = 'block';
     let view: DailyView | null = null, disposed = false, observer: ResizeObserver | undefined;
-    let width = 1, height = 1, aspect = 1;
+    let width = canvas.width, height = canvas.height, aspect = 1;
     const camera = new PerspectiveCamera();
     function screen(p: WorldPoint) { const v = project(camera, p); return { x: (v.x + 1) * width / 2, y: (1 - v.y) * height / 2, z: v.z }; }
     function polygon(points: WorldPoint[], color: string, transform = identity, stroke = INK, line = 1.5) {
@@ -183,10 +183,15 @@ export function createDailyLightStage(host: HTMLElement, onLost?: () => void): S
     function resize() {
         if(disposed)return;
         const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight),scale=Math.min(window.devicePixelRatio||1,1.5,960/w,720/h);
+        const nextWidth=Math.max(1,Math.round(w*scale)),nextHeight=Math.max(1,Math.round(h*scale));
+        if(canvas.width!==nextWidth||canvas.height!==nextHeight){
+            width=canvas.width=nextWidth;height=canvas.height=nextHeight;
+        }else if(aspect===w/h)return;
         aspect=w/h;
-        width=canvas.width=Math.max(1,Math.round(w*scale));height=canvas.height=Math.max(1,Math.round(h*scale));draw();
+        draw();
     }
-    function dispose(){if(disposed)return;disposed=true;observer?.disconnect();canvas.remove();view=null;canvas.width=1;canvas.height=1;}
+    function dispose(){if(disposed)return;disposed=true;observer?.disconnect();canvas.oncontextrestored=null;canvas.remove();view=null;canvas.width=1;canvas.height=1;}
+    canvas.oncontextrestored=draw;
     try { host.append(canvas);observer=new ResizeObserver(() => { try { resize(); } catch (cause) { if (disposed) return; if (onLost) onLost(); else throw cause; } });observer.observe(host);resize(); }
     catch(cause){dispose();throw cause;}
     return {

@@ -504,3 +504,27 @@ for(const game of ['stamp','cash'] as const)test(`Daily ${game} capture retry cl
  assert.equal(h.results.length,1);assert.equal(h.results[0].details,summary.details);assert.equal(game==='stamp'?l.stamps:l.cash,score);assert.equal(l.done,true);assert.equal(l.clock.running,false);assert.equal(h.frames.size,0);assert.equal(h.nodes.some(n=>Object.hasOwn(n.props,'data-daily-overlay')),false);
  assert.equal(h.nodes.find(n=>n.type==='section').props['data-playing'],false);h.unmount();
 });
+
+test('daily light PHOTO observer skips repeated size writes and draws once for a real resize',()=>{
+ const h=lightStagePorts(),stage=h.create(),canvas=h.canvases[0];
+ let writes=0;
+ for(const key of ['width','height']){
+  let value=canvas[key];
+  Object.defineProperty(canvas,key,{get:()=>value,set:next=>{writes++;value=next;}});
+ }
+ const draws=()=>h.calls.filter(c=>c.canvas===0&&c.method==='setLineDash').length;
+ try{
+  stage.update(sceneView());
+  h.observers[0].callback();
+  assert.deepEqual([writes,draws()],[0,1]);
+  h.host.clientWidth=1600;h.host.clientHeight=800;h.observers[0].callback();
+  assert.deepEqual([writes,draws()],[2,2]);
+  h.host.clientWidth=1601;h.observers[0].callback();
+  assert.deepEqual([writes,draws()],[2,3]);
+  h.observers[0].callback();
+  assert.deepEqual([writes,draws()],[2,3]);
+  canvas.oncontextrestored();
+  assert.deepEqual([writes,draws()],[2,4]);
+ }finally{stage.dispose();}
+ assert.equal(canvas.oncontextrestored,null);
+});
