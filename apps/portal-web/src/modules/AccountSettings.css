@@ -5,6 +5,13 @@
 .account-settings-section > summary strong { font-size:1.15rem; }
 .account-settings-section > summary span { display:block; margin:4px 0 0 1.2em; color:var(--muted); font-size:1rem; }
 .account-settings-body { margin-top:16px; min-width:0; }
+/* Keep static hints in place and size the loading row with the actual name input. */
+[data-loading-profile] > form > .field { display:grid; }
+[data-loading-profile] > form > .field > * { grid-area:2 / 1; align-self:center; }
+[data-loading-profile] > form > .field > input,
+[data-loading-profile] > form > details,
+[data-loading-profile] > form button[type="submit"],
+[data-loading-profile] > [inert] { visibility:hidden; }
 .email-settings > h2 { font-size:1.02rem; letter-spacing:normal; }
 .account-settings-more > summary { cursor:pointer; padding:12px 4px; min-height:44px; }
 .account-settings-more > :not(summary) { margin-top:12px; }
