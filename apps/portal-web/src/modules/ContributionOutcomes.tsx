@@ -1,5 +1,4 @@
-import {AgentHandoff} from './AgentHandoff';
-import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
+import {useCallback,useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import type {PortalClient} from '../api';
 import {formatIsoLocal} from '../format';
 import {useModuleMutation} from './shared';
@@ -13,21 +12,22 @@ type Outcome={work_item_id:string;title:string;accepted_at:string;accepted_by_na
 type OutcomePage={accepted_count:number;entries:Outcome[];next_offset:number|null};
 const fail=(cause:unknown)=>cause instanceof Error?cause.message:'紀錄暫時無法載入。';
 
-export function MemberContributionOutcomes({client,memberId,active=true,revision=0}:{client:PortalClient;memberId?:string;active?:boolean;revision?:number}){
+export function MemberContributionOutcomes({client,memberId,active=true,revision=0,handoff}:{client:PortalClient;memberId?:string;active?:boolean;revision?:number;handoff?:ReactNode}){
   const [data,setData]=useState<OutcomePage|null>(null),[loading,setLoading]=useState(false),[error,setError]=useState('');
   const mounted=useRef(true),sequence=useRef(0),controller=useRef<AbortController|null>(null);
   const path=memberId?`/members/${memberId}/contribution-outcomes`:'/me/contribution-outcomes';
   const load=useCallback(async(offset=0)=>{
     const current=++sequence.current,generation=client.sessionGeneration;
+    const isCurrent=()=>mounted.current&&current===sequence.current&&generation===client.sessionGeneration;
     controller.current?.abort();const next=new AbortController();controller.current=next;setLoading(true);setError('');
     try{const value=await client.get<OutcomePage>(`${path}?limit=10&offset=${offset}`,{signal:next.signal});
-      if(mounted.current&&current===sequence.current&&generation===client.sessionGeneration)setData(previous=>({...value,entries:offset&&previous?[...previous.entries,...value.entries]:value.entries}));
-    }catch(cause){if(!next.signal.aborted&&mounted.current&&current===sequence.current&&generation===client.sessionGeneration)setError(fail(cause));}
-    finally{if(mounted.current&&current===sequence.current&&generation===client.sessionGeneration)setLoading(false);}
+      if(isCurrent())setData(previous=>({...value,entries:offset&&previous?[...previous.entries,...value.entries]:value.entries}));
+    }catch(cause){if(!next.signal.aborted&&isCurrent())setError(fail(cause));}
+    finally{if(isCurrent())setLoading(false);}
   },[client,path]);
   useEffect(()=>{mounted.current=true;setData(null);setError('');if(active)void load();return()=>{mounted.current=false;sequence.current++;controller.current?.abort();};},[active,load,revision]);
   return <section className="contribution-outcomes stack" aria-label={memberId?'夥伴的成果紀錄':'我的成果紀錄'}>
-    {!memberId&&<AgentHandoff screen="credit" task="讀取我的貢獻紀錄與成果"/>}
+    {!memberId&&handoff}
     <div className="contribution-heading"><h3>{memberId?'合作成果':'我的成果與角色'}</h3>{data&&<span className="badge">{data.accepted_count} 件已驗收工作</span>}<button className="btn btn-ghost" type="button" disabled={loading||!active} onClick={()=>void load()}>{loading?'更新中…':'更新成果'}</button></div>
     <p className="hint">每件工作只算一次。角色確認記錄實際分工，合作前可查看成果內容與確認人。</p>
     {loading&&!data&&<p role="status">正在讀取成果紀錄…</p>}
@@ -51,11 +51,12 @@ export function WorkContributionRoles({client,workItemId,onChanged}:{client:Port
   const path=`/work-items/${workItemId}/contribution-roles`;
   const load=useCallback(async(offset=0)=>{
     const current=++sequence.current,generation=client.sessionGeneration;
+    const isCurrent=()=>mounted.current&&current===sequence.current&&generation===client.sessionGeneration;
     controller.current?.abort();const next=new AbortController();controller.current=next;setLoading(true);setLoadError('');
     try{const value=await client.get<RolePage>(`${path}?limit=20&offset=${offset}`,{signal:next.signal});
-      if(mounted.current&&current===sequence.current&&generation===client.sessionGeneration)setPage(previous=>({...value,items:offset&&previous?[...previous.items,...value.items]:value.items}));
-    }catch(cause){if(!next.signal.aborted&&mounted.current&&current===sequence.current&&generation===client.sessionGeneration)setLoadError(fail(cause));}
-    finally{if(mounted.current&&current===sequence.current&&generation===client.sessionGeneration)setLoading(false);}
+      if(isCurrent())setPage(previous=>({...value,items:offset&&previous?[...previous.items,...value.items]:value.items}));
+    }catch(cause){if(!next.signal.aborted&&isCurrent())setLoadError(fail(cause));}
+    finally{if(isCurrent())setLoading(false);}
   },[client,path]);
   useEffect(()=>{mounted.current=true;setPage(null);setEditing(null);setConfirming(null);setSummary('');setEvidence('');setShare(false);setNotice('');setError(null);if(open)void load();return()=>{mounted.current=false;sequence.current++;controller.current?.abort();};},[client,workItemId]);
   useEffect(()=>{if(open)void load();},[open]);

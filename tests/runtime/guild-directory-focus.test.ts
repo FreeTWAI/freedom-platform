@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { registerHooks } from 'node:module';
 import test from 'node:test';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { PortalClient } from '../../apps/portal-web/src/api.js';
+
 // Execute the actual editor cancel handler, with explicit layout/focus ports.
 // These are not jsdom geometry or browser accessibility assertions; E2E covers
 // the native details/summary layout and focus behavior separately.
@@ -67,6 +72,26 @@ test('public verifier opens the search form advanced filters before selecting th
   assert.doesNotMatch(section, /\.member-directory\s+\.directory-advanced/, 'advanced filters are not descendants of the results container');
 });
 
+test('only the task board shows the handoff before the owner’s contribution heading', async t => {
+  const hooks = registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith('.css')) return {format: 'module', source: '', shortCircuit: true};
+      return nextLoad(url, context);
+    },
+  });
+  t.after(() => hooks.deregister());
+  const { TaskBoardPanel } = await import('../../apps/portal-web/src/modules/TaskBoardPanel.js');
+  const { MemberContributionOutcomes } = await import('../../apps/portal-web/src/modules/ContributionOutcomes.js');
+  const client = new PortalClient();
+  const board = renderToStaticMarkup(createElement(TaskBoardPanel, {client, onNavigate() {}}));
+  assert.match(board, /aria-label="我的成果紀錄"><div><button[^>]*>交給我的 Agent<\/button><\/div><div class="contribution-heading">/);
+
+  const handoff = createElement('button', null, '交給我的 Agent');
+  const member = renderToStaticMarkup(createElement(MemberContributionOutcomes, {client, memberId: 'other', handoff}));
+  assert.match(member, /夥伴的成果紀錄/);
+  assert.doesNotMatch(member, /交給我的 Agent/);
+});
+
 test('guild and member production preloads exclude unrelated workspaces, directories and QR code', async () => {
   const { build } = await import('vite');
   const preloads = new Map<string, string[]>();
@@ -87,6 +112,12 @@ test('guild and member production preloads exclude unrelated workspaces, directo
     return chunks.filter(chunk => chunk.fileName === page.fileName || files.includes(chunk.fileName)).flatMap(chunk => chunk.moduleIds);
   }
   const qrLibrary = /\/node_modules\/qrcode\//;
+  for (const entry of ['GuildDirectoryPage', 'PositioningPanels', 'FriendsPanel', 'Membership', 'AccountSettingsPanel']) {
+    for (const id of modulesFor(entry)) {
+      assert.doesNotMatch(id, /\/(AgentHandoff\.tsx|agent-operations\.ts)$/, `${entry} preloads ${id.split('/').pop()}`);
+    }
+  }
+  assert.ok(modulesFor('TaskBoardPanel').some(id => id.endsWith('/AgentHandoff.tsx')), 'task board must preload AgentHandoff');
   for (const entry of ['GuildDirectoryPage', 'PositioningPanels']) {
     const modules = modulesFor(entry);
     assert.ok(modules.some(id => id.endsWith('/GuildAnnouncements.tsx')), entry);
