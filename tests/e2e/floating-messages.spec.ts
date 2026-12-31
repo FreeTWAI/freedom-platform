@@ -225,7 +225,7 @@ test('one direct read refreshes the filtered bell once and clears only the chat 
     if(fixture.counts().reads)previews++;
     return route.fulfill({json:{items:[],unread_count:99}});
   });
-  await page.route('**/api/v1/me/notification-preferences/reminders',route=>{
+  await page.route('**/api/v1/me/notification-preferences/reminders?view=count',route=>{
     if(fixture.counts().reads)reminders++;
     return route.fulfill({json:{unread_count:reminders?3:2}});
   });
@@ -273,7 +273,7 @@ test('pending direct receipts reconcile every eight seconds without waking the i
   const history:number[]=[],lists:number[]=[],badges:number[]=[],legacy:number[]=[],bell:number[]=[],reminders:number[]=[];
   await page.route('**/api/v1/site/flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),notification_preferences_enabled:true}});});
   await page.route('**/api/v1/me/notifications?*',route=>{bell.push(second);return route.fulfill({json:{items:[],unread_count:20}});});
-  await page.route('**/api/v1/me/notification-preferences/reminders',route=>{reminders.push(second);return route.fulfill({json:{unread_count:notices}});});
+  await page.route('**/api/v1/me/notification-preferences/reminders?view=count',route=>{reminders.push(second);return route.fulfill({json:{unread_count:notices}});});
   await page.route('**/api/v1/me/message-unread',route=>{badges.push(second);return route.fulfill({json:{direct:0,guild:0,squad:0,world:0}});});
   page.on('request',request=>{if(request.url().endsWith('/channel-reminders'))legacy.push(second);});
   await page.route('**/api/v1/me/conversations?*',route=>{

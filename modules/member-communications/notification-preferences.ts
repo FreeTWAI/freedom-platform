@@ -180,7 +180,10 @@ export async function readEventBulletinReminders(pool: Pool, actor: Actor, now: 
     return { items: prefs.categories.events === 'instant' && !isNotificationQuietHours(prefs, now) ? await readableEventBulletins(q, actor) : [] };
   });
 }
-export async function readNotificationReminders(pool: Pool, actor: Actor, followingEnabled: boolean, now: Date, orderNotificationsEnabled=false): Promise<NotificationList> {
+type ReminderResult = NotificationList | Pick<NotificationList, 'unread_count'>;
+export function readNotificationReminders(pool: Pool, actor: Actor, followingEnabled: boolean, now: Date, orderNotificationsEnabled?: boolean): Promise<NotificationList>;
+export function readNotificationReminders(pool: Pool, actor: Actor, followingEnabled: boolean, now: Date, orderNotificationsEnabled: boolean, view: 'count' | 'full'): Promise<ReminderResult>;
+export async function readNotificationReminders(pool: Pool, actor: Actor, followingEnabled: boolean, now: Date, orderNotificationsEnabled=false, view: 'count' | 'full' = 'full'): Promise<ReminderResult> {
   return snapshot(pool, actor, async q => {
     const prefs = await load(q, actor, followingEnabled), quiet = isNotificationQuietHours(prefs, now);
     const suppressed = socialNotificationKinds.filter(kind => {
@@ -192,6 +195,8 @@ export async function readNotificationReminders(pool: Pool, actor: Actor, follow
     const unread = (await q.query(`SELECT count(*)::int AS n FROM member_notifications n
       WHERE n.community_id=$1 AND n.recipient_ref=$2 AND n.read_at IS NULL AND NOT(n.kind=ANY($3::text[]))
       AND ${eventNoticeAccessSql} AND ${notificationVisibilitySQL(orderNotificationsEnabled,'n')}`, [actor.community_id, actor.user_id, suppressed])).rows[0];
+    const unread_count = Number(unread.n);
+    if (view === 'count') return { unread_count };
     const items: Notification[] = [];
     for (const row of await unreadNotices(q, actor, suppressed, false, orderNotificationsEnabled)) {
       const group = category(row.kind);
@@ -208,7 +213,7 @@ export async function readNotificationReminders(pool: Pool, actor: Actor, follow
       items.push({ notification_id: row.notification_id, kind: row.kind, title: group === 'events' ? '活動通知' : row.title,
         body: '', created_at: new Date(row.created_at).toISOString(), read_at: null, action });
     }
-    return { items, unread_count: Number(unread.n), next_offset: null };
+    return { items, unread_count, next_offset: null };
   });
 }
 export async function readNotificationSummary(pool: Pool, actor: Actor, followingEnabled: boolean, now: Date): Promise<NotificationSummary> {

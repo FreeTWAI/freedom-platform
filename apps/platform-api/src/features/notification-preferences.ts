@@ -18,7 +18,11 @@ export function registerNotificationPreferenceRoutes(app: PlatformFeatureApp, co
       c.header('ETag',`"${preferences.version}"`);
       return c.json(preferences);
     });
-    app.get('/api/v1/me/notification-preferences/reminders',async c=>c.json(await readNotificationReminders(pool,c.get('actor'),followingEnabled,runtime.now?.()??new Date(),commerceOrderNotificationsInstalled(runtime))));
+    app.get('/api/v1/me/notification-preferences/reminders',async c=>{
+      const params=new URL(c.req.url).searchParams;
+      const view=params.size===1&&params.get('view')==='count'?'count':'full';
+      return c.json(await readNotificationReminders(pool,c.get('actor'),followingEnabled,runtime.now?.()??new Date(),commerceOrderNotificationsInstalled(runtime),view));
+    });
     app.get('/api/v1/me/notification-preferences/summary',async c=>c.json(await readNotificationSummary(pool,c.get('actor'),followingEnabled,runtime.now?.()??new Date())));
     app.get('/api/v1/me/notification-preferences/channel-reminders',async c=>c.json(await readChannelReminderCounts(pool,c.get('actor'),runtime.now?.()??new Date())));
     app.get('/api/v1/me/notification-preferences/following-reminders',async c=>c.json(await readFollowingReminders(pool,c.get('actor'),followingEnabled,runtime.now?.()??new Date())));
