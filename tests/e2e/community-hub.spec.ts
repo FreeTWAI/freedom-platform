@@ -30,3 +30,29 @@ test('members can open the hub from community and the old hub address remains an
   await expect(page.getByRole('button',{name:'查看社群入口總覽',exact:true})).toHaveCount(0);
   await page.goto('/#community-hub');await expect(page).toHaveURL(/#guilds\/community\/hub$/);await expect(page.locator('.community-hub')).toBeVisible();
 });
+
+test('friend links fit a small phone, support keyboard navigation and match the guest footer',async({page})=>{
+  await page.setViewportSize({width:320,height:740});
+  await page.goto('/#community-hub');
+  await expect(page.getByRole('heading',{name:'友站連結',exact:true})).toBeVisible();
+  const links=page.locator('.community-hub a[target="_blank"]');
+  await expect(links).toHaveCount(11);
+  await links.first().focus();
+  await expect(links.first()).toHaveAttribute('href','https://freetwai.com');
+  await page.keyboard.press('Tab');
+  await expect(links.nth(1)).toBeFocused();
+  for(const box of await links.evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().toJSON()))){
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.left).toBeGreaterThanOrEqual(0);
+    expect(box.right).toBeLessThanOrEqual(320);
+  }
+  const destinations=await links.evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href')).sort());
+  await page.goto('/');
+  await page.locator('details.login-more > summary').click();
+  const footer=page.getByRole('navigation',{name:'自由工坊社群'}).getByRole('link');
+  await expect(footer).toHaveCount(11);
+  await expect(footer.last()).toBeVisible();
+  expect(await footer.evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href')).sort())).toEqual(destinations);
+  await expect(page.locator('.community-footer a[target="_blank"][rel="noopener noreferrer"][referrerpolicy="no-referrer"]')).toHaveCount(11);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});

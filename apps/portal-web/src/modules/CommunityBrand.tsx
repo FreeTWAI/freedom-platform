@@ -9,7 +9,15 @@ export {communityLinks};
 
 export function CommunityLinks() {
   const {t}=useLanguage();
-  return <footer className="community-footer"><div><strong>自由工坊</strong><p>{t('community.tagline')}</p></div><nav aria-label={t('community.links')} data-guide-anchor="community:links">{communityLinks.map(link => <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{link.label} <span aria-hidden="true">↗</span></a>)}</nav></footer>;
+  return <footer className="community-footer">
+    <div><strong>{t('communityHub.friends')}</strong><p>{t('community.tagline')}</p></div>
+    <nav aria-label={t('community.links')} data-guide-anchor="community:links">
+      {communityLinks.map(link => <a key={link.url} href={link.url} aria-label={link.label+t('communityHub.newTab')}
+        target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">
+        {link.label} <span aria-hidden="true">↗</span>
+      </a>)}
+    </nav>
+  </footer>;
 }
 
 export function PolicyLinks({context}:{context:'join'|'footer'|'share'}){

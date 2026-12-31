@@ -1,8 +1,16 @@
 .community-hub { min-width: 0; }
 .community-hub-platforms, .community-hub-work { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1rem; }
 .community-hub-list, .community-hub-work { list-style: none; padding: 0; margin: 0; }
-.community-hub-list { display: grid; gap: 1.25rem; }
-.community-hub-list li { display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; }
+.community-hub-sites { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; }
+.community-hub-sites h2 { margin: 0; }
+.community-hub-platforms { align-items: start; }
+.community-hub-list li + li { border-top: 1px solid var(--line); }
+.community-hub-external {
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+  min-height: 44px; padding: .5rem 0; color: var(--ink); line-height: 1.6;
+  text-decoration: none;
+}
+.community-hub-external:hover, .community-hub-external:focus-visible { text-decoration: underline; text-underline-offset: .2em; }
 .community-hub .card, .community-hub li { min-width: 0; overflow-wrap: anywhere; }
 .community-hub .btn { max-width: 100%; white-space: normal; text-align: start; }
 .community-hub-work .btn { align-self: flex-start; }
