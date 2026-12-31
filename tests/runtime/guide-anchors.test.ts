@@ -76,7 +76,7 @@ test('permission and data dependent targets remain attached to the existing cond
   assert.match(section, /<section[^>]*data-guide-anchor=\{guideAnchor\}/);
   const workspace = readFileSync(path.join(moduleRoot, 'GuildWorkspace.tsx'), 'utf8');
   assert.match(workspace, /available\.length>0&&<nav[^>]*data-guide-anchor="guild-workspace:management"/);
-  const positioning = readFileSync(path.join(moduleRoot, 'PositioningPanels.tsx'), 'utf8');
+  const positioning = readFileSync(path.join(moduleRoot, 'PositioningResult.tsx'), 'utf8');
   assert.match(positioning, /!summaryLoading&&!summaryError&&assessment&&member&&<section/);
   assert.match(positioning, /<h2 id="positioning-result-title" data-guide-anchor="positioning:result"/);
   const events = readFileSync(path.join(moduleRoot, 'EventsPanel.tsx'), 'utf8');
