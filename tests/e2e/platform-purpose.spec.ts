@@ -77,7 +77,7 @@ test('public purpose is visible before the form on 320px in every theme, keeps t
     await expect(entry).toBeVisible();
     for(const role of entries){const button=entry.getByRole('button',{name:role.button,exact:true});await expect(button).toBeVisible();expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);}
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-    await expect(page.locator('.login-story .login-entry-logo')).toHaveAttribute('src','/brand/freedom-workshop-compact-transparent.png');
+    await expect(page.locator('.login-story .login-entry-logo')).toHaveAttribute('src','/brand/freedom-workshop-compact-transparent.webp');
     await page.screenshot({path:`test-results/platform-purpose-${theme}-320.png`,fullPage:true});
   }
 });
@@ -125,7 +125,7 @@ for(const viewport of [{width:390,height:844},{width:1280,height:800}])for(const
     await page.setViewportSize(viewport);
     let releaseImage!:()=>void;
     const imageGate=new Promise<void>(resolve=>{releaseImage=resolve;});
-    await page.route('**/brand/freedom-workshop-compact-transparent.png',async route=>{await imageGate;await route.continue();});
+    await page.route('**/brand/freedom-workshop-compact-transparent.webp',async route=>{await imageGate;await route.continue();});
     try{
       await page.goto('/',{waitUntil:'domcontentloaded'});
       await page.evaluate(value=>document.documentElement.dataset.theme=value,theme);
@@ -147,7 +147,7 @@ for(const viewport of [{width:390,height:844},{width:1280,height:800}])for(const
       const after=(await cta.boundingBox())!;
       expect(Math.abs(after.y-before.y)).toBeLessThanOrEqual(1);
       expect(Math.abs(after.height-before.height)).toBeLessThanOrEqual(1);
-      await expect(art).toHaveAttribute('src','/brand/freedom-workshop-compact-transparent.png');
+      await expect(art).toHaveAttribute('src','/brand/freedom-workshop-compact-transparent.webp');
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
       await page.screenshot({path:`test-results/visitor-first-${theme}-${viewport.width}.png`,fullPage:true});
     }finally{releaseImage();}

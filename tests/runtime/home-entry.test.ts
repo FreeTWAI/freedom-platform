@@ -269,7 +269,7 @@ import {createHash} from 'node:crypto';
 test('member home link uses the transparent compact logo without replacing the poster',()=>{
   const source=readFileSync(new URL('../../apps/portal-web/src/App.tsx',import.meta.url),'utf8');
   assert.match(source, /className="brand brand-home" href="\/#home" aria-label=/);
-  assert.match(source, /<img className="brand-home-logo" src="\/brand\/freedom-workshop-compact-transparent\.png" alt="自由工坊" width="396" height="132"\/>/);
+  assert.match(source, /<img className="brand-home-logo" src="\/brand\/freedom-workshop-compact-transparent\.webp" alt="自由工坊" width="396" height="132"\/>/);
   const logo=readFileSync(new URL('../../apps/portal-web/public/brand/freedom-workshop-compact-transparent.png',import.meta.url));
   assert.equal(createHash('sha256').update(logo).digest('hex'),'f33136a09613c25752b1a24ad8aa9ef76dde93f31425bb6c5e201fe6d51aa10e');
   const poster=readFileSync(new URL('../../apps/portal-web/src/modules/CommunityBrand.tsx',import.meta.url),'utf8');
@@ -282,10 +282,12 @@ test('member home link uses the transparent compact logo without replacing the p
 // These are real decoded deployment bytes, not a filename-only assertion.
 import sharp from 'sharp';
 test('header asset has transparency and bounded bytes; generic OG is opaque and correctly declared', async () => {
-  const header=readFileSync(new URL('../../apps/portal-web/public/brand/freedom-workshop-compact-transparent.png',import.meta.url));
+  const original=readFileSync(new URL('../../apps/portal-web/public/brand/freedom-workshop-compact-transparent.png',import.meta.url));
+  const header=readFileSync(new URL('../../apps/portal-web/public/brand/freedom-workshop-compact-transparent.webp',import.meta.url));
   const {data,info}=await sharp(header).ensureAlpha().raw().toBuffer({resolveWithObject:true});
   assert.deepEqual([info.width,info.height,info.channels],[396,132,4]);
-  assert.ok(header.length<100_000);
+  assert.ok(header.length<original.length);
+  assert.ok(data.equals(await sharp(original).ensureAlpha().raw().toBuffer()),'all RGBA bytes match the PNG');
   const alpha=Array.from({length:info.width*info.height},(_,i)=>data[i*4+3]);
   assert.equal(Math.min(...alpha),0); assert.equal(Math.max(...alpha),255);
   assert.ok(alpha.some(value=>value>0&&value<255),'antialiased alpha edges remain');
@@ -308,7 +310,8 @@ test('login and registration use the existing transparent wordmark without chang
   runInNewContext(transformSync(`${component[0]};globalThis.renderBrand=LoginEntryBrand;`,{loader:'tsx',jsxFactory:'createElement'}).code,context);
   const html=renderToStaticMarkup(context.renderBrand!());
   assert.match(html,/<img class="login-entry-logo"/);
-  assert.match(html,/src="\/brand\/freedom-workshop-compact-transparent\.png"/);
+  assert.match(html,/src="\/brand\/freedom-workshop-compact-transparent\.webp"/);
+  assert.match(html,/rel="preload" as="image" href="\/brand\/freedom-workshop-compact-transparent\.webp"/);
   assert.match(html,/alt="自由工坊"/);
   assert.match(html,/width="396" height="132"/);
   assert.doesNotMatch(html,/brand-poster|freedom-workshop\.webp/);

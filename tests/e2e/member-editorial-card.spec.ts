@@ -30,9 +30,9 @@ async function openEditorialCard(page:Page,held:Promise<void>=Promise.resolve())
   await page.goto(`/member-cards/${token}`);
 }
 
-test.describe('public card poster',()=>{
-  test.use({viewport:{width:390,height:844},deviceScaleFactor:2});
-  test('starts the 660px poster before the card arrives and downloads only that file',async({page})=>{
+for(const deviceScaleFactor of [2,3])test.describe(`public card poster at ${deviceScaleFactor}x`,()=>{
+  test.use({viewport:{width:390,height:844},deviceScaleFactor});
+  test('starts the poster before the card arrives and downloads only that file',async({page})=>{
     const requests:string[]=[];
     page.on('request',request=>{
       const path=new URL(request.url()).pathname;
@@ -40,7 +40,8 @@ test.describe('public card poster',()=>{
     });
     let release!:()=>void;
     await openEditorialCard(page,new Promise<void>(resolve=>{release=resolve;}));
-    const expected='/brand/freedom-workshop-660.webp';
+    // At 3x the widest card needs the original to keep the fine lettering sharp.
+    const expected=deviceScaleFactor===2?'/brand/freedom-workshop-660.webp':'/brand/freedom-workshop.webp';
     // The poster must not wait for the card's design: it is the page's largest image.
     await expect.poll(()=>requests).toEqual([expected]);
     release();
