@@ -544,6 +544,22 @@ test('PERF-12-3: App.tsx imports only types from ./modules/Community and BrandPo
   assert.equal(hasSuffix(appGraph, '/modules/CommunityBrand.tsx'), true, 'App static graph should include CommunityBrand.tsx');
 });
 
+test('Membership imports MemberECard only as a type', () => {
+  const source = readFileSync(path.join(SRC_ROOT, 'modules/Membership.tsx'), 'utf8');
+  const imports = source.match(/\bimport\s+[^;'"]*['"]\.\/MemberECard['"]/g) ?? [];
+  for (const statement of imports) {
+    assert.match(statement, /^import\s+type\b/, 'Membership must not import MemberECard as a value');
+  }
+});
+
+for (const entry of ['Membership', 'FriendsPanel']) {
+  test(entry + ' excludes MemberECard from its static graph', () => {
+    const graph = staticModuleInputs('modules/' + entry + '.tsx');
+    assert.ok(hasSuffix(graph, '/modules/Membership.tsx'), entry + ' should include the directory');
+    assert.equal(hasSuffix(graph, '/modules/MemberECard.tsx'), false, entry + ' eagerly loads MemberECard');
+  });
+}
+
 function walkTsFiles(dir: string, out: string[] = []): string[] {
   if (!existsSync(dir)) return out;
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
