@@ -105,7 +105,7 @@ for(const width of [1280,390])for(const fails of [false,true])eventTest(`event s
   await page.setViewportSize({width,height:900});await login(page,eventFixture.email);
   let release!:()=>void,reached!:()=>void;
   const held=new Promise<void>(resolve=>{release=resolve;}),requested=new Promise<void>(resolve=>{reached=resolve;});
-  await page.route('**/api/v1/guilds/directory',async route=>{
+  await page.route(url=>url.pathname==='/api/v1/guilds/directory'&&url.search==='?projection=memberships',async route=>{
     const response=await route.fetch();reached();await held;
     await route.fulfill(fails?{status:503,contentType:'application/problem+json',body:JSON.stringify({detail:'合成初次讀取失敗'})}:{response});
   });

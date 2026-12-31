@@ -145,7 +145,7 @@ function fixture(t:TestContext,hash='#explore/events',pathname='/'){
  const click=(node:HostNode)=>{assert(node,'mounted button');assert(container.contains(node));assert(!propsOf(node).disabled);flush(()=>node.dispatchEvent({type:'click',button:0}));};
  const settle=async(r:any,value:any,reject=false)=>{assert(r,'request');await React.act(async()=>{r[reject?'reject':'resolve'](value);await new Promise(resolve=>setImmediate(resolve));});};
  const reads=(part:string)=>requests.filter(r=>r.method==='GET'&&r.path.includes(part));
- const start=async(list=[event(0),event(1)])=>{await settle(reads('/guilds/directory')[0],{items:[]});await settle(reads('/events/bulletins')[0],{items:[]});await settle(requests.find(r=>r.path==='/events'),{items:list});};
+ const start=async(list=[event(0),event(1)])=>{await settle(reads('/guilds/directory?projection=memberships')[0],{items:[]});await settle(reads('/events/bulletins')[0],{items:[]});await settle(requests.find(r=>r.path==='/events'),{items:list});};
  const dialog=()=>nodes().find(n=>n.nodeName==='DIALOG'&&(n.attributes.class??'')==='event-attendees-dialog')!;
  return{container,client,props,render,route,start,reads,requests,settle,click,button,dialog,commits,nodes,propsOf,unmount,text:()=>container.textContent};
 }
@@ -189,7 +189,7 @@ for(const listed of [true,false])test(`list recovery ${listed?'contains':'omits'
  // Plain host location.hash has no automatic browser event. Dispatch the real
  // hashchange before traversing back so App's history snapshot is current.
  flush(()=>window.dispatchEvent({type:'hashchange'}));h.click(h.button('重試')!);h.route('#explore/events/'+IDS[1]);assert.equal(h.props.locationHash,'#explore/events/'+IDS[1]);
- for(const path of ['/guilds/directory','/events/bulletins'])await h.settle(h.requests.filter(r=>r.path===path).at(-1),{items:[]});await h.settle(h.requests.filter(r=>r.path==='/events').at(-1),{items:listed?[event(1)]:[event(0)]});await h.settle(old,transient(),true);
+ for(const path of ['/guilds/directory?projection=memberships','/events/bulletins'])await h.settle(h.requests.filter(r=>r.path===path).at(-1),{items:[]});await h.settle(h.requests.filter(r=>r.path==='/events').at(-1),{items:listed?[event(1)]:[event(0)]});await h.settle(old,transient(),true);
  if(listed){assert.match(h.text(),/活動乙/);assert(!h.button('重新讀取活動'));}
  else{assert.match(h.text(),/正在載入活動/);await h.settle(detailRead(h,1),transient(),true);retry(h);await h.settle(detailRead(h,1),event(1));assert.match(h.text(),/活動乙/);}
  noWrites(h);

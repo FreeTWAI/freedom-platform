@@ -94,6 +94,8 @@ The catalog currently has 20 capability categories / 170 unique options and 8 eq
 
 `GET /guilds/directory` sorts the current member’s primary guild first, their other active guild memberships next, then all remaining guilds. Each group uses stable `guild_key` ordering; a left membership is treated as not joined.
 
+`GET /guilds/directory?projection=memberships` keeps this order and returns only `guild_key`, `name`, `alias` and the caller’s nullable `membership` with `state` and `member_tier` for People and Events. Guild entry questions still use the full directory.
+
 ### Member guild search projection
 
 `GET /guilds/directory?view=search&q=資安` is a separate, opt-in metadata projection. Both existing `community_search_enabled` and `guild_launchpad_enabled` gates must be exactly enabled; missing/OFF returns 404 after the existing member boundary. It requires a current active member/session and current onboarding eligibility (`NOT onboarding_required OR onboarding_completed_at IS NOT NULL`). The no-view directory, including its onboarding allowance, rich DTO and membership-first ordering, is unchanged. There is no anonymous guild-search fallback.

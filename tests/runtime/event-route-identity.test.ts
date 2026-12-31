@@ -142,7 +142,7 @@ function fixture(t:TestContext,kind='hash',participationEnabled=false){
  const bell=()=>nodes().find(n=>(n.attributes.class??'').split(' ').includes('notification-bell-trigger'))!;
  const openBell=async()=>{click(bell());await settle(reads('/me/notifications?limit=6&offset=0').at(-1),notices());};
  const navigate=async(i:number)=>{await openBell();const n=nodes().find(n=>n.nodeName==='BUTTON'&&n.textContent.startsWith('前往'+labels[i]));assert(n);click(n);};
- const settleList=async(list:any[]|null=null)=>{await settle(reads('/guilds/directory').at(-1),{items:[]});await settle(reads('/events/bulletins').at(-1),{items:[]});await settle(reads('/events').at(-1),list?{items:list}:new Error('synthetic list unavailable'),!list);};
+ const settleList=async(list:any[]|null=null)=>{await settle(reads('/guilds/directory?projection=memberships').at(-1),{items:[]});await settle(reads('/events/bulletins').at(-1),{items:[]});await settle(reads('/events').at(-1),list?{items:list}:new Error('synthetic list unavailable'),!list);};
  const start=async(list:any[]|null=null,firstEvent=event(0),holdA=false)=>{await settleList(list);if(!holdA&&!list?.some((item:any)=>item.event_id===IDS[0]))await settle(reads('/events/'+IDS[0]).at(-1),firstEvent);await settle(reads('/me/notifications?limit=6&offset=0')[0],notices());};
  return{container,commits,client,props,render,unmount,reads,writes,settle,settleList,button,click,navigate,start,shell:()=>shell,href:()=>window.location.href,text:()=>container.textContent};
 }
@@ -158,7 +158,7 @@ test('control: B GET success replaces A and subsequent RSVP targets B',async t=>
 for(const status of [403,404,503])test(`B GET ${status} shows no stale A and existing list retry self-recovers`,async t=>{
  const h=fixture(t);await h.start();await h.navigate(1);await h.settle(h.reads('/events/'+IDS[1]).at(-1),new ApiError({status,message:'合成讀取失敗',definitiveResponse:true}),true);assert.doesNotMatch(h.text(),/合成活動說明 0/);assert.equal(h.button('我要參加'),undefined);assert.match(h.text(),status===503?/活動暫時無法載入，請重新讀取/:/找不到這場活動，或目前無法查看/);
  h.click(h.button('返回活動列表與行事曆')!);assert.equal(window.location.hash,'#explore/events');assert(h.button('重試'));h.click(h.button('重試')!);
- await h.settle(h.reads('/guilds/directory').at(-1),{items:[]});await h.settle(h.reads('/events/bulletins').at(-1),{items:[]});await h.settle(h.reads('/events').at(-1),{items:[event(0),event(1)]});await h.navigate(1);assert.match(h.text(),/合成活動說明 1/);assert.equal(h.writes().length,0);
+ await h.settle(h.reads('/guilds/directory?projection=memberships').at(-1),{items:[]});await h.settle(h.reads('/events/bulletins').at(-1),{items:[]});await h.settle(h.reads('/events').at(-1),{items:[event(0),event(1)]});await h.navigate(1);assert.match(h.text(),/合成活動說明 1/);assert.equal(h.writes().length,0);
 });
 test('control: A to B to C, late B cannot overwrite C',async t=>{
  const h=fixture(t);await h.start();await h.navigate(1);const b=h.reads('/events/'+IDS[1]).at(-1);await h.navigate(2);const c=h.reads('/events/'+IDS[2]).at(-1);assert.equal(window.location.hash,'#explore/events/'+IDS[2]);assert.doesNotMatch(h.text(),/合成活動說明 [01]/);assert.equal(h.button('我要參加'),undefined);await h.settle(c,event(2));await h.settle(b,event(1));assert.match(h.text(),/合成活動說明 2/);assert.doesNotMatch(h.text(),/合成活動說明 [01]/);h.click(h.button('我要參加')!);assert.equal(h.writes().at(-1).path,'/events/'+IDS[2]+'/rsvp');

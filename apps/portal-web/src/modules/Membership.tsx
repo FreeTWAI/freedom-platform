@@ -138,7 +138,7 @@ export function MembersPanel({client,session,focusRequest,onIncomingFriends,onMe
   },[client,focusRequest?.id,focusRequest?.sequence,session.user.user_id]);
   const loadGuilds=useCallback(async()=>{
     const sequence=++guildGeneration.current;setGuildError('');
-    try{const data=await client.get<{items:GuildRef[]}>('/guilds/directory');if(sequence===guildGeneration.current)setGuilds(data.items);}
+    try{const data=await client.get<{items:GuildRef[]}>('/guilds/directory?projection=memberships');if(sequence===guildGeneration.current)setGuilds(data.items);}
     catch(cause){if(sequence===guildGeneration.current)setGuildError(fail(cause));}
   },[client]);
   useEffect(()=>{void load(pageOffset);return()=>{generation.current++;};},[load,filters,pageOffset]);

@@ -142,7 +142,7 @@ function fixture(t:TestContext,kind='hash',participationEnabled=false){
  const bell=()=>nodes().find(n=>(n.attributes.class??'').split(' ').includes('notification-bell-trigger'))!;
  const openBell=async()=>{click(bell());await settle(reads('/me/notifications?limit=6&offset=0').at(-1),notices());};
  const navigate=async(i:number)=>{await openBell();const n=nodes().find(n=>n.nodeName==='BUTTON'&&n.textContent.startsWith('前往'+labels[i]));assert(n);click(n);};
- const start=async(list:any[]|null=null,firstEvent=event(0),holdA=false)=>{await settle(reads('/guilds/directory')[0],{items:[]});await settle(reads('/events/bulletins')[0],{items:[]});await settle(reads('/events')[0],list?{items:list}:new Error('synthetic list unavailable'),!list);if(!holdA&&!list?.some((item:any)=>item.event_id===IDS[0]))await settle(reads('/events/'+IDS[0]).at(-1),firstEvent);await settle(reads('/me/notifications?limit=6&offset=0')[0],notices());};
+ const start=async(list:any[]|null=null,firstEvent=event(0),holdA=false)=>{await settle(reads('/guilds/directory?projection=memberships')[0],{items:[]});await settle(reads('/events/bulletins')[0],{items:[]});await settle(reads('/events')[0],list?{items:list}:new Error('synthetic list unavailable'),!list);if(!holdA&&!list?.some((item:any)=>item.event_id===IDS[0]))await settle(reads('/events/'+IDS[0]).at(-1),firstEvent);await settle(reads('/me/notifications?limit=6&offset=0')[0],notices());};
  return{container,commits,client,props,render,unmount,reads,writes,settle,button,click,navigate,start,openBell,nodes,propsOf,shell:()=>shell,href:()=>window.location.href,text:()=>container.textContent};
 }
 const participation=(i=0,patch:Record<string,unknown>={})=>({event_id:IDS[i],event_version:1,event_state:'published',starts_at:event(i).starts_at,waitlist_enabled:true,response_window_minutes:30,rsvp_state:null,available_seats:1,waitlist:{status:'invited',aggregate_version:1,joined_at:new Date().toISOString(),invited_at:new Date().toISOString(),expires_at:event(i).starts_at,delivery_status:'recorded'},...patch});
@@ -208,7 +208,7 @@ for(const change of ['client','session','account'])test(`late old completion can
  const h=await ready(t);h.click(h.button('接受邀請並報名')!);const old=h.writes()[0];
  if(change==='client')h.props.client={...h.client};if(change==='session')h.client.sessionGeneration++;if(change==='account')h.props.session={user:{user_id:'50000000-0000-4000-8000-000000000005'}};h.render();
  // The real community entry remounts the whole parent for an account/session change.
- await h.settle(h.reads('/events').at(-1),{items:[event(0),event(1),event(2)]});await h.settle(h.reads('/guilds/directory').at(-1),{items:[]});await h.settle(h.reads('/events/bulletins').at(-1),{items:[]});
+ await h.settle(h.reads('/events').at(-1),{items:[event(0),event(1),event(2)]});await h.settle(h.reads('/guilds/directory?projection=memberships').at(-1),{items:[]});await h.settle(h.reads('/events/bulletins').at(-1),{items:[]});
  // A new member/client lifetime must finish its own read before becoming actionable.
  const ownRead=h.reads('/events/'+IDS[0]+'/participation').at(-1);await h.settle(ownRead,participation());await h.settle(h.reads('/events/'+IDS[0]+'/reminder').at(-1),reminder);
  h.click(h.button('接受邀請並報名')!);const fresh=h.writes().at(-1);assert.notEqual(fresh.options.idempotencyKey,old.options.idempotencyKey);

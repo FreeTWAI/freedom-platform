@@ -38,9 +38,10 @@ export function createPositioningRoutes(pool:Pool,options:{guildLaunchpadEnabled
   app.get('/guilds/directory',async c=>{
     const params=new URL(c.req.url).searchParams;
     const labels=params.size===1&&params.get('projection')==='labels';
+    const memberships=params.size===1&&params.get('projection')==='memberships';
     const key=params.get('guild_key');
     const books=params.size===2&&params.get('projection')==='books'&&key&&isGuildDirectoryKey(key);
-    if(params.has('view')||labels||books){
+    if(params.has('view')||labels||memberships||books){
       c.header('Cache-Control','private, no-store');c.header('Vary','Cookie');c.header('X-Robots-Tag','noindex, nofollow');
     }
     if(params.has('view')){
@@ -51,7 +52,11 @@ export function createPositioningRoutes(pool:Pool,options:{guildLaunchpadEnabled
       const actor=c.get('actor');
       return c.json({items:await readWithMemberSession(pool,actor,q=>guildDirectoryLabels(q,actor))});
     }
-    return c.json({items:await guildDirectory(pool,c.get('actor'),books?key:undefined)});
+    const items=await guildDirectory(pool,c.get('actor'),books?key:undefined);
+    if(memberships)return c.json({items:items.map(({guild_key,name,alias,membership})=>({
+      guild_key,name,alias,membership:membership?{state:membership.state,member_tier:membership.member_tier}:null
+    }))});
+    return c.json({items});
   });
   app.get('/me/guild-preferences',async c=>{
     const actor=c.get('actor');
