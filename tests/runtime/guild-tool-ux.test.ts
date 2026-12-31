@@ -111,7 +111,7 @@ function loadPortalUi(t:TestContext,fetchImpl:typeof fetch){
     const mod={exports:{} as any};
     cache.set(absPath,mod.exports);
     const fileReq=createRequire(pathToFileURL(absPath));
-    const {code}=transformSync(readFileSync(absPath,'utf8'),{loader:absPath.endsWith('.tsx')?'tsx':'ts',format:'cjs',jsx:'automatic'});
+    const {code}=transformSync(readFileSync(absPath,'utf8'),{loader:absPath.endsWith('.tsx')?'tsx':'ts',format:'cjs',jsx:'automatic',supported:{'dynamic-import':false}});
     const MutationObserverStub=class{observe(){}disconnect(){}};
     const ctx=runInNewContext('(function(require,module,exports){'+code+'\n})',{
       ...globalThis,URL,URLSearchParams,TextEncoder,TextDecoder,Blob,Headers,Request,Response,AbortController,AbortSignal,MutationObserver:MutationObserverStub,

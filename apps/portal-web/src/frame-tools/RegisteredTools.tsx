@@ -1,11 +1,17 @@
-import {useEffect,useRef,useState,type ReactNode} from 'react';
+import {lazy,Suspense,useEffect,useRef,useState,type ReactNode} from 'react';
 import type {PortalFeatureContext} from '../features/types';
 import type {PortalClient} from '../api';
 import type {SiteConfig} from '../modules/Community';
 import {GuildToolPage} from '../guild-tools/GuildToolPage';
 import {GUILD_TOOLS,type GuildTool} from '../guild-tools/catalog';
-import {FrameTool} from './FrameTool';
+import {PageLoadBoundary} from '../LazyPage';
 import {BRIDGE_VERSION,SCOPES,isNativeTool,type ToolRecord} from '../../../../modules/guild-tools/contract';
+
+let frameModule:Promise<typeof import('./FrameTool')>;
+const loadFrameTool=()=>frameModule??=import('./FrameTool');
+const FrameTool=lazy(()=>loadFrameTool().then(m=>({default:m.FrameTool})));
+const loadingTool=<p role="status">載入工具…</p>;
+
 export function RegisteredTools({onTools,guildKey,tool,toolId,children,site,onNavigate,client,memberKey='guest'}:{onTools?:PortalFeatureContext['onTools'];guildKey:string;tool?:GuildTool;toolId?:string;children?:ReactNode;site?:SiteConfig|null;onNavigate?:(hash:string)=>void;client?:PortalClient;memberKey?:string}){
  const managing=useRef(false);
  const [items,setItems]=useState<ToolRecord[]>([]),[loadedGuild,setLoadedGuild]=useState<string|null>(null),[error,setError]=useState(''),[tokenAvailable,setTokenAvailable]=useState(false),[registrationAvailable,setRegistrationAvailable]=useState(false),[manage,setManage]=useState(false),[leader,setLeader]=useState(false),[member,setMember]=useState(false),[adding,setAdding]=useState(false),[editing,setEditing]=useState<ToolRecord|undefined>(undefined),[previewDraft,setPreviewDraft]=useState<ToolRecord|null>(null),[draftError,setDraftError]=useState(''),[draftBusy,setDraftBusy]=useState(false);
@@ -30,6 +36,14 @@ export function RegisteredTools({onTools,guildKey,tool,toolId,children,site,onNa
  const routeTool=toolId??tool?.tool_id;
  // Reserved native tools never wait for the registry; only the arcade can be replaced by a registered frame.
  const reserved=!!routeTool&&isNativeTool(guildKey,routeTool);
+ const needsFrame=!!routeTool&&!reserved;
+ const arcade=guildKey==='guild_games'&&routeTool==='arcade';
+ // Overlap the registry read. Only a selected frame should surface an import error.
+ useEffect(()=>{
+  if(!needsFrame)return;
+  void loadFrameTool().catch(()=>{});
+  if(arcade)void import('./legacy-arcade').catch(()=>{});
+ },[needsFrame,arcade]);
  const selected=frames.find(t=>t.tool_id===routeTool);
  const activeDraft=!adding?(previewDraft??(selected?.state==='pending'&&selected.draft_expires_at?selected:null)):null;
  const catalog=[...GUILD_TOOLS.filter(t=>!frames.some(r=>r.tool_id===t.tool_id&&r.guild_key===t.guild_key)),...frames.filter(t=>!t.draft_expires_at&&(t.state==='enabled'||manage)).map(t=>({...t,kind:'frame' as const,old_routes:[]}))];
@@ -44,7 +58,10 @@ export function RegisteredTools({onTools,guildKey,tool,toolId,children,site,onNa
   }catch(e){setDraftError(e instanceof Error?e.message:'操作未完成。');}finally{setDraftBusy(false);}
  };
  return <><GuildToolPage guildKey={guildKey} tool={selected?{...selected,kind:'frame',old_routes:[]}:tool??(toolId?{tool_id:toolId,guild_key:guildKey,title:'工具',kind:'frame',old_routes:[]}:undefined)} site={site} onNavigate={onNavigate} tools={catalog} loaded={loaded} loadError={error}>
- {reserved?children:error?(tool?children:<p role="alert">{error}</p>):!loaded?<p role="status">載入工具…</p>:selected?<FrameTool key={`${selected.id}:${selected.revision}:${memberKey}:${client?.sessionGeneration}`} tool={selected} client={client} memberKey={memberKey} onNavigate={onNavigate} manage={manage&&!adding}/>:children}
+ {reserved?children:error?(tool?children:<p role="alert">{error}</p>):!loaded?loadingTool:selected?
+  <PageLoadBoundary key={`${selected.id}:${selected.revision}:${memberKey}:${client?.sessionGeneration}`} label={selected.title}>
+   <Suspense fallback={loadingTool}><FrameTool tool={selected} client={client} memberKey={memberKey} onNavigate={onNavigate} manage={manage&&!adding}/></Suspense>
+  </PageLoadBoundary>:children}
  </GuildToolPage>{client&&(manage||member)&&<div className="stack">
  {!adding&&!activeDraft&&!(selected?.state==='pending'&&manage)&&<div className="actions">
  {manage&&registrationAvailable&&<button type="button" className="btn btn-secondary btn-small" onClick={()=>{setEditing(undefined);setAdding(true);}}>新增工具</button>}

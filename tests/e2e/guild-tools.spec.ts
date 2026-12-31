@@ -1,4 +1,4 @@
-import {test,expect} from './fixtures.js';
+import {test,expect,type Page} from './fixtures.js';
 import {navigateAdmin} from './navigation.js';
 import {randomUUID} from 'node:crypto';
 import {createServer,type Server} from 'node:http';
@@ -19,6 +19,14 @@ test.afterAll(async({e2eAuthPool})=>{
   await e2eAuthPool.query('TRUNCATE guild_tools CASCADE');
  }
 });
+test('a reserved native tool loads without the frame host, upload or arcade assets',async({page})=>{
+ const assets:string[]=[];
+ page.on('request',request=>assets.push(new URL(request.url()).pathname));
+ await page.goto('/#guilds/guild_talent_direction/tools/village');
+ await expect(page.getByRole('heading',{name:'新手村任務',exact:true})).toBeVisible();
+ expect(assets.some(path=>path.startsWith('/assets/RegisteredTools-'))).toBe(true);
+ expect(assets.filter(path=>/^\/assets\/(FrameTool|MemberGameUpload|legacy-arcade|game-rules)-/.test(path))).toEqual([]);
+});
 test('a hostile parent cannot connect the template or receive a message',async({page})=>{
  await page.goto('http://127.0.0.1:46477/hostile');
  await page.waitForTimeout(1500);
@@ -37,6 +45,9 @@ test('built template loads from a second origin in the actual sandboxed platform
  // The production registry intentionally rejects loopback HTTP; admit only this local fixture to the page CSP.
  await page.route(platformOrigin+'/',async route=>{const response=await route.fetch();const headers=response.headers();headers['content-security-policy']=headers['content-security-policy'].replace('frame-src ',`frame-src ${toolOrigin} `);await route.fulfill({response,headers});});
  const script=await page.request.get(toolOrigin+'/main.js');expect(script.headers()['access-control-allow-origin']).toBe('*');
+ // The host download must start even while the registry response is outstanding.
+ const host=page.waitForRequest(/\/assets\/FrameTool-.*\.js$/);
+ await page.route('**/api/v1/public/guilds/guild_games/tools',async route=>{await host;await route.continue();},{times:1});
  await page.goto('/#guilds/guild_games/tools/local-template');const frame=page.locator('iframe[title="範本工具"]');await expect(frame).toHaveAttribute('sandbox','allow-scripts');
  const contents=page.frameLocator('iframe[title="範本工具"]');
  await expect(contents.locator('#status')).toHaveText('測試公會 · 未登入');
@@ -45,13 +56,22 @@ test('built template loads from a second origin in the actual sandboxed platform
  expect((await (await frame.elementHandle())!.contentFrame())!.url()).toBe(toolOrigin+'/');
  const login=await page.request.post('/api/v1/auth/login',{headers:{Origin:platformOrigin},data:{email:DEMO_USERS[0].email,password:DEMO_PASSWORD}});expect(login.status()).toBe(200);
  await page.reload();await expect(contents.locator('#status')).toHaveText('測試公會 · 已登入');
+ // A rejected host import must leave guild navigation usable.
+ await page.route('**/assets/FrameTool-*.js',route=>route.abort());
+ await page.reload();
+ await expect(page.locator('.guild-launchpad [role="alert"]')).toContainText('範本工具暫時無法開啟');
+ await page.locator('.guild-tool-more summary').click();
+ await expect(page.locator('.guild-tool-more-body')).toBeVisible();
  }finally{await e2eAuthPool.query("UPDATE positioning_guild_catalog SET name=$1 WHERE guild_key='guild_games'",[originalName]);}
 });
-test('legacy /play hands game, recipe, practice and seed to the registered guild_games arcade',async({page,e2eAuthPool})=>{
+async function serveTemplate(page:Page){
  await page.route('https://guild-tool.example.test/**',async route=>{
   const response=await fetch('http://127.0.0.1:46477'+new URL(route.request().url()).pathname);
   await route.fulfill({status:response.status,contentType:response.headers.get('content-type')!,body:await response.text(),headers:response.headers.has('access-control-allow-origin')?{'access-control-allow-origin':response.headers.get('access-control-allow-origin')!}:{}});
  });
+}
+test('legacy /play hands game, recipe, practice and seed to the registered guild_games arcade',async({page,e2eAuthPool})=>{
+ await serveTemplate(page);
  await e2eAuthPool.query("INSERT INTO positioning_profession_memberships(membership_id,community_id,user_id,guild_key,state,member_tier) VALUES($1,$2,$3,'guild_games','active','full') ON CONFLICT(community_id,user_id,guild_key) DO UPDATE SET state='active'",[randomUUID(),DEMO_COMMUNITY,DEMO_USERS[0].user_id]);
  await e2eAuthPool.query("INSERT INTO positioning_guild_officers(community_id,guild_key,user_id) VALUES($1,'guild_games',$2) ON CONFLICT(community_id,guild_key) DO UPDATE SET user_id=$2",[DEMO_COMMUNITY,DEMO_USERS[0].user_id]);
  const {e2eOrigin}=await import('../../packages/testing/e2e-origin.js');const origin=e2eOrigin();
@@ -74,6 +94,21 @@ test('legacy /play hands game, recipe, practice and seed to the registered guild
  }finally{
   expect((await page.request.post('/api/v1/guilds/guild_games/tools/arcade/disable',{headers:{...headers,'Idempotency-Key':randomUUID(),'If-Match':'"1"'},data:{}})).status()).toBe(200);
  }
+});
+test('a pending member draft opens the sandboxed preview and completes its handshake',async({page,e2eAuthPool})=>{
+ const origin=e2eOrigin(),id=randomUUID();
+ await serveTemplate(page);
+ await e2eAuthPool.query("INSERT INTO positioning_profession_memberships(membership_id,community_id,user_id,guild_key,state,member_tier) VALUES($1,$2,$3,'guild_games','active','full') ON CONFLICT(community_id,user_id,guild_key) DO UPDATE SET state='active'",[randomUUID(),DEMO_COMMUNITY,DEMO_USERS[0].user_id]);
+ await e2eAuthPool.query(`INSERT INTO guild_tools(id,community_id,guild_key,tool_id,state,title,entry_url,origin,bridge_version,profile,scopes,permissions,registered_by,draft_expires_at)
+  VALUES($1,$2,'guild_games','member-draft','pending','成員草稿','https://guild-tool.example.test/','https://guild-tool.example.test','freedom.guild-launchpad/v2','sandboxed','["context:read"]','[]',$3,now()+interval '1 day')`,[id,DEMO_COMMUNITY,DEMO_USERS[0].user_id]);
+ try{
+  const login=await page.request.post('/api/v1/auth/login',{headers:{Origin:origin},data:{email:DEMO_USERS[0].email,password:DEMO_PASSWORD}});
+  expect(login.status()).toBe(200);
+  await page.goto('/#guilds/guild_games/tools/member-draft');
+  const preview=page.frameLocator('iframe[title="登錄工具預覽"]');
+  await expect(preview.locator('iframe[title="工具預覽"]')).toHaveAttribute('sandbox','allow-scripts');
+  await expect(preview.frameLocator('iframe[title="工具預覽"]').locator('#status')).toHaveText('工具預覽');
+ }finally{await e2eAuthPool.query('DELETE FROM guild_tools WHERE id=$1',[id]);}
 });
 test('master previews and registers an opaque tool, real bridge operations and hostile frame boundary',async({page,e2eAuthPool},testInfo)=>{
  await page.addInitScript(()=>{const debug=console.debug.bind(console);(globalThis as any).__toolDebug=[];console.debug=(...args)=>{(globalThis as any).__toolDebug.push(args);debug(...args);};});
@@ -105,7 +140,7 @@ test('master previews and registers an opaque tool, real bridge operations and h
  await f.getByText('更多',{exact:true}).click();await f.getByRole('button',{name:'返回',exact:true}).click();await expect(page).toHaveURL(/#guilds\/guild_games\/start$/);await page.goto(before);await page.getByRole('button',{name:'停用工具',exact:true}).click();await expect(page.locator('iframe[title="獨立工具"]')).toHaveCount(0);await expect(page.getByText('此工具已停用',{exact:true})).toBeVisible();await expect(page.getByRole('link',{name:'返回公會',exact:true})).toBeVisible();
 });
 test('origin profile proves the root, preserves own storage and exchanges through exact-origin SDK',async({page,e2eAuthPool})=>{
- await page.route('https://guild-tool.example.test/**',async route=>{const response=await fetch('http://127.0.0.1:46477'+new URL(route.request().url()).pathname);await route.fulfill({status:response.status,contentType:response.headers.get('content-type')!,body:await response.text(),headers:response.headers.has('access-control-allow-origin')?{'access-control-allow-origin':response.headers.get('access-control-allow-origin')!}:{}});});
+ await serveTemplate(page);
  await e2eAuthPool.query("INSERT INTO positioning_profession_memberships(membership_id,community_id,user_id,guild_key,state,member_tier) VALUES($1,$2,$3,'guild_games','active','full') ON CONFLICT(community_id,user_id,guild_key) DO UPDATE SET state='active'",[randomUUID(),DEMO_COMMUNITY,DEMO_USERS[0].user_id]);await e2eAuthPool.query("INSERT INTO positioning_guild_officers(community_id,guild_key,user_id) VALUES($1,'guild_games',$2) ON CONFLICT(community_id,guild_key) DO UPDATE SET user_id=$2",[DEMO_COMMUNITY,DEMO_USERS[0].user_id]);
  await page.goto('/');await page.getByLabel('電子郵件',{exact:true}).fill(DEMO_USERS[0].email);await page.getByLabel('密碼',{exact:true}).fill(DEMO_PASSWORD);await page.getByRole('button',{name:'登入',exact:true}).click();await expect(page.getByRole('button',{name:'分享或提交',exact:true})).toBeVisible();
  await page.goto('/#guilds/guild_games/tools');await page.getByRole('button',{name:'新增工具',exact:true}).click();await page.getByLabel('名稱',{exact:true}).fill('來源工具');await page.getByLabel('網址',{exact:true}).fill('https://guild-tool.example.test/');await page.getByText('進階',{exact:true}).click();await page.getByLabel('隔離模式',{exact:true}).selectOption('origin');await page.getByLabel('工具身分',{exact:true}).check();
@@ -117,7 +152,7 @@ test('origin profile proves the root, preserves own storage and exchanges throug
  await page.getByRole('button',{name:'停用工具',exact:true}).click();await expect(page.locator('iframe[title="來源工具"]')).toHaveCount(0);
 });
 test('guest share resumes after login, publication stays explicit, admin disables the tool',async({page,e2eAuthPool})=>{
- await page.route('https://guild-tool.example.test/**',async route=>{const response=await fetch('http://127.0.0.1:46477'+new URL(route.request().url()).pathname);await route.fulfill({status:response.status,contentType:response.headers.get('content-type')!,body:await response.text(),headers:response.headers.has('access-control-allow-origin')?{'access-control-allow-origin':response.headers.get('access-control-allow-origin')!}:{}});});
+ await serveTemplate(page);
  await e2eAuthPool.query("INSERT INTO positioning_profession_memberships(membership_id,community_id,user_id,guild_key,state,member_tier) VALUES($1,$2,$3,'guild_games','active','full') ON CONFLICT(community_id,user_id,guild_key) DO UPDATE SET state='active'",[randomUUID(),DEMO_COMMUNITY,DEMO_USERS[0].user_id]);await e2eAuthPool.query("INSERT INTO positioning_guild_officers(community_id,guild_key,user_id) VALUES($1,'guild_games',$2) ON CONFLICT(community_id,guild_key) DO UPDATE SET user_id=$2",[DEMO_COMMUNITY,DEMO_USERS[0].user_id]);
  const {e2eOrigin}=await import('../../packages/testing/e2e-origin.js');const origin=e2eOrigin();const login=await page.request.post('/api/v1/auth/login',{headers:{Origin:origin},data:{email:DEMO_USERS[0].email,password:DEMO_PASSWORD}});expect(login.status()).toBe(200);const session=await login.json();const headers={Origin:origin,'X-CSRF-Token':session.csrf_token,'Idempotency-Key':randomUUID()};
  const response=await page.request.post('/api/v1/guilds/guild_games/tools',{headers,data:{tool_id:'guest-draft',title:'訪客工具',entry_url:'https://guild-tool.example.test/',profile:'sandboxed',bridge_version:'freedom.guild-launchpad/v2',scopes:['context:read','share:compose'],permissions:[]}});expect(response.status()).toBe(201);const record=await response.json();expect((await page.request.post('/api/v1/guilds/guild_games/tools/guest-draft/accept',{headers:{...headers,'Idempotency-Key':randomUUID(),'If-Match':'"1"'},data:{}})).status()).toBe(200);

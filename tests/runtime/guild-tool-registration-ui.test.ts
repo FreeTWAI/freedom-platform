@@ -83,7 +83,7 @@ function loadRegisteredTools(t:TestContext,fetchImpl:typeof fetch){
   const {createRoot}=req('react-dom/client');
   const fileUrl=new URL('../../apps/portal-web/src/frame-tools/RegisteredTools.tsx',import.meta.url);
   const fileReq=createRequire(fileUrl);
-  const {code}=transformSync(readFileSync(fileUrl,'utf8'),{loader:'tsx',format:'cjs',jsx:'automatic'});
+  const {code}=transformSync(readFileSync(fileUrl,'utf8'),{loader:'tsx',format:'cjs',jsx:'automatic',supported:{'dynamic-import':false}});
   const mod={exports:{} as any};
   const ctx=runInNewContext('(function(require,module,exports){'+code+'\n})',{
     ...globalThis,URL,
