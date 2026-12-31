@@ -3,6 +3,7 @@
   "mode": "builtin-imagegen",
   "style_anchor": "apps/portal-web/public/brand/freedom-workshop.webp",
   "description": "62 separately generated original skill-book covers. No original logo edits; only mechanical WebP encoding for delivery.",
+  "thumbnails": "After adding or replacing a platform cover, run node scripts/generate-skill-book-thumbnails.mjs from the repo root and commit the generated thumbs/ files and skill-book-thumbnails.json.",
   "assets": [
     {
       "id": "career-guide",

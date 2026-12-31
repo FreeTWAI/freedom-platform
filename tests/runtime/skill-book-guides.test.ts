@@ -1,10 +1,12 @@
 import {matchesSkillBookUse,skillBookUses,skillBookUseMap} from '../../modules/community/discovery-portal/skill-book-uses.js';
 import {test} from 'node:test';
+import {readdir} from 'node:fs/promises';
+import sharp from 'sharp';
 import assert from 'node:assert/strict';
 import {communityCatalog,skillBooksForGuild} from '../../modules/community/catalog.js';
 import {skillBookGuides} from '../../modules/community/skill-book-guides.js';
 import {developmentMap,skillMarkdown,pageHtml} from '../../modules/development/service.js';
-import {skillBookCoverUrl,skillBookStarUrl} from '../../apps/portal-web/src/modules/SkillBookCover.js';
+import {SkillBookCover,skillBookCoverUrl,skillBookStarUrl} from '../../apps/portal-web/src/modules/SkillBookCover.js';
 import {escapeHtml} from '../../packages/shared/html.js';
 import {buildBookOriginalCache} from '../../modules/shares/repository-cache.js';
 import {distinctCopyUrl,bookRepositoryUrls} from '../../modules/community/book-urls.js';
@@ -92,6 +94,35 @@ test('all 62 books keep values checked by raw public HTML assertions unchanged b
       cover_url:book.cover_url!,license_status:book.license_status,
     };
     for(const [field,value] of Object.entries(fields))assert.equal(escapeHtml(value),value,`${book.id}/${field}`);
+  }
+});
+
+test('platform shelf covers have matching 288w WebP thumbnails and retain the full fallback',async()=>{
+  const dir='apps/portal-web/public/art/skills';
+  const files=(await readdir(dir)).filter(file=>file.endsWith('.webp')).sort();
+  assert.deepEqual((await readdir(`${dir}/thumbs`)).sort(),files,'run node scripts/generate-skill-book-thumbnails.mjs after adding a cover');
+  for(const file of files){
+    const original=await sharp(`${dir}/${file}`).metadata();
+    const thumb=await sharp(`${dir}/thumbs/${file}`).metadata();
+    assert.equal(thumb.format,'webp',file);
+    assert.equal(thumb.width,288,file);
+    assert.equal(thumb.height,Math.round(288*original.height/original.width),file);
+    const cover_url=`/art/skills/${file}`;
+    const image=SkillBookCover({book:{cover_url},shelf:true})!;
+    assert.equal(image.props.src,cover_url);
+    assert.equal(image.props.srcSet,`/art/skills/thumbs/${file} 288w, ${cover_url} ${original.width}w`);
+    assert.equal(image.props.sizes,'(max-width: 600px) 72px, 90px');
+    assert.equal(SkillBookCover({book:{cover_url},className:'skill-intro-art'})!.props.srcSet,undefined);
+  }
+});
+
+test('new, community and unrecognized covers never request a guessed thumbnail',()=>{
+  for(const book of [{book_id:'future-book'},{cover_url:'/art/skills/future-book.webp'},
+    {cover_url:'/art/community-skills/social-post.webp'},{id:'social-post',cover_url:'/uploads/other.webp'},{id:'social-post',cover_url:'constructor'}]){
+    const image=SkillBookCover({book,shelf:true})!;
+    assert.equal(image.props.src,skillBookCoverUrl(book));
+    assert.equal(image.props.srcSet,undefined);
+    assert.equal(image.props.sizes,undefined);
   }
 });
 

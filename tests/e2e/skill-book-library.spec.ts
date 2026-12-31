@@ -236,6 +236,9 @@ test('book cards credit the original GitHub author and offer direct reading acti
   await expect(card.locator('.skill-library-purpose')).toBeVisible();
   await expect(card).not.toContainText('你能做出什麼');
   await expect(card.locator('.skill-book-illustration')).toHaveAttribute('src',book.cover_url!);
+  const shelfCover=card.locator('.skill-library-heading > .skill-book-illustration');
+  await shelfCover.scrollIntoViewIfNeeded();
+  await expect.poll(()=>shelfCover.evaluate(image=>(image as HTMLImageElement).currentSrc)).toContain('/art/skills/thumbs/social-post.webp');
   const more=card.locator('.skill-card-more'),summary=more.locator('> summary');
   await expect(more.locator('.skill-card-more-body')).toHaveCount(0);
   await summary.press('Enter');
@@ -266,6 +269,7 @@ test('book cards credit the original GitHub author and offer direct reading acti
   await expect(practice.getByText(beginner.purpose,{exact:true})).toBeVisible();
   await expect(practice.getByText(book.guide!.first_result,{exact:true})).toBeVisible();
   await expect(practice.locator('.skill-intro-art')).toHaveAttribute('src',book.cover_url!);
+  await expect.poll(()=>practice.locator('.skill-intro-art').evaluate(image=>(image as HTMLImageElement).currentSrc)).toContain(book.cover_url!);
   await expect(practice.locator('.skill-intro-art')).toHaveJSProperty('complete',true);
   await expect.poll(()=>practice.locator('.skill-intro-art').evaluate(image=>(image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   await expect(practice.getByRole('link',{name:'閱讀核對版本說明 ↗',exact:true})).toHaveAttribute('href',book.guide!.reading_url);
@@ -461,6 +465,7 @@ test('a published member work is packaged as a community skill book like every c
   await expect(card.locator('.skill-badge-community')).toHaveText('社群技能書');
   const cover=card.locator('.skill-library-heading > .skill-book-illustration');
   await expect(cover).toHaveAttribute('src',item.cover_url);
+  await expect(cover).not.toHaveAttribute('srcset',/.+/);
   await cover.scrollIntoViewIfNeeded();
   await expect.poll(()=>cover.evaluate(image=>(image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   await expect(card.getByRole('link',{name:'前往 GitHub 加星 ↗',exact:true})).toHaveAttribute('href',repo);

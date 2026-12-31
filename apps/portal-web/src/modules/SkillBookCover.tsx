@@ -1,4 +1,5 @@
 import {useContext} from 'react';
+import thumbnails from './skill-book-thumbnails.json';
 import {GitHubBookSocial,type OriginalSocialMetadata} from './GitHubSocial';
 import {SkillBookStarGateContext} from './GitHubSocialContext';
 
@@ -50,9 +51,16 @@ export function skillBookStarUrl(book: BookSource) {
   } catch { return null; }
 }
 
-export function SkillBookCover({ book, className = '' }: { book: BookIdentity; className?: string }) {
+const originalWidths: Record<string, number> = thumbnails.originals;
+
+export function SkillBookCover({ book, className = '', shelf = false }: { book: BookIdentity; className?: string; shelf?: boolean }) {
   const url = skillBookCoverUrl(book);
-  return url ? <img className={`skill-book-illustration ${className}`} src={url} alt="" width="768" height="512" loading="lazy" decoding="async"/> : null;
+  if (!url) return null;
+  const width = shelf && (book.cover_url ?? url) === url && originalWidths[url];
+  // A 3:2 cover needs 72/90px before cropping to the 64×48/80×60 shelf boxes.
+  return <img className={`skill-book-illustration ${className}`} src={url} alt="" width="768" height="512" loading="lazy" decoding="async"
+    srcSet={width ? `${url.replace('/skills/', '/skills/thumbs/')} ${thumbnails.width}w, ${url} ${width}w` : undefined}
+    sizes={width ? '(max-width: 600px) 72px, 90px' : undefined}/>;
 }
 
 export function SkillBookSourceAccount({book}:{book:BookSource}) {
