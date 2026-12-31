@@ -32,6 +32,18 @@ test('directory searches confirmed nickname, positioning title and skill labels 
  const card=(await get('members/'+id)).data;assert.deepEqual(card.contacts,{line:'publicContactNeedle'});assert.equal(card.primary_guild.joined_at,'2026-09-21T13:14:15.000Z');
 });
 
+test('title search preserves directory order and total under every sort',async()=>{
+ const a=await user('Alpha','2026-09-02T00:00:00Z'),b=await user('Bravo','2026-09-01T00:00:00Z'),c=await user('Charlie','2026-09-03T00:00:00Z');
+ for(const id of [a,b,c])await guild(id,'guild_security',true);
+ await guild(await user('Delta'),'guild_event_space',true);
+ for(const [sort,ids] of Object.entries({newest:[c,a,b],oldest:[b,a,c],nickname:[a,b,c],positioning:[a,b,c],guild:[a,b,c]})){
+  const result=await directory({search:'資安實踐者',sort});
+  assert.equal(result.status,200,sort);
+  assert.equal(result.data.total,ids.length,sort);
+  assert.deepEqual(result.data.items.map((m:any)=>m.user_id),ids,sort);
+ }
+});
+
 test('skill filter matches exact published capabilities before pagination and combines with search',async()=>{
  const first=await user('專長夥伴甲'),second=await user('專長夥伴乙'),draftOnly=await user('專長夥伴丙');
  await profile(first,{capabilities:['python','react']});await profile(second,{capabilities:['python']});await profile(draftOnly,{capabilities:[]});
