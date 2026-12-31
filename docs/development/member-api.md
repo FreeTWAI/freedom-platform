@@ -1349,6 +1349,14 @@ reads only, not provider or object-store I/O.
   uses the full directory's session rules and sends `private, no-store`,
   `Vary: Cookie` and `X-Robots-Tag: noindex, nofollow`. Home still checks
   `GET /me/skill-books` for grants.
+- People and Events read `GET /guilds/directory?projection=memberships`.
+  The sole parameter selects `{items:[{guild_key,name,alias,membership}]}` in
+  full directory order, under the same session rules. Each `membership` is
+  `null` for no record or just the caller's `{state,member_tier}`, including
+  `left` records. Event writes still check permissions on the server. The
+  response sends `private, no-store`, `Vary: Cookie` and
+  `X-Robots-Tag: noindex, nofollow`. Unknown, repeated or extra parameters
+  retain the full directory fallback. Any `view` uses search validation.
 - Migration `027_secondary_guild_preferences.sql` saves existing choices as the
   first two active non-primary guild keys in ascending key order (or `[]`).
   Setting a primary for the first time also saves the initial choices. Later

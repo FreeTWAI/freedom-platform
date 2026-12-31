@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { migrate } from '../../scripts/database.js';
 import { DEMO_PASSWORD, DEMO_USERS, seedLocal } from '../../packages/testing/seed.js';
 import { createApp } from '../../apps/platform-api/src/app.js';
+import { createWorkerHandler } from '../../apps/platform-api/src/worker.js';
 import { readSessionCookie } from '../../apps/platform-api/src/session-cookie.js';
 import { authenticate, type Actor } from '../../modules/identity-membership/service.js';
 import { searchGuildDirectory } from '../../modules/positioning/guild-search.js';
@@ -223,6 +224,76 @@ test('books projection returns exactly one visible directory item in book order 
     await pool.query('DELETE FROM guild_skill_book_bindings WHERE community_id=$1 AND guild_key=$2', [community_id, custom]);
     await pool.query('DELETE FROM positioning_guild_catalog WHERE guild_key=$1', [custom]);
   }
+});
+
+test('memberships projection follows the caller, tier, departures and new guilds on Node and Worker', async t => {
+  const params = new URLSearchParams({projection: 'memberships'});
+  const custom = 'guild_custom_0123456789abcdef0123456789abcdef';
+  const {community_id, user_id} = member.actor, reviewer = otherMember.actor.user_id;
+  const worker = createWorkerHandler({createPool: () => new Pool({connectionString: database, options: `-c search_path=${schema}`})});
+  const env = {FREEDOM_ENV: 'local', APP_ORIGIN: origin, HYPERDRIVE: {connectionString: database!},
+    ASSETS: {fetch: async () => new Response(null, {status: 404})}};
+  const queries = t.mock.method(Client.prototype, 'query');
+  type Item = {guild_key: string; name: string; alias: string; membership: {state: string; member_tier: string} | null};
+  async function projection(session: Session) {
+    const start = queries.mock.callCount();
+    const full = await request(new URLSearchParams(), session);
+    assert.equal(full.status, 200);
+    const {items} = await full.json() as {items: Item[]};
+    const before = queries.mock.callCount();
+    const response = await request(params, session);
+    assert.equal(response.status, 200);
+    privateResponse(response);
+    assert.equal(queries.mock.callCount() - before, before - start);
+    const raw = await response.text(), body = JSON.parse(raw) as {items: Item[]};
+    assert.deepEqual(body, {items: items.map(({guild_key, name, alias, membership}) => ({
+      guild_key, name, alias, membership: membership && {state: membership.state, member_tier: membership.member_tier}
+    }))});
+    const pending: Promise<unknown>[] = [];
+    const url = `${origin}/api/v1/guilds/directory?${params}`;
+    const reply = await worker.fetch(new Request(url, {headers: {Cookie: session.cookie}}), env, {waitUntil: p => pending.push(p)});
+    await Promise.all(pending);
+    assert.equal(reply.status, 200);
+    privateResponse(reply);
+    assert.equal(await reply.text(), raw);
+    return (key: string) => body.items.find(item => item.guild_key === key);
+  }
+  assert.equal((await projection(member))(custom), undefined);
+  await insertGuild(custom, '自訂交流公會');
+  try {
+    await pool.query("UPDATE positioning_guild_catalog SET alias='交流' WHERE guild_key=$1", [custom]);
+    await pool.query(`INSERT INTO positioning_profession_memberships(membership_id,community_id,user_id,guild_key,state,member_tier)
+      VALUES($1,$2,$3,'guild_security','active','full'),($4,$2,$3,$5,'active','intern'),($6,$2,$7,$5,'active','full')`,
+      [randomUUID(), community_id, user_id, randomUUID(), custom, randomUUID(), reviewer]);
+    await pool.query('INSERT INTO positioning_guild_officers(community_id,guild_key,user_id) VALUES($1,$2,$3)', [community_id, custom, reviewer]);
+    const own = await projection(member);
+    assert.deepEqual(own('guild_security')?.membership, {state: 'active', member_tier: 'full'});
+    assert.deepEqual(own(custom), {guild_key: custom, name: '自訂交流公會', alias: '交流', membership: {state: 'active', member_tier: 'intern'}});
+    const officer = await projection(otherMember);
+    assert.equal(officer('guild_security')?.membership, null);
+    assert.deepEqual(officer(custom)?.membership, {state: 'active', member_tier: 'full'});
+    await pool.query("UPDATE positioning_profession_memberships SET state='left',left_at=now() WHERE user_id=$1 AND guild_key=$2", [user_id, custom]);
+    assert.deepEqual((await projection(member))(custom)?.membership, {state: 'left', member_tier: 'intern'});
+  } finally {
+    await pool.query('DELETE FROM positioning_guild_officers WHERE community_id=$1 AND guild_key=$2', [community_id, custom]);
+    await pool.query('DELETE FROM positioning_profession_memberships WHERE community_id=$1 AND (guild_key=$2 OR (user_id=$3 AND guild_key=$4))', [community_id, custom, user_id, 'guild_security']);
+    await pool.query('DELETE FROM positioning_guild_catalog WHERE guild_key=$1', [custom]);
+  }
+});
+
+test('memberships projection requires a single exact parameter and preserves search validation', async () => {
+  const full = await request(new URLSearchParams());
+  assert.equal(full.status, 200);
+  const raw = await full.text();
+  for (const params of ['projection=memberships&extra=1', 'projection=memberships&guild_key=guild_security',
+    'projection=memberships&projection=memberships', 'projection=labels&projection=memberships',
+    'projection=memberships&projection=books&guild_key=guild_security', 'projection=memberships%20', 'projection=Memberships', 'projection=']) {
+    const response = await request(new URLSearchParams(params));
+    assert.equal(response.status, 200);
+    assert.ok(await response.text() === raw, params);
+  }
+  await rejected(await request(query('資安', {projection: 'memberships'})), 422, 'invalid_guild_search');
+  await rejected(await app.request(`${origin}/api/v1/guilds/directory?projection=memberships`), 401, 'login_required', false);
 });
 
 test('member search returns the real Chinese catalog metadata, exact launchpad paths and no authority or metric writes', async () => {

@@ -1,14 +1,31 @@
 import { navigate } from './navigation.js';
 import {test,expect,type Page} from './fixtures.js';
 
+const membershipsUrl=(url:URL)=>url.pathname==='/api/v1/guilds/directory'&&url.search==='?projection=memberships';
 const guilds=[{guild_key:'engineering',name:'平台工程公會'},{guild_key:'media',name:'媒體自動化公會'}];
 function member(index:number,extra:Record<string,unknown>={}){return {user_id:`20000000-0000-4000-8000-${String(index).padStart(12,'0')}`,nickname:`夥伴 ${String(index).padStart(2,'0')}`,positioning_title:'共同創作者',primary_guild:{...guilds[0],joined_at:'2026-09-22T10:00:00Z'},secondary_guilds:[{...guilds[1],joined_at:'2026-09-23T10:00:00Z'}],capabilities:['typescript','react','node','python'],featured_capabilities:['typescript','react','node'],custom_capabilities:['活動企劃'],equipment:['codex'],custom_equipment:[],contacts:{},is_self:false,friendship:{state:'none'},joined_at:'2026-09-23T10:00:00Z',...extra};}
 async function openDirectory(page:Page){await page.goto('/');await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');await page.getByRole('button',{name:'登入',exact:true}).click();await navigate(page, '工坊夥伴');return page.locator('.members-panel');}
 test.beforeEach(async({page})=>{
-  await page.route('**/api/v1/guilds/directory',route=>route.fulfill({json:{items:guilds}}));
+  await page.route(membershipsUrl,route=>route.fulfill({json:{items:guilds}}));
   await page.route('**/api/v1/friends/directory?*',route=>route.fulfill({json:{items:[],total:0,next_offset:null}}));
   await page.route('**/api/v1/me/github',route=>route.fulfill({json:{configured:false,connected:false,github_user:null}}));
   await page.route('**/api/v1/members/*/social-links?*',route=>route.fulfill({json:{items:[],total:0,next_offset:null}}));
+});
+
+test('retrying guild options restores aliases in both filters and the applied selection',async({page})=>{
+  let reads=0;
+  await page.route(membershipsUrl,route=>++reads===1?route.fulfill({status:503}):
+    route.fulfill({json:{items:[{...guilds[1],alias:'影音',membership:null}]}}));
+  const panel=await openDirectory(page);
+  await panel.getByRole('button',{name:'重讀公會選項'}).click();
+  await panel.locator('.directory-advanced > summary').click();
+  const label='媒體自動化公會（影音）';
+  for(const name of ['依公會篩選','依主要定位篩選']){
+    await panel.getByRole('combobox',{name,exact:true}).selectOption({label});
+  }
+  await expect(panel.getByRole('button',{name:`清除條件：公會：${label}`,exact:true})).toBeVisible();
+  await expect(panel.getByRole('button',{name:`清除條件：定位：${label}`,exact:true})).toBeVisible();
+  expect(reads).toBe(2);
 });
 
 test('member filters and pagination keep the server query together and reset to newest',async({page})=>{
@@ -169,8 +186,8 @@ for(const theme of ['light','dark','versefolk'])test(`compact member search fits
 });
 
 test('directory keeps search after viewing another page and waits for Chinese composition',async({page})=>{
-  // Visible navigation now crosses the guild directory, which needs its complete real DTO.
-  await page.unroute('**/api/v1/guilds/directory');
+  // Exercise real membership reads on both visits alongside the full positioning directory.
+  await page.unroute(membershipsUrl);
   const queries:string[]=[];
   await page.route('**/api/v1/members?*',route=>{queries.push(new URL(route.request().url()).searchParams.get('search')??'');return route.fulfill({json:{items:[member(1)],next_offset:null,total:1}});});
   const panel=await openDirectory(page),search=panel.getByRole('searchbox',{name:'搜尋夥伴',exact:true});

@@ -345,7 +345,7 @@ function EventsPanelSession({deferred=false,client,session,locationHash,register
     const current=()=>loadRequest.current===token&&client.sessionGeneration===generation;
     setLoading(true);setLoadError('');
     try{const [events,directory]=await Promise.all([
-      client.get<{items:CommunityEvent[]}>('/events'),client.get<{items:Guild[]}>('/guilds/directory')]);
+      client.get<{items:CommunityEvent[]}>('/events'),client.get<{items:Guild[]}>('/guilds/directory?projection=memberships')]);
       if(!current())return;
       const stalePhoto=events.items.some(item=>item.aggregate_version<(photoFloors.current.get(item.event_id)??1));
       setItems(current=>events.items.map(item=>item.aggregate_version<(photoFloors.current.get(item.event_id)??1)?current.find(old=>old.event_id===item.event_id)??item:item));
