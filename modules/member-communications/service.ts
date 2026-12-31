@@ -161,13 +161,13 @@ export async function listConversations(pool:Pool,actor:Actor,raw:unknown):Promi
   const {limit,offset}=CommunicationPageQuery.parse(raw);
   return snapshot(pool,actor,async q=>{
     const unread=await directUnread(q,actor);
-    const viewerReady=(await q.query(`SELECT ${ready('v')} AS ready FROM users v WHERE v.user_id=$1 AND v.community_id=$2`,[actor.user_id,actor.community_id])).rows[0]?.ready===true;
     const rows=(await q.query(`WITH latest AS (
         SELECT DISTINCT ON (peer) peer,message_id,sender_ref,recipient_ref,body,created_at,read_at,sticker_id,reply_to_message_id,retracted_at FROM (
           SELECT CASE WHEN sender_ref=$2 THEN recipient_ref ELSE sender_ref END AS peer,* FROM member_direct_messages
           WHERE community_id=$1 AND (sender_ref=$2 OR recipient_ref=$2)) pair
         ORDER BY peer,created_at DESC,message_id DESC)
       SELECT l.*,u.display_name,${ready('u')} AS ready,av.aggregate_version AS avatar_version,av.present AS avatar_present,
+        (SELECT ${ready('v')} FROM users v WHERE v.user_id=$2 AND v.community_id=$1) AS viewer_ready,
         to_char(l.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at_text,
         EXISTS(SELECT 1 FROM member_interaction_blocks b WHERE b.community_id=$1 AND b.state='active'
           AND ((b.owner_ref=$2 AND b.target_ref=l.peer) OR (b.owner_ref=l.peer AND b.target_ref=$2))) AS blocked,
@@ -183,16 +183,15 @@ export async function listConversations(pool:Pool,actor:Actor,raw:unknown):Promi
     return {unread_count:unread,next_offset:page.next_offset,items:page.items.map((row,index)=>({
       participant:{user_id:row.peer,display_name:row.display_name,avatar_url:row.ready?avatarUrl(row.peer,row.avatar_version??'1',Boolean(row.avatar_present)):null,
         last_seen_at:row.last_seen_at?new Date(row.last_seen_at).toISOString():null,is_online:row.is_online},
-      can_send:viewerReady&&row.ready&&!row.blocked,last_message:{...message(row),...contents[index]},unread_count:row.unread_count}))};
+      can_send:row.viewer_ready===true&&row.ready&&!row.blocked,last_message:{...message(row),...contents[index]},unread_count:row.unread_count}))};
   });
 }
 
 /** Count committed tombstones, never a timestamp/sequence whose commit can be overtaken. */
-async function directRetractionCount(q:PoolClient,actor:Actor,id:string):Promise<string>{
-  return (await q.query(`SELECT count(*)::text AS n FROM member_direct_messages WHERE community_id=$1
+const directRetractionCountSql=`SELECT count(*)::text AS n FROM member_direct_messages WHERE community_id=$1
     AND least(sender_ref,recipient_ref)=least($2::uuid,$3::uuid) AND greatest(sender_ref,recipient_ref)=greatest($2::uuid,$3::uuid)
-    AND retracted_at IS NOT NULL`,[actor.community_id,actor.user_id,id])).rows[0].n;
-}
+    AND retracted_at IS NOT NULL`;
+
 export async function conversationMessages(pool:Pool,actor:Actor,rawPeer:string,raw:unknown):Promise<MessagePage>{
   const {limit,offset}=CommunicationPageQuery.parse(raw),id=peerId(actor,rawPeer);
   return snapshot(pool,actor,async q=>{
@@ -203,7 +202,8 @@ export async function conversationMessages(pool:Pool,actor:Actor,rawPeer:string,
       WHERE community_id=$1 AND least(sender_ref,recipient_ref)=least($2::uuid,$3::uuid) AND greatest(sender_ref,recipient_ref)=greatest($2::uuid,$3::uuid)
       ORDER BY created_at DESC,message_id DESC LIMIT $4 OFFSET $5`,[actor.community_id,actor.user_id,id,limit+1,offset])).rows;
     const page=pageOf(rows,limit,offset),contents=await messageContents(q,page.items,'direct',actor.user_id);
-    return {participant:peer.participant,can_send:peer.ready&&peer.viewer_ready&&!peer.blocked,items:page.items.map((row,index)=>({...message(row),...contents[index]})),unread_count:unread,next_offset:page.next_offset,retraction_count:await directRetractionCount(q,actor,id),receipt_lookup:'ids-v1'};
+    const retractions=await q.query(directRetractionCountSql,[actor.community_id,actor.user_id,id]);
+    return {participant:peer.participant,can_send:peer.ready&&peer.viewer_ready&&!peer.blocked,items:page.items.map((row,index)=>({...message(row),...contents[index]})),unread_count:unread,next_offset:page.next_offset,retraction_count:retractions.rows[0].n,receipt_lookup:'ids-v1'};
   });
 }
 
@@ -234,9 +234,10 @@ export async function conversationActivity(pool:Pool,actor:Actor,rawPeer:string,
       (SELECT count(*)::int FROM member_direct_messages WHERE community_id=$1 AND recipient_ref=$2 AND sender_ref=$3 AND read_at IS NULL AND retracted_at IS NULL) AS unread_count,
       (SELECT json_build_object('message_id',message_id,'read_at',read_at) FROM member_direct_messages
         WHERE community_id=$1 AND sender_ref=$2 AND recipient_ref=$3 AND retracted_at IS NULL
-        ORDER BY created_at DESC,message_id DESC LIMIT 1) AS last_outgoing`,
+        ORDER BY created_at DESC,message_id DESC LIMIT 1) AS last_outgoing,
+      (${directRetractionCountSql}) AS retraction_count`,
       [actor.community_id,actor.user_id,id])).rows[0];
-    return {last_message_id:row.last_message_id,unread_count:row.unread_count,can_send:peer.ready&&peer.viewer_ready&&!peer.blocked,retraction_count:await directRetractionCount(q,actor,id),
+    return {last_message_id:row.last_message_id,unread_count:row.unread_count,can_send:peer.ready&&peer.viewer_ready&&!peer.blocked,retraction_count:row.retraction_count,
       last_outgoing:row.last_outgoing?{message_id:row.last_outgoing.message_id,read_at:iso(row.last_outgoing.read_at)}:null};
   });
 }

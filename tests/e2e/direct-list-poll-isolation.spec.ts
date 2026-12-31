@@ -1,6 +1,30 @@
 import {buildSync} from 'esbuild';
 import {fileURLToPath} from 'node:url';
-import {test,expect} from './fixtures.js';
+import {test,expect,type Route} from './fixtures.js';
+import {loginToHome,openChat} from './navigation.js';
+
+test('opening and refreshing the conversation list show request feedback, automatic polls stay silent',async({page})=>{
+  await page.clock.install();
+  await loginToHome(page);
+  const pending:Route[]=[];
+  await page.route('**/me/conversations?limit=20&offset=0',route=>{pending.push(route);});
+  const feedback=page.locator('.request-feedback[aria-live="polite"]');
+  const refresh=page.getByRole('button',{name:'重新整理對話',exact:true});
+  async function answerList(showFeedback:boolean){
+    await expect.poll(()=>pending.length).toBe(1);
+    await expect(feedback).toHaveCount(showFeedback?1:0);
+    await pending.shift()!.fulfill({json:{items:[],unread_count:0,next_offset:null}});
+    await expect(feedback).toHaveCount(0);
+  }
+  await expect(feedback).toHaveCount(0);
+  await openChat(page);
+  await answerList(true);
+  await refresh.click();
+  await answerList(true);
+  await expect(refresh).toHaveAttribute('aria-disabled','false');
+  await page.clock.fastForward(9000);
+  await answerList(false);
+});
 
 // Real React handlers, synthetic conversations and read-only responses. Browser
 // execution does not replace real-device PWA or API/database authorization tests.

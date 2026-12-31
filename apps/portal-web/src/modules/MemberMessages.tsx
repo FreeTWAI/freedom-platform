@@ -441,7 +441,7 @@ export function DirectMessages({client,session,messageImagesEnabled=false,member
       let offset=0,unread=0,next:number|null=null;
       do{
         const limit=Math.min(COMMUNICATION_PAGE_MAX_LIMIT,span-offset);
-        const page=await client.get<ConversationPage>(`/me/conversations?limit=${limit}&offset=${offset}`);
+        const page=await client.get<ConversationPage>(`/me/conversations?limit=${limit}&offset=${offset}`,{background});
         if(!current())return;
         if(offset===0)unread=page.unread_count;
         for(const item of page.items)if(!pages.has(item.participant.user_id))pages.set(item.participant.user_id,item);
