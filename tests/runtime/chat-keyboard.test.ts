@@ -19,6 +19,7 @@ type KeyOptions = {
 const jsx = (type: unknown, props: any): Element => ({type, props});
 const source = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const floatingSource = source('apps/portal-web/src/modules/FloatingMessages.tsx');
+const viewportSource = source('apps/portal-web/src/modules/useChatViewport.ts');
 const workspaceSource = source('apps/portal-web/src/modules/ChatWorkspace.tsx');
 const placementSource = source('modules/member-communications/portal/floating-message-placement.ts');
 function find(tree: any, predicate: (node: Element) => boolean): Element | undefined {
@@ -34,7 +35,7 @@ const untouched = () => ({closed: 0, sent: 0, prevented: 0, stopped: 0, focused:
 function loadChat(hooks: unknown, globals: Record<string, unknown>) {
   function compile(code: string, require: (name: string) => unknown) {
     const module = {exports: {} as any};
-    runInNewContext(transformSync(code, {loader: 'tsx', format: 'cjs', jsx: 'automatic', logLevel: 'silent'}).code, {
+    runInNewContext(transformSync(code, {loader: 'tsx', format: 'cjs', jsx: 'automatic', supported: {'dynamic-import': false}, logLevel: 'silent'}).code, {
       module, exports: module.exports, require, ...globals,
     });
     return module.exports;
@@ -45,16 +46,19 @@ function loadChat(hooks: unknown, globals: Record<string, unknown>) {
     if (name.endsWith('.css')) return {};
     throw Error(`Unexpected production import: ${name}`);
   };
-  const workspace = compile(workspaceSource, commonImport);
+  const viewport = compile(viewportSource, commonImport);
+  const workspace = compile(workspaceSource, name => name === './useChatViewport' ? viewport : commonImport(name));
   const placement = compile(placementSource, commonImport);
+  let drawerLoads = 0;
   const {FloatingMessages} = compile(floatingSource, name => {
+    if (name === './MemberMessages') { drawerLoads++; return {}; }
     if (name === '../language') return {useLanguage: () => ({t: (key: string) => key})};
     if (name === './member-inbox') return {useInboxUnread: () => ({total: 0})};
-    if (name === './ChatWorkspace') return workspace;
+    if (name === './useChatViewport') return viewport;
     if (name === '../../../../modules/member-communications/portal/floating-message-placement') return placement;
     return commonImport(name);
   });
-  return {workspace, FloatingMessages};
+  return {workspace, FloatingMessages, drawerLoads: () => drawerLoads};
 }
 
 // Commit refs and layout effects before recording the first frame. Passive effects
@@ -73,7 +77,7 @@ function mountLauncher(raw: string | null, root: Record<string, string> = {}) {
     useEffect(run: () => void) { if (mounting) passive.push(run); },
   };
   const style = {getPropertyValue: (name: string) => root[name.replace('--launcher-safe-', '--app-safe-')] ?? ''};
-  const {FloatingMessages} = loadChat(hooks, {
+  const {FloatingMessages, drawerLoads} = loadChat(hooks, {
     document: {documentElement: {style}},
     window: {
       matchMedia: () => ({matches: true, addEventListener() {}}), addEventListener() {},
@@ -83,7 +87,7 @@ function mountLauncher(raw: string | null, root: Record<string, string> = {}) {
     localStorage: {getItem: () => raw},
     getComputedStyle() { reads++; return style; },
   });
-  const node = {setPointerCapture() {}};
+  const node = {setPointerCapture() {}, hasPointerCapture: () => false};
   function render() {
     cursor = 0;
     const tree = FloatingMessages({client: {}, open: false, onToggle() {}, onClose() {}, children: null});
@@ -96,7 +100,10 @@ function mountLauncher(raw: string | null, root: Record<string, string> = {}) {
   layout.forEach(run => run());
   const first = render();
   passive.forEach(run => run());
-  return {first, reads: () => reads, pointerDown: () => first.onPointerDown({currentTarget: node, isPrimary: true, button: 0, pointerId: 1})};
+  const pointer = {currentTarget: node, isPrimary: true, button: 0, pointerId: 1, clientX: 344, clientY: 798};
+  return {first, drawerLoads, reads: () => reads, pointerDown: () => first.onPointerDown(pointer),
+    drag: () => render().onPointerMove({...pointer, clientX: 100, preventDefault() {}}),
+    release: () => render().onPointerUp(pointer)};
 }
 
 test('default launcher leaves placement to CSS until pointer down', () => {
@@ -105,6 +112,19 @@ test('default launcher leaves placement to CSS until pointer down', () => {
   assert.equal(launcher.first.style, undefined);
   launcher.pointerDown();
   assert.equal(launcher.reads(), 1);
+});
+
+test('only releasing a tap starts the drawer import before click', async () => {
+  for (const drag of [false, true]) {
+    const launcher = mountLauncher(null);
+    launcher.pointerDown();
+    if (drag) launcher.drag();
+    await Promise.resolve();
+    assert.equal(launcher.drawerLoads(), 0);
+    launcher.release();
+    await Promise.resolve();
+    assert.equal(launcher.drawerLoads(), drag ? 0 : 1);
+  }
 });
 
 test('saved launcher is at its saved point before the first paint', () => {

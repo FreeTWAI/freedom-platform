@@ -1,16 +1,8 @@
-import {useEffect,useLayoutEffect,useRef,useState,type RefObject} from 'react';
+import {useEffect,useLayoutEffect,useRef,type RefObject} from 'react';
+import {useChatViewport} from './useChatViewport';
 import './ChatWorkspace.css';
 
-/** The console is always a single pane; the full inbox uses one pane on phones. */
-export function useChatViewport(){
-  const [mobile,setMobile]=useState(()=>window.matchMedia('(max-width:760px)').matches);
-  useEffect(()=>{
-    const media=window.matchMedia('(max-width:760px)'),update=()=>setMobile(media.matches);
-    update();media.addEventListener('change',update);
-    return()=>media.removeEventListener('change',update);
-  },[]);
-  return mobile;
-}
+export {useChatViewport};
 
 /** Keep a phone's fixed conversation inside the visual viewport when its keyboard opens. */
 export function usePhoneChatBounds(hub:RefObject<HTMLElement|null>){

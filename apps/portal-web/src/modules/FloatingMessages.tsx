@@ -2,11 +2,8 @@ import {useEffect,useLayoutEffect,useRef,useState,type CSSProperties,type ReactN
 import type {PortalClient} from '../api';
 import {useLanguage} from '../language';
 import {useInboxUnread} from './member-inbox';
-import {useChatViewport} from './ChatWorkspace';
+import {useChatViewport} from './useChatViewport';
 import {DEFAULT_LAUNCHER_PLACEMENT,LAUNCHER_PLACEMENT_KEY,parseLauncherPlacement,launcherBounds,launcherPoint,snapLauncher,launcherDragPoint,launcherDragStarted,type LauncherPlacement,type LauncherBounds} from '../../../../modules/member-communications/portal/floating-message-placement';
-// Load the shared styles before the floating overrides, even when chat code is lazy.
-import './MemberSettings.css';
-import './ChatWorkspace.css';
 import './FloatingMessages.css';
 
 function readLauncherBounds(node:HTMLButtonElement){
@@ -56,6 +53,9 @@ export function FloatingMessages({client,open,onToggle,onClose,children,preferen
     if(current.moved&&bounds){
       const next=launcherDragPoint(current,{x:event.clientX,y:event.clientY},bounds);
       savePlacement(snapLauncher(next.x,next.y,bounds));suppressClick.current=true;
+    }else if(!current.moved){
+      // Start the lazy drawer fetch on tap release, before the click opens it.
+      void import('./MemberMessages').catch(()=>{/* PageLoadBoundary handles the import on open. */});
     }
     drag.current=null;setMoving(null);
     if(event.currentTarget.hasPointerCapture(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId);
