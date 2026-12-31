@@ -257,7 +257,7 @@ test('a read opening history shares the filtered refresh and cannot undo the nex
     if(writes&&new URL(route.request().url()).searchParams.get('limit')==='6')previews.push(writes);
     return route.fulfill({json:{items:rows,unread_count:99-writes,next_offset:null}});
   });
-  await page.route('**/api/v1/me/notification-preferences/reminders',route=>{
+  await page.route('**/api/v1/me/notification-preferences/reminders?view=count',route=>{
     if(writes)reminders.push(writes);
     if(writes===1){held.push(route);return;}
     return route.fulfill({json:{unread_count:3-writes}});
@@ -297,7 +297,7 @@ test('a confirmed history read uses one preview and one filtered badge refresh',
   let readAt:string|null=null,held:Route|undefined;
   await page.route('**/api/v1/site/flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),notification_preferences_enabled:true}});});
   await page.route('**/api/v1/me/notifications?*',route=>route.fulfill({json:{items:[{...target,read_at:readAt}],unread_count:readAt?98:99,next_offset:null}}));
-  await page.route('**/api/v1/me/notification-preferences/reminders',route=>{
+  await page.route('**/api/v1/me/notification-preferences/reminders?view=count',route=>{
     if(readAt){held=route;return;}
     return route.fulfill({json:{unread_count:2}});
   });
@@ -326,7 +326,7 @@ test('a confirmed history read uses one preview and one filtered badge refresh',
     await held!.fulfill({json:{unread_count:1}});held=undefined;
     await expect(bell).toHaveAccessibleName('通知，1 則未讀');await frameBarrier(page);
     expect(requests.sort()).toEqual([
-      'POST '+readPath,'GET /me/notifications?limit=6&offset=0','GET /me/notification-preferences/reminders',
+      'POST '+readPath,'GET /me/notifications?limit=6&offset=0','GET /me/notification-preferences/reminders?view=count',
       'GET /me/message-unread',
     ].sort());
   }finally{if(held)await held.abort();}
@@ -381,7 +381,7 @@ for(const filtered of [false,true])test(`visibility-only resume refreshes the no
   let count=1,previews=0,reminders=0;const writes:string[]=[];
   await page.route('**/api/v1/site/flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),notification_preferences_enabled:filtered}});});
   await page.route(preview,async route=>{previews++;await route.fulfill({json:{items:[notice],unread_count:filtered?90:count}});});
-  await page.route('**/api/v1/me/notification-preferences/reminders',async route=>{reminders++;await route.fulfill({json:{items:[],unread_count:count}});});
+  await page.route('**/api/v1/me/notification-preferences/reminders?view=count',async route=>{reminders++;await route.fulfill({json:{items:[],unread_count:count}});});
   page.on('request',request=>{if(request.method()!=='GET'&&/\/api\/v1\/me\/(notifications|inbox)(?:\/|$)/.test(new URL(request.url()).pathname))writes.push(request.method()+' '+new URL(request.url()).pathname);});
   await login(page);const bell=page.locator('.notification-bell-trigger');await expect(bell).toHaveAccessibleName('通知，1 則未讀');await frameBarrier(page);
   const before={previews,reminders};count=3;await bellVisibility(page,'hidden');await frameBarrier(page);

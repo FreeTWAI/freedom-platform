@@ -82,8 +82,16 @@ test('suppressed recent notices cannot starve older essential reminders or selec
   const summary=(await notices(1,'squad_invitation',1,'2026-10-06T01:00:00Z'))[0];
   await notices(1,'friend_request',45,'2026-10-07T00:00:00Z');
   const value=body(await preferences(owner));value.categories.friends='off';value.categories.squads='summary';await save(owner,value);
-  const reminders=await (await owner.request(endpoint+'/reminders')).json() as {items:{notification_id:string;body:string}[];unread_count:number};
+  const path=endpoint+'/reminders',full=await owner.request(path),raw=await full.text();
+  const reminders=JSON.parse(raw) as NotificationList;
   assert.equal(reminders.unread_count,1);assert.deepEqual(reminders.items.map(item=>item.notification_id),[essential]);assert.equal(reminders.items[0].body,'');
+  const count=await owner.request(path+'?view=count');
+  assert.equal(count.status,200);
+  for(const header of ['Cache-Control','Vary'])assert.equal(count.headers.get(header),full.headers.get(header));
+  assert.deepEqual(await count.json(),{unread_count:reminders.unread_count});
+  for(const query of ['?view=other','?view=COUNT','?view=count&extra=1','?view=count&view=count','?other=count']){
+    assert.equal(await (await owner.request(path+query)).text(),raw,query);
+  }
   const digest=await (await owner.request(endpoint+'/summary')).json() as {items:{id:string}[];email_status:string};
   assert.deepEqual(digest.items.map(item=>item.id),[summary]);assert.equal(digest.email_status,'not_enabled');
   const inbox=await (await owner.request('me/notifications?limit=50')).json() as {items:{read_at:string|null}[];unread_count:number};
@@ -176,8 +184,9 @@ test('event bulletins obey event modes and quiet hours while pending subjects st
 
 test('preference release flag fails closed and does not authorize outbound Email',async()=>{
   const off=createApp(pool,origin,'local');
-  for(const path of [endpoint,endpoint+'/summary',endpoint+'/reminders',endpoint+'/channel-reminders',endpoint+'/following-reminders',endpoint+'/event-reminders'])assert.equal((await off.request(origin+'/api/v1/'+path)).status,404);
+  for(const path of [endpoint,endpoint+'/summary',endpoint+'/reminders',endpoint+'/reminders?view=count',endpoint+'/channel-reminders',endpoint+'/following-reminders',endpoint+'/event-reminders'])assert.equal((await off.request(origin+'/api/v1/'+path)).status,404);
   assert.equal((await app.request(origin+'/api/v1/'+endpoint)).status,401);
+  assert.equal((await app.request(origin+'/api/v1/'+endpoint+'/reminders?view=count')).status,401);
   assert.equal((await preferences(await member(0))).email_digest.enabled,false);
 });
 

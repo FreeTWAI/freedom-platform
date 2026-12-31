@@ -198,7 +198,7 @@ for(const outcome of ['confirmed','unknown'] as const)test(`bell: opening histor
   if(outcome==='confirmed')h.calls[0].resolve(ack);else h.calls[0].reject(new Error('lost'));
   await write;
   h.begin()(99);
-  const pair=['/me/notifications?limit=6&offset=0','/me/notification-preferences/reminders'];
+  const pair=['/me/notifications?limit=6&offset=0','/me/notification-preferences/reminders?view=count'];
   assert.deepEqual(h.calls.slice(1).map(call=>call.path),pair);
   assert.equal(h.state.unread,1);
   h.begin()(98);
@@ -441,9 +441,11 @@ for(const policy of [true,null] as const)test(`bell PWA resume: notification pre
   if(policy===null){
     life.visibility('hidden');life.visibility('visible');assert.equal(h.calls.length,0);assert.equal(h.state.unread,undefined);
   }else{
-    assert.equal(h.calls.length,2);h.calls[0].resolve({items:[item],unread_count:90});h.calls[1].resolve({unread_count:1});await settleBell();
+    assert.equal(h.calls.length,2);h.calls[0].resolve({items:[item],unread_count:90});h.calls[1].resolve({items:[item],unread_count:1,next_offset:null});await settleBell();
+    assert.equal(h.state.unread,1);
     life.visibility('hidden');life.visibility('visible');assert.equal(h.calls.length,4);
-    assert.equal(h.calls[3].path,'/me/notification-preferences/reminders');
+    assert.equal(h.calls[3].path,'/me/notification-preferences/reminders?view=count');
+    assert.equal(h.calls[3].options.background,true);assert.equal(h.calls[3].options.coalesce,true);
     assert.notEqual(h.calls[1].options.coalesceScope,h.calls[3].options.coalesceScope);
     h.calls[2].resolve({items:[item],unread_count:99});h.calls[3].resolve({unread_count:2});await settleBell();assert.equal(h.state.unread,2);
   }

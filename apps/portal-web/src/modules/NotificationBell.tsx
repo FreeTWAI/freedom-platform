@@ -46,7 +46,7 @@ export function NotificationBell({client,onNavigate,preferencesEnabled=false}:{c
       if(fresh||keys.current.size>0)readScope.current.epoch++;
       const coalesceScope=`${readScope.current.id}:${readScope.current.epoch}`;
       if(update)update.previewScope=coalesceScope;
-      const [history,reminders]=await Promise.all([notificationPreview<Page>(client,coalesceScope),preferencesEnabled?client.get<{unread_count:number}>('/me/notification-preferences/reminders',{background:true,coalesce:true,coalesceScope}):Promise.resolve(null)]);
+      const [history,reminders]=await Promise.all([notificationPreview<Page>(client,coalesceScope),preferencesEnabled?client.get<{unread_count:number}>('/me/notification-preferences/reminders?view=count',{background:true,coalesce:true,coalesceScope}):Promise.resolve(null)]);
       if(valid()){reconcileRead(history.items,readRequest);setPage(history);setError(false);if(badgeRequest===badgeGeneration.current)setUnread(preferencesEnabled?reminders?.unread_count??null:history.unread_count);}
     }catch{if(valid()){setPage(null);setError(true);if(badgeRequest===badgeGeneration.current)setUnread(null);}}
     finally{if(valid())setLoading(false);}
