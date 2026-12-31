@@ -9,7 +9,7 @@ import {transformSync} from 'esbuild';
 import {parse as parseCss} from 'postcss';
 
 const source=readFileSync('apps/portal-web/src/modules/PositioningPanels.tsx','utf8');
-const extract=(from:string,to:string)=>{const start=source.indexOf(from),end=source.indexOf(to,start);assert.ok(start>=0&&end>start,'actual handler extraction boundary');return source.slice(start,end);};
+const extract=(from:string,to:string,sourceText=source)=>{const start=sourceText.indexOf(from),end=sourceText.indexOf(to,start);assert.ok(start>=0&&end>start,'actual handler extraction boundary');return sourceText.slice(start,end);};
 const ownerCode=extract('  function currentCategoryOwner(','  async function sendPreference(');
 const code=stripTypeScriptTypes(ownerCode+extract('  async function sendPreference(','  async function submitFresh(')+extract('  async function leaveV2(','  async function change('));
 const apiSource=readFileSync('apps/portal-web/src/api.ts','utf8');
@@ -243,7 +243,8 @@ test('GuildCard and PositioningPanels tolerate partial directory and onboarding 
  const filterCode=stripTypeScriptTypes(extract('  const search=query.trim().toLocaleLowerCase();','  const chosenKeys='));
  const visible=runInNewContext(filterCode+';visible',{query:'測試',scope:'all',topic:'',classified:[partialGuild],guildMasterLabel:()=>'待任命'});
  assert.equal(visible.length,1);
- const bookCode=stripTypeScriptTypes(extract('  const assessment=summary?.assessment','  return <section className="module-panel positioning-panel"'));
+ const resultSource=readFileSync('apps/portal-web/src/modules/PositioningResult.tsx','utf8');
+ const bookCode=stripTypeScriptTypes(extract('  const assessment=summary?.assessment','  return <section className="module-panel positioning-panel"',resultSource));
  const derived=runInNewContext(bookCode+';({abilityLabels,equipmentLabels,featuredLabels,firstBook})',{summary:{assessment:{},member:{primary_guild:{guild_key:'test_guild',name:'測試公會'}},labels:{}},SECTION_LABELS:{}});
  assert.equal(derived.firstBook,undefined);
  assert.equal(JSON.stringify([derived.abilityLabels,derived.equipmentLabels,derived.featuredLabels]),'[[],[],[]]');

@@ -19,6 +19,8 @@
     "apps/portal-web/src/modules/guild-workspace-data.ts",
     "apps/portal-web/src/modules/QuickStart.tsx",
     "apps/portal-web/src/modules/PositioningPanels.tsx",
+    "apps/portal-web/src/modules/PositioningResult.tsx",
+    "apps/portal-web/src/modules/positioning-shared.ts",
     "tests/e2e/guild-alias.spec.ts",
     "tests/e2e/guild-category-preferences.spec.ts",
     "apps/platform-api/src/routes/positioning.ts",

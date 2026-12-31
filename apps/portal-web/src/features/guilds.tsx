@@ -120,7 +120,7 @@ const MemberHome = lazy(() => import('../modules/MemberHome').then(m => ({defaul
 const SquadsPanel = lazy(() => import('../modules/Squads').then(m => ({default: m.SquadsPanel})))
 const SquadOutcomeDetail = lazy(() => import('../modules/SquadOutcomes').then(m => ({default: m.SquadOutcomeDetail})))
 const MemberGuildWorkspace = lazy(() => import('../modules/GuildWorkspace').then(m => ({default: m.MemberGuildWorkspace})))
-const PositioningPanel = lazy(() => import('../modules/PositioningPanels').then(m => ({default: m.PositioningPanel})))
+const PositioningPanel = lazy(() => import('../modules/PositioningResult').then(m => ({default: m.PositioningPanel})))
 const GuildsPanel = lazy(() => import('../guild-blocks/GuildDirectoryPage').then(m => ({default: m.GuildsPanel})))
 
 // Page entries only compose existing features. Session, navigation and leave guards stay in the shell.

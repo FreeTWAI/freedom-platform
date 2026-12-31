@@ -1,7 +1,8 @@
 import {useEffect,useId,useRef,useState} from 'react';
 import type {PortalClient} from '../api';
 import {useLanguage,type InterfaceLanguage} from '../language';
-import {guildMasterLabel,type GuildSummary} from './Onboarding';
+import type {GuildSummary} from './Onboarding';
+import {guildMasterLabel} from './positioning-shared';
 import {GuildName} from './GuildName';
 import {GuildLeadership} from './GuildLeadership';
 import {GuildMembers} from './GuildMembers';

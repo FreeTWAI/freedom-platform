@@ -104,23 +104,35 @@ test('guild and member production preloads exclude unrelated workspaces, directo
   } });
   assert(!Array.isArray(result) && 'output' in result);
   const chunks = result.output.filter(asset => asset.type === 'chunk');
-  function modulesFor(entry: string) {
+  function chunksFor(entry: string) {
     const page = chunks.find(chunk => chunk.name === entry);
     assert.ok(page, entry);
     const files = preloads.get(page.fileName);
     assert.ok(files, `missing preloads for ${entry}`);
-    return chunks.filter(chunk => chunk.fileName === page.fileName || files.includes(chunk.fileName)).flatMap(chunk => chunk.moduleIds);
+    return chunks.filter(chunk => chunk.fileName === page.fileName || files.includes(chunk.fileName));
   }
+  const modulesFor = (entry: string) => chunksFor(entry).flatMap(chunk => chunk.moduleIds);
   const qrLibrary = /\/node_modules\/qrcode\//;
-  for (const entry of ['GuildDirectoryPage', 'PositioningPanels', 'FriendsPanel', 'Membership', 'AccountSettingsPanel']) {
+  for (const entry of ['GuildDirectoryPage', 'PositioningResult', 'FriendsPanel', 'Membership', 'AccountSettingsPanel']) {
     for (const id of modulesFor(entry)) {
       assert.doesNotMatch(id, /\/(AgentHandoff\.tsx|agent-operations\.ts)$/, `${entry} preloads ${id.split('/').pop()}`);
     }
   }
   assert.ok(modulesFor('TaskBoardPanel').some(id => id.endsWith('/AgentHandoff.tsx')), 'task board must preload AgentHandoff');
-  for (const entry of ['GuildDirectoryPage', 'PositioningPanels']) {
+  // Direct assessment links render inside the launchpad before the directory has ever opened.
+  const styles = new Set(chunksFor('PositioningResult').flatMap(chunk => [...(chunk.viteMetadata?.importedCss ?? [])]));
+  const css = result.output.flatMap(asset => asset.type === 'asset' && styles.has(asset.fileName) ? [asset.source] : []).join('\n');
+  assert.match(css, /\.guild-launchpad dialog\b/);
+  assert.match(css, /\.guild-answers\b/);
+  const directory = ['GuildCard', 'GuildAnnouncements', 'GuildLaunchpad'];
+  const resultPanel = ['Onboarding', 'GuildQuestions'];
+  for (const [entry, required, excluded] of [
+    ['GuildDirectoryPage', directory, ['PositioningResult', ...resultPanel]],
+    ['PositioningResult', resultPanel, ['PositioningPanels', ...directory]],
+  ] as const) {
     const modules = modulesFor(entry);
-    assert.ok(modules.some(id => id.endsWith('/GuildAnnouncements.tsx')), entry);
+    for (const name of required) assert.ok(modules.some(id => id.endsWith(`/${name}.tsx`)), `${entry} must preload ${name}`);
+    for (const name of excluded) assert.ok(!modules.some(id => id.endsWith(`/${name}.tsx`)), `${entry} preloads ${name}`);
     // Guild cards read announcements; writing them stays in the lazy workspace.
     for (const id of modules) {
       assert.doesNotMatch(id, /\/(GuildWorkspace|GuildReviews|AdminReviewCenter|Membership|MemberECard|MemberCardQr)\.tsx$/, `${entry} preloads ${id.split('/').pop()}`);
