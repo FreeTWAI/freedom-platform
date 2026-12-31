@@ -1,5 +1,6 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import type {PortalClient} from '../api';
+import {MemberECard} from './MemberECard';
 import {MemberCard,type MemberCardData} from './Membership';
 import {loadHomeLabels} from './member-labels';
 import {MemberAvatar} from './MemberAvatar';
@@ -35,7 +36,7 @@ export function MemberRecommendations({client}:{client:PortalClient}){
     {loading&&<p role="status">正在找可以認識的夥伴…</p>}
     {loadError&&<div role="alert" className="banner banner-error"><p>{loadError}</p><button type="button" className="btn btn-ghost" disabled={loading} onClick={()=>void load(attemptedOffset.current)}>重讀推薦</button></div>}
     {!loading&&!loadError&&member&&<><div className="connection-person"><MemberAvatar nickname={member.nickname} avatarUrl={member.avatar_url}/><div><h3>{member.nickname}</h3><p>{member.primary_guild?.name??'自由工坊夥伴'}</p></div></div><p className="recommendation-reason">{recommendation.reason}</p><div className="tag-list">{(member.featured_capabilities??member.capabilities.slice(0,3)).map(id=><span key={id} className="pill">{id.startsWith('custom:')?id.slice(7):labels[id]??id}</span>)}</div>
-      <div className="actions"><button type="button" className="btn btn-ghost" aria-expanded={expanded} onClick={()=>setExpanded(value=>!value)}>{expanded?'收起名片':'查看名片'}</button><button type="button" className="btn btn-ghost" disabled={busy} onClick={()=>void invite()}>邀請成為好友</button></div>{expanded&&<MemberCard member={member} labels={labels} client={client}/>}</>}
+      <div className="actions"><button type="button" className="btn btn-ghost" aria-expanded={expanded} onClick={()=>setExpanded(value=>!value)}>{expanded?'收起名片':'查看名片'}</button><button type="button" className="btn btn-ghost" disabled={busy} onClick={()=>void invite()}>邀請成為好友</button></div>{expanded&&<MemberCard ECard={MemberECard} member={member} labels={labels} client={client}/>}</>}
     {!loading&&!loadError&&!member&&<p>目前沒有新的推薦夥伴。可以到工坊夥伴頁探索，或邀請朋友加入。</p>}
     {error&&<p role="alert" className="banner banner-error">{error}</p>}{notice&&<p role="status" className="field-hint">{notice}</p>}
   </section>;

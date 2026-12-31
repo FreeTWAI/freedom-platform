@@ -12,7 +12,7 @@ import { MemberAvatar } from './MemberAvatar';
 import './MemberDirectory.css';
 import {SocialLinksList} from './MemberSocialLinks';
 import {MemberPresence} from './MemberPresence';
-import {MemberECard} from './MemberECard';
+import type {MemberECard} from './MemberECard';
 // Keep the existing stylesheet graph while deferring only account JavaScript.
 import './ModuleDiscovery.css';
 import './MemberConnections.css';
@@ -33,12 +33,16 @@ function CategoryPrimaries({items}:{items:CategoryPrimary[]}){return <dl classNa
 function guildRoleLabel(member:MemberCardData,guildKey:string){const category=member.category_primaries?.find(item=>item.guild?.guild_key===guildKey);if(category)return SECTION_LABELS[category.category];if(member.category_primaries)return '已加入公會';if(guildKey===member.primary_guild?.guild_key)return '主要公會';if(member.secondary_guilds.some(g=>g.guild_key===guildKey))return '次要公會';return '已加入公會';}
 export const contactLabels={email:'聯絡 E-mail',discord:'Discord 帳號',github:'GitHub 帳號',line:'LINE ID'} as const;
 const fail=(e:unknown)=>e instanceof Error?e.message:'暫時無法讀取，請稍後再試。';
-export function MemberCard({member,children,labels={},client}:{member:MemberCardData;children?:React.ReactNode;labels?:Record<string,string>;client?:PortalClient}){
+export function MemberCard({ECard,member,children,labels={},client}:{
+  // Callers supply the card so People and Friends don't load it.
+  ECard:typeof MemberECard;
+  member:MemberCardData;children?:React.ReactNode;labels?:Record<string,string>;client?:PortalClient;
+}){
   const featured=(member.featured_capabilities??member.capabilities.slice(0,3)).slice(0,3);
   const label=(id:string)=>id.startsWith('custom:')?id.slice(7):labels[id]??id;
   const abilities=[...member.capabilities,...(member.custom_capabilities??[]).map(value=>`custom:${value}`)],equipment=[...member.equipment,...(member.custom_equipment??[]).map(value=>`custom:${value}`)];
   return <article className="card member-card member-profile-card">
-    <MemberECard design="editorial" nickname={member.nickname} headline={member.positioning_title} guildName={member.primary_guild?.name??null} capabilities={featured.map(label)} avatarUrl={member.avatar_url??null} links={[]} heading="h3"/>
+    <ECard design="editorial" nickname={member.nickname} headline={member.positioning_title} guildName={member.primary_guild?.name??null} capabilities={featured.map(label)} avatarUrl={member.avatar_url??null} links={[]} heading="h3"/>
     <div className="member-card-body">
       <IdentityBadge value={member.identity_label}/>
       {member.category_primaries?<CategoryPrimaries items={member.category_primaries}/>:<div className="member-secondary-guilds"><h4>次要公會</h4><p className="muted">{member.secondary_guilds.map(g=>g.name).join('、')||'先專注在主要公會'}</p></div>}

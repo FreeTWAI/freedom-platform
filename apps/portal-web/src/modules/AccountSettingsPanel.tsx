@@ -22,6 +22,7 @@ import {LineAccount} from '../line/LineAccount';
 import {PasswordSetup} from './PasswordSetup';
 import {OwnReports} from './MemberReporting';
 import {loadHomeLabels,loadOwnCard} from './member-labels';
+import {MemberECard} from './MemberECard';
 import {MemberCard,Status,identityLabels,contactLabels,type IdentityLabel,type MemberCardData} from './Membership';
 
 // This page is loaded only by the account feature. Shared member cards must not
@@ -201,7 +202,7 @@ function AccountSettings({client,session,lineEnabled,registerLeave,children,prof
           <MemberSocialLinks registerLeave={childGuards.register} client={client} memberId={session.user.user_id}/>
         </OpenedDetails>
         {(member||loadingProfile)&&<OpenedDetails inert={loadingProfile} className="account-settings-more" summary={<summary>查看目前的會員名片</summary>}>
-          {member&&<CardData client={client}>{labels=><MemberCard member={member} labels={labels} client={client}/>}</CardData>}
+          {member&&<CardData client={client}>{labels=><MemberCard ECard={MemberECard} member={member} labels={labels} client={client}/>}</CardData>}
         </OpenedDetails>}
         <MemberCardCases client={client}/>
       </div>
