@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import {requireCursorPage,requireItems,type PortalClient} from '../api';
 import type { TabId, WorkItem } from '../types';
 import { formatIsoLocal } from '../format';
+import {AgentHandoff} from './AgentHandoff';
 import { CommunityHistory } from './CommunityHistory';
 import {MemberContributionOutcomes,WorkContributionRoles} from './ContributionOutcomes';
 import {appendTaskItems,createTaskRead} from './task-board-loading';
@@ -119,7 +120,8 @@ function TaskBoardContent({client,onNavigate}: Props) {
   const repositoryUrl=safeGitHub(selectedProject?.repository_url??'');
   return <section className="experience-panel stack" aria-label="社群任務">
     <div className="experience-intro"><div><p className="eyebrow">COMMUNITY TASKS</p><h2>從一件做得到的事開始共創。</h2><p>社群工作在工坊認領與驗收；GitHub Issue 依專案原始紀錄協作。兩種來源各自保留實際狀態。</p></div></div>
-    <div className="card"><MemberContributionOutcomes client={client} revision={outcomeRevision}/></div>
+    <div className="card"><MemberContributionOutcomes client={client} revision={outcomeRevision}
+      handoff={<AgentHandoff screen="credit" task="讀取我的貢獻紀錄與成果"/>}/></div>
     <form className="experience-filters" onSubmit={event=>{event.preventDefault();if(!composition.current){stopSearchTimer();void loadWorks();}}}>
       <label className="field">搜尋任務<input data-guide-anchor="tasks:search" type="search" maxLength={2000} value={query}
         onChange={event=>changeQuery(event.target.value)}
