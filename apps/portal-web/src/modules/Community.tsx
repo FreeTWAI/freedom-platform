@@ -15,17 +15,28 @@ export type BookCard = Omit<IntroBook, 'guide' | 'original_cache' | 'source'> & 
 export type CatalogBook = BookCard & { source?: CardSource };
 type CommunityCatalog = { metrics: { label: string; value: number; as_of: string; note: string }[]; skill_books: BookCard[]; project_links?: { title: string; url: string; description: string }[] };
 
-// Both shelves read one catalog request; a failed request is forgotten so the next read retries.
+type CommunityOverview = Pick<CommunityCatalog, 'metrics' | 'project_links'>;
+
+// Both shelves and the overview share public reads. A failure must remain retryable.
 const catalogs = new WeakMap<PortalClient, Promise<CommunityCatalog>>();
-export function loadCommunityCatalog(client: PortalClient) {
-  let request = catalogs.get(client);
-  if (!request) {
-    const next = client.get<CommunityCatalog>('/community/cards');
-    catalogs.set(client, next); request = next;
-    next.catch(() => { if (catalogs.get(client) === next) catalogs.delete(client); });
-  }
+const overviews = new WeakMap<PortalClient, Promise<CommunityOverview>>();
+function startCatalogRead<T>(client: PortalClient, reads: WeakMap<PortalClient, Promise<T>>, path: string) {
+  const request = client.get<T>(path);
+  reads.set(client, request);
+  request.catch(() => reads.delete(client));
   return request;
 }
+
+export function loadCommunityCatalog(client: PortalClient) {
+  return catalogs.get(client) ?? startCatalogRead(client, catalogs, '/community/cards');
+}
+
+function loadCommunityOverview(client: PortalClient) {
+  // A previously opened shelf also includes the overview fields.
+  return overviews.get(client) ?? catalogs.get(client)
+    ?? startCatalogRead(client, overviews, '/community?projection=overview');
+}
+
 // A retry updates both shelves without reloading cards, submissions or member grants.
 function sourceStore(client: PortalClient) {
   const listeners = new Set<() => void>();
@@ -148,11 +159,11 @@ function CommunityTestWeek({ onOpen }: { onOpen: () => void }) {
 }
 export function CommunityPanel({ client, onNavigate }: { client: PortalClient; onNavigate: (id: TabId) => void }) {
   const {t}=useLanguage();
-  const [data, setData] = useState<CommunityCatalog | null>(null), [error, setError] = useState(''), [reload, setReload] = useState(0), [projectLimit, setProjectLimit] = useState(20);
+  const [data, setData] = useState<CommunityOverview | null>(null), [error, setError] = useState(''), [reload, setReload] = useState(0), [projectLimit, setProjectLimit] = useState(20);
   useEffect(() => {
     let active = true;
     setError('');
-    void loadCommunityCatalog(client).then(value => { if (active) setData(value); }).catch(() => { if (active) setError('社群資料暫時無法載入。'); });
+    void loadCommunityOverview(client).then(value => { if (active) setData(value); }).catch(() => { if (active) setError('社群資料暫時無法載入。'); });
     return () => { active = false; };
   }, [client, reload]);
   const visibleProjects = (data?.project_links ?? []).filter(project => { try { return new URL(project.url).protocol === 'https:'; } catch { return false; } });

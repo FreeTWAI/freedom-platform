@@ -337,13 +337,9 @@ test('UX-M-06: CommunityPanel keeps first view <= 8 controls and <= 120 static C
   }));
   const fakeClient: any = teardown.trackClient({
     async get(path: string) {
-      if (path === '/community/cards') {
+      if (path === '/community?projection=overview') {
         return {
-          name: '自由工坊',
-          tagline: '',
           metrics: [{ label: '合作紀錄', value: 42, as_of: '2026-11-01', note: '統計' }],
-          featured_projects: [],
-          skill_books: [],
           project_links: projectLinks,
         };
       }

@@ -324,6 +324,10 @@ permissions, feature flag or mail provider. Node does not acquire an automatic s
 - `GET /api/v1/site?projection=flags`: public, no-store. Returns the same brand and feature flags
   as `GET /api/v1/site` without the `community` catalog. Older servers return
   the full payload. A missing, unknown or repeated projection also keeps the full payload.
+- `GET /api/v1/community?projection=overview` returns just `metrics` and `project_links`
+  from the deployed catalog without reading repository data. The community panel
+  reuses an existing shelf card request when available. Missing, repeated, unknown
+  or additional query parameters keep the full `GET /api/v1/community` response.
 - `GET /api/v1/community/cards` returns `{metrics, project_links, skill_books}` from
   the deployed catalog without a database read. Each book has `id`, `title`,
   `description`, `repository_url`, `upstream_url`, `fork_url`, `license_status`,

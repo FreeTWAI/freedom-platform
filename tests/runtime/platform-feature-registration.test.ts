@@ -164,6 +164,23 @@ test('anonymous resource preview preserves the first three complete public books
   assert.equal(databaseCalls(), 3, 'each public projection attempts one cache lookup');
 });
 
+test('the community overview returns only metrics and links for one exact projection', async () => {
+  const {app, databaseCalls} = isolatedApp();
+  const route = origin + '/api/v1/community';
+  const summary = await app.request(route + '?projection=overview');
+  assert.equal(summary.status, 200);
+  assert.equal(summary.headers.get('cache-control'), 'no-store');
+  const body = await summary.text();
+  const {metrics, project_links} = communityCatalog;
+  assert.deepEqual(JSON.parse(body), {metrics, project_links});
+  assert.equal(databaseCalls(), 0);
+  const full = await (await app.request(route)).text();
+  assert.ok(Buffer.byteLength(body) < Buffer.byteLength(full) / 10);
+  for (const query of ['projection=other', 'projection=overview&projection=overview', 'projection=overview&x=1']) {
+    assert.equal(await (await app.request(route + '?' + query)).text(), full, query);
+  }
+});
+
 test('public shelf cards preserve every search input in order without reading the database', async () => {
   const {app, databaseCalls} = isolatedApp();
   const cards = await (await app.request(origin + '/api/v1/community/cards')).json();

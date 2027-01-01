@@ -685,7 +685,14 @@ export function createPlatformApp(pool:Pool,origin:string,freedomEnv:FreedomEnv,
     const operation_id=runtime.participationMetricsEnabled===true&&actor?await recordSearchOperation(pool,actor,{first_page:!c.req.query('cursor'),result_count:page.items.length}):null;
     return c.json(operation_id?{...page,operation_id}:page);
   });
-  app.get('/api/v1/community',async c=>c.json({...communityCatalog,skill_books:await catalogWithOriginalCache()}));
+  app.get('/api/v1/community',async c=>{
+    const params = new URL(c.req.url).searchParams;
+    if (params.size === 1 && params.get('projection') === 'overview') {
+      const {metrics, project_links} = communityCatalog;
+      return c.json({metrics, project_links});
+    }
+    return c.json({...communityCatalog,skill_books:await catalogWithOriginalCache()});
+  });
   app.get('/api/v1/community/cards',c=>c.json(communityCards));
   app.get('/api/v1/community/book-sources',async c=>{
     const caches=await readBookOriginalCaches(pool,communityCatalog.skill_books.map(toCacheInput),{includeReadme:false});

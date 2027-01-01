@@ -51,6 +51,27 @@ async function developmentFooter(page: Page) {
   await page.keyboard.press('Escape');
 }
 
+function trackCatalogReads(page: Page) {
+  const reads: string[] = [];
+  page.on('request', request => {
+    const {pathname, search} = new URL(request.url());
+    if (['/api/v1/community', '/api/v1/community/cards', '/api/v1/community/book-sources'].includes(pathname)) {
+      reads.push(pathname + search);
+    }
+  });
+  return reads;
+}
+
+test('the community footprint can reuse a previous shelf read', async ({page}) => {
+  await login(page);
+  const reads = trackCatalogReads(page);
+  await navigate(page, '技能書架');
+  await expect(page.locator('article[data-book-id]').first()).toBeVisible();
+  await navigate(page, '自由工坊社群');
+  await expect(page.locator('.community-metric').first()).toBeVisible();
+  expect(reads.sort()).toEqual(['/api/v1/community/book-sources', '/api/v1/community/cards']);
+});
+
 for (const width of [1280, 390]) {
   test.describe(`${width}px`, () => {
     test.beforeEach(async ({ page }) => { await page.setViewportSize({ width, height: 900 }); });
@@ -165,14 +186,18 @@ for (const width of [1280, 390]) {
     });
 
     test('community footprint offers an explicit reload after a failed read', async ({ page }) => {
-      let failures = 1;
-      await page.route('**/api/v1/community/cards', route => new URL(page.url()).hash==='#guilds/community'&&failures-- > 0 ? route.fulfill({ status: 503, json: { error: { code: 'unavailable', message: 'unavailable' } } }) : route.fallback());
+      const reads = trackCatalogReads(page);
+      const overview = '/api/v1/community?projection=overview';
+      await page.route(url => url.pathname + url.search === overview,
+        route => route.fulfill({status: 503, json: {error: {code: 'unavailable', message: 'unavailable'}}}),
+        {times: 1});
       await login(page); await navigate(page, '自由工坊社群');
       const failure = page.getByRole('alert').filter({ hasText: '社群資料暫時無法載入。' });
       await expect(failure).toBeVisible();
       await failure.getByRole('button', { name: '重新載入社群足跡', exact: true }).click();
       await expect(failure).toHaveCount(0);
       await expect(page.locator('.community-metric').first()).toBeVisible();
+      expect(reads).toEqual([overview, overview]);
       await expect(page.getByRole('link', { name: '查看社群開放資料 ↗', exact: true })).toBeVisible();
       const links = page.getByRole('navigation', { name: '自由工坊社群' }).getByRole('link');
       await expect(links).toHaveCount(4);
