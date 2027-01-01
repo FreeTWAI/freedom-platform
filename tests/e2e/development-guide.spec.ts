@@ -355,7 +355,11 @@ for(const width of [390,1280])test(`hulansiao opens the original demo and shows 
   await expect(notes).toContainText('850 萬');
   await expect(notes).toContainText('Sheet1!B5');
   const shots=notes.locator('.sp-example-grid img');
-  await expect(shots).toHaveCount(3);
+  const order=['cover','brand','self-audit','pitch-deck','repo-scores','drop-a-file','speaker-notes','workbook','ai-review','try-it'];
+  await expect(shots).toHaveCount(order.length);
+  expect(await shots.evaluateAll(images=>images.map(img=>img.getAttribute('src')))).toEqual(
+    order.map(name=>'/art/skills/hulansiao/'+name+'.webp'),
+  );
   for(const shot of await shots.all()){
     await shot.scrollIntoViewIfNeeded();
     await expect.poll(()=>shot.evaluate(img=>(img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
