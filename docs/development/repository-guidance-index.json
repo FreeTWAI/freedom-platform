@@ -1768,6 +1768,36 @@
       "default_branch": "main",
       "kind": "author_source",
       "contribution_default_branch": "main"
+    },
+    {
+      "purpose": "從最後回報、設定比對、AI 角色和用量，判讀開發機隊的健康狀態。",
+      "current_scope": "公開示範可查閱範例機隊。自架 Hub 可接收裝置回報、簽署 AI 角色、管理分批部署與獨立驗證。",
+      "future_scope": "接入自有裝置前，先在隔離測試機核對角色範圍、復原核准和稽核紀錄。",
+      "upstream": null,
+      "key_paths": [
+        "README.zh-TW.md",
+        "CHANGELOG.md",
+        "docs/AI-POLICY.md",
+        "docs/OPERATOR-AGENT.md"
+      ],
+      "validation_commands": [
+        "git diff --check"
+      ],
+      "validation_note": "核對示範中 eval-linux-02 的最後回報及 build-runner-01 的角色、日預算與 15 分鐘速率。",
+      "guide_files": [
+        "README.zh-TW.md",
+        "CHANGELOG.md",
+        "docs/AI-POLICY.md",
+        "docs/OPERATOR-AGENT.md",
+        "docs/DEPLOY-OSS.md",
+        "ops/pages/build-demo.py",
+        "LICENSE"
+      ],
+      "contribution_target": "https://github.com/TED-H-com/AI-Intune",
+      "repository": "TED-H-com/AI-Intune",
+      "default_branch": "main",
+      "kind": "author_source",
+      "contribution_default_branch": "main"
     }
   ]
 }
