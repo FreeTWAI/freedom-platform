@@ -232,7 +232,7 @@ html.skill-page .public-skill-support>a{text-decoration:none}
 html.skill-page .public-skill-support>span{color:var(--sp-muted)}
 html.skill-page .github-book-social{border-top:0;padding-top:0}
 html.skill-page :is(.github-social-source a,.github-book-metrics dt,.github-book-social .github-metrics-note,.public-github-social .muted){color:var(--sp-muted)}
-html.skill-page :is(.github-social-source a:hover,.github-social-source a:focus-visible,.github-watch-link,.github-watch-link:hover,.github-watch-link:focus-visible,.github-count-control.github-fork-link){color:var(--sp-info)}
+html.skill-page :is(.github-social-source a:hover,.github-social-source a:focus-visible,.github-watch-link,.github-watch-link:hover,.github-watch-link:focus-visible,.github-count-control.github-fork-link,.github-retry){color:var(--sp-info)}
 html.skill-page .github-book-metrics dd{color:var(--sp-ink)}
 html.skill-page .github-book-social .github-star-control{color:var(--sp-ink)}
 html.skill-page .github-star-control .github-star-icon{color:var(--sp-lime-ink)}
