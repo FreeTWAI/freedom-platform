@@ -7,7 +7,8 @@ const lineInvite = (code: string) =>
 
 // The public catalog also exposes these four invitations under its original IDs.
 export const catalogInvites = {
-  discord: 'https://discord.gg/BMFRH5rYW',
+  // Public workshop invite with no scheduled expiry. Verify the channel and expiry before rotating.
+  discord: 'https://discord.gg/MtccYqJxCx',
   line_claude: lineInvite('DPTQR_XE6IYP8c5lBxsbRwsvEUsxI-70p1jWoA'),
   line_grok: lineInvite('83dpd53WEvKWbgDROTV2t0z5hXnNSZTUTq17tg'),
   line_codex: lineInvite('qwiG-IhXAyEBMzVNt6J-I1ryqj6dKhNoyCTr2A'),

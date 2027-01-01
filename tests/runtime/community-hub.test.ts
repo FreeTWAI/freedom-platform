@@ -18,7 +18,7 @@ test('the footer and hub share all eleven destinations, including the supplied L
   assert.equal(new Set(COMMUNITY_GROUPS.map(group=>group.id)).size,10);
   for(const group of COMMUNITY_GROUPS)assert.ok(isSafeInviteUrl(group.url),group.id);
   const byPlatform=Object.fromEntries(groupsByPlatform().map(({platform,groups})=>[platform,groups.map(group=>group.url)]));
-  assert.deepEqual(byPlatform.Discord,['https://discord.gg/BMFRH5rYW']);
+  assert.deepEqual(byPlatform.Discord,['https://discord.gg/MtccYqJxCx']);
   assert.deepEqual(byPlatform.LINE,[
     'DPTQR_XE6IYP8c5lBxsbRwsvEUsxI-70p1jWoA','83dpd53WEvKWbgDROTV2t0z5hXnNSZTUTq17tg',
     'qwiG-IhXAyEBMzVNt6J-I1ryqj6dKhNoyCTr2A','bcEl31n1-AnAeM3fo-ZKkdkyErG2GSObkzuSJQ',
