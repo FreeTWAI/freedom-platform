@@ -27,7 +27,7 @@ async function loadSdk(){
 }
 type Entry={idToken:string;destination:string;phase:'ready'|'link'|'line-totp'};
 async function initialize():Promise<Entry|{phase:'off'|'outside'}>{
- const site=await request<{line_enabled:boolean}>('/site/flags');if(!site.line_enabled)return {phase:'off'};
+ const site=await request<{line_enabled:boolean}>('/site?projection=flags');if(!site.line_enabled)return {phase:'off'};
  const config=await request<{enabled:boolean;liff_id:string}>('/auth/line/config');if(!config.enabled||!config.liff_id)return {phase:'off'};
  const sdk=await loadSdk();await sdk.init({liffId:config.liff_id});
  // LIFF owns the URL until init settles, including its secondary redirect.

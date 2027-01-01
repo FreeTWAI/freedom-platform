@@ -5,7 +5,7 @@ const siteEnabledCache=new WeakMap<PortalClient,Promise<boolean>>();
 function eventOutcomesEnabled(client:PortalClient):Promise<boolean>{
  const cached=siteEnabledCache.get(client);
  if(cached)return cached;
- const pending=client.get<{event_outcomes_enabled?:boolean}>('/site/flags',{background:true,skipAuthHandler:true})
+ const pending=client.get<{event_outcomes_enabled?:boolean}>('/site?projection=flags',{background:true,skipAuthHandler:true})
   .then(site=>site?.event_outcomes_enabled===true)
   .catch(()=>{if(siteEnabledCache.get(client)===pending)siteEnabledCache.delete(client);return false;});
  siteEnabledCache.set(client,pending);

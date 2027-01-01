@@ -133,7 +133,7 @@ function harness(fetcher: typeof fetch, present=true){
 test('anonymous readers get signup while known members get the existing library, with no write',async()=>{
   for(const member of [false,true]){
     const requests:RequestInit[]=[];
-    const h=harness(async(path,init)=>{requests.push(init!);return String(path).endsWith('/site/flags')?Response.json({registration_enabled:true}):member?Response.json({user:{user_id:'synthetic-member'}}):new Response('',{status:401});});
+    const h=harness(async(path,init)=>{requests.push(init!);return String(path).endsWith('/site?projection=flags')?Response.json({registration_enabled:true}):member?Response.json({user:{user_id:'synthetic-member'}}):new Response('',{status:401});});
     await flush();assert.equal(h.nodes['[data-skill-join]'].hidden,member);
     assert.equal(h.nodes['[data-skill-library]'].hidden,!member);assert.equal(requests.length,2);
     assert.ok(requests.every(init=>init.method===undefined&&init.body===undefined&&init.cache==='no-store'));
@@ -141,7 +141,7 @@ test('anonymous readers get signup while known members get the existing library,
   }
 });
 test('closed registration keeps login and reading, not an unavailable signup promise',async()=>{
-  const h=harness(async path=>String(path).endsWith('/site/flags')?Response.json({registration_enabled:false}):new Response('',{status:401}));
+  const h=harness(async path=>String(path).endsWith('/site?projection=flags')?Response.json({registration_enabled:false}):new Response('',{status:401}));
   await flush();assert.equal(h.nodes['[data-skill-join]'].hidden,true);assert.equal(h.nodes['[data-skill-login]'].hidden,false);
   assert.match(h.nodes['[data-skill-account-status]'].textContent,/暫停新帳號註冊/);h.listeners.pagehide();
 });

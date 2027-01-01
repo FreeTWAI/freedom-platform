@@ -11,7 +11,7 @@ const publicEvent={event_id:id,title:'公開共學活動',description:'一起討
 
 test.beforeEach(async({page})=>{
   // Legacy guest cases retain inline event login; member-policy cases below cover both discovery modes.
-  await page.route('**/api/v1/site/flags',async route=>{
+  await page.route('**/api/v1/site?projection=flags',async route=>{
     const response=await route.fetch(),site=await response.json();
     await route.fulfill({response,json:{...site,community_discovery_enabled:false,event_participation_enabled:false}});
   });
@@ -91,8 +91,8 @@ test('public registration locks same-render repeated submit and restores editing
 
 test('public refresh failure preserves the unknown registration retry without sending automatically',async({page})=>{
   let failReads=false;const writes:unknown[]=[];
-  await page.unroute('**/api/v1/site/flags');
-  await page.route('**/api/v1/site/flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),community_discovery_enabled:true,event_participation_enabled:false}})});
+  await page.unroute('**/api/v1/site?projection=flags');
+  await page.route('**/api/v1/site?projection=flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),community_discovery_enabled:true,event_participation_enabled:false}})});
   await page.route(`**/api/v1/public/events/${id}`,route=>failReads?route.fulfill({status:503,json:{status:503}}):route.fulfill({json:{...publicEvent,visibility:'open'}}));
   await page.route(`**/api/v1/public/events/${id}/register`,async route=>{
     writes.push(route.request().postDataJSON());
@@ -176,7 +176,7 @@ featureTest.describe('event-scoped public registration lifetime',()=>{
   }}});
 
   featureTest('same-document A -> B -> A navigation scopes public event registration state while preserving committed registrations',async({page,e2eAuthPool})=>{
-    await page.unroute('**/api/v1/site/flags');
+    await page.unroute('**/api/v1/site?projection=flags');
     acceptedMail.length=0;
     const eventA=randomUUID(),eventB=randomUUID();
     const titleA=`公開活動甲 ${eventA.slice(0,8)}`,titleB=`公開活動乙 ${eventB.slice(0,8)}`;
@@ -294,8 +294,8 @@ featureTest.describe('event-scoped public registration lifetime',()=>{
 
 
 for(const discovery of [false,true])for(const routeKind of ['path','hash','canonical'] as const)test(`member-only ${routeKind} event returns to explicit member RSVP with discovery ${discovery?'ON':'OFF'}`,async({page},info)=>{
-  await page.unroute('**/api/v1/site/flags');
-  await page.route('**/api/v1/site/flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),community_discovery_enabled:discovery,event_participation_enabled:false}})});
+  await page.unroute('**/api/v1/site?projection=flags');
+  await page.route('**/api/v1/site?projection=flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),community_discovery_enabled:discovery,event_participation_enabled:false}})});
   await page.setViewportSize({width:390,height:844});
   const memberEvent={...publicEvent,registration_policy:'community_member',organizer_ref:'20000000-0000-4000-8000-000000000002',state:'published',aggregate_version:1,my_rsvp:null as string|null,guild_key:null,review_guild_key:null,can_review:false,review_reason:null,banner_orientation:null};
   let writes=0,guestWrites=0;
@@ -328,8 +328,8 @@ for(const discovery of [false,true])for(const routeKind of ['path','hash','canon
 });
 
 test('member-only public event does not offer guest management intake when participation is enabled',async({page})=>{
-  await page.unroute('**/api/v1/site/flags');
-  await page.route('**/api/v1/site/flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),community_discovery_enabled:false,event_participation_enabled:true}})});
+  await page.unroute('**/api/v1/site?projection=flags');
+  await page.route('**/api/v1/site?projection=flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),community_discovery_enabled:false,event_participation_enabled:true}})});
   await page.route(`**/api/v1/public/events/${id}`,route=>route.fulfill({json:{...publicEvent,registration_policy:'community_member'}}));
   await page.goto(eventAppPath(`/events/${id}`));await expect(page.getByText('這場活動須從會員分享的連結報名，請向分享者取得連結。',{exact:true})).toBeVisible();
   await page.goto(eventAppPath(`/events/${id}?ref=${code}`));await expect(page.getByRole('button',{name:'登入後報名',exact:true})).toBeVisible();
@@ -342,8 +342,8 @@ featureTest.describe('member-only event registration',()=>{
   featureTest.use({memberFeatures:{eventEmailSender:async(to,subject,body)=>{memberMail.push({to,subject,body});}}});
 featureTest('new member keeps referral through required guild joining and explicitly confirms the original event',async({page,e2eAuthPool},info)=>{
   memberMail.length=0;
-  await page.unroute('**/api/v1/site/flags');
-  await page.route('**/api/v1/site/flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),community_discovery_enabled:true}})});
+  await page.unroute('**/api/v1/site?projection=flags');
+  await page.route('**/api/v1/site?projection=flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),community_discovery_enabled:true}})});
   const eventId=randomUUID(),shareCode=randomUUID().replaceAll('-','').slice(0,24),email=`event-newcomer-${randomUUID()}@example.test`;
   const title=`社群帳號活動 ${eventId.slice(0,8)}`;
   await e2eAuthPool.query(`INSERT INTO community_events(event_id,community_id,organizer_ref,title,description,starts_at,ends_at,mode,location,state,visibility,event_kind,registration_policy)

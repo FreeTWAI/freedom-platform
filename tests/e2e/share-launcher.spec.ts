@@ -121,7 +121,7 @@ test('供貨給其他店家 opens the existing supply catalog',async({page})=>{
 });
 
 test('launchpad off keeps only the two product-result options',async({page})=>{
-  await page.route(url=>new URL(url).pathname==='/api/v1/site/flags',async route=>{
+  await page.route('**/api/v1/site?projection=flags',async route=>{
     const response=await route.fetch();
     await route.fulfill({response,json:{...await response.json(),guild_launchpad_enabled:false}});
   });

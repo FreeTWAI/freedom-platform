@@ -34,7 +34,7 @@
       return response.json();
     };
     try {
-      const [site, session] = await Promise.allSettled([read('/api/v1/site/flags', 'omit'), read('/api/v1/session', 'same-origin')]);
+      const [site, session] = await Promise.allSettled([read('/api/v1/site?projection=flags', 'omit'), read('/api/v1/session', 'same-origin')]);
       if (ticket !== sequence || document.visibilityState === 'hidden') return;
       const member = session.status === 'fulfilled' && typeof session.value?.user?.user_id === 'string' && !!session.value.user.user_id;
       const registration = site.status === 'fulfilled' && typeof site.value?.registration_enabled === 'boolean' ? site.value.registration_enabled : null;

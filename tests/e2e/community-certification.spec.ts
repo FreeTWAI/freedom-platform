@@ -2,7 +2,7 @@
 import {test,expect,type Page} from './fixtures.js';
 const subject='30000000-0000-4000-8000-000000000001';
 const initial={state:'unrequested',aggregate_version:1,show_community_certification:false,statement:'',policy_version:'community_certification_v1'};
-async function enable(page:Page){await page.route('**/api/v1/site/flags',async route=>{const response=await route.fetch();await route.fulfill({json:{...await response.json(),community_certification_enabled:true}});});}
+async function enable(page:Page){await page.route('**/api/v1/site?projection=flags',async route=>{const response=await route.fetch();await route.fulfill({json:{...await response.json(),community_certification_enabled:true}});});}
 async function login(page:Page){await page.goto('/#account?view=recognition');await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');await page.getByRole('button',{name:'登入',exact:true}).click();await expect(page.getByRole('heading',{name:'社群認證（藍勾）'})).toBeVisible();}
 test('application requires acknowledgment, never displays an unreviewed badge, and display is independent',async({page})=>{
  await enable(page);let stored={...initial};const writes:any[]=[];
@@ -45,7 +45,7 @@ test('admin review explicitly approves and revokes, refreshes current state and 
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 test('default-off site does not mount or fetch the certification owner panel',async({page})=>{
- const calls:string[]=[];page.on('request',request=>{if(request.url().includes('/community-certification'))calls.push(request.url());});await page.route('**/api/v1/site/flags',async route=>{const response=await route.fetch();await route.fulfill({json:{...await response.json(),community_certification_enabled:false}});});
+ const calls:string[]=[];page.on('request',request=>{if(request.url().includes('/community-certification'))calls.push(request.url());});await page.route('**/api/v1/site?projection=flags',async route=>{const response=await route.fetch();await route.fulfill({json:{...await response.json(),community_certification_enabled:false}});});
  await page.goto('/#account');await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');await page.getByRole('button',{name:'登入',exact:true}).click();await expect(page.locator('.account-panel')).toBeVisible();await expect(page.getByRole('heading',{name:'社群認證（藍勾）'})).toHaveCount(0);expect(calls).toEqual([]);
 });
 
@@ -89,7 +89,7 @@ test('recognition is an optional personal-data disclosure, direct entry focuses 
 
 test('a delayed site flag reveals and focuses recognition in the existing account page without a mutation',async({page})=>{
  let release!:()=>void;const gate=new Promise<void>(resolve=>{release=resolve;});let writes=0;
- await page.route('**/api/v1/site/flags',async route=>{const response=await route.fetch(),site=await response.json();await gate;await route.fulfill({json:{...site,community_certification_enabled:true}});});
+ await page.route('**/api/v1/site?projection=flags',async route=>{const response=await route.fetch(),site=await response.json();await gate;await route.fulfill({json:{...site,community_certification_enabled:true}});});
  await page.route('**/api/v1/me/community-certification**',route=>{if(route.request().method()!=='GET')writes++;return route.fulfill({json:initial});});
  try{
   await page.goto('/#account?view=recognition');await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');await page.getByRole('button',{name:'登入',exact:true}).click();

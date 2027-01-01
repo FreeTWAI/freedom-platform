@@ -557,7 +557,7 @@ test('SEARCH-GUILD-002 anonymous, empty query and disabled launchpad never read 
     expect(reads.length).toBe(beforeTabs);
     await page.goBack();
     // Synthetic site response changes this browser's display only, never flags.
-    await page.route(url => url.pathname === '/api/v1/site/flags', async route => {
+    await page.route('**/api/v1/site?projection=flags', async route => {
       const response = await route.fetch(); await route.fulfill({response, json: {...await response.json(), guild_launchpad_enabled: false}});
     });
     await page.reload();

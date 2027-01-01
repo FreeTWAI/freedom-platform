@@ -237,7 +237,7 @@ test('pending direct receipts reconcile every eight seconds without waking the i
     body:`合成回條 ${n}`,created_at:`2026-10-04T00:00:0${n}.000000Z`,read_at:null as string|null,retracted_at:null}));
   let second=0,notices=1;
   const history:number[]=[],lists:number[]=[],badges:number[]=[],channels:number[]=[],bell:number[]=[],reminders:number[]=[];
-  await page.route('**/api/v1/site/flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),notification_preferences_enabled:true}});});
+  await page.route('**/api/v1/site?projection=flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),notification_preferences_enabled:true}});});
   await page.route('**/api/v1/me/notifications?*',route=>{bell.push(second);return route.fulfill({json:{items:[],unread_count:20}});});
   await page.route('**/api/v1/me/notification-preferences/reminders',route=>{reminders.push(second);return route.fulfill({json:{unread_count:notices}});});
   await page.route('**/api/v1/me/notification-preferences/channel-reminders',route=>{channels.push(second);return route.fulfill({json:{guild:0,squad:0,world:0}});});

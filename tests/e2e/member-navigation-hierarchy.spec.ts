@@ -26,7 +26,7 @@ test('home and global navigation reach the same supply catalog and preserve hist
 });
 
 test('disabled content and catalog capabilities do not advertise their entry points',async({page})=>{
-  await page.route('**/api/v1/site/flags',async route=>{
+  await page.route('**/api/v1/site?projection=flags',async route=>{
     const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),personal_content_enabled:false,guild_launchpad_enabled:false}});
   });
   await login(page);await openHomeGuide(page);
@@ -37,7 +37,7 @@ test('disabled content and catalog capabilities do not advertise their entry poi
 });
 
 test('workspaces remain available when guild launchpads are disabled',async({page})=>{
-  await page.route('**/api/v1/site/flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),guild_launchpad_enabled:false}})});
+  await page.route('**/api/v1/site?projection=flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),guild_launchpad_enabled:false}})});
   await login(page);await page.goto('/#me/workspaces');
   await expect(page.getByLabel('我的檢視')).toHaveValue('#me/workspaces');
   await expect(page.getByRole('heading',{name:'建立業務空間',exact:true})).toBeVisible();
