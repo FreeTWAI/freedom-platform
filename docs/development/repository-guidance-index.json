@@ -1798,6 +1798,35 @@
       "default_branch": "main",
       "kind": "author_source",
       "contribution_default_branch": "main"
+    },
+    {
+      "purpose": "檢查簡報和文章中的數字，沿著頁碼與儲存格回查證據。",
+      "current_scope": "瀏覽器可在分頁內初查檔案。安裝版提供離線初查與選用的 AI 雙審。",
+      "future_scope": "用人工標註的真實文件評估準確率，複核可能重複的警示。",
+      "upstream": null,
+      "key_paths": [
+        "README.zh-TW.md",
+        "README.md",
+        "docs/VALIDATION.zh-TW.md",
+        "tests/fixtures/fixture_pitch_deck_forensics.pptx"
+      ],
+      "validation_commands": [
+        "git diff --check"
+      ],
+      "validation_note": "使用公開虛構募資簡報，核對 80 分、8 項發現及第 5 頁和第 9 頁的數字。",
+      "guide_files": [
+        "README.zh-TW.md",
+        "README.md",
+        "docs/VALIDATION.zh-TW.md",
+        "tests/fixtures/fixture_pitch_deck_forensics.pptx",
+        "site/index.html",
+        "LICENSE"
+      ],
+      "contribution_target": "https://github.com/TED-H-com/hulansiao",
+      "repository": "TED-H-com/hulansiao",
+      "default_branch": "main",
+      "kind": "author_source",
+      "contribution_default_branch": "main"
     }
   ]
 }

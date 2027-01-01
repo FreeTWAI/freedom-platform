@@ -2,7 +2,7 @@
   "generated_at": "2026-09-23",
   "mode": "builtin-imagegen",
   "style_anchor": "apps/portal-web/public/brand/freedom-workshop.webp",
-  "description": "62 separately generated original skill-book covers. No original logo edits; only mechanical WebP encoding for delivery.",
+  "description": "63 separately generated original skill-book covers. No original logo edits; only mechanical WebP encoding for delivery.",
   "assets": [
     {
       "id": "career-guide",
@@ -735,7 +735,21 @@
       "source_path": "generated_images/01a2cf10-921a-7d01-9e23-442c3420662d/exec-578aac49-f040-4de2-aa3a-8737de0cbd4c.png",
       "attempts": 1,
       "source_note": "書封以心跳和伺服器燈號呈現機隊監測。十張操作畫面擷取自 Ted Huang 的 AI-Intune 繁中靜態示範，使用虛構機隊資料，等比例轉為 WebP。原作與 Apache-2.0 授權見導讀。"
+    },
+    {
+      "id": "hulansiao",
+      "prompt": "Create one premium collectible 3D skill-book icon for fact checking the numbers in a pitch deck. Horizontal 3:2 studio photograph. Precisely centered subject, a single chunky closed book standing upright hovering just above its soft shadow at a subtle three-quarter angle showing the left spine and the top edge of the silver pages. Book fills 87% of image height with all corners in frame. Rich bright vermilion-red fine-grain leather with rounded spine bands, a thin warm silver inset border with small round corner studs, and a chartreuse lime ribbon bookmark draped over the top at upper left. Deep midnight navy seamless studio backdrop softly lit cobalt under the book, crisp cool rim light. Center of front cover bears a bold, tactile raised miniature emblem in satin ivory and silver enamel: a single ivory financial report sheet with a folded corner and a tiny bar chart of three bars, two blue bars and one shorter red bar. A large silver magnifying glass with a dark navy handle tilted to lower right hovers directly over that red bar, its clear glass visibly magnifies just that short bar. Let the large simple round shape of the silver magnifying glass stand out. The entire emblem should be clean, readable in a tiny thumbnail, softly bevelled with convincing shadows onto the leather. No letters, no words, no numbers, no logos, no watermark, no people, no objects outside the book.",
+      "path": "apps/portal-web/public/art/skills/hulansiao.webp",
+      "width": 768,
+      "height": 512,
+      "bytes": 48730,
+      "sha256": "04770b832aa5c88d92836fab2f5789e6f8a2e7ce4ba71bdfb3d0a9e191fdaaa4",
+      "generated_at": "2027-01-01",
+      "mode": "builtin-imagegen",
+      "source_path": "generated_images/01a2ce1f-e7fe-7422-bca3-2ede552aa01a/exec-fb4a253e-cb34-4e56-b841-d034093a9476.png",
+      "attempts": 1,
+      "source_note": "放大鏡核對長條圖，對應簡報與內嵌試算表的數字比對練習。操作圖取自 Ted Huang 的唬爛洨公開示範，以虛構簡報初查，等比例轉為 WebP。原作與 MIT 授權見導讀。"
     }
   ],
-  "updated_at": "2026-12-31"
+  "updated_at": "2027-01-01"
 }
