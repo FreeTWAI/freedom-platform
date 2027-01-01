@@ -8,6 +8,26 @@ test.beforeEach(async({e2eAuthPool})=>seedBookOriginals(e2eAuthPool));
 
 const publicAuthorFixture={items:[{name:'測試作者',role:'作者',card_path:'/member-cards/'+'a'.repeat(43),card:{nickname:'測試作者',headline:'把影音工具做得更好用。',design:'editorial',primary_guild:{guild_key:'guild_creator',name:'影音創作公會'},capabilities:['影片剪輯','工具開發'],avatar_url:null,links:[{label:'作者網站',url:'https://example.com/author'}],profile_links:[]}}]};
 
+for(const width of [320,390,1366])test(`public skill actions and text stay put while GitHub loads at ${width}px`,async({page})=>{
+ await page.setViewportSize({width,height:844});
+ let release!:()=>void;
+ const ready=new Promise<void>(resolve=>{release=resolve});
+ await page.route('**/assets/skill-social.js',async route=>{await ready;await route.continue()});
+ const hero=page.locator('.public-skill-entry');
+ const positions=()=>hero.evaluate(node=>['.public-skill-actions > a:first-child','[data-share-launch]','.public-skill-purpose'].map(selector=>{
+  const {x,y,width,height}=node.querySelector(selector)!.getBoundingClientRect();
+  return {x,y,width,height};
+ }));
+ await page.goto('/development/skills/video-autopilot',{waitUntil:'commit'});
+ await expect(hero.locator('.public-skill-support')).toBeVisible();
+ await page.evaluate(()=>document.fonts.ready);
+ const before=await positions();
+ release();
+ await expect(hero.locator('.github-fork-link')).toBeVisible();
+ expect(await positions()).toEqual(before);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+});
+
 for(const width of [1440,390,320])test(`skill hero exposes Star Fork share and an author lightbox in the first viewport at ${width}px`,async({page})=>{
  await page.setViewportSize({width,height:844});let reads=0;
  await page.route('**/api/v1/skills/video-autopilot/author-card',route=>{reads++;return route.fulfill({json:publicAuthorFixture});});

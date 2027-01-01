@@ -85,6 +85,17 @@ html.skill-page .sp-title[data-size="long"]{font-size:clamp(1.85rem,3.4vw,2.7rem
 html.skill-page .public-skill-purpose{max-width:38em;margin:20px 0 0;color:var(--sp-ink-soft);font-size:1.05rem;line-height:1.8}
 html.skill-page .public-skill-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px;margin:20px 0 0}
 html.skill-page .public-skill-actions>a{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;max-width:100%;min-height:48px;padding:10px 20px;border:1px solid var(--sp-ink);border-radius:999px;background:rgba(255,255,255,.5);color:var(--sp-ink);font-size:.92rem;font-weight:850;text-decoration:none;transition:transform .16s ease}
+/* Keep the action row stable when the server-rendered Star link gains counts, Fork and a status line. */
+html.skill-page .public-skill-actions:has(>[data-skill-social-compact]){display:grid;grid-template-columns:auto minmax(0,16rem) auto;justify-content:start;align-items:start}
+html.skill-page .public-skill-actions>[data-skill-social-compact]{min-width:0;min-height:max(76px,4.75rem)}
+html.skill-page .public-skill-actions .github-metrics-details>summary{box-sizing:border-box;padding:10px 0;color:var(--sp-ink-soft)}
+html.skill-page .public-skill-actions .github-social-actions :is(.github-star-control,.github-fork-link){box-sizing:border-box;min-width:44px;min-height:48px;padding:4px 10px}
+html.skill-page .public-skill-actions :is(.github-social-actions,.github-social-overview){gap:4px 6px}
+@media(max-width:480px){
+  html.skill-page .public-skill-actions:has(>[data-skill-social-compact]){grid-template-columns:minmax(0,1fr) auto}
+  html.skill-page .public-skill-actions:has(>[data-skill-social-compact])>a:first-child{grid-column:1/-1}
+  html.skill-page .public-skill-actions [data-skill-social-compact] a:first-child{width:auto}
+}
 html.skill-page .public-skill-actions>a:first-child{background:var(--sp-ink);border-color:var(--sp-ink);color:#fff;box-shadow:0 8px 24px rgba(17,29,25,.18)}
 html.skill-page .public-skill-actions>a:first-child::after{content:"↓";margin-left:8px}
 html.skill-page .public-skill-actions>a.sp-share-launch{border-color:var(--sp-line-strong);background:var(--sp-card);color:var(--sp-ink)}
