@@ -13,6 +13,7 @@ import memberShared9 from './share-introductions/gemini-voice-lab.json' with {ty
 import memberShared10 from './share-introductions/story-bible.json' with {type:'json'};
 import memberShared11 from './share-introductions/human-mode.json' with {type:'json'};
 import memberShared12 from './share-introductions/project-hub.json' with {type:'json'};
+import aiIntune from './share-introductions/ai-intune.json' with {type:'json'};
 import helpdeskHelper from './share-introductions/helpdesk-helper.json' with {type:'json'};
 import pdfHelper from './share-introductions/pdf-helper.json' with {type:'json'};
 import slidesHelper from './share-introductions/slides-helper.json' with {type:'json'};
@@ -63,7 +64,7 @@ import supplierClient from './share-introductions/supplier-client.json' with {ty
 import typoStudio from './share-introductions/typo-studio.json' with {type:'json'};
 import videoAutopilot from './share-introductions/video-autopilot.json' with {type:'json'};
 
-export const skillShareContentVersion='2026-12-30.2';
+export const skillShareContentVersion='2026-12-31.1';
 export type SkillShareContent = {introductions:string[];illustration_url:string;illustration_alt:string};
 
 const content:Record<string,string[]> = {
@@ -81,6 +82,7 @@ const content:Record<string,string[]> = {
   'human-mode':memberShared11,
   'project-hub':memberShared12,
   'taiwanese-english-checker':memberShared13,
+  'ai-intune':aiIntune,
   'helpdesk-helper':helpdeskHelper,
   'pdf-helper':pdfHelper,
   'slides-helper':slidesHelper,

@@ -53,7 +53,7 @@ test('guides keep working client, local demo, alpha and unimplemented service bo
   assert.match(skillBookGuides['social-post'].status,/未全面驗收/);
 });
 
-test('all 61 books expose distinct covers, original-author stars and the same beginner guidance in public formats',()=>{
+test('all 62 books expose distinct covers, original-author stars and the same beginner guidance in public formats',()=>{
   const covers=new Set<string>();
   for(const book of developmentMap().skill_books){
     const guide=book.guide!;
@@ -72,7 +72,7 @@ test('all 61 books expose distinct covers, original-author stars and the same be
     assert.ok(html.includes('href="#skill-start">開始用'),book.id);
     assert.ok(html.includes(`href="${book.upstream_url}/fork"`),book.id);
   }
-  assert.equal(covers.size,61);
+  assert.equal(covers.size,62);
   const external=communityCatalog.skill_books.find(book=>book.id==='social-post')!;
   assert.equal(external.repository_url,external.star_url);
   assert.equal(distinctCopyUrl(external.fork_url,external.star_url),null);
@@ -80,9 +80,9 @@ test('all 61 books expose distinct covers, original-author stars and the same be
   for(const book of skillBooksForGuild('guild_marketing'))assert.ok(book.cover_url&&book.star_url&&book.guide?.beginner);
 });
 
-test('all 61 books keep values checked by raw public HTML assertions unchanged by escapeHtml',()=>{
+test('all 62 books keep values checked by raw public HTML assertions unchanged by escapeHtml',()=>{
   const books=developmentMap().skill_books;
-  assert.equal(books.length,61);
+  assert.equal(books.length,62);
   for(const book of books){
     const guide=book.guide!;
     const fields={
@@ -192,4 +192,16 @@ test('Helpdesk Helper pins v0.4.2 and separates the browser exercise from self-h
   assert.match(book.guide!.features.join(' '),/重大事件.*100 張.*客服.*MCP.*瀏覽器核准/);
   assert.match(book.guide!.status,/圖文導覽.*互動示範.*不開真工單.*Docker Compose/);
   assert.match(book.guide!.first_steps.join(' '),/KB-014.*螢幕閃爍.*IT-2418.*模擬轉交 IT.*核准示範回覆/);
+});
+
+test('AI-Intune pins the upstream, separates demo evidence from live changes and checks both usage windows',()=>{
+  const book=communityCatalog.skill_books.find(book=>book.id==='ai-intune')!;
+  assert.equal(book.guide?.author_name,'Ted Huang');
+  assert.equal(book.source_commit,'53d64002bfc2ea1cd883a0bd5f18500b3f12bae9');
+  assert.equal(book.repository_url,'https://github.com/TED-H-com/AI-Intune');
+  assert.equal(book.guide!.website_url,'https://ted-h-com.github.io/AI-Intune/demo/');
+  assert.deepEqual(skillBookUseMap[book.id],['系統架構']);
+  assert.match(book.guide!.status,/12 台機器.*2 位管理員.*表單不會送出.*Linux/);
+  assert.match(book.guide!.features.join(' '),/AI 角色.*傳遞、套用、檢查、生效.*管理員核准.*拒絕執行/);
+  assert.match(book.guide!.first_steps.join(' '),/eval-linux-02.*5 小時.*build-runner-01.*16,260.*50,000.*15 分鐘/);
 });

@@ -296,6 +296,7 @@ const FOUNDATION_NAMES = [
   '227_slides_helper_skill_book.sql',
   '228_pdf_helper_skill_book.sql',
   '229_helpdesk_helper_skill_book.sql',
+  '230_ai_intune_skill_book.sql',
 ];
 // Not in SHAPES or CAPABILITIES: candidate enablement and host arrays cannot name it.
 export const INTERNAL_V2_SHAPE = Object.freeze({

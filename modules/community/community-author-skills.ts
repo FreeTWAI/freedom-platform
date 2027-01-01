@@ -9,6 +9,24 @@ import type {SkillBookGuide} from './skill-book-guides.js';
 // Pinned upstream documentation reviewed on each source's `reviewed` date; site demos do not certify self-hosted deployments.
 type AuthorSource={author:string;screenshots?:{file:string;width:number;height:number;caption:string}[];showByline?:boolean;previousSubmissionCommit?:string;relationship?:'author'|'maintainer'|'curator';repo:string;sha:string;title:string;reading:string;evidence:string[];guilds:string[];license:string;reviewed:string};
 const communityAuthorSourceList = {
+  'ai-intune':{
+    author:'Ted Huang',showByline:true,relationship:'author',repo:'TED-H-com/AI-Intune',
+    sha:'53d64002bfc2ea1cd883a0bd5f18500b3f12bae9',title:'AI-Intune：機隊查水表',
+    reading:'README.zh-TW.md',evidence:['README.zh-TW.md','CHANGELOG.md','docs/AI-POLICY.md','docs/OPERATOR-AGENT.md','docs/DEPLOY-OSS.md','ops/pages/build-demo.py','LICENSE'],
+    guilds:[],license:'Apache-2.0',reviewed:'2026-12-31',
+    screenshots:[
+      {file:'dashboard',width:1440,height:1920,caption:'01｜示範機隊共有 12 台機器。儀表板納入評估的 11 台裡，只有 9 台正在回報。'},
+      {file:'attention',width:1440,height:1920,caption:'02｜找到 eval-linux-02。最後回報距今 5 小時，還有一筆磁碟空間不足的警告。'},
+      {file:'device',width:1440,height:1920,caption:'03｜換看 build-runner-01 的心跳，對照最後一次收到回報的時間與約定間隔。'},
+      {file:'configuration',width:1440,height:1920,caption:'04｜10 台已套用，1 台未回報。缺少回報的機器還沒有可供比對的設定指紋。'},
+      {file:'ai-policy',width:1440,height:1920,caption:'05｜逐欄看 build-agents 角色的傳遞、套用、檢查與生效狀態，再看受管檔案。'},
+      {file:'ai-role',width:1440,height:1920,caption:'06｜打開 build-agents 修訂 1。可以讀建置紀錄，發布建置產物則需要核准。'},
+      {file:'usage',width:1440,height:1920,caption:'07｜今天用了 16,260 個詞元，仍在 50,000 的日預算內。這些用量全出現在最近 15 分鐘，速率已過高。'},
+      {file:'compliance',width:1440,height:1920,caption:'08｜8 台符合、2 台不符合，還有 1 台未指派規則。交班時分開記錄。'},
+      {file:'deployments',width:1440,height:1920,caption:'09｜這批 canary 部署有 2 張工作單成功、1 張尚未開始。再查另一台主機的獨立驗證結果。'},
+      {file:'audit',width:1440,height:1920,caption:'10｜用裝置 ID、結果或執行者縮小範圍，追查誰做了哪次變更。示範表單不會送出。'},
+    ],
+  },
   'helpdesk-helper':{
     author:'Ted Huang',showByline:true,relationship:'author',repo:'teddashh/helpdesk-system',
     sha:'3daaf6ca1d46e576e7117d04c07e51987397ba10',title:'Helpdesk Helper：跨部門服務台與設備報修',
@@ -246,6 +264,29 @@ const details:Record<Id,Details>={
     first_result:'一份「暫定答案 → 讀論證後的選擇 → 揭曉回看」練習紀錄，附選用提示層與單次樣本的限制。',
     contribution:'沿啪哩啪啦策展的原作 Issues 回饋可查證題目、誤導線索或螢幕閱讀器問題，附遊戲 seed 與重現步驟；保留原作作者與 MIT 資訊，不把遊玩比例寫成人格評分。',
     beginner:{category:'定位與社群',purpose:'先選自己的答案，再看主持人的論證；用遊玩紀錄挑適合自己的五階提示。',for_whom:'想練習辨識流暢卻錯誤論證的人、希望 AI 先提示、仍能隨時要完整答案的學習者。',make:'一份「暫定答案 → 讀論證後的選擇 → 揭曉回看」練習紀錄，附選用提示層與單次樣本的限制。',workshop_use:'和夥伴比較同一題中哪段論證影響選擇，討論提示層是否有幫助；回饋題目與可及性，不替彼此貼能力標籤。',next_step:'先讀 skill/README.md 的五階說明，挑一題寫下自己的暫定答案；不想裝遊戲可先閱讀繁中 dist 指引。'},
+  },
+  'ai-intune':{
+    format:'機隊查水表 AI-Intune v0.3.1，含中英雙語主控台示範與自架指南',
+    summary:'你手上跑 AI 的機器，哪一台最久沒回報？跟著「機隊查水表」AI-Intune，從待處理事項找出失聯的主機，再查一台仍在線上的建置機，核對 AI 角色有沒有生效、用量為什麼亮警報。',
+    audience:['同時管理辦公室、家中或雲端開發機的人','需要交接 AI 工具設定、用量與部署進度的小隊'],
+    status:'公開示範使用 12 台機器、2 位管理員的範例資料，免安裝，表單不會送出。自架 Hub 需要 Linux 伺服器。作者日常使用 Linux，macOS 與 Windows 的安裝、升級和回滾經 CI 測試，尚缺作者長期實機使用紀錄。',
+    features:[
+      '每台機器的 agent 主動連回 Hub。分開查最後回報、實際量測、指派設定與工作驗證。設定指紋相符才算套用，未回報的機器另列。',
+      '待處理事項附上證據。管理員填理由後可確認或延後提醒。到期或問題變嚴重時會再提醒，期間仍保留原本的健康判定。',
+      'Hub 簽署 AI 角色，裝置上的小幫手驗簽後只套用受管項目。傳遞、套用、檢查、生效各自記錄。復原或接管受管檔案須管理員核准，核准後檔案又被修改就會拒絕執行。',
+      '查看 Claude Code 和 OpenClaw 的詞元用量，分開看日預算、15 分鐘速率與 OpenClaw 疑似空轉。機器保留登入憑證，Hub 不代理模型流量。',
+      '部署先從 canary 小批開始，再由另一台主機獨立驗證，核對結果後才推進 stable。可透過 clawctl-operator 的 MCP 入口依權限讀取資料，提出部署變更時先預覽、確認再套用，事後查稽核紀錄。',
+    ],
+    prerequisites:['打開作者的雙語示範，切到繁體中文。只用範例資料，不必提供主機名稱、金鑰或帳密。','想實際安裝時，先閱讀原作自架指南，準備獨立的 Linux Hub 和一台可還原的測試機。'],
+    first_steps:[
+      '在示範目錄打開「待處理事項」。找到 eval-linux-02，記下最後回報距今 5 小時，以及另一筆磁碟警告。先保留兩條線索，失聯的原因還待確認。',
+      '打開 build-runner-01 的裝置頁。在「AI 政策」找到 build-agents，逐項核對傳遞、套用、檢查和生效狀態。',
+      '往下看「AI 用量」。今天已用 16,260 個詞元，日預算 50,000；最近 15 分鐘也用了 16,260。把速率過高的警報和失聯事件分兩行交接。',
+    ],
+    first_result:'一張兩行交班單，分別記下失聯和用量突增的機器、證據，以及下一步要查什麼。',
+    contribution:'用範例機隊重現問題，在原作 Issues 附上版本、語言、頁面與預期狀態。移除真實機器識別碼、內網位址、帳號及金鑰。',
+    beginner:{category:'小隊與協作',purpose:'看懂機器失聯和 AI 用量突增時各該先查什麼。',for_whom:'同時照看多台開發機，或需要接手值班的人。',make:'一張附有最後回報時間、用量與後續動作的交班單。',workshop_use:'兩人輪流值班，一人記下警報，另一人照著紀錄找回證據，說明哪些操作需要管理員核准。',next_step:'打開作者示範，先找「待處理事項」裡已經 5 小時沒有回報的機器。'},
+    website_url:'https://ted-h-com.github.io/AI-Intune/demo/',
   },
   'helpdesk-helper':{
     format:'報修接線員 Helpdesk Helper v0.4.2，含圖文導覽、互動示範和本機練習環境',
