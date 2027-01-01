@@ -2,7 +2,7 @@
   "generated_at": "2026-09-23",
   "mode": "builtin-imagegen",
   "style_anchor": "apps/portal-web/public/brand/freedom-workshop.webp",
-  "description": "60 separately generated original skill-book covers. No original logo edits; only mechanical WebP encoding for delivery.",
+  "description": "62 separately generated original skill-book covers. No original logo edits; only mechanical WebP encoding for delivery.",
   "assets": [
     {
       "id": "career-guide",
@@ -707,7 +707,35 @@
       "source_path": "generated_images/01a2b62d-09e5-75f0-a581-171d603948ed/exec-68aab4be-3566-4015-b6f9-82ca6367e7c7.png",
       "attempts": 1,
       "source_note": "工坊書封以三頁紙與朱色方章呈現 PDF 用印。英文圖 03–06 由 Ted Huang 提供，僅供本書導讀，原比例轉 WebP。繁中轉檔示意、印樣與工具目錄依作者材料重排，印樣取自 teddashh/pdf-helper v1.6.1 的 docs/seals。來源與字型授權詳見導讀。"
+    },
+    {
+      "id": "helpdesk-helper",
+      "prompt": "Stylized 3D editorial product illustration for the Freedom Workshop collectible skill book series. Wide horizontal 3:2 composition. A single chunky closed book standing upright hovering slightly tilted at a three quarter angle, viewed slightly from above, spine left, pale silver page edges right, a bright chartreuse bookmark, rich royal cobalt blue fine leather texture, dark midnight navy seamless studio backdrop with blue rim light. The front cover holds a tactile miniature helpdesk in bas relief: one large warm ivory vintage over-ear support headset with a microphone boom framing a small open cyan-screen laptop, at its lower right a small overlapping stack of three coral orange and white perforated paper tickets with an embossed checkmark. Strong simple readable silhouettes. Glossy toy-like enamel details, clean friendly well crafted miniature, rich soft shadows. The entire book should be fully inside the frame with breathing room above and below. No letters, numbers, words, no text or branding, no logos, no people, no extra objects.",
+      "path": "apps/portal-web/public/art/skills/helpdesk-helper.webp",
+      "width": 768,
+      "height": 512,
+      "bytes": 50234,
+      "sha256": "a735cf24e937082901f4197685d1c82a775749b8cd98f637b008b08fcabb6496",
+      "generated_at": "2026-12-30",
+      "mode": "builtin-imagegen",
+      "source_path": "generated_images/01a2b62d-09e5-75f0-a581-171d603948ed/exec-90b6fb43-47a0-4367-8eef-592b98dd4bd3.png",
+      "attempts": 1,
+      "source_note": "書封以耳機、筆電與票券代表服務台。圖 1–5 實拍自作者的繁中瀏覽器示範，僅使用虛構情境。圖 6–8 為 teddashh/helpdesk-system v0.4.2 的設備、重大事件及人資工作區導覽原圖，等比例轉為 WebP。MIT 授權與作者註記見導讀。"
+    },
+    {
+      "id": "ai-intune",
+      "prompt": "Create a premium collectible 3D skill-book icon for AI fleet monitoring. Horizontal 3:2 studio image. Precisely centered subject, a single chunky closed book standing upright hovering just above its soft shadow at a subtle three-quarter angle showing the left spine and the top edge of the silver pages. The book fills 87% of image height, all four corners in frame. Vivid royal cobalt-blue fine-grain leather with rounded spine bands, a thin warm silver inset border with small round corner studs, and a chartreuse lime ribbon bookmark draped over the top at upper left. Deep midnight navy seamless studio backdrop softly lit cobalt under the book, crisp cool rim light. The front cover bears a charming tactile raised miniature in satin ivory and silver enamel. On the upper half, a rounded rectangular ivory monitoring console with a dark teal glass screen and one unmistakable bright mint heartbeat line. Below it, three short ivory cables branching neatly from the console to a row of exactly three miniature silver computer server towers with dark horizontal slots. The first two towers each have one strongly glowing mint circular status light and the third has one prominent orange amber triangular warning light. Make the entire emblem large, clean, readable in a tiny thumbnail, softly bevelled with convincing shadows onto the leather. No letters, no words, no numbers, no logos, no watermark, no people, no other objects.",
+      "path": "apps/portal-web/public/art/skills/ai-intune.webp",
+      "width": 768,
+      "height": 512,
+      "bytes": 43796,
+      "sha256": "a4a400471a3fac450c59cc2b1c92f7f4fb9aff2ce8d7e408687938180adc1431",
+      "generated_at": "2026-12-31",
+      "mode": "builtin-imagegen",
+      "source_path": "generated_images/01a2cf10-921a-7d01-9e23-442c3420662d/exec-578aac49-f040-4de2-aa3a-8737de0cbd4c.png",
+      "attempts": 1,
+      "source_note": "書封以心跳和伺服器燈號呈現機隊監測。十張操作畫面擷取自 Ted Huang 的 AI-Intune 繁中靜態示範，使用虛構機隊資料，等比例轉為 WebP。原作與 Apache-2.0 授權見導讀。"
     }
   ],
-  "updated_at": "2026-12-30"
+  "updated_at": "2026-12-31"
 }

@@ -46,6 +46,8 @@ import socialPost from './skill-pages/social-post.json' with {type:'json'};
 import storefront from './skill-pages/storefront.json' with {type:'json'};
 import storyBible from './skill-pages/story-bible.json' with {type:'json'};
 import supplierClient from './skill-pages/supplier-client.json' with {type:'json'};
+import aiIntune from './skill-pages/ai-intune.json' with {type:'json'};
+import helpdeskHelper from './skill-pages/helpdesk-helper.json' with {type:'json'};
 import pdfHelper from './skill-pages/pdf-helper.json' with {type:'json'};
 import slidesHelper from './skill-pages/slides-helper.json' with {type:'json'};
 import controlAiChat from './skill-pages/control-ai-chat.json' with {type:'json'};
@@ -111,6 +113,8 @@ const sources:Record<string,unknown>={
  'story-bible':storyBible,
  'supplier-client':supplierClient,
  'taiwanese-english-checker':taiwaneseEnglishChecker,
+ 'ai-intune':aiIntune,
+ 'helpdesk-helper':helpdeskHelper,
  'pdf-helper':pdfHelper,
  'slides-helper':slidesHelper,
  'control-ai-chat':controlAiChat,
