@@ -444,7 +444,7 @@ test('directory discovery precedes optional controls with readable wrapping and 
 
 for(const kind of ['set','leave'] as const)for(const denied of [403,412])test(`unknown category ${kind} retains its original command through ${denied} and a newer board read`,async({page})=>{
   const fixture=await setupGuilds(page,undefined,'legacy_projection');
-  await page.route('**/api/v1/site/flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),guild_launchpad_enabled:true}});});
+  await page.route('**/api/v1/site?projection=flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),guild_launchpad_enabled:true}});});
   const categories=['internal','external','professional_industry'];
   let committed=false;
   const view=()=>({aggregate_version:committed?99:7,migration_state:'switched',invalidated:[],legacy:null,primaries:categories.map((category,index)=>({category,guild_key:kind==='leave'&&committed?null:index===0?keys[0]:kind==='set'&&committed&&index===1?keys[1]:null}))});
@@ -480,7 +480,7 @@ for(const kind of ['set','leave'] as const)for(const denied of [403,412])test(`u
 
 test('a held fresh-version guild read cannot submit the old draft after logout and another login',async({page})=>{
   const fixture=await setupGuilds(page,undefined,'legacy_projection');
-  await page.route('**/api/v1/site/flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),guild_launchpad_enabled:true}});});
+  await page.route('**/api/v1/site?projection=flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),guild_launchpad_enabled:true}});});
   const categories=['internal','external','professional_industry'];
   const view={aggregate_version:7,migration_state:'switched',invalidated:[],legacy:null,primaries:categories.map((category,index)=>({category,guild_key:index===0?keys[0]:null}))};
   let holdNext=false,held:Route|undefined,captured!:()=>void;
@@ -510,7 +510,7 @@ test('a held fresh-version guild read cannot submit the old draft after logout a
 
 test('guild landing names the next step while membership settings stay optional and keyboard accessible', async ({page}) => {
   const fixture = await setupGuilds(page);
-  await page.route('**/api/v1/site/flags', async route => {
+  await page.route('**/api/v1/site?projection=flags', async route => {
     const response = await route.fetch();
     await route.fulfill({response, json: {...await response.json(), guild_launchpad_enabled: false}});
   });

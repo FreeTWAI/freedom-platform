@@ -214,7 +214,7 @@ try {
   const siteResponse = await anonymous.get(origin + '/api/v1/site', { maxRedirects: 0 });
   expect(siteResponse.status()).toBe(200);
   const site = await siteResponse.json();
-  const flagsResponse = await anonymous.get(origin + '/api/v1/site/flags', { maxRedirects: 0 });
+  const flagsResponse = await anonymous.get(origin + '/api/v1/site?projection=flags', { maxRedirects: 0 });
   expect(flagsResponse.status()).toBe(200);
   const { community, ...flags } = site;
   expect(await flagsResponse.json()).toEqual(flags);

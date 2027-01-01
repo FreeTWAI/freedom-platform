@@ -79,7 +79,7 @@ function keyTarget(target: EventTarget | null): boolean {
 export function GameConsoleProvider({children, variant = 'dock', client, userId, session,feedEnabled = true, standalone = false,headless = false,site}: {children?: ReactNode; variant?: 'dock' | 'popout'; client?: PortalClient; userId?: string;session?:SessionPayload; feedEnabled?: boolean; standalone?: boolean;headless?:boolean;site?:SiteConfig|null}) {
   const [localSite,setLocalSite]=useState<{client:PortalClient;site:SiteConfig}|null>(null)
   // Omitted config means an independent console; null means the shell has not loaded it or failed.
-  useEffect(()=>{if(site!==undefined||!client)return;let active=true;void client.get<SiteConfig>('/site/flags').then(value=>{if(active)setLocalSite({client,site:value})}).catch(()=>{if(active)setLocalSite(null)});return()=>{active=false}},[client,site])
+  useEffect(()=>{if(site!==undefined||!client)return;let active=true;void client.get<SiteConfig>('/site?projection=flags').then(value=>{if(active)setLocalSite({client,site:value})}).catch(()=>{if(active)setLocalSite(null)});return()=>{active=false}},[client,site])
   const config=site===undefined?(localSite&&localSite.client===client?localSite.site:null):site
   const [events, setEvents] = useState<GameConsoleEvent[]>(variant === 'dock' ? seedEvents : [])
   const eventsRef = useRef(events); eventsRef.current = events

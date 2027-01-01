@@ -105,10 +105,19 @@ test('unknown machine endpoints keep JSON errors and security headers after feat
   assert.equal(databaseCalls(), 0);
 });
 
+test('unknown and duplicate site projections preserve the full catalog', async () => {
+  const { app } = isolatedApp();
+  for (const query of ['projection=other', 'projection=flags&projection=flags', 'projection=flags&projection=other']) {
+    const response = await app.request(origin + '/api/v1/site?' + query);
+    assert.equal(response.status, 200);
+    assert.ok((await response.json()).community);
+  }
+});
+
 test('public site flags omit the catalog and its database read across feature configurations', async () => {
   for (const options of [{}, enabled, { memberBlockingEnabled: true, socialAchievementsEnabled: true }]) {
     const { app, databaseCalls } = isolatedApp(options);
-    const flags = await app.request(origin + '/api/v1/site/flags');
+    const flags = await app.request(origin + '/api/v1/site?projection=flags');
     assert.equal(flags.status, 200);
     assert.equal(databaseCalls(), 0);
     assert.equal(flags.headers.get('cache-control'), 'no-store');

@@ -562,8 +562,12 @@ export function createPlatformApp(pool:Pool,origin:string,freedomEnv:FreedomEnv,
     supply_material_uploads_enabled: runtime.guildLaunchpadEnabled===true&&runtime.supplierConsoleEnabled===true&&supplyMaterialUploadsInstalled(runtime),
     supplier_console_enabled: runtime.guildLaunchpadEnabled===true&&runtime.supplierConsoleEnabled===true,
   });
-  app.get('/api/v1/site',async c=>c.json(sitePayload(await communityWithOriginalCache())));
-  app.get('/api/v1/site/flags',c=>c.json(sitePayload()));
+  app.get('/api/v1/site',async c=>{
+    // Older servers ignore this projection and still return all flags with the catalog.
+    const projection = c.req.queries('projection');
+    if (projection?.length === 1 && projection[0] === 'flags') return c.json(sitePayload());
+    return c.json(sitePayload(await communityWithOriginalCache()));
+  });
   app.get('/api/v1/public/community-discovery/wall',async c=>{
     try{await authRateLimit(pool,'public-wall-network',authNetwork(c),300,60);}
     catch(error){

@@ -106,10 +106,10 @@ test('each existing site gate independently hides private bookmark controls with
   const {control}=await createPost(page,bookmarkAccount.email);let requests=0;
   page.on('request',r=>{if(r.url().includes('/community-relations/'))requests++;});
   for(const flag of ['community_search_enabled','community_relations_enabled']){
-    await page.route('**/api/v1/site/flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),[flag]:false}});});
+    await page.route('**/api/v1/site?projection=flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),[flag]:false}});});
     await bookmarkAccount.waitForApi();
     await page.reload();await expect(page.locator('.social-card').first()).toBeVisible();await expect(control).toHaveCount(0);
-    await page.unroute('**/api/v1/site/flags');
+    await page.unroute('**/api/v1/site?projection=flags');
   }
   expect(requests).toBe(0);
 });

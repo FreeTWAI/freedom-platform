@@ -295,7 +295,7 @@ test('a confirmed history read uses one preview and one filtered badge refresh',
   const target={...notice,notification_id:'10000000-0000-4000-8000-000000000007',kind:'guild_approved'};
   const readPath=`/me/notifications/${target.notification_id}/read`,requests:string[]=[];
   let readAt:string|null=null,held:Route|undefined;
-  await page.route('**/api/v1/site/flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),notification_preferences_enabled:true}});});
+  await page.route('**/api/v1/site?projection=flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),notification_preferences_enabled:true}});});
   await page.route('**/api/v1/me/notifications?*',route=>route.fulfill({json:{items:[{...target,read_at:readAt}],unread_count:readAt?98:99,next_offset:null}}));
   await page.route('**/api/v1/me/notification-preferences/reminders',route=>{
     if(readAt){held=route;return;}
@@ -379,7 +379,7 @@ async function bellVisibility(page:Page,state:'hidden'|'visible'){
 }
 for(const filtered of [false,true])test(`visibility-only resume refreshes the notification bell with preferences=${filtered}`,async({page},info)=>{
   let count=1,previews=0,reminders=0;const writes:string[]=[];
-  await page.route('**/api/v1/site/flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),notification_preferences_enabled:filtered}});});
+  await page.route('**/api/v1/site?projection=flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),notification_preferences_enabled:filtered}});});
   await page.route(preview,async route=>{previews++;await route.fulfill({json:{items:[notice],unread_count:filtered?90:count}});});
   await page.route('**/api/v1/me/notification-preferences/reminders',async route=>{reminders++;await route.fulfill({json:{items:[],unread_count:count}});});
   page.on('request',request=>{if(request.method()!=='GET'&&/\/api\/v1\/me\/(notifications|inbox)(?:\/|$)/.test(new URL(request.url()).pathname))writes.push(request.method()+' '+new URL(request.url()).pathname);});

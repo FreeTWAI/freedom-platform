@@ -40,7 +40,7 @@ export function publicDiscoveryPath(value: string | null): string | null {
 export async function validatePublicReturn(path: string): Promise<boolean> {
   const returnPath = publicDiscoveryPath(path);
   if (returnPath !== path) return false;
-  const site = await fetch('/api/v1/site/flags', { cache: 'no-store', credentials: 'omit', redirect: 'error' });
+  const site = await fetch('/api/v1/site?projection=flags', { cache: 'no-store', credentials: 'omit', redirect: 'error' });
   if (!site.ok || z.object({ community_discovery_enabled: z.boolean() }).parse(await site.json()).community_discovery_enabled !== true) return false;
   const eventId = /^\/events\/([^/]+)$/.exec(returnPath)?.[1];
   const response = await fetch(eventId ? `/api/v1/public/events/${eventId}` : returnPath, { cache: 'no-store', credentials: 'omit', redirect: 'error' });

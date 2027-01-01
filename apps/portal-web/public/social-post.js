@@ -57,7 +57,7 @@
   };
   const capabilities = async () => {
     const epoch = ++capabilityEpoch;
-    const [session, site] = await Promise.allSettled([json('/api/v1/session'), json('/api/v1/site/flags')]);
+    const [session, site] = await Promise.allSettled([json('/api/v1/session'), json('/api/v1/site?projection=flags')]);
     if (lifetime.signal.aborted || epoch !== capabilityEpoch) return;
     const member = session.status === 'fulfilled' && Boolean(session.value.value?.user?.user_id);
     setMember(member);

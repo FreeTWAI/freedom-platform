@@ -89,7 +89,7 @@ test('PERSONAL-SPACE-UI-02: one failed or unavailable post stays local and hidde
 test('PERSONAL-SPACE-UI-03: feature off makes no inventory or post request and does not expose contact fields',async({page})=>{
  let inventoryReads=0,postReads=0;
  const profileNickname='FEATURE_OFF_PROFILE_READY';
- await page.route('**/api/v1/site/flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),personal_content_enabled:false}});});
+ await page.route('**/api/v1/site?projection=flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),personal_content_enabled:false}});});
  await page.route(`**/api/v1/members/${owner}`,async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),nickname:profileNickname,contacts:{email:'PRIVATE_CONTACT_SENTINEL'},login_email:'PRIVATE_LOGIN_SENTINEL',mfa_secret:'PRIVATE_MFA_SENTINEL'}});});
  await page.route(url=>url.pathname==='/api/v1/me/content',route=>{inventoryReads++;return route.fulfill({json:{items:[]}});});
  await page.route('**/api/v1/social-posts?post_id=*',route=>{postReads++;return route.fulfill({json:{items:[]}});});

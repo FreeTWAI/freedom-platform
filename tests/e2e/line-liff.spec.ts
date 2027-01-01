@@ -24,7 +24,7 @@ test.describe('LINE fixture',()=>{
   await expect(page.locator('.nav-primary [aria-current]')).toBeVisible();
   const lineStatus=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/v1/me/line');
   const siteRequests:string[]=[];
-  page.on('request',request=>{if(new URL(request.url()).pathname==='/api/v1/site/flags')siteRequests.push(request.url());});
+  page.on('request',request=>{if(request.url().endsWith('/api/v1/site?projection=flags'))siteRequests.push(request.url());});
   await page.goto('/#me/settings?view=connections');const section=page.getByRole('region',{name:'LINE 登入'});await expect(section.getByText('已連結 LINE',{exact:true})).toBeVisible();expect(siteRequests).toEqual([]);
   const {identity_id}=await (await lineStatus).json();
   const unlink=page.waitForRequest(request=>new URL(request.url()).pathname==='/api/v1/me/line/unlink');
