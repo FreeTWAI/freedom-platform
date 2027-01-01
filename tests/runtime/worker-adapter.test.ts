@@ -945,7 +945,7 @@ test('default site fields match on Node and Worker even with no catalog cache av
   const worker=createWorkerHandler({createPool:()=>workerPool as unknown as Pool});
   const pending:Promise<unknown>[]=[];
   const url=origin+'/api/v1/site';
-  for(const response of [await node.request(url+'/flags'),await worker.fetch(new Request(url+'/flags'),env(),{waitUntil:p=>pending.push(p)})]){
+  for(const response of [await node.request(url+'?projection=flags'),await worker.fetch(new Request(url+'?projection=flags'),env(),{waitUntil:p=>pending.push(p)})]){
     assert.equal(response.status,200);
     assert.deepEqual(Object.keys(await response.json()).sort(),expected.filter(field=>field!=='community'));
   }
