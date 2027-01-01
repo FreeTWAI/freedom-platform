@@ -24,7 +24,7 @@ async function pause(page:Page){
 
 // Requires the existing FREEDOM_E2E_COMMUNITY_SEARCH=1 mode. These intercepts
 // exercise the UI only; existing community-search.spec.ts covers real API ACLs.
-const flags='/api/v1/site/flags';
+const flags='/api/v1/site?projection=flags';
 const session='/api/v1/session/optional';
 const guestSearch='/#community-search?q=Workshop';
 for(const held of [flags,session])test(`guest search waits for ${held} without loading the login view`,async({page})=>{

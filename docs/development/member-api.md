@@ -321,8 +321,9 @@ not members, sessions, account journals or business history. It adds no new cron
 permissions, feature flag or mail provider. Node does not acquire an automatic scheduler through this change.
 
 - `GET /api/v1/site`: brand, registration_enabled, demo_accounts_enabled, community.
-- `GET /api/v1/site/flags`: public, no-store. Returns the same brand and feature flags
-  as `GET /api/v1/site` without the `community` catalog.
+- `GET /api/v1/site?projection=flags`: public, no-store. Returns the same brand and feature flags
+  as `GET /api/v1/site` without the `community` catalog. Older servers return
+  the full payload. A missing, unknown or repeated projection also keeps the full payload.
 - `GET /api/v1/community/cards` returns `{metrics, project_links, skill_books}` from
   the deployed catalog without a database read. Each book has `id`, `title`,
   `description`, `repository_url`, `upstream_url`, `fork_url`, `license_status`,

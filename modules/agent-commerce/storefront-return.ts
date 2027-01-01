@@ -33,7 +33,7 @@ export async function readStorefrontSession(fetcher: typeof fetch = fetch): Prom
 export async function validateStorefrontReturn(path: string, fetcher: typeof fetch = fetch): Promise<boolean> {
   if (storefrontReturnPath(path) !== path) return false;
   const options = {credentials: 'omit', cache: 'no-store', redirect: 'error'} as const;
-  const site = await fetcher('/api/v1/site/flags', options);
+  const site = await fetcher('/api/v1/site?projection=flags', options);
   if (!site.ok || z.object({commerce_checkout_enabled: z.boolean()}).parse(await site.json()).commerce_checkout_enabled !== true) return false;
   const slug = path.split('/')[2];
   const response = await fetcher(`/api/v1/public/stores/${slug}`, options);

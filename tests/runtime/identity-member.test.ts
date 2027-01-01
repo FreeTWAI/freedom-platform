@@ -246,8 +246,8 @@ test('member-card labels are optional, self-selected, versioned and clearable wh
 });
 
 test('site flags are identical for a guest and a signed-in member',async()=>{
-  const guest=await request('/site/flags');
-  const member=await request('/site/flags',await signIn());
+  const guest=await request('/site?projection=flags');
+  const member=await request('/site?projection=flags',await signIn());
   assert.equal(guest.status,200);
   assert.equal(member.status,200);
   assert.deepEqual(member.data,guest.data);

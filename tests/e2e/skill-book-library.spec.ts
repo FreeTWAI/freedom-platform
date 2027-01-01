@@ -48,7 +48,7 @@ async function openLibrary(page:Page){
 for (const flag of [true, false, undefined] as const) test(`skill shelf reuses the resolved event outcomes setting: ${flag ?? 'unknown'}`,async({page})=>{
   await page.setViewportSize({width:390,height:844});
   const siteBytes:number[]=[],backlinks:string[]=[];
-  await page.route(url=>url.pathname==='/api/v1/site/flags',async route=>{
+  await page.route('**/api/v1/site?projection=flags',async route=>{
     const response=await route.fetch();const raw=await response.text();siteBytes.push(Buffer.byteLength(raw,'utf8'));
     const body=JSON.parse(raw);
     if(flag===undefined&&siteBytes.length===1)delete body.event_outcomes_enabled;

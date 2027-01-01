@@ -46,7 +46,7 @@ for(const [title,hash,read,ready] of [
     await page.setViewportSize({width:390,height:844});
     const user=await signInForDirectVisit(page,baseURL!);
     await page.addInitScript(observeShifts);
-    await page.route('**/api/v1/site/flags',async route=>{
+    await page.route('**/api/v1/site?projection=flags',async route=>{
       const response=await route.fetch();
       await route.fulfill({response,json:{...await response.json(),demo_accounts_enabled:false}});
     });

@@ -243,7 +243,7 @@ function MemberApp({initialGoogleCallback,storefront}:PortalEntry) {
     }
   }, [session])
   useEffect(() => () => { entryRoute.current++; dropMemberEntry(client) }, [session, locationHash])
-  const loadSite=useCallback(() => { void client.get<SiteConfig>('/site/flags').then(value => { setSite(value); setSiteLoaded(true) }).catch(() => { setSite(null); setSiteLoaded(true) }) }, [])
+  const loadSite=useCallback(() => { void client.get<SiteConfig>('/site?projection=flags').then(value => { setSite(value); setSiteLoaded(true) }).catch(() => { setSite(null); setSiteLoaded(true) }) }, [])
   useEffect(loadSite,[loadSite])
   useEffect(() => { if (session) void loadOnboarding(); else setOnboarding(null) }, [session, loadOnboarding])
   useEffect(() => {

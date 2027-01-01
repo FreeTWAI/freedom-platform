@@ -50,14 +50,14 @@ test('OFF keeps the landing and requests no wall',async({page})=>{
   const boot:string[]=[];
   page.on('request',r=>{
     if(r.url().includes('/community-discovery/wall'))requests++;
-    const path=new URL(r.url()).pathname;
-    if(['/api/v1/site/flags','/api/v1/site','/api/v1/community','/api/v1/community/cards','/api/v1/community/book-sources'].includes(path))boot.push(path);
+    const {pathname,search}=new URL(r.url());
+    if(['/api/v1/site','/api/v1/community','/api/v1/community/cards','/api/v1/community/book-sources'].includes(pathname))boot.push(pathname+search);
   });
   await page.goto('/');
   await expect(page.locator('.login-layout form')).toBeVisible();
   await expect(page.locator('.guest-wall')).toHaveCount(0);
   expect(requests).toBe(0);
-  expect(boot).toEqual(['/api/v1/site/flags']);
+  expect(boot).toEqual(['/api/v1/site?projection=flags']);
 });
 
 test.describe('discovery wall',()=>{
@@ -197,8 +197,24 @@ test.describe('discovery wall',()=>{
     await expect(page.locator('#wall-login')).toBeVisible();
   });
 
+  test('an older server returning the full site still opens the wall without retrying',async({page})=>{
+    const reads:string[]=[];
+    await page.route('**/api/v1/site**',async route=>{
+      const url=new URL(route.request().url());
+      reads.push(url.pathname+url.search);
+      url.search='';
+      const response=await route.fetch({url:url.href});
+      expect((await response.json()).community).toBeTruthy();
+      await route.fulfill({response});
+    });
+    await page.goto('/');
+    await expect(page.locator('.guest-wall')).toBeVisible();
+    await expect(page.getByRole('button',{name:'免費加入'})).toBeVisible();
+    expect(reads).toEqual(['/api/v1/site?projection=flags']);
+  });
+
   test('registration disabled keeps sign-in and hides join',async({page})=>{
-    await page.route('**/api/v1/site/flags',async route=>{
+    await page.route('**/api/v1/site?projection=flags',async route=>{
       const response=await route.fetch();
       await route.fulfill({response,json:{...await response.json(),registration_enabled:false}});
     });
@@ -256,13 +272,13 @@ test.describe('discovery wall',()=>{
         const gate=new Promise<void>(resolve=>{open=resolve;});
         await page.route('**'+path,async route=>{await gate;await route.continue();});
         return async()=>{
-          const answered=page.waitForResponse(response=>new URL(response.url()).pathname===path);
+          const answered=page.waitForResponse('**'+path);
           open();
           await (await answered).finished();
           await paint(page);
         };
       };
-      const release={flags:await hold('/api/v1/site/flags'),session:await hold('/api/v1/session/optional')};
+      const release={flags:await hold('/api/v1/site?projection=flags'),session:await hold('/api/v1/session/optional')};
       await page.goto('/');
       await expect(page.locator('.centered')).toHaveText('正在確認登入狀態…');
       await paint(page);

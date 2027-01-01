@@ -34,7 +34,7 @@
       return response.json();
     };
     try {
-      const flags = read('/api/v1/site/flags', 'omit');
+      const flags = read('/api/v1/site?projection=flags', 'omit');
       // The GitHub block's entry script (skill-social.tsx) shares its one session read in this document.
       const account = document.readSkillSession?.(controller.signal) ?? read('/api/v1/session', 'same-origin');
       const [site, session] = await Promise.allSettled([flags, account]);

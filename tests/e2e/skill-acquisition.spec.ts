@@ -13,7 +13,7 @@ const path='/development/skills/social-post';
 const account=(register=true)=>`/?${register?'join=1&':''}skill_acquisition=1&return_to=${encodeURIComponent(path)}&skill_intro=7`;
 const panel=(page:Page)=>page.getByRole('region',{name:'這本直接看，更多資源一起探索',exact:true});
 async function siteWithoutDiscovery(page:Page,registration=true){
-  await page.route('**/api/v1/site/flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),registration_enabled:registration,community_discovery_enabled:false}});});
+  await page.route('**/api/v1/site?projection=flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),registration_enabled:registration,community_discovery_enabled:false}});});
 }
 async function signIn(page:Page){
   await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');

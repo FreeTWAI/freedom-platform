@@ -6,7 +6,7 @@ async function login(page:Page){
   await page.goto('/');await page.getByLabel('電子郵件',{exact:true}).fill('maker@local.test');await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');await page.getByRole('button',{name:'登入',exact:true}).click();await expect(page.getByRole('heading',{name:'動態',level:1})).toBeVisible();
 }
 test('legacy console is retired; the unified inbox keeps site-controlled features and reloads private history only after selection',async({page})=>{
-  let siteReads=0;page.on('request',request=>{if(new URL(request.url()).pathname==='/api/v1/site/flags')siteReads++;});
+  let siteReads=0;page.on('request',request=>{if(request.url().endsWith('/api/v1/site?projection=flags'))siteReads++;});
   await login(page);await openChat(page);const panel=page.locator('.floating-message-panel');
   await panel.locator('.chat-list-toolbar').getByRole('button',{name:'開始新對話',exact:true}).click();await panel.getByLabel('搜尋會員').fill('示範需求者');await panel.getByRole('button',{name:'搜尋會員',exact:true}).click();await panel.getByRole('button',{name:'傳訊給 示範需求者',exact:true}).click();
   await expect(panel.getByRole('button',{name:'附加圖片',exact:true})).toHaveCount(process.env.FREEDOM_E2E_MESSAGE_IMAGE_FIXTURE==='1'?1:0);

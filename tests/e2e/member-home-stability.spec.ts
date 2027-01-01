@@ -47,7 +47,7 @@ test.beforeEach(async ({page, baseURL}) => {
   });
   expect(login.status()).toBe(200);
   await page.addInitScript(observeHome);
-  await page.route('**/api/v1/site/flags', async route => {
+  await page.route('**/api/v1/site?projection=flags', async route => {
     const response = await route.fetch();
     await route.fulfill({response, json: {...await response.json(), demo_accounts_enabled: false}});
   });
