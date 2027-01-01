@@ -252,7 +252,7 @@ test('a read opening history shares the filtered refresh and cannot undo the nex
   const rows=[1,2].map(n=>({...notice,notification_id:`10000000-0000-4000-8000-00000000000${n}`,title:`提醒 ${n}`}));
   const previews:number[]=[],reminders:number[]=[],held:Route[]=[];
   let writes=0;
-  await page.route('**/api/v1/site/flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),notification_preferences_enabled:true}});});
+  await page.route('**/api/v1/site?projection=flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),notification_preferences_enabled:true}});});
   await page.route('**/api/v1/me/notifications?*',route=>{
     if(writes&&new URL(route.request().url()).searchParams.get('limit')==='6')previews.push(writes);
     return route.fulfill({json:{items:rows,unread_count:99-writes,next_offset:null}});
