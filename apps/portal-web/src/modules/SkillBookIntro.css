@@ -132,5 +132,8 @@
 .skill-card-more>summary{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:8px 12px;border:1px solid var(--line);border-radius:999px;cursor:pointer;font-size:.85rem;color:var(--ink);width:fit-content}
 .skill-card-more[open]{flex-basis:100%}
 .skill-card-more-body{display:grid;gap:10px;padding-top:10px}
+.community-friends>summary{cursor:pointer;min-height:44px;line-height:1.5;padding:10px 0;font-weight:700}
+.community-friends .community-footer{margin:0;padding:8px 0 0}
+.community-friends .community-footer nav a{display:inline-flex;align-items:center;min-height:44px}
 .skill-library-filter-drawer>summary,.community-more>summary{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;cursor:pointer;color:var(--ink);width:fit-content}
 .skill-library-filter-body,.community-more-body{padding-top:12px}
