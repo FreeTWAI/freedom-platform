@@ -203,5 +203,5 @@ test('AI-Intune pins the upstream, separates demo evidence from live changes and
   assert.deepEqual(skillBookUseMap[book.id],['系統架構']);
   assert.match(book.guide!.status,/12 台機器.*2 位管理員.*表單不會送出.*Linux/);
   assert.match(book.guide!.features.join(' '),/AI 角色.*傳遞、套用、檢查、生效.*管理員核准.*拒絕執行/);
-  assert.match(book.guide!.first_steps.join(' '),/eval-linux-02.*5 小時.*build-runner-01.*16,260.*50,000.*15 分鐘/);
+  assert.match(book.guide!.first_steps.join(' '),/eval-linux-02.*5 小時.*build-runner-01.*build-runner-03.*16,260.*50,000.*15 分鐘.*12,000/);
 });

@@ -18,31 +18,37 @@
 
 ![同一台機器的失聯和磁碟警告列在一起](../../apps/portal-web/public/art/skills/ai-intune/attention.webp)
 
+開啟 [eval-linux-02](https://ted-h-com.github.io/AI-Intune/demo/device-eval-linux-02.zh-Hant.html)。最後一次量到磁碟已用 **91%**，還剩 46 GiB。這是失聯前的讀數。先查主機連線，再等下一筆量測確認剩餘空間。
+
+![失聯裝置在最後一次量測時，磁碟已用 91%](../../apps/portal-web/public/art/skills/ai-intune/device.webp)
+
 ## 02　在線上，設定也正確嗎？
 
-換到 [build-runner-01 的心跳](https://ted-h-com.github.io/AI-Intune/demo/device.zh-Hant.html#monitor)。分開問四件事：Hub 最後何時收到回報？裝置量到了什麼？管理員指派了什麼？工作完成後驗證了什麼？
-
-![心跳紀錄顯示回報間隔與裝置量測](../../apps/portal-web/public/art/skills/ai-intune/device.webp)
+分開問四件事：Hub 最後何時收到回報？裝置量到了什麼？管理員指派了什麼？工作完成後驗證了什麼？
 
 在[裝置組態](https://ted-h-com.github.io/AI-Intune/demo/configuration.zh-Hant.html)看全隊。只有裝置回報的指紋與 Hub 算出的指派設定指紋相同，才算套用。未回報的那一台沒有證據可供比對。
 
 ![10 台已套用，1 台未回報](../../apps/portal-web/public/art/skills/ai-intune/configuration.webp)
 
-## 03　找出角色能做的事
+## 03　為什麼 3 台收到，只有 2 台生效？
 
-在[裝置的 AI 政策](https://ted-h-com.github.io/AI-Intune/demo/device.zh-Hant.html#ai-policy)查 **build-agents**。逐一核對傳遞、套用、檢查、生效，再看受管檔案清單。自架時須另外安裝原則輔助程式，讓它驗證 Hub 的簽章並套用指定項目。管理員核准復原後，若檔案又被改動，輔助程式會拒絕覆寫。
+打開 [AI 政策](https://ted-h-com.github.io/AI-Intune/demo/ai-policy.zh-Hant.html)，往下找 **build-runner-03**。它收到了角色，卻還沒安裝政策輔助程式。檔案檢查仍在等待，生效欄也還沒亮綠燈。
 
-![AI 政策中的四個狀態與受管檔案](../../apps/portal-web/public/art/skills/ai-intune/ai-policy.webp)
+![AI 政策顯示 3 台已傳遞，2 台已生效](../../apps/portal-web/public/art/skills/ai-intune/ai-policy.webp)
 
-打開[角色修訂 1](https://ted-h-com.github.io/AI-Intune/demo/ai-role.zh-Hant.html)。讀取建置紀錄和發布建置產物，哪個需要核准？對照「允許」和「需要核准」兩列。
+換看 [build-runner-01](https://ted-h-com.github.io/AI-Intune/demo/device.zh-Hant.html#ai-policy)。同樣是 canary 通道的 **build-agents 修訂 1**，傳遞、套用、檢查、生效四欄都有確認。自架時，管理員另外安裝的輔助程式會驗證 Hub 簽章，只套用受管設定。核准復原後，若檔案又被改動，輔助程式會拒絕覆寫。
 
-![build-agents 的職責、工具和核准條件](../../apps/portal-web/public/art/skills/ai-intune/ai-role.webp)
+![建置機的角色、四個狀態與政策輔助程式](../../apps/portal-web/public/art/skills/ai-intune/ai-role.webp)
 
 ## 04　分清日預算和短時間用量
 
 回到 [AI 用量](https://ted-h-com.github.io/AI-Intune/demo/device.zh-Hant.html#ai-usage)。今天的 16,260 個詞元都集中在最近 15 分鐘。日預算還有 33,740 個詞元，短時間速率已過高。先對照同時段的工作紀錄，再判斷是否要處理。
 
 ![日預算內及 15 分鐘速率過高同時出現](../../apps/portal-web/public/art/skills/ai-intune/usage.webp)
+
+在[用量警示](https://ted-h-com.github.io/AI-Intune/demo/usage-alerts.zh-Hant.html)核對門檻。這台機器 15 分鐘比門檻多用了 4,260 個詞元，超出 35.5%。這次亮燈的原因是短時間用量過高，沒有證據可判定 OpenClaw 空轉。
+
+![每台裝置每日 50,000、每 15 分鐘 12,000 詞元](../../apps/portal-web/public/art/skills/ai-intune/alerts.webp)
 
 交班可以這樣寫：
 
@@ -51,27 +57,23 @@
 | eval-linux-02 | 5 小時未回報，另有磁碟警告 | 核對主機連線和可用空間，等新回報再判讀。 |
 | build-runner-01 | 日用量 16,260／50,000，最近 15 分鐘速率過高 | 核對建置工作與用量發生時間，查有沒有重複執行。 |
 
-## 05　部署前，還缺什麼證據？
+## 05　工作單成功，現在能擴大部署嗎？
 
-先看[裝置合規性](https://ted-h-com.github.io/AI-Intune/demo/compliance.zh-Hant.html)。沒有被指派規則的裝置要另外列出。
+打開 [canary 部署](https://ted-h-com.github.io/AI-Intune/demo/deployment.zh-Hant.html)，找到「Canary 推出」。Hub 工作單成功了，但後續批次仍有工作未結束，「可以擴大」顯示「否」。推進 stable 前，還要另外核對獨立驗證者的報告。
 
-![8 台符合、2 台不符合，1 台未指派](../../apps/portal-web/public/art/skills/ai-intune/compliance.webp)
+![Canary 工作單成功，目前不能繼續擴大](../../apps/portal-web/public/art/skills/ai-intune/canary.webp)
 
-打開 [canary 部署](https://ted-h-com.github.io/AI-Intune/demo/deployment.zh-Hant.html)。兩張工作單成功，還有一張沒開始。推進 stable 前要另外核對獨立驗證者的報告。
+最後打開[每日報告](https://ted-h-com.github.io/AI-Intune/demo/daily-report.zh-Hant.html)，核對正在回報、失聯與從未回報的台數。Hub 按當地時間每天 08:00 發送，預覽不會發出通知。在自架環境，AI operator 可透過 clawctl-operator 的 MCP 入口依權限操作。部署變更須先預覽、確認再套用，事後可查稽核紀錄。
 
-![小批部署的執行進度](../../apps/portal-web/public/art/skills/ai-intune/deployments.webp)
-
-最後看[稽核紀錄](https://ted-h-com.github.io/AI-Intune/demo/audit.zh-Hant.html)。在自架環境，可以依裝置和執行者追查變更。AI operator 透過 clawctl-operator 的 MCP 入口依權限操作，部署變更須先預覽、確認再套用。
-
-![稽核紀錄提供裝置 ID、結果和執行者篩選](../../apps/portal-web/public/art/skills/ai-intune/audit.webp)
+![每日報告的預覽及統計期間](../../apps/portal-web/public/art/skills/ai-intune/daily-report.webp)
 
 ## English walkthrough
 
 Open the [read-only demo](https://ted-h-com.github.io/AI-Intune/demo/). The console uses sample data for twelve machines and two administrators. Forms do not submit.
 
-1. In [Attention](https://ted-h-com.github.io/AI-Intune/demo/attention.html), find **eval-linux-02**. Record the five-hour gap and the disk warning separately. The cause of the gap is still unknown.
-2. Check [build-runner-01](https://ted-h-com.github.io/AI-Intune/demo/device.html#ai-policy). Read Delivered, Applied, Checked and In effect for the build-agents role. Which action in the [role document](https://ted-h-com.github.io/AI-Intune/demo/ai-role.html) requires approval?
-3. In [AI usage](https://ted-h-com.github.io/AI-Intune/demo/device.html#ai-usage), compare 16,260 tokens today with the 50,000 daily budget. All 16,260 arrived in the last 15 minutes. Check which build ran during that window.
+1. In [Attention](https://ted-h-com.github.io/AI-Intune/demo/attention.html), find **eval-linux-02**. Record the five-hour gap and the disk warning separately. The last disk reading was 91% used. The cause of the gap is still unknown.
+2. Check [build-runner-01](https://ted-h-com.github.io/AI-Intune/demo/device.html#ai-policy). Read Delivered, Applied, Checked and In effect for the build-agents role. Compare it with build-runner-03 in [AI policy](https://ted-h-com.github.io/AI-Intune/demo/ai-policy.html). That machine received its role but lacks the policy helper.
+3. In [AI usage](https://ted-h-com.github.io/AI-Intune/demo/device.html#ai-usage), compare 16,260 tokens today with the 50,000 daily budget. All 16,260 arrived in the last 15 minutes. That is 35.5% above the [12,000-token threshold](https://ted-h-com.github.io/AI-Intune/demo/usage-alerts.html). Check which build ran during that window.
 4. Write one handoff line per machine. Include the evidence and the next check. Before promoting a [canary deployment](https://ted-h-com.github.io/AI-Intune/demo/deployment.html), look for an independent verifier's report.
 
 ## 自架與來源
