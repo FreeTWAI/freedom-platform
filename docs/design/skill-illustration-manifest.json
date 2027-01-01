@@ -49,6 +49,17 @@
       "mode": "rendered-share-card"
     },
     {
+      "id": "hulansiao",
+      "path": "apps/portal-web/public/brand/skill-illustrations/hulansiao.webp",
+      "width": 1200,
+      "height": 630,
+      "bytes": 41198,
+      "sha256": "230a761376985f945da2c96aa6d0d33489d1c9a3d127e11b67dad3988925cc04",
+      "source_sha256": "f1e06e9e6249b566fd07c99a7cc9703259f98e3598e2f5843653c72bc44e8a51",
+      "generated_at": "2027-01-01",
+      "mode": "rendered-share-card"
+    },
+    {
       "id": "ai-intune",
       "path": "apps/portal-web/public/brand/skill-illustrations/ai-intune.webp",
       "width": 1200,

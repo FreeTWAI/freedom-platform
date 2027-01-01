@@ -40,9 +40,9 @@ Training System 技能書的 migration220 僅新增上架日期。Web ComfyUI �
 
 公開物件牆的 migration223 為分享新增 `public_listed_at`（會員同意公開列出的時間）與 `listing_prompt_eligible`（舊分享是否還能出現在一次性整批詢問），並為會員新增 `share_listing_prompt_decided_at`；Email 驗證碼登入的 migration224 新增 `email_login_codes`，只保存雜湊後的流程、信箱與驗證碼及 10 分鐘期限。migration225 新增分享物件的討論與回覆通知，通知可開啟原分享。
 
-Control AI Chat、簡報小幫手、PDF Helper、Helpdesk Helper 與 AI-Intune 的 migration226–230 各自登錄首次上架日期。來源上限為 230，以下環境部署觀察、旗標、政策列與驗收紀錄維持原樣。
+Control AI Chat、簡報小幫手、PDF Helper、Helpdesk Helper、AI-Intune 與唬爛洨 hulansiao 的 migration226–231 各自登錄首次上架日期。來源上限為 231，以下環境部署觀察、旗標、政策列與驗收紀錄維持原樣。
 
-<!-- glp-status: as_of=2026-10-12 release.production=d026ba76a4fb2c289cfb456dea68676f03f7bd30 release.staging=d026ba76a4fb2c289cfb456dea68676f03f7bd30 flag.production=true flag.staging=true repo_max_migration=230 applied_migration.production=196 applied_migration.staging=196 capacity_policy_rows=1 authority_policy_rows=0 accepted_m1=false accepted_full=false -->
+<!-- glp-status: as_of=2026-10-12 release.production=d026ba76a4fb2c289cfb456dea68676f03f7bd30 release.staging=d026ba76a4fb2c289cfb456dea68676f03f7bd30 flag.production=true flag.staging=true repo_max_migration=231 applied_migration.production=196 applied_migration.staging=196 capacity_policy_rows=1 authority_policy_rows=0 accepted_m1=false accepted_full=false -->
 
 2026-10-30 08:25 UTC：兩環境已部署 `d026ba76a4fb2c289cfb456dea68676f03f7bd30`／schema196，staging 41023423825 與正式站 41025042462 五階段、workflow／Deployment 均成功；08:24 UTC 正式站公開 health 為 `ok`、同 SHA。舊 staging 40853952665 的 handoff 已由 hosted 41023132536 結清為 `reconciled`／`handoff_reconciled`；首試41022455441在 R2 `chain_record` 讀取、任何寫入前失鎖，原 workflow／Deployment failure 保留。195／196 資料表已套用，未啟用新功能或旗標，M1／完整驗收與原政策列觀察不變；`as_of=2026-10-12` 仍是原功能觀察日期。本次無備份或備份前置，租約根因仍待 #1193 診斷。詳見[本次發布與復原收據](../unified-foundation/rollout-main-d026ba76-2026-10-30.json)。
 

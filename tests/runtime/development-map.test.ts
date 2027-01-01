@@ -35,7 +35,7 @@ for(const [id,title] of [['private-ai','私人 AI 工作室'],['workbench','任�
 
 test('every workspace page and entry flow maps to existing source, tests and an actual managed repository',()=>{
  const map=developmentMap(),repos=new Set(map.repositories.map(repo=>repo.repository));
- assert.equal(repos.size,68);assert.equal(map.skill_books.length,62);
+ assert.equal(repos.size,69);assert.equal(map.skill_books.length,63);
  const types=readFileSync('apps/portal-web/src/types.ts','utf8');
  const tabs=[...types.match(/export type TabId = ([^\n]+)/)![1].matchAll(/'([^']+)'/g)].map(match=>match[1]);
  for(const id of [...tabs,'registration','onboarding','admin','skillbooks'])assert.ok(developmentPages.some(page=>page.id===id),id);
@@ -71,6 +71,11 @@ test('unauthenticated crawlers get useful HTML, Markdown and JSON without JavaSc
   assert.match(await (await app.request(origin+book.markdown_url)).text(),/## 使用筆記/);
  }
  const llms=await (await app.request(origin+'/llms.txt')).text();assert.match(llms,/\/development\/admin\.md/);
+ // Only this exact public Git revision in the install command may contain an @.
+ const install='uv tool install git+https://github.com/TED-H-com/hulansiao@main';
+ const start=map.skill_books.find((book:{id:string})=>book.id==='hulansiao').guide.quickstart;
+ assert.equal(start.commands.split('\n')[0],install);
+ start.commands=start.commands.slice(install.length);
  assert.doesNotMatch(JSON.stringify(map),/@|user_id|csrf_token|access_token|session_id|"\/home\/|"\/tmp\//);
  assert.equal((await app.request(origin+'/api/v1/me/account')).status,401);
  assert.equal((await app.request(origin+'/api/v1/dashboard')).status,401);

@@ -339,3 +339,31 @@ for(const width of [390,1280])test(`AI-Intune links to the read-only demo and lo
   await expect(page.getByRole('link',{name:'從原作開始共創 ↗',exact:true})).toHaveAttribute('href','https://github.com/TED-H-com/AI-Intune/fork');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+for(const width of [390,1280])test(`hulansiao opens the original demo and shows the evidence behind both amounts at ${width}px`,async({page})=>{
+  await page.setViewportSize({width,height:844});
+  const response=await page.goto('/development/skills/hulansiao');
+  expect(response?.status()).toBe(200);
+  await expect(page.getByRole('heading',{name:/唬爛洨 hulansiao/,level:1})).toBeVisible();
+  await expect(page.locator('[data-skill-author]')).toContainText('Ted Huang');
+  await page.locator('.public-skill-entry').getByRole('link',{name:/^開始用/}).click();
+  const site=page.getByRole('link',{name:'前往作者網站 ↗',exact:true});
+  await expect(site).toBeInViewport();
+  await expect(site).toHaveAttribute('href','https://ted-h-com.github.io/hulansiao/');
+  await page.locator('#skill-usage-notes > summary').click();
+  const notes=page.locator('#skill-usage-notes');
+  await expect(notes).toContainText('850 萬');
+  await expect(notes).toContainText('Sheet1!B5');
+  const shots=notes.locator('.sp-example-grid img');
+  const order=['cover','brand','self-audit','pitch-deck','repo-scores','drop-a-file','speaker-notes','workbook','ai-review','try-it'];
+  await expect(shots).toHaveCount(order.length);
+  expect(await shots.evaluateAll(images=>images.map(img=>img.getAttribute('src')))).toEqual(
+    order.map(name=>'/art/skills/hulansiao/'+name+'.webp'),
+  );
+  for(const shot of await shots.all()){
+    await shot.scrollIntoViewIfNeeded();
+    await expect.poll(()=>shot.evaluate(img=>(img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  }
+  await expect(page.getByRole('link',{name:'從原作開始共創 ↗',exact:true})).toHaveAttribute('href','https://github.com/TED-H-com/hulansiao/fork');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});

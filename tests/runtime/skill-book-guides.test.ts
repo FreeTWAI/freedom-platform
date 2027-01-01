@@ -53,7 +53,7 @@ test('guides keep working client, local demo, alpha and unimplemented service bo
   assert.match(skillBookGuides['social-post'].status,/未全面驗收/);
 });
 
-test('all 62 books expose distinct covers, original-author stars and the same beginner guidance in public formats',()=>{
+test('all 63 books expose distinct covers, original-author stars and the same beginner guidance in public formats',()=>{
   const covers=new Set<string>();
   for(const book of developmentMap().skill_books){
     const guide=book.guide!;
@@ -72,7 +72,7 @@ test('all 62 books expose distinct covers, original-author stars and the same be
     assert.ok(html.includes('href="#skill-start">開始用'),book.id);
     assert.ok(html.includes(`href="${book.upstream_url}/fork"`),book.id);
   }
-  assert.equal(covers.size,62);
+  assert.equal(covers.size,63);
   const external=communityCatalog.skill_books.find(book=>book.id==='social-post')!;
   assert.equal(external.repository_url,external.star_url);
   assert.equal(distinctCopyUrl(external.fork_url,external.star_url),null);
@@ -80,9 +80,9 @@ test('all 62 books expose distinct covers, original-author stars and the same be
   for(const book of skillBooksForGuild('guild_marketing'))assert.ok(book.cover_url&&book.star_url&&book.guide?.beginner);
 });
 
-test('all 62 books keep values checked by raw public HTML assertions unchanged by escapeHtml',()=>{
+test('all 63 books keep values checked by raw public HTML assertions unchanged by escapeHtml',()=>{
   const books=developmentMap().skill_books;
-  assert.equal(books.length,62);
+  assert.equal(books.length,63);
   for(const book of books){
     const guide=book.guide!;
     const fields={
@@ -204,4 +204,19 @@ test('AI-Intune pins the upstream, separates demo evidence from live changes and
   assert.match(book.guide!.status,/12 台機器.*2 位管理員.*表單不會送出.*Linux/);
   assert.match(book.guide!.features.join(' '),/AI 角色.*傳遞、套用、檢查、生效.*管理員核准.*拒絕執行/);
   assert.match(book.guide!.first_steps.join(' '),/eval-linux-02.*5 小時.*build-runner-01.*build-runner-03.*16,260.*50,000.*15 分鐘.*12,000/);
+});
+
+test('hulansiao traces the sample deck to two sources and explains the limits of local and AI review',()=>{
+  const book=communityCatalog.skill_books.find(book=>book.id==='hulansiao')!;
+  assert.equal(book.guide!.author_name,'Ted Huang');
+  assert.equal(book.repository_url,'https://github.com/TED-H-com/hulansiao');
+  assert.equal(book.source_commit,'a9f5432ea7fd1850d4c6f12e6deedb98bd82ea5f');
+  assert.equal(book.license_status,'MIT');
+  assert.deepEqual(skillBookUseMap[book.id],['文字','圖片']);
+  const guide=book.guide!;
+  assert.equal(guide.website_url,'https://ted-h-com.github.io/hulansiao/');
+  assert.equal(guide.quickstart!.commands.split('\n')[0],'uv tool install git+https://github.com/TED-H-com/hulansiao@main');
+  assert.match(guide.first_steps.join(' '),/80 分.*8 項.*第 5 頁.*3,800 萬.*2,950 萬.*850 萬.*第 9 頁.*Sheet1!B5.*130 萬/);
+  assert.match(guide.status,/初查.*免 API 金鑰.*送出.*Gemini.*準確率尚未量測/);
+  assert.match(guide.features.join(' '),/AI 雙審.*第二輪.*0\.6.*分數下限/);
 });

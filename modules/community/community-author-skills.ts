@@ -9,6 +9,24 @@ import type {SkillBookGuide} from './skill-book-guides.js';
 // Pinned upstream documentation reviewed on each source's `reviewed` date; site demos do not certify self-hosted deployments.
 type AuthorSource={author:string;screenshots?:{file:string;width:number;height:number;caption:string}[];showByline?:boolean;previousSubmissionCommit?:string;relationship?:'author'|'maintainer'|'curator';repo:string;sha:string;title:string;reading:string;evidence:string[];guilds:string[];license:string;reviewed:string};
 const communityAuthorSourceList = {
+  'hulansiao':{
+    author:'Ted Huang',showByline:true,relationship:'author',repo:'TED-H-com/hulansiao',
+    sha:'a9f5432ea7fd1850d4c6f12e6deedb98bd82ea5f',title:'唬爛洨 hulansiao：簡報數字查核',
+    reading:'README.zh-TW.md',evidence:['README.zh-TW.md','README.md','docs/VALIDATION.zh-TW.md','tests/fixtures/fixture_pitch_deck_forensics.pptx','site/index.html','LICENSE'],
+    guilds:[],license:'MIT',reviewed:'2027-01-01',
+    screenshots:[
+      {file:'cover',width:1080,height:1350,caption:'01｜作者先把自己的程式碼交給唬爛洨，再用同一套設定回查前八天分享的專案。'},
+      {file:'brand',width:1080,height:1350,caption:'02｜從簡報、貼文、程式碼、論文到新聞，看到分數後，先找到報告引用的原文。'},
+      {file:'self-audit',width:1080,height:1350,caption:'03｜唬爛洨自測 0.8 分，圖卡取整數為 1 分。335 次提交集中在兩天內，工具提醒可追溯的開發歷史很短。'},
+      {file:'pitch-deck',width:1080,height:1350,caption:'04｜霧角烘焙的虛構募資簡報得到 80 分，共 8 項發現。第 5 頁寫零負債，備忘錄卻列出 2,100 萬元負債。'},
+      {file:'repo-scores',width:1080,height:1350,caption:'05｜作者用每檔 5 MiB 的上限重跑 9 個公開專案，都沒有 Critical 或 High。最後一列 Ozzlewick 是虛構對照。重複的按鈕警示要逐一實測。'},
+      {file:'drop-a-file',width:1080,height:1350,caption:'06｜把公開範例拖進瀏覽器，或貼上一段虛構文字。檔內初查在本機執行，免 API 金鑰。'},
+      {file:'speaker-notes',width:1080,height:1350,caption:'07｜第 5 頁營收 3,800 萬，備忘錄寫 2,950 萬。相差 850 萬，先確認兩者計入的項目與認列時間。'},
+      {file:'workbook',width:1080,height:1350,caption:'08｜第 9 頁圖表標示第四季營收 1,110 萬，內嵌試算表 Sheet1!B5 為 980 萬。相差 130 萬，請核對圖表使用的版本。'},
+      {file:'ai-review',width:1080,height:1350,caption:'09｜公開 AI 示範要另行送出摘錄，結果獨立顯示，不改動分頁內的初查分數。請只用虛構或公開資料。'},
+      {file:'try-it',width:1080,height:1350,caption:'10｜掃碼開啟試用頁，先驗一段自己寫的文字。要在本機安裝預覽功能，請依原作說明使用 main 分支。'},
+    ],
+  },
   'ai-intune':{
     author:'Ted Huang',showByline:true,relationship:'author',repo:'TED-H-com/AI-Intune',
     sha:'53d64002bfc2ea1cd883a0bd5f18500b3f12bae9',title:'AI-Intune：機隊查水表',
@@ -264,6 +282,29 @@ const details:Record<Id,Details>={
     first_result:'一份「暫定答案 → 讀論證後的選擇 → 揭曉回看」練習紀錄，附選用提示層與單次樣本的限制。',
     contribution:'沿啪哩啪啦策展的原作 Issues 回饋可查證題目、誤導線索或螢幕閱讀器問題，附遊戲 seed 與重現步驟；保留原作作者與 MIT 資訊，不把遊玩比例寫成人格評分。',
     beginner:{category:'定位與社群',purpose:'先選自己的答案，再看主持人的論證；用遊玩紀錄挑適合自己的五階提示。',for_whom:'想練習辨識流暢卻錯誤論證的人、希望 AI 先提示、仍能隨時要完整答案的學習者。',make:'一份「暫定答案 → 讀論證後的選擇 → 揭曉回看」練習紀錄，附選用提示層與單次樣本的限制。',workshop_use:'和夥伴比較同一題中哪段論證影響選擇，討論提示層是否有幫助；回饋題目與可及性，不替彼此貼能力標籤。',next_step:'先讀 skill/README.md 的五階說明，挑一題寫下自己的暫定答案；不想裝遊戲可先閱讀繁中 dist 指引。'},
+  },
+  'hulansiao':{
+    format:'唬爛洨 hulansiao 開源查核工具，含瀏覽器試用、範例報告和本機指令',
+    summary:'同一張投影片，營收怎麼差了 850 萬？用唬爛洨 hulansiao 查一份虛構募資簡報，從 80 分的報告點回投影片、備忘錄和試算表，寫出開會時能問的兩個問題。',
+    audience:['會前要讀提案和核對業績的人','想在發布簡報、文章或開源作品前先查自己的作者'],
+    status:'公開示範在瀏覽器分頁內做檔案初查，免 API 金鑰。另行確認送出 AI 摘錄時，內容會傳給示範服務與 Gemini。請用公開範例。真實文件的準確率尚未量測，同類警示重複出現也可能影響分數。',
+    features:[
+      '先讀原始檔，重算數字、比對日期，核對投影片、講者備忘錄及圖表背後的試算表。每項發現附上可回查的位置。',
+      '唬爛指數從 0 到 100，概括這次查到的線索。80 分不代表有八成內容造假。查看實際查核範圍，留意未涵蓋的資料。',
+      '安裝版也能查文章、程式碼庫和論文。檔案初查可離線執行，查詢外部來源需要連網。結果可讀取 HTML、JSON 與 Markdown。',
+      '安裝版的 AI 雙審需要金鑰。第二輪看不到第一輪答案，兩輪指出相同問題和位置才列入。模型信心值上限 0.6，不能單獨觸發分數下限。',
+    ],
+    prerequisites:['用瀏覽器開啟作者網站的「範例報告」，選霧角烘焙的募資簡報。讀報告免安裝。','想自己重跑，可下載原作 tests/fixtures 裡的 fixture_pitch_deck_forensics.pptx，拖入「在瀏覽器中試用」。'],
+    first_steps:[
+      '打開霧角烘焙的 80 分報告，從 8 項發現找到第 5 頁。投影片寫營收 3,800 萬，備忘錄寫 2,950 萬，相差 850 萬。兩者統計的是同一段時間嗎？',
+      '查第 9 頁。圖表標了 1,110 萬，內嵌試算表 Sheet1!B5 是 980 萬，相差 130 萬。請提案人確認製圖時用的是哪一版資料。',
+      '把頁碼、兩個數字、差額和待確認的問題記在一起。交給同事試著找回兩筆原文，再決定哪些數字可以引用。',
+    ],
+    first_result:'一份有兩筆差額、原文位置和待確認問題的會前查核表。',
+    contribution:'回報誤判時，請用虛構數字製作能重現問題的最小範例，附上工具版本、查核方式、預期和實際結果。請勿附上公司原檔或金鑰。',
+    beginner:{category:'內容與行銷',purpose:'從募資簡報的圖表和備忘錄找出對不上的數字。',for_whom:'要看提案、寫報告或在會議上引用數字的人。',make:'兩筆附原文位置的查核紀錄和兩個會議提問。',workshop_use:'一人標出差額，另一人只靠紀錄找回原文，交換角色再查下一頁。',next_step:'打開作者網站的「範例報告」，找出霧角烘焙第 5 頁的兩個營收數字。'},
+    website_url:'https://ted-h-com.github.io/hulansiao/',
+    quickstart:{context:'在自己的電腦執行。先準備 uv 和 Python 3.12 以上版本，使用 main 的預覽功能。請先把公開範例簡報另存為目前資料夾裡的 deck.pptx。',commands:'uv tool install git+https://github.com/TED-H-com/hulansiao@main\nhulansiao check deck.pptx'},
   },
   'ai-intune':{
     format:'機隊查水表 AI-Intune v0.3.1，含中英雙語主控台示範與自架指南',
