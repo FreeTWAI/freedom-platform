@@ -6,22 +6,60 @@ import type {ImportedEvent} from '../../../../modules/shares/adapters/event-impo
 const local=(v?:string)=>{if(!v)return '';const d=new Date(v);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);};
 type Draft={title:string;starts_at:string;location:string;description:string;ends_at:string;mode:'online'|'in_person'|'hybrid';online_url:string;source_organizer:string;source_cover_url:string;external_registration_url:string;registration_mode:'platform'|'external';guild_key:string;capacity:string};
 const blank=():Draft=>({title:'',starts_at:'',location:'',description:'',ends_at:'',mode:'in_person',online_url:'',source_organizer:'',source_cover_url:'',external_registration_url:'',registration_mode:'platform',guild_key:'',capacity:''});
+// Previews contribute suggestions only. Audience, capacity and anything already
+// typed belong to the member, even when a slow preview completes later.
+function suggestedFields(event:ImportedEvent):Draft {
+ const result=blank();
+ for(const key of ['title','location','description','online_url','source_organizer','source_cover_url','external_registration_url'] as const){
+  if(typeof event[key]==='string')result[key]=event[key];
+ }
+ if(event.mode)result.mode=event.mode;
+ result.starts_at=local(event.starts_at);
+ result.ends_at=local(event.ends_at);
+ return result;
+}
+function mergeSuggestions(previous:Draft,suggestions:Draft,edited:ReadonlySet<keyof Draft>){
+ const next={...previous};
+ const copy=<K extends keyof Draft>(key:K)=>{if(!edited.has(key))next[key]=suggestions[key];};
+ for(const key of ['title','starts_at','ends_at','location','description','online_url','mode','source_organizer','source_cover_url','external_registration_url'] as const)copy(key);
+ return next;
+}
 export function EventComposer({client,onDone,initialUrl=''}:{client:PortalClient;onDone:(r:ShareComposeResult)=>void;initialUrl?:string}){
  const [draft,setDraft]=useState<Draft>(blank),[url,setUrl]=useState(initialUrl),[source,setSource]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[previewing,setPreviewing]=useState(false),[guilds,setGuilds]=useState<{guild_key:string;name:string}[]>([]);
  const pending=useRef<{key:string;body:unknown}|null>(null),generation=client.sessionGeneration,live=useRef(true),sequence=useRef(0);
+ const edited=useRef(new Set<keyof Draft>());
  const firstField=useRef<HTMLInputElement>(null);
  useEffect(()=>{firstField.current?.focus();},[]);
  const current=()=>live.current&&generation===client.sessionGeneration;
- useEffect(()=>{live.current=true;void client.get<{items:{guild_key:string;name:string}[]}>('/guilds/directory').then(r=>{if(current())setGuilds(r.items);},()=>{});return()=>{live.current=false;sequence.current++;};},[client]);
+ useEffect(()=>{live.current=true;void client.get<{items:{guild_key:string;name:string}[]}>('/guilds/directory?projection=labels').then(r=>{if(current()&&Array.isArray(r?.items))setGuilds(r.items);},()=>{});return()=>{live.current=false;sequence.current++;};},[client]);
  useEffect(()=>{
-  const seq=++sequence.current;if(!/^https:\/\//i.test(url.trim())){setSource('');return;}
-  const timer=setTimeout(()=>{setPreviewing(true);void client.post<{event:ImportedEvent}>('/shares/preview',{kind:'event',url:url.trim()},{idempotencyKey:crypto.randomUUID()}).then(r=>{
-   if(!current()||seq!==sequence.current)return;const e=r.event;setSource(e.source_url);setDraft({...blank(),...Object.fromEntries(Object.entries(e).filter(([,v])=>v!==undefined)),starts_at:local(e.starts_at),ends_at:local(e.ends_at)} as Draft);setError('');
-  },e=>{if(current()&&seq===sequence.current){setSource('');setError(e.message);}}).finally(()=>{if(current()&&seq===sequence.current)setPreviewing(false);});},400);
+  const seq=++sequence.current,link=url.trim();
+  if(!/^https:\/\//i.test(link)){setPreviewing(false);return;}
+  setPreviewing(true);
+  const timer=setTimeout(async()=>{
+   try{
+    const {event}=await client.post<{event:ImportedEvent}>('/shares/preview',{kind:'event',url:link},{idempotencyKey:crypto.randomUUID()});
+    if(!current()||seq!==sequence.current)return;
+    const suggestions=suggestedFields(event),fields=new Set(edited.current);
+    setDraft(previous=>mergeSuggestions(previous,suggestions,fields));
+    setSource(event.source_url);setError('');
+   }catch(cause){
+    if(current()&&seq===sequence.current)setError(cause instanceof Error?cause.message:'無法讀取活動連結。');
+   }finally{if(current()&&seq===sequence.current)setPreviewing(false);}
+  },400);
   return()=>{clearTimeout(timer);sequence.current++;};
- },[url]);
+ },[url,client,generation]);
+ function changeUrl(value:string){
+  if(value===url)return;
+  sequence.current++;
+  setUrl(value);setSource('');setError('');setPreviewing(/^https:\/\//i.test(value.trim()));
+  // Source-only options cannot carry over to a different event.
+  for(const key of ['source_organizer','source_cover_url','external_registration_url'] as const)edited.current.delete(key);
+  const fields=new Set(edited.current);
+  setDraft(previous=>({...mergeSuggestions(previous,blank(),fields),registration_mode:'platform'}));
+ }
  const locked=busy||!!pending.current;
- const set=<K extends keyof Draft>(k:K,v:Draft[K])=>setDraft(d=>({...d,[k]:v}));
+ const set=<K extends keyof Draft>(k:K,v:Draft[K])=>{edited.current.add(k);setDraft(d=>({...d,[k]:v}));};
  async function publish(){
   if(previewing||busy)return;setBusy(true);setError('');
   try{
@@ -34,7 +72,7 @@ export function EventComposer({client,onDone,initialUrl=''}:{client:PortalClient
   finally{if(current())setBusy(false);}
  }
  return <form className="stack" onSubmit={e=>{e.preventDefault();void publish();}} onInvalidCapture={e=>{let p=(e.target as HTMLElement).parentElement;while(p){if(p instanceof HTMLDetailsElement)p.open=true;p=p.parentElement;}}}>
-  <label>活動連結（選填）<input ref={firstField} type="url" value={url} disabled={locked} onChange={e=>setUrl(e.target.value)} placeholder="https://"/></label>
+  <label>活動連結（選填）<input ref={firstField} type="url" value={url} disabled={locked} onChange={e=>changeUrl(e.target.value)} placeholder="https://"/></label>
   {previewing&&<small role="status">讀取活動…</small>}
   <label>名稱<input required maxLength={120} value={draft.title} disabled={locked||previewing} onChange={e=>set('title',e.target.value)}/></label>
   <label>時間<input required type="datetime-local" value={draft.starts_at} disabled={locked||previewing} onChange={e=>set('starts_at',e.target.value)}/></label>

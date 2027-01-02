@@ -275,3 +275,85 @@ test('an outside game link shows its type on the object page',async({page})=>{
  await expect(page.locator('.share-page').getByText('遊戲',{exact:true})).toBeVisible();
  await expect(page.getByText('此連結會在平台外開啟。',{exact:true})).toBeVisible();
 });
+
+for(const clear of [true,false]) test(`event import preserves member choices when preview is ${clear?'cleared':'delayed'}`,async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await signInHome(page);
+ let release!:()=>void;const gate={promise:new Promise<void>(resolve=>{release=resolve;}),resolve:()=>release()};
+ let started=false,finished=false,writes=0;
+ await page.route('**/api/v1/shares/preview',async route=>{
+  started=true;await gate.promise;
+  await route.fulfill({json:{event:{source_url:'https://example.org/meet',title:'匯入名稱',description:'匯入說明',location:'匯入地點',starts_at:'2030-01-01T00:00:00Z'}}});finished=true;
+ });
+ await page.route('**/api/v1/events',async route=>{if(route.request().method()==='POST'){writes++;await route.abort();}else await route.continue();});
+ const box=await openBox(page);
+ await box.getByRole('button',{name:'活動',exact:true}).click();
+ const input=box.getByLabel('活動連結（選填）',{exact:true}),title=box.getByLabel('名稱',{exact:true});
+ await title.fill('手寫標題');
+ await box.getByText('選填設定',{exact:true}).click();
+ const guild=box.getByRole('combobox',{name:'公會',exact:true}),capacity=box.getByLabel('人數上限',{exact:true}),description=box.getByRole('textbox',{name:'說明',exact:true});
+ await expect.poll(()=>guild.locator('option').count()).toBeGreaterThan(1);
+ await guild.selectOption({index:1});const choice=await guild.inputValue();
+ await capacity.fill('25');
+ try{
+  await input.fill('https://example.org/meet');
+  await expect.poll(()=>started).toBe(true);
+  await description.fill('會員自己寫的說明');
+  if(clear){
+   await input.fill('');
+   await expect(title).toBeEnabled({timeout:3000});
+   await expect(box.getByText('讀取活動…',{exact:true})).toHaveCount(0);
+  }
+  gate.resolve();await expect.poll(()=>finished).toBe(true);
+  await expect(title).toBeEnabled();
+  if(!clear)await expect(box.getByLabel('地點',{exact:true})).toHaveValue('匯入地點');
+  await expect(guild).toHaveValue(choice);
+  await expect(capacity).toHaveValue('25');
+  await expect(description).toHaveValue('會員自己寫的說明');
+  await expect(title).toHaveValue('手寫標題');
+  await expect(box.getByRole('button',{name:'發布',exact:true})).toBeEnabled();
+  expect(writes).toBe(0);
+ }finally{gate.resolve();}
+});
+
+test('replacing an event link keeps the chosen audience in the outgoing draft, even after an older response',async({page})=>{
+ await signInHome(page);
+ const box=await openBox(page);
+ let release!:()=>void,started=false,finished=false;
+ const held=new Promise<void>(resolve=>{release=resolve;});
+ const attempts:Record<string,unknown>[]=[];
+ const first='https://example.org/old',second='https://example.org/new';
+ await page.route('**/api/v1/shares/preview',async route=>{
+  const {url}=route.request().postDataJSON();
+  if(url===first){started=true;await held;}
+  await route.fulfill({json:{event:{source_url:url,title:url===first?'舊活動':'新活動',location:'線上',starts_at:'2030-05-01T10:00:00Z',source_organizer:url===first?'之前的主辦':'這次的主辦'}}});
+  if(url===first)finished=true;
+ });
+ // Capture the outgoing draft locally and refuse it without creating any event.
+ await page.route('**/api/v1/events',async route=>{
+  if(route.request().method()!=='POST')return route.continue();
+  attempts.push(route.request().postDataJSON());
+  return route.fulfill({status:422,json:previewProblem});
+ });
+ await box.getByRole('button',{name:'活動',exact:true}).click();
+ const link=box.getByLabel('活動連結（選填）',{exact:true});
+ await box.getByText('選填設定',{exact:true}).click();
+ const guild=box.getByRole('combobox',{name:'公會',exact:true});
+ await expect.poll(()=>guild.locator('option').count()).toBeGreaterThan(1);
+ await guild.selectOption({index:1});const choice=await guild.inputValue();
+ try{
+  await link.fill(first);await expect.poll(()=>started).toBe(true);
+  await link.fill(second);
+  const title=box.getByLabel('名稱',{exact:true});
+  await expect(title).toHaveValue('新活動');
+  release();await expect.poll(()=>finished).toBe(true);
+  await expect(title).toHaveValue('新活動');
+  await expect(guild).toHaveValue(choice);
+  await expect(box.getByText(/僅公會成員/)).toBeVisible();
+  expect(attempts).toHaveLength(0);
+  await box.getByRole('button',{name:'發布',exact:true}).click();
+  await expect.poll(()=>attempts.length).toBe(1);
+  expect(attempts[0]).toMatchObject({title:'新活動',guild_key:choice,source_url:second,source_organizer:'這次的主辦'});
+  await expect(guild).toHaveValue(choice);
+ }finally{release();}
+});
