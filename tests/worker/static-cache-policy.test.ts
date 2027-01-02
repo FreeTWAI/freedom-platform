@@ -1,14 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { mkdtemp, mkdir, readdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import { Hono } from 'hono';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { createWorkerHandler, mountAssets, workerRuntime, type WorkerEnv } from '../../apps/platform-api/src/worker.js';
 import { createPlatformApp, platformResponseHeaders } from '../../apps/platform-api/src/platform-app.js';
-import { IMMUTABLE_ASSET_CACHE_CONTROL, isFastPathBuildAsset, isHashedBuildAsset } from '../../apps/platform-api/src/static-assets.js';
+import portal from '../../apps/portal-web/vite.config.js';
+import { FIXED_BUILD_FILES, IMMUTABLE_ASSET_CACHE_CONTROL, isFastPathBuildAsset, isHashedBuildAsset } from '../../apps/platform-api/src/static-assets.js';
 import { serveBuildAssets } from '../../apps/platform-api/src/static-assets-node.js';
 import type { Pool } from 'pg';
 import { FREETWAI_STICKERS } from '../../modules/member-communications/freetwai-stickers.js';
@@ -85,6 +87,7 @@ const unregisteredPaths = [
   stickerVariants[0] + '/extra.webp',
   privateImage,
   '/assets/skill-social.js',
+  '/assets/storefront-variants.js',
 ];
 
 function mountedAssets(assets: WorkerEnv['ASSETS']) {
@@ -350,4 +353,117 @@ test('public policies take precedence over Worker assets and the SPA fallback', 
   }
   assert.equal(assets, 0);
   assert.equal(worker.counts().queries, 0);
+});
+
+const short = 'public, max-age=3600, stale-while-revalidate=86400';
+const revalidate = 'public, no-cache';
+
+test('fixed build exclusions match exactly the hash-free Vite entries', () => {
+  const { input, output } = portal.build!.rolldownOptions!;
+  assert.ok(input && typeof input === 'object' && !Array.isArray(input));
+  assert.ok(output && !Array.isArray(output));
+  const { entryFileNames } = output;
+  assert.ok(typeof entryFileNames === 'function');
+  const fixed = [];
+  for (const name of Object.keys(input)) {
+    const pattern = entryFileNames({ name } as Parameters<typeof entryFileNames>[0]);
+    if (!pattern.includes('[hash]')) fixed.push('/' + pattern);
+  }
+  assert.deepEqual(FIXED_BUILD_FILES.toSorted(), fixed.sort());
+});
+
+test('Worker cache overrides require a direct success, canonical public path and matching MIME', async () => {
+  for (const [path, type, cache] of [
+    [file, 'text/javascript', IMMUTABLE_ASSET_CACHE_CONTROL],
+    [stickerVariants[0], 'image/webp', IMMUTABLE_ASSET_CACHE_CONTROL],
+    ['/brand/app-icon-180.png', 'IMAGE/PNG; charset=binary', short],
+    ['/favicon.ico', 'image/vnd.microsoft.icon', short],
+    ['/art/versefolk-paper.webp', 'image/webp', short],
+    ['/art/rpg/skill-codex.webp', 'image/webp', short],
+    ['/art/seasonal/hero.jpeg', 'image/jpeg', short],
+    ['/art/community-skills/cover.jpg', 'image/jpeg', short],
+    ['/art/skills/demo/cover.png', 'image/png', short],
+    ['/games/absurd-daily/party/cover.webp', 'image/webp', short],
+    ['/journal-assets/mark.png', 'image/png', short],
+    ['/manifest.webmanifest', 'application/manifest+json', revalidate],
+    ['/manifest.webmanifest', 'application/json', 'no-store'],
+    ['/brand/logo.png', 'text/plain', 'no-store'],
+    ['/brand/logo.png', 'image/jpeg', 'no-store'],
+    ['/brand/logo.svg', 'image/svg+xml', 'no-store'],
+    ['/brand/%6cogo.png', 'image/png', 'no-store'],
+    ['/brand//logo.png', 'image/png', 'no-store'],
+    ['/journal-assets/other.webp', 'image/webp', 'no-store'],
+    [CHAT_STICKER_ATLAS, 'image/png', 'no-store'],
+    ['/go.js', 'text/javascript', 'no-store'],
+    ['/shop-variants.css', 'text/css', 'no-store'],
+    ['/agent/sdk/v1/agent-client.mjs', 'text/javascript', 'no-store'],
+    ['/guild-tool/v2/client.js', 'text/javascript', 'no-store'],
+    ['/licenses/member-card/qrcode-MIT.txt', 'text/plain', 'no-store'],
+    ['/downloads/freedom-skill-client.tgz', 'application/gzip', 'no-store'],
+    ['/assets/storefront-variants.js?v=2', 'text/javascript', 'no-store'],
+    ...FIXED_BUILD_FILES.map(path => [path, 'text/javascript', 'no-store']),
+  ]) for (const method of ['GET', 'HEAD']) {
+    for (const status of [200, 206, 304, 302, 404, 416]) {
+      const app = mountedAssets({ async fetch() {
+        return new Response(null, { status, headers: { 'Content-Type': type, 'Cache-Control': 'untrusted' } });
+      } });
+      const response = await app.request(origin + path, { method });
+      assert.equal(response.status, status, path);
+      assert.equal(response.headers.get('cache-control'), [200, 206, 304].includes(status) ? cache : 'no-store', path);
+      assertSecurity(response, path);
+    }
+    const html = mountedAssets({ async fetch() { return new Response(null, { headers: { 'Content-Type': 'text/html' } }); } });
+    assert.equal((await html.request(origin + path, { method })).headers.get('cache-control'), 'no-store, no-transform', path);
+  }
+});
+
+test('Node caches only the canonical image URL, even when the adapter decodes the filename', async () => {
+  const app = nodeAssets(join(portal.root!, 'public'));
+  for (const [path, status, cache] of [
+    ['/brand/app-icon-180.png', 200, short],
+    ['/brand/%61pp-icon-180.png', 200, 'no-store'],
+    ['/brand//app-icon-180.png', 404, 'no-store'],
+  ] as const) {
+    const response = await app.request(origin + path);
+    assert.equal(response.status, status, path);
+    if (status === 200) assert.equal(response.headers.get('content-type'), 'image/png', path);
+    assert.equal(response.headers.get('cache-control'), cache, path);
+    await response.arrayBuffer();
+  }
+});
+
+test('Node and Worker agree on the explicit cache classification of every built file', async t => {
+  const root = join(portal.root!, 'dist');
+  if (!existsSync(root)) return t.skip('apps/portal-web/dist absent — run npm run build first');
+  const policies: [RegExp, string][] = [
+    [/^\/assets\/[^/]+-[\w-]{8}\.(js|css)$/, IMMUTABLE_ASSET_CACHE_CONTROL],
+    [/^\/art\/chat\/freetwai-v2\/[^/]+\.webp$/, IMMUTABLE_ASSET_CACHE_CONTROL],
+    [/^\/brand\/[^/]+\.(png|jpe?g|webp)$/, short],
+    [/^\/brand\/skill-illustrations\/[^/]+\.webp$/, short],
+    [/^\/art\/versefolk-[^/]+\.webp$/, short],
+    // A new skill book or game brings its own art directory under a prefix the policy already covers.
+    [/^\/art\/(rpg|seasonal|community-skills|skills(?:\/[^/]+)?)\/[^/]+\.webp$/, short],
+    [/^\/games\/absurd-daily\/(?:[^/]+\/){0,2}[^/]+\.(?:jpg|webp)$/, short],
+    [/^\/journal-assets\/[^/]+\.png$/, short],
+    [/^\/favicon\.ico$/, short],
+    [/^\/manifest\.webmanifest$/, revalidate],
+    [/^\/(index\.html|[^/]+\.(css|js)|art\/chat\/workshop-v1\.png|journal-assets\/(journal\.css|NOTICE\.md))$/, 'no-store'],
+    [/^\/(agent\/sdk\/v1\/[^/]+\.mjs|guild-tool\/v2\/[^/]+\.(m?js|d\.mts))$/, 'no-store'],
+    [/^\/(downloads\/[^/]+\.tgz|licenses\/member-card\/[^/]+\.txt)$/, 'no-store'],
+  ];
+  const node = nodeAssets(root);
+  const files = new Hono().use('*', serveStatic({ root }));
+  const worker = mountedAssets({ async fetch(request) { return files.fetch(request); } });
+  const entries = await readdir(root, { recursive: true, withFileTypes: true });
+  assert.ok(entries.some(entry => entry.name === 'index.html'));
+  for (const entry of entries.filter(e => e.isFile())) {
+    const path = '/' + relative(root, join(entry.parentPath, entry.name)).split(sep).join('/');
+    const expected = FIXED_BUILD_FILES.includes(path) ? 'no-store' : policies.find(([pattern]) => pattern.test(path))?.[1];
+    assert.ok(expected, 'Unclassified build output ' + path);
+    for (const app of [node, worker]) {
+      const response = await app.request(origin + path, { method: 'HEAD' });
+      assert.equal(response.status, 200, path);
+      assert.equal(response.headers.get('cache-control'), app === worker && path === '/index.html' ? 'no-store, no-transform' : expected, path);
+    }
+  }
 });

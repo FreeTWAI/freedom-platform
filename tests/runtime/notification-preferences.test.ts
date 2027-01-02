@@ -1,7 +1,7 @@
 import {test,before,after} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {Pool} from 'pg';
+import {Client,Pool} from 'pg';
 import {migrate} from '../../scripts/database.js';
 import {seedLocal,DEMO_USERS,DEMO_PASSWORD,DEMO_COMMUNITY} from '../../packages/testing/seed.js';
 import {createApp} from '../../apps/platform-api/src/app.js';
@@ -105,7 +105,7 @@ test('quiet wall-clock boundaries handle cross-midnight and both DST transitions
   assert.equal(quiet('Asia/Taipei','10:00','11:00','2026-10-08T03:00:00Z'),false);
 });
 
-test('channel mute and quiet suppress badges without changing original history or read cursors',async()=>{
+test('channel mute and quiet suppress badges without changing original history or read cursors',async t=>{
   const sender=await member(0),owner=await member(2);
   const sent=await sender.request('me/channels/world/world/messages',{body:'頻道靜音仍保留255'},undefined,randomUUID(),'POST');assert.equal(sent.status,201,await sent.clone().text());
   const original=await (await owner.request('me/channels?kind=world')).json() as {unread_count:number};assert.equal(original.unread_count,1);
@@ -114,9 +114,15 @@ test('channel mute and quiet suppress badges without changing original history o
   assert.equal((await (await owner.request('me/channels?kind=world')).json() as {unread_count:number}).unread_count,1);
   assert.equal((await pool.query('SELECT count(*)::int AS n FROM member_channel_reads WHERE user_id=$1',[DEMO_USERS[2].user_id])).rows[0].n,0);
   value.muted_channel_ids=[];await save(owner,value);
-  assert.equal((await (await owner.request(endpoint+'/channel-reminders')).json() as {world:number}).world,1);
+  const queries=t.mock.method(Client.prototype,'query');
+  const messageReads=()=>queries.mock.calls.filter(call=>String(call.arguments[0]).includes('member_channel_messages')).length;
+  assert.deepEqual(await (await owner.request(endpoint+'/channel-reminders')).json(),{guild:0,squad:0,world:1});
+  assert.equal(messageReads(),1);
+  assert.deepEqual(await (await sender.request(endpoint+'/channel-reminders')).json(),{guild:0,squad:0,world:0});
   value.quiet_hours={enabled:true,time_zone:'Asia/Taipei',start:'11:00',end:'13:00'};await save(owner,value);
+  const beforeQuiet=messageReads();
   assert.equal((await (await owner.request(endpoint+'/channel-reminders')).json() as {world:number}).world,0);
+  assert.equal(messageReads(),beforeQuiet);
   assert.equal((await (await owner.request('me/channels?kind=world')).json() as {unread_count:number}).unread_count,1);
   value.quiet_hours.enabled=false;await save(owner,value);
   assert.equal((await (await owner.request(endpoint+'/channel-reminders')).json() as {world:number}).world,1);

@@ -136,7 +136,30 @@ test('MCP list is scope/gate filtered and contains only registered granted opera
  assert.ok(names(await rpc(rsvp,'tools/list')).includes('events.waitlist'));
  assert.ok(!names(await rpc(rsvp,'tools/list',undefined,{},off)).includes('events.waitlist'));
  const hidden=await rpc(read,'tools/call',{name:'credit.achievements',arguments:{}},{},off);
- assert.equal(hidden.data.result.isError,true);assert.equal(result(hidden).code,'scope_required');
+ assert.deepEqual(hidden.data.error,{code:-32602,message:'Unknown tool'});
+});
+test('MCP unavailable names match unknown tools before argument validation while missing scope stays a tool error',async()=>{
+ const session=await ready(),issued=await issue(session,['read']),token=issued.access_token;
+ const off=createApp(pool,origin,'local',{agentObjectCommunityEnabled:false});
+ const failures=async()=>(await pool.query('SELECT failure_count FROM agent_token_connections WHERE connection_id=$1',[issued.connection_id])).rows[0].failure_count;
+ const unknown=await invoke(token,'shares.unknown',{});
+ assert.equal(unknown.status,400);
+ assert.deepEqual(unknown.data,{jsonrpc:'2.0',id:1,error:{code:-32602,message:'Unknown tool'}});
+ assert.equal(await failures(),1);
+ const args={share_id:randomUUID()};
+ for(const [i,input] of [args,{}].entries()){
+  const hidden=await rpc(token,'tools/call',{name:'shares.community',arguments:input},{},off);
+  assert.equal(hidden.status,unknown.status);
+  assert.deepEqual(hidden.data,unknown.data);
+  assert.deepEqual(Object.fromEntries(hidden.response.headers),Object.fromEntries(unknown.response.headers));
+  assert.equal(await failures(),i+2);
+ }
+ const denied=await invoke(token,'shares.group.join',{...args,body:{},idempotency_key:randomUUID()});
+ assert.equal(denied.status,200);
+ assert.equal(denied.data.result.isError,true);
+ assert.equal(result(denied).status,403);
+ assert.equal(result(denied).code,'scope_required');
+ assert.equal(await failures(),4);
 });
 test('MCP malformed requests, unknown methods/tools, arbitrary arguments and bad schemas are JSON-RPC errors',async()=>{
  const session=await ready();
@@ -374,8 +397,8 @@ test('object tools follow scope and runtime gates, including the normal unavaila
    const args={share_id:randomUUID(),...(op.route.includes(':topic_id')?{topic_id:randomUUID()}:{}),
     ...(op.method==='POST'?{body:op.example,idempotency_key:randomUUID()}:{})};
    const hidden=await rpc(token,'tools/call',{name:id,arguments:args},{},off);
-   assert.equal(hidden.data.result.isError,true);
-   assert.equal(result(hidden).status,403);assert.equal(result(hidden).code,'scope_required');
+   assert.equal(hidden.status,400);
+   assert.deepEqual(hidden.data.error,{code:-32602,message:'Unknown tool'});
   }
   for(const id of ['shares.category','shares.group.members','shares.forum.remove'])assert.ok(!on.some((t:any)=>t.name===id));
  }

@@ -105,6 +105,33 @@ test('unknown machine endpoints keep JSON errors and security headers after feat
   assert.equal(databaseCalls(), 0);
 });
 
+test('unknown and duplicate site projections preserve the full catalog', async () => {
+  const { app } = isolatedApp();
+  for (const query of ['projection=other', 'projection=flags&projection=flags', 'projection=flags&projection=other']) {
+    const response = await app.request(origin + '/api/v1/site?' + query);
+    assert.equal(response.status, 200);
+    assert.ok((await response.json()).community);
+  }
+});
+
+test('public site flags omit the catalog and its database read across feature configurations', async () => {
+  for (const options of [{}, enabled, { memberBlockingEnabled: true, socialAchievementsEnabled: true }]) {
+    const { app, databaseCalls } = isolatedApp(options);
+    const flags = await app.request(origin + '/api/v1/site?projection=flags');
+    assert.equal(flags.status, 200);
+    assert.equal(databaseCalls(), 0);
+    assert.equal(flags.headers.get('cache-control'), 'no-store');
+
+    const site = await app.request(origin + '/api/v1/site');
+    assert.equal(site.status, 200);
+    assert.equal(databaseCalls(), 1);
+    assert.deepEqual(Object.fromEntries(flags.headers), Object.fromEntries(site.headers));
+    const { community, ...expected } = await site.json();
+    assert.ok(community);
+    assert.equal(await flags.text(), JSON.stringify(expected));
+  }
+});
+
 test('anonymous resource preview preserves the first three complete public books and legacy catalog', async () => {
   const { app, databaseCalls } = isolatedApp();
   const withoutCache = (books: any[]) => books.map(({original_cache, ...book}) => {

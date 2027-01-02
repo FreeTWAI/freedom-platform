@@ -321,6 +321,9 @@ not members, sessions, account journals or business history. It adds no new cron
 permissions, feature flag or mail provider. Node does not acquire an automatic scheduler through this change.
 
 - `GET /api/v1/site`: brand, registration_enabled, demo_accounts_enabled, community.
+- `GET /api/v1/site?projection=flags`: public, no-store. Returns the same brand and feature flags
+  as `GET /api/v1/site` without the `community` catalog. Older servers return
+  the full payload. A missing, unknown or repeated projection also keeps the full payload.
 - `POST /auth/register`: `{email,password,nickname?,contacts?}`. Password 12–128
   characters, nickname up to 60. A missing or blank nickname becomes
   `新夥伴 <8 hex characters>`; the email is never used as a display name. Returns the existing session JSON and cookie (201).

@@ -68,7 +68,7 @@ test('all 63 books expose distinct covers, original-author stars and the same be
     for(const value of Object.values(guide.beginner))assert.ok(markdown.includes(value),book.id);
     for(const value of [book.cover_url!,book.star_url!,book.repository_url,book.upstream_url+'/fork',guide.first_result,guide.status,guide.source_commit])assert.ok(markdown.includes(value),`${book.id}/${value}`);
     const html=pageHtml(book.title,markdown,book.markdown_url);
-    assert.ok(html.includes(`src="${book.cover_url}"`),book.id);
+    assert.ok(html.includes(`src="${book.cover_url}" alt="" width="768" height="512" loading="lazy" decoding="async"`),book.id);
     assert.ok(html.includes('href="#skill-start">開始用'),book.id);
     assert.ok(html.includes(`href="${book.upstream_url}/fork"`),book.id);
   }

@@ -11,6 +11,6 @@ export function SeasonalWelcome({season,onShare,disabled=false}:{season:Seasonal
   const copy=COPY[season];
   return <section className="seasonal-welcome" aria-label={`${copy.label}問候`}>
     <div className="seasonal-welcome-copy"><span className="seasonal-chip">{copy.label} · 自由工坊</span><h2>{copy.title}</h2><button type="button" className="btn btn-secondary btn-small seasonal-share" disabled={disabled} onClick={onShare}>分享今天的小事</button></div>
-    <div className="seasonal-art-column" aria-hidden="true"><img className="seasonal-hero-art" key={season} src={`/art/seasonal/${season}-hero.webp`} alt="" aria-hidden="true" width={season==='halloween'?480:384} height={season==='halloween'?320:384} loading="lazy" decoding="async" fetchPriority="low" draggable={false} onError={hideFailedImage}/></div>
+    <div className="seasonal-art-column" aria-hidden="true"><img className="seasonal-hero-art" key={season} src={`/art/seasonal/${season}-hero.webp`} alt="" aria-hidden="true" width={season==='halloween'?480:384} height={season==='halloween'?320:384} loading="eager" decoding="async" draggable={false} onError={hideFailedImage}/></div>
   </section>;
 }

@@ -2,7 +2,7 @@ import { test,expect } from './fixtures.js';
 
 test('member can request and use a password reset link on desktop and phone',async({page,request})=>{
   const token='A'.repeat(43);
-  await page.route('**/api/v1/site',async route=>{
+  await page.route('**/api/v1/site?projection=flags',async route=>{
     const response=await route.fetch();
     await route.fulfill({response,json:{...await response.json(),password_recovery_enabled:true}});
   });

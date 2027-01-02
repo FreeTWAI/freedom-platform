@@ -8,7 +8,7 @@ import {ApiError} from '../../apps/portal-web/src/api.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { COMMUNICATION_PAGE_MAX_LIMIT, type Message, type MessagePage } from '../../modules/member-communications/types.js';
-import { compareDirectMessages, directMessageReceiptRefreshDue, hasDirectMessageChanges, mergeDirectMessagePage, readLoadedDirectMessageReceipts } from '../../apps/portal-web/src/modules/direct-message-receipts.js';
+import { compareDirectMessages, directMessageReceiptRefreshDue, hasDirectMessageChanges, mergeDirectMessagePage, readLoadedDirectMessageReceipts, sameDirectMessagePage } from '../../apps/portal-web/src/modules/direct-message-receipts.js';
 
 const readAt = '2026-10-04T06:00:00.000Z';
 const message = (index: number, sender = 'sender', read: string | null = null): Message => ({
@@ -18,6 +18,16 @@ const message = (index: number, sender = 'sender', read: string | null = null): 
 const page = (items: Message[], next: number | null = null): MessagePage => ({
   items, next_offset: next, unread_count: 0, can_send: true,
   participant: { user_id: 'peer', display_name: 'Synthetic peer', avatar_url: null, is_online: false, last_seen_at: null },
+});
+
+test('receipt reconciliation compares ordered messages, older receipts, retractions, unread totals and permissions', () => {
+  const newer = message(2), older = message(1), shown = page([newer, older]);
+  assert.ok(sameDirectMessagePage(shown, page([message(2), message(1)])));
+  for (const next of [
+    page([newer, { ...older, read_at: readAt }]), page([message(3), newer, older]),
+    page([older, newer]), page([newer, { ...older, retracted_at: readAt }]),
+    { ...shown, retraction_count: '1' }, { ...shown, unread_count: 1 }, { ...shown, can_send: false },
+  ]) assert.equal(sameDirectMessagePage(shown, next), false);
 });
 
 test('quiet refresh updates all 25 loaded outgoing receipts, including the older page', async () => {

@@ -309,7 +309,8 @@ test('a late read after leaving the page never navigates, and a failed count ref
   const items=[notice(1,{tab:'squads',resource_id:null}),notice(2,{tab:'members',resource_id:peerA})];
   let release:()=>void=()=>{};const held=new Promise<void>(resolve=>{release=resolve;});let countFails=false;
   await page.route(/\/api\/v1\/me\/notifications(\?.*)?$/,route=>{
-    if(countFails&&route.request().url().includes('limit=1&'))return route.fulfill({status:503,json:{}});
+    // Fail the short reads that can confirm the count (the bell's preview, the list's count), never the list page.
+    if(countFails&&/[?&]limit=(?:1|6)&/.test(route.request().url()))return route.fulfill({status:503,json:{}});
     return route.fulfill({json:{items,unread_count:items.filter(item=>!item.read_at).length,next_offset:null}});
   });
   await page.route(/\/api\/v1\/me\/notifications\/[^/]+\/read$/,async route=>{

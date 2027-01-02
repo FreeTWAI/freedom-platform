@@ -77,6 +77,8 @@ test('seasonal art uses independent contain columns without changing brand or pr
  assert.match(css,/grid-template-columns:minmax\(0,1fr\)/);
  assert.match(css,/object-fit:contain/);assert.doesNotMatch(css,/--(?:green|ink|blue|bg|focus)\s*:/);
  assert.doesNotMatch(css,/url\(|animation|background-image/);
+ assert.match(ui,/<img className="seasonal-hero-art"[^>]*loading="eager"/);
+ assert.doesNotMatch(ui,/<img className="seasonal-hero-art"[^>]*fetchPriority/);
  assert.match(ui,/seasonal-art-column/);assert.doesNotMatch(ui,/SeasonalBadge|edge\.webp/);
  assert.match(app,/<img className="brand-home-logo" src="\/brand\/freedom-workshop-compact-transparent\.png" alt="自由工坊" width="396" height="132"\/><\/a>/);
  assert.match(app,/onShare=\{\(\)=>chooseShare\('post'\)\}/);

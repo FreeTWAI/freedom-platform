@@ -11,6 +11,27 @@ const enriched=(date:string)=>({...journal(date),reading_note:{conclusion:'這�
 const snapshot={data:{people:[person],journals:[enriched('2026-10-22'),enriched('2026-10-21')]}};
 const activity={data:{scope:'published_sources',range:{start:'2026-10-16',end:'2026-10-22',time_zone:'Asia/Taipei'},people:[{slug:'demo',count:6}],messages:sources.map((m,i)=>({key:m.source_key,person_slug:m.person_slug,time:m.time,text:m.text,journal_date:'2026-10-22',chapter_id:'section-0',topic:i<5?'今天的討論':'另一個話題'})),unattributed_count:0}};
 test.use({timezoneId:'America/Los_Angeles'});
+for(const width of [390,1440]){
+ test(`journal requests only visible artwork until portraits scroll into view at ${width}px`,async({page})=>{
+  await page.setViewportSize({width,height:width===390?844:900});
+  const file=[...journalMedia][0],portrait={...person,avatar:{...person.avatar,url:'/media/public/'+file}};
+  await page.route('**/api/v1/public/journal',r=>r.fulfill({json:{data:{...snapshot.data,people:[portrait]}}}));
+  await page.route('**/api/v1/public/journal/activity?*',r=>r.fulfill({json:activity}));
+  const images:string[]=[];
+  page.on('request',request=>{const path=new URL(request.url()).pathname;if(path.startsWith('/journal-assets/')&&path.endsWith('.png'))images.push(path.split('/').at(-1)!);});
+  await page.goto('/journal');
+  const rank=page.locator('.activity-rank img');
+  await expect(rank).toBeAttached();
+  await expect(rank).not.toBeInViewport();
+  await expect(page.locator('.welcome-art img')).toBeInViewport();
+  await page.locator('.welcome-art img').evaluate((img:HTMLImageElement)=>img.decode());
+  expect(images.sort()).toEqual(['freedom-mark-v2.png','mist-background.png','shared-workshop.png']);
+  await rank.scrollIntoViewIfNeeded();
+  await expect(rank).toHaveAttribute('src','/journal-assets/'+file);
+  await rank.evaluate((img:HTMLImageElement)=>img.decode());
+  expect(images).toContain(file);
+ });
+}
 for(const [width,height] of [[1440,1000],[360,780],[375,667],[390,844],[430,932],[390,420]]){
  test(`native journal layout, calendar, article and complete member page ${width}x${height}`,async({page})=>{
   await page.setViewportSize({width,height});const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));

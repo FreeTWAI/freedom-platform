@@ -1,6 +1,6 @@
 import type { MiddlewareHandler } from 'hono';
 import { serveStatic } from '@hono/node-server/serve-static';
-import { IMMUTABLE_ASSET_CACHE_CONTROL, isImmutablePublicAsset } from './static-assets.js';
+import { publicAssetCacheControl } from './static-assets.js';
 
 /** Decide after the static adapter returns: onFound runs before c.res is finalized. */
 export function serveBuildAssets(root: string): MiddlewareHandler {
@@ -8,9 +8,9 @@ export function serveBuildAssets(root: string): MiddlewareHandler {
     let found = false;
     const response = await serveStatic({ root, onFound: () => { found = true; } })(c, next);
     if (found && response instanceof Response && ['GET', 'HEAD'].includes(c.req.method)
-      && [200, 206, 304].includes(response.status)
-      && isImmutablePublicAsset(c.req.path, response.headers.get('content-type'), new URL(c.req.url).pathname)) {
-      response.headers.set('Cache-Control', IMMUTABLE_ASSET_CACHE_CONTROL);
+      && [200, 206, 304].includes(response.status)) {
+      const policy = publicAssetCacheControl(c.req.path, response.headers.get('content-type'), new URL(c.req.url).pathname);
+      if (policy) response.headers.set('Cache-Control', policy);
     }
     return response;
   };

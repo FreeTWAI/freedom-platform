@@ -17,3 +17,8 @@ export async function seedBookOriginals(pool:Pool){
    [book.id,providerId,fullName,'https://github.com/'+fullName]);
  }
 }
+
+/** Takes that evidence away again: a journey that does not seed it expects books without original metadata. */
+export async function clearBookOriginals(pool:Pool){
+ await pool.query('DELETE FROM catalog_repo_observations WHERE book_id=ANY($1::text[])',[communityCatalog.skill_books.map(book=>book.id)]);
+}

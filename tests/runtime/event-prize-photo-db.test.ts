@@ -9,7 +9,7 @@ import {tokenHash,type Actor} from '../../modules/identity-membership/service.js
 import {mutateEventPrizePhoto,readEventPrizePhotoAvailability} from '../../modules/assets/event-prize-photo.js';
 import {readMemberEventPrizePhoto,readPublicEventPrizePhoto} from '../../modules/assets/event-prize-photo-read.js';
 import {eventPrizePhotos,eventPrizePhotoTargetId} from '../../modules/community/event-prize-photos.js';
-import {updateEvent} from '../../modules/community/events.js';
+import {publicEvent,readEvent,updateEvent} from '../../modules/community/events.js';
 import {FakeObjectStore} from '../../packages/asset-storage/fake-store.js';
 import {Problem} from '../../packages/shared/problem.js';
 import {runWithImageProcessor,createUnavailableImageProcessor} from '../../packages/shared/image-runtime.js';
@@ -274,4 +274,16 @@ for(const mutation of ['replace','remove'] as const)test(`member read discards o
   };
   await assert.rejects(read(f,'2'),status(404));assert.equal(changed,true);assert.equal(await eventVersion(f),'3');
   if(mutation==='replace')assert((await read(f,'3')).byteLength>0);else assert.equal((await current(f)).asset_id,null);
+});
+
+test('empty prizes skip photo metadata reads on both member and public events',async t=>{
+  const f=await setup();
+  await pool.query("UPDATE community_events SET state='published',prize_details='[]' WHERE event_id=$1",[f.id]);
+  const queries=t.mock.method(pool,'query');
+  assert.deepEqual((await readEvent(pool,f.owner,f.id)).prize_photos,[]);
+  assert.deepEqual((await publicEvent(pool,f.id)).prize_photos,[]);
+  const photoReads=()=>queries.mock.calls.filter(call=>String(call.arguments[0]).includes('community_event_prize_photo_targets')).length;
+  assert.equal(photoReads(),0);
+  await eventPrizePhotos(pool,f.id);
+  assert.equal(photoReads(),1);
 });

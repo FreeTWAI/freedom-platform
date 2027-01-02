@@ -56,7 +56,7 @@ for(const [width,theme] of [[320,'versefolk'],[390,'dark'],[1280,'light']] as co
 }
 
 test('member reporting opens rules in a new tab and keeps the case list open',async({page})=>{
-  await page.route('**/api/v1/site',async route=>{
+  await page.route('**/api/v1/site?projection=flags',async route=>{
     const response=await route.fetch();
     await route.fulfill({response,json:{...await response.json(),member_reporting_enabled:true}});
   });

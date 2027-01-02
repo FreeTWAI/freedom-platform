@@ -1,4 +1,4 @@
-import {seedBookOriginals} from './skill-book-original-fixture.js';
+import {clearBookOriginals,seedBookOriginals} from './skill-book-original-fixture.js';
 import {openSettingsPanel} from './settings-menu-helpers.js';
 import { randomUUID } from 'node:crypto';
 import { navigate } from './navigation.js';
@@ -16,6 +16,7 @@ test.beforeEach(async({page,e2eAuthPool})=>{
   // Works other specs publish must not change the shelf counts asserted here.
   await page.route('**/api/v1/skill-submissions/published',route=>route.fulfill({json:{items:[]}}));
 });
+test.afterEach(async({e2eAuthPool})=>clearBookOriginals(e2eAuthPool));
 // Catalog books no guild designates: they sit on the 社群技能書 shelf and are not granted by joining a guild.
 const communityBookIds=['hulansiao','ai-intune','helpdesk-helper','pdf-helper','slides-helper','control-ai-chat','web-comfyui','training-system','anti-gambling-trader-tw','web-card-game-skill','ai-avatar-bot','ai-manga-translator','line-persona','hao-studio','ai-sister','multi-ai-desktop','multi-ai-chat','video-to-podcast-toolkit','autovtuber','coding-audit-harness','hrflow','hdsljp-api','usage','photo-border-remover','ga4-lp-analytics','sns-feedback-collect','ultracode-token-optimization','keynote-pptx-doctor','webchat-mcp','gemini-voice-lab','story-bible','human-mode','project-hub','taiwanese-english-checker'];
 
@@ -47,7 +48,7 @@ async function openLibrary(page:Page){
 for (const flag of [true, false, undefined] as const) test(`skill shelf reuses the resolved event outcomes setting: ${flag ?? 'unknown'}`,async({page})=>{
   await page.setViewportSize({width:390,height:844});
   const siteBytes:number[]=[],backlinks:string[]=[];
-  await page.route(url=>url.pathname==='/api/v1/site',async route=>{
+  await page.route('**/api/v1/site?projection=flags',async route=>{
     const response=await route.fetch();const raw=await response.text();siteBytes.push(Buffer.byteLength(raw,'utf8'));
     const body=JSON.parse(raw);
     if(flag===undefined&&siteBytes.length===1)delete body.event_outcomes_enabled;
@@ -296,12 +297,15 @@ test('all public book pages and Markdown preserve beginner summaries, covers, or
     expect(html,book.id).not.toMatch(/<script(?![^>]*src=)[^>]*>/);
   }
   const example=map.skill_books.find(book=>book.id==='social-post')!;
+  const coverRequests:string[]=[];
+  page.on('request',request=>{if(new URL(request.url()).pathname===example.cover_url)coverRequests.push(request.url());});
   await page.goto(example.guide_url);
   await expect(page.getByRole('heading',{name:example.title,exact:true})).toBeVisible();
   await expect(page.locator('.public-skill-entry .public-skill-actions a').first()).toHaveAttribute('href','#skill-start');
   await expect(page.locator('.public-skill-entry').getByRole('link',{name:'前往 GitHub 加星 ↗',exact:true})).toHaveAttribute('href',example.upstream_url);
   const details=page.locator('#skill-usage-notes');
   await expect(details).not.toHaveAttribute('open');
+  expect(coverRequests).toHaveLength(0);
   await details.locator(':scope > summary').click();
   await expect(details).toHaveAttribute('open','');
   await expect(details.locator('.public-skill-purpose')).toHaveText(example.guide!.beginner.purpose);
@@ -311,6 +315,10 @@ test('all public book pages and Markdown preserve beginner summaries, covers, or
   expect(distinctCopyUrl(example.fork_url,example.repository_url)).toBeNull();
   await expect(details.getByText(/歷史紀錄（工坊整合副本）/)).toHaveCount(0);
   await expect(details.locator('.public-skill-cover img')).toHaveAttribute('src',example.cover_url!);
+  const cover=details.locator('.public-skill-cover img');
+  await cover.scrollIntoViewIfNeeded();
+  await cover.evaluate((image:HTMLImageElement)=>image.decode());
+  expect(coverRequests).toHaveLength(1);
   await expect.poll(()=>details.locator('.public-skill-cover img').evaluate(image=>(image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   await expect(details.getByText(example.guide!.beginner.workshop_use,{exact:true})).toBeVisible();
   for(const width of [390,320]){
@@ -754,7 +762,7 @@ test('original-first UI displays cached README, ahead-of-pin notice, dated notes
     latest_version_label:'v2.4.0',
   };
   const updatedBooks=originalCommunity.skill_books.map(book=>book.id==='security-scanner'?{...book,original_cache:cache}:book.id==='social-post'?{...book,upstream_url:baseBook.upstream_url,original_cache:null}:book);
-  await page.route('**/api/v1/site',async route=>{
+  await page.route('**/api/v1/site?projection=flags',async route=>{
     const res=await route.fetch();
     const body=await res.json();
     await route.fulfill({response:res,json:{...body,community:{...body.community,skill_books:updatedBooks}}});
@@ -822,7 +830,7 @@ test('guild book with null-full_name original_cache uses live metrics, upstream 
     stale:false,
   };
   const updatedBooks=originalCommunity.skill_books.map(book=>book.id==='security-scanner'?{...book,original_cache:uncached}:book);
-  await page.route('**/api/v1/site',async route=>{
+  await page.route('**/api/v1/site?projection=flags',async route=>{
     const res=await route.fetch();
     const body=await res.json();
     await route.fulfill({response:res,json:{...body,community:{...body.community,skill_books:updatedBooks}}});

@@ -54,6 +54,12 @@ test('only listed invitations show the escaped leader and wall counts, never for
   assert.deepEqual([card.leader_name,card.member_count,card.topic_count],[name,2,1]);
   const line=`公會長（首位分享者）：Leader &lt;b&gt;&amp;&quot; · ${card.member_count} 位成員 · ${card.topic_count} 個主題`;
   assert.ok((await invitation()).includes(line));
+  await pool.query('UPDATE users SET active=false WHERE user_id=$1',[other]);
+  const refreshed=publicObjectWallSchema.parse(await (await publicApp.request(live+wall)).json());
+  assert.equal(refreshed.shares.items.find(item=>item.path===path)?.member_count,1);
+  assert.match(await invitation(),/· 1 位成員 ·/);
+  const overview=await (await first.request(base+'/community')).json() as {group:{member_count:number}};
+  assert.equal(overview.group.member_count,1);
   assert.equal((await first.request(base+'/listing',{public_listed:false})).status,200);
   assert.doesNotMatch(await invitation(),group);
 });

@@ -2,7 +2,8 @@ import type {RenderVariantGroup} from '../../../../contracts/guild-launchpad/v1/
 import type {PublicStoreProjection} from '../../../../contracts/guild-launchpad/v1/storefront.js';
 import {escapeHtml as escape} from '../../../../packages/shared/html.js';
 import type {RenderCatalog,VariantAvailability} from './buyer.js';
-export const variantsAssets='<link rel="stylesheet" href="/shop-variants.css"><script type="module" src="/assets/storefront-variants.js"></script>';
+// A previous cache rule treated the fixed “variants” suffix as a hash for one year.
+export const variantsAssets='<link rel="stylesheet" href="/shop-variants.css"><script type="module" src="/assets/storefront-variants.js?v=2"></script>';
 export function catalogProducts(store:PublicStoreProjection,catalog:RenderCatalog){return catalog.document.groups.map(g=>({...store.products.find(p=>p.sku===g.default_sku)!,title:g.title,description:g.description,price_minor:Math.min(...g.members.map(m=>store.products.find(p=>p.sku===m.sku)!.price_minor))}));}
 export function variantCardDetail(store:PublicStoreProjection,sku:string,catalog:RenderCatalog){
  const g=catalog.document.groups.find(g=>g.default_sku===sku)!,prices=g.members.map(m=>store.products.find(p=>p.sku===m.sku)!.price_minor),different=new Set(prices).size>1;

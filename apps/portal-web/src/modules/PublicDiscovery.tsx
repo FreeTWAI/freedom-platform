@@ -40,7 +40,7 @@ export function publicDiscoveryPath(value: string | null): string | null {
 export async function validatePublicReturn(path: string): Promise<boolean> {
   const returnPath = publicDiscoveryPath(path);
   if (returnPath !== path) return false;
-  const site = await fetch('/api/v1/site', { cache: 'no-store', credentials: 'omit', redirect: 'error' });
+  const site = await fetch('/api/v1/site?projection=flags', { cache: 'no-store', credentials: 'omit', redirect: 'error' });
   if (!site.ok || z.object({ community_discovery_enabled: z.boolean() }).parse(await site.json()).community_discovery_enabled !== true) return false;
   const eventId = /^\/events\/([^/]+)$/.exec(returnPath)?.[1];
   const response = await fetch(eventId ? `/api/v1/public/events/${eventId}` : returnPath, { cache: 'no-store', credentials: 'omit', redirect: 'error' });
@@ -94,9 +94,10 @@ export function useDiscoveryRefresh(refresh:()=>void, cancel:()=>void) {
   useEffect(() => {
     refresh();
     const visible = () => { if (document.visibilityState === 'visible') refresh(); };
+    const restored = (event:PageTransitionEvent) => { if (event.persisted) refresh(); };
     window.addEventListener('focus', refresh);
-    window.addEventListener('pageshow', refresh);
+    window.addEventListener('pageshow', restored);
     document.addEventListener('visibilitychange', visible);
-    return () => { cancel(); window.removeEventListener('focus', refresh); window.removeEventListener('pageshow', refresh); document.removeEventListener('visibilitychange', visible); };
+    return () => { cancel(); window.removeEventListener('focus', refresh); window.removeEventListener('pageshow', restored); document.removeEventListener('visibilitychange', visible); };
   }, [refresh, cancel]);
 }

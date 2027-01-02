@@ -34,9 +34,8 @@ import type { ModuleProviderMap } from '../../../modules/module-registry/provide
 export const SHARED_NETWORK_KEY = 'shared-server';
 
 /**
- * Everything the platform app reads from its host. The Node adapter derives this
- * from process configuration; the Worker adapter builds one per request from its
- * bindings, so no configuration is shared through process-wide state.
+ * Everything the platform app reads from its host. Node uses process configuration.
+ * The Worker reuses the runtime with its app per bindings object in an isolate.
  */
 export type PlatformRuntime = {
   /** Registration-only HTTPS transport with host-specific destination policy; absent hides registration. */

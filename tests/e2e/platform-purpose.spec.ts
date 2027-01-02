@@ -83,7 +83,7 @@ test('public purpose is visible before the form on 320px in every theme, keeps t
 });
 
 test('closed registration offers login and does not create an extra registration path',async({page})=>{
-  await page.route('**/api/v1/site',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),registration_enabled:false}});});
+  await page.route('**/api/v1/site?projection=flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),registration_enabled:false}});});
   await page.goto('/');await openLoginMore(page);await page.getByRole('button',{name:entries[2].button,exact:true}).click();
   await expect(page.getByRole('heading',{name:'登入',exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'免費加入',exact:true})).toHaveCount(0);
@@ -93,7 +93,7 @@ test('closed registration offers login and does not create an extra registration
 
 for(const width of [320,390])test(`phone login error separates submit and recovery, keeps tools collapsed and fits all themes (${width}px)`,async({page})=>{
   await page.setViewportSize({width,height:844});
-  await page.route('**/api/v1/site',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),password_recovery_enabled:true}});});
+  await page.route('**/api/v1/site?projection=flags',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),password_recovery_enabled:true}});});
   for(const theme of ['light','rpg','versefolk']){
     await page.goto('/');await page.evaluate(value=>document.documentElement.dataset.theme=value,theme);
     const card=page.locator('.login-card');

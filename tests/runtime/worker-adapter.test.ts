@@ -13,7 +13,9 @@ import { createPool, LOCAL_DATABASE_URL } from '../../packages/db/index.js';
 import { migrate } from '../../scripts/database.js';
 import { seedLocal, DEMO_USERS, DEMO_PASSWORD } from '../../packages/testing/seed.js';
 import { tokenHash } from '../../modules/identity-membership/service.js';
+import { GitHubSocial } from '../../modules/github-social/service.js';
 import { createWorkerHandler, cloudflareSourceNetwork, rateLimitNetworkKey, readWorkerConfig, workerRuntime, workerScope, type WorkerEnv } from '../../apps/platform-api/src/worker.js';
+import { installWorkerGuildToolSigner } from '../../apps/platform-api/src/worker-guild-tool-signer.js';
 import { createApp } from '../../apps/platform-api/src/app.js';
 import {readCommerceOrderNotificationsEnabled,readNodeCommerceSettings} from '../../modules/agent-commerce/operations/runtime-settings.js';
 import {commerceOrderNotificationsInstalled,hostedCheckoutOptions} from '../../apps/platform-api/src/routes/hosted-checkout.js';
@@ -326,7 +328,7 @@ test('concurrent requests with different bindings never share origin, community,
   await h.settle();
   assert.equal(h.pools.length, 40);
   assert.ok(h.pools.every(p => p.state.ended === 1));
-  // Per-request runtimes keep their own settings; nothing leaks through process.env.
+  // Each bindings object keeps its own runtime settings without using process.env.
   assert.equal(process.env.GITHUB_SOCIAL_TOKEN_KEY, undefined); assert.equal(process.env.GITHUB_METRICS_TOKEN, undefined);
   const ra = workerRuntime(a, readWorkerConfig(a)), rb = workerRuntime(b, readWorkerConfig(b));
   assert.equal(ra.githubTokenKey(), a.GITHUB_SOCIAL_TOKEN_KEY); assert.equal(rb.githubTokenKey(), b.GITHUB_SOCIAL_TOKEN_KEY);
@@ -336,7 +338,7 @@ test('concurrent requests with different bindings never share origin, community,
   assert.equal(ra.publicOrigin, 'https://staging-next.freetwai.com'); assert.equal(rb.publicOrigin, 'https://next.freetwai.com');
 });
 
-test('optional MEDIA is request-scoped and app storage cannot perform deletion', async () => {
+test('optional MEDIA is bound to its runtime and app storage cannot perform deletion', async () => {
   const calls: string[] = [];
   const bucket = (name: string): AssetR2Binding => ({
     head: async () => { calls.push(name); return null; },
@@ -355,6 +357,28 @@ test('optional MEDIA is request-scoped and app storage cannot perform deletion',
     error instanceof AssetStorageError && error.code === 'object_unavailable');
   const missing = env();
   assert.equal(workerRuntime(missing, readWorkerConfig(missing)).avatarAssetStore, undefined);
+});
+
+test('a failed optional MEDIA install serves once, then the recovered app is reused', async () => {
+  const bindings = env(), stores: boolean[] = [], pending: Promise<unknown>[] = [];
+  let fail = true;
+  Object.defineProperty(bindings, 'MEDIA', { get() {
+    if (fail) { fail = false; throw new Error('transient binding failure'); }
+    return { get() {}, put() {}, head() {}, delete() {} };
+  } });
+  const handler = createWorkerHandler({
+    createPool: () => fakePool() as unknown as Pool,
+    createApp(...args) {
+      stores.push(!!args[3].avatarAssetStore);
+      return createPlatformApp(...args);
+    },
+  });
+  for (let i = 0; i < 3; i++) {
+    const response = await handler.fetch(new Request('http://127.0.0.1:8787/api/v1/health'), bindings, { waitUntil: work => pending.push(work) });
+    assert.equal(response.status, 200);
+  }
+  await Promise.all(pending);
+  assert.deepEqual(stores, [false, true]);
 });
 
 test('invalid optional MEDIA stays unavailable without affecting health or disclosing binding data', async () => {
@@ -593,6 +617,62 @@ test('real database: login, session and CSRF work across request-scoped pools; s
   await Promise.all(pending);
   assert.equal(pools.length, 7);
   assert.ok(pools.every(p => (p as any).ending === true && p.totalCount === 0));
+});
+
+test('real database: GitHub reads bypass the app pool and get independent provider queues', async t => {
+  const origin = 'http://127.0.0.1:8787', bindings = env({ GITHUB_SOCIAL_TOKEN_KEY: Buffer.alloc(32, 1).toString('base64') });
+  const sessions = t.mock.method(GitHubSocial.prototype, 'session');
+  const queries = (pool: Pool) => {
+    const query = t.mock.method(pool, 'query');
+    return () => query.mock.calls.map(call => String(call.arguments[0]));
+  };
+  let facadeSql!: () => string[], requestSql!: () => string[], release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  const admitted: string[] = [];
+  const fetcher: typeof fetch = async url => {
+    admitted.push(new URL(String(url)).pathname);
+    await held;
+    return new Response(null, { status: 204 });
+  };
+  const handler = createWorkerHandler({
+    createPool() {
+      const pool = new Pool({ connectionString: databaseUrl, options: `-c search_path=${schema}` });
+      requestSql = queries(pool);
+      return pool;
+    },
+    createApp(pool, origin, mode, runtime, options) {
+      facadeSql = queries(pool);
+      return createPlatformApp(pool, origin, mode, runtime, { ...options, githubSocial: { fetcher } });
+    },
+  });
+  const pending: Promise<unknown>[] = [], ctx = { waitUntil: (work: Promise<unknown>) => pending.push(work) };
+  const call = (path: string, init?: RequestInit) => handler.fetch(new Request(origin + path, init), bindings, ctx);
+  const login = await call('/api/v1/auth/login', { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: DEMO_USERS[1].email, password: DEMO_PASSWORD }) });
+  assert.equal(login.status, 200);
+  const headers = { Cookie: login.headers.get('set-cookie')!.split(';')[0] };
+  const before = facadeSql().length;
+  assert.equal((await call('/api/v1/site')).status, 200);
+  assert.ok(facadeSql().length > before);
+  const read = async () => {
+    assert.equal((await call('/api/v1/me/github', { headers })).status, 200);
+    assert.ok(requestSql().some(sql => sql.includes('github_social_apps')));
+    assert.ok(!facadeSql().some(sql => sql.includes('github_social_apps')), 'GitHub SQL passed through the shared facade');
+    // Observe the provider chosen by the real route, without making a live GitHub call.
+    return (sessions.mock.calls.at(-1)!.this as GitHubSocial)['provider'];
+  };
+  const calls: Promise<boolean>[] = [];
+  try {
+    const a = await read();
+    for (let i = 0; i < 5; i++) calls.push(a.starred('fixture/a', 'test'));
+    assert.equal(admitted.length, 4);
+    const b = await read();
+    calls.push(b.starred('fixture/b', 'test'));
+    assert.equal(admitted[4], '/user/starred/fixture/b');
+  } finally {
+    release();
+    await Promise.all([...calls, ...pending]);
+  }
 });
 
 test('real database: default Worker scope sends avatar uploads through this request\'s IMAGES binding', async () => {
@@ -837,7 +917,11 @@ test('Worker startup installs the generated optional signer once and hides excha
    for(let i=0;i<2;i++)results.push(await handler.fetch(new Request(configuration.APP_ORIGIN+'/.well-known/guild-tool-jwks.json'),configuration,{waitUntil:p=>pending.push(p)}));
    await Promise.all(pending);return results;
   });
-  assert.equal(signers.length,2);assert.equal(signers[0],signers[1]);
+  assert.equal(signers.length,1);
+  assert.equal(signers[0],await installWorkerGuildToolSigner(configuration));
+  assert.equal(responses[1].status,responses[0].status);
+  assert.deepEqual([...responses[1].headers],[...responses[0].headers]);
+  assert.equal(await responses[1].clone().text(),await responses[0].clone().text());
   if(secret===generated){
    assert.ok(signers[0]);assert.equal(responses[0].status,200);
    const body=await responses[0].json() as {keys:Record<string,unknown>[]};assert.equal(body.keys.length,1);
@@ -861,6 +945,11 @@ test('default site fields match on Node and Worker even with no catalog cache av
   const worker=createWorkerHandler({createPool:()=>workerPool as unknown as Pool});
   const pending:Promise<unknown>[]=[];
   const url=origin+'/api/v1/site';
+  for(const response of [await node.request(url+'?projection=flags'),await worker.fetch(new Request(url+'?projection=flags'),env(),{waitUntil:p=>pending.push(p)})]){
+    assert.equal(response.status,200);
+    assert.deepEqual(Object.keys(await response.json()).sort(),expected.filter(field=>field!=='community'));
+  }
+  for(const pool of [nodePool,workerPool])assert.equal(pool.state.queries.length,0);
   for(const response of [await node.request(url),await worker.fetch(new Request(url),env(),{waitUntil:p=>pending.push(p)})]){
     assert.equal(response.status,200);
     const site=await response.json() as Record<string,unknown>;

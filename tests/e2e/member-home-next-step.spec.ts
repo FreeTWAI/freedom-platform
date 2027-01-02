@@ -50,6 +50,24 @@ async function login(page: Page, expand = true, email = 'maker@local.test') {
   }
 }
 
+test('the codex loads at the library heading and stays off member home', async ({ page }) => {
+  const requests: string[] = [];
+  page.on('request', request => {
+    if (new URL(request.url()).pathname === '/art/rpg/skill-codex.webp') requests.push(request.url());
+  });
+  await login(page, false, 'reviewer@local.test');
+  await openParticipation(page);
+  await expect(page.locator('.home-next-step')).toBeVisible();
+  expect(requests).toHaveLength(0);
+  await navigate(page, '行銷工作室');
+  await page.getByText('行銷與影音公會的技能書', { exact: true }).click();
+  const art = page.locator('.community-library-heading img');
+  await art.scrollIntoViewIfNeeded();
+  await expect(art).toBeVisible();
+  await art.evaluate((image: HTMLImageElement) => image.decode());
+  expect(requests).toHaveLength(1);
+});
+
 for (const [width,height] of [[1440,1000],[320,844],[360,780],[375,667],[390,844],[430,932],[390,420]]) {
   test(`journal iframe keeps reading inside the homepage at ${width}x${height}`, async ({ page, context }) => {
     await page.setViewportSize({width, height});

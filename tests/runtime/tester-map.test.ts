@@ -73,11 +73,12 @@ test('tester-map: features cover every real page, development page id and the re
   assert.match(readFileSync('migrations/002_positioning_guilds.sql', 'utf8'), new RegExp(`'${TESTER_GUILD.key}','talent_direction','人才與方向公會'`));
 });
 
-test('tester-map: features cover every flag in /api/v1/site and mark observed-off flags as off by default', () => {
-  const source = readFileSync('apps/platform-api/src/platform-app.ts', 'utf8');
-  const site = source.split('\n').find(line => line.includes("app.get('/api/v1/site'"));
-  assert.ok(site);
-  const fields = [...new Set([...site.matchAll(/\b([a-z]+(?:_[a-z]+)+):/g)].map(match => match[1]))];
+test('tester-map: features cover every flag in /api/v1/site and mark observed-off flags as off by default', async () => {
+  const { createApp } = await import('../../apps/platform-api/src/app.js');
+  const pool = { query: async () => ({rows: []}) } as unknown as import('pg').Pool;
+  const site = await createApp(pool, 'http://127.0.0.1:18590').request('/api/v1/site');
+  assert.equal(site.status, 200);
+  const fields = Object.keys(await site.json()).filter(field => field !== 'brand' && field !== 'community');
   assert.ok(fields.length > 30);
   const flags = Object.keys(TESTER_FLAGS);
   for (const field of fields) assert.ok(flags.includes(field) || (TESTER_NON_FEATURE_SITE_FIELDS as readonly string[]).includes(field), `site flag not in tester map: ${field}`);

@@ -259,7 +259,7 @@ function MemberApp({initialGoogleCallback}:{initialGoogleCallback:GoogleCallback
     try { const value=await client.get<OnboardingView>('/me/onboarding');if(generation===sessionGeneration.current)setOnboarding(value) }
     catch (error) { if(generation===sessionGeneration.current)setGateError(describeError(error).message) }
   }, [])
-  const loadSite=useCallback(() => { void client.get<SiteConfig>('/site').then(value => { setSite(value); setSiteLoaded(true) }).catch(() => { setSite(null); setSiteLoaded(true) }) }, [])
+  const loadSite=useCallback(() => { void client.get<SiteConfig>('/site?projection=flags').then(value => { setSite(value); setSiteLoaded(true) }).catch(() => { setSite(null); setSiteLoaded(true) }) }, [])
   useEffect(loadSite,[loadSite])
   useEffect(() => { if (session) void loadOnboarding(); else setOnboarding(null) }, [session, loadOnboarding])
   useEffect(() => {
@@ -400,9 +400,9 @@ function MemberApp({initialGoogleCallback}:{initialGoogleCallback:GoogleCallback
   const returnToEvent=()=>{if(eventLoginFromLocation())window.history.back();else setEventLoginRequested(false)};
 
   if (phase === 'boot'||googleCallback&&!siteLoaded) {
+    // No demo banner here: the flags can answer before the session, and a banner arriving above this line would push it down.
     return (
       <div className="app-frame">
-        {site?.demo_accounts_enabled && <DemoBanner />}
         <div className="centered">
           <p className="muted" role="status">
             正在確認登入狀態…

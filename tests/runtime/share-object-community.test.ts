@@ -6,6 +6,7 @@ import { migrate } from '../../scripts/database.js';
 import { seedLocal, DEMO_USERS, DEMO_PASSWORD } from '../../packages/testing/seed.js';
 import { createApp } from '../../apps/platform-api/src/app.js';
 import { agentOperations } from '../../apps/platform-api/src/agent-allowlist.js';
+import type { NotificationList } from '../../modules/member-communications/types.js';
 
 const url = process.env.TEST_DATABASE_URL;
 assert.ok(url, 'Set an isolated TEST_DATABASE_URL');
@@ -35,8 +36,8 @@ async function expectStatus(member: Member, path: string, body: unknown | undefi
   if (code) assert.equal(r.data.code, code);
   return r.data;
 }
-async function object() {
-  return (await expectStatus(members[0], '/shares', { kind: 'link', url: `https://example.com/object-${randomUUID()}`, manual_title: '合成分享', guild_key: 'guild_marketing' })).share_id as string;
+async function object(leader = members[0]) {
+  return (await expectStatus(leader, '/shares', { kind: 'link', url: `https://example.com/object-${randomUUID()}`, manual_title: '合成分享', guild_key: 'guild_marketing' })).share_id as string;
 }
 const routes = (id: string, post = randomUUID()) => [
   [`/shares/${id}/community`, undefined], [`/shares/${id}/group/join`, {}], [`/shares/${id}/group/leave`, {}],
@@ -102,6 +103,55 @@ test('topics notify only the first sharer and replies only the topic author, onc
     { kind: 'share_forum_replied', recipient_ref: author.user_id, source_key: 'share-reply:' + reply.post_id,
       title: '合成會員 2 回覆了你的討論「新話題」', body: '「新話題」：' + '文'.repeat(199) + '…', action_tab: 'shares' },
   ]);
+});
+
+for (const remover of ['author', 'leader']) test(`${remover} removal clears only the affected forum excerpts in both inboxes`, async () => {
+  const [other, leader, author] = members, id = await object(leader), base = `/shares/${id}/forum`;
+  const topic = await expectStatus(author, base + '/topics', { title: '主題', body: '原文' }, 201);
+  const replies = base + '/topics/' + topic.post_id + '/replies';
+  const reply = await expectStatus(other, replies, { body: '單獨移除' }, 201);
+  await expectStatus(other, replies, { body: '隨主題移除' }, 201);
+  const kept = await expectStatus(other, base + '/topics', { title: '另一主題', body: '保留原文' }, 201);
+  await expectStatus(author, base + '/topics/' + kept.post_id + '/replies', { body: '保留回覆' }, 201);
+
+  const inbox = async (member: Member) => {
+    const page: NotificationList = await expectStatus(member, '/me/notifications', undefined);
+    return page.items.filter(n => n.action?.resource_id === id);
+  };
+  const read = (await inbox(author)).find(n => n.body === '「主題」：單獨移除');
+  assert.ok(read);
+  await expectStatus(author, '/me/notifications/' + read.notification_id + '/read', {});
+  const recipients = await Promise.all([leader, author, other].map(async member => ({
+    member, agent: (await issue(member, ['read'])).agent, before: await inbox(member),
+  })));
+  assert.deepEqual(recipients.map(r => r.before.map(n => n.body)), [
+    ['「合成分享」：保留原文', '「合成分享」：原文'], ['「主題」：隨主題移除', '「主題」：單獨移除'], ['「另一主題」：保留回覆'],
+  ]);
+  assert.ok(recipients[1].before.find(n => n.notification_id === read.notification_id)?.read_at);
+  const removed = new Set<string>();
+  for (const [post, owner, excerpts] of [
+    [reply, other, [read.body]],
+    [topic, author, ['「合成分享」：原文', '「主題」：隨主題移除']],
+  ] as const) {
+    await expectStatus(remover === 'leader' ? leader : owner, base + '/posts/' + post.post_id + '/remove', {});
+    for (const excerpt of excerpts) removed.add(excerpt);
+    for (const { member, agent, before } of recipients) {
+      const expected = before.map(n => removed.has(n.body) ? { ...n, body: '討論已移除。' } : n);
+      for (const reader of [member, agent]) assert.deepEqual(await inbox(reader), expected);
+    }
+  }
+});
+
+test('a failed notification update rolls back forum removal', async () => {
+  const [author, leader] = members, id = await object(leader), base = `/shares/${id}/forum`;
+  const topic = await expectStatus(author, base + '/topics', { title: '主題', body: '保留' }, 201);
+  await pool.query("ALTER TABLE member_notifications ADD CONSTRAINT reject_redaction CHECK (body<>'討論已移除。') NOT VALID");
+  try {
+    assert.equal((await req(leader, base + '/posts/' + topic.post_id + '/remove', {})).status, 500);
+    assert.equal((await expectStatus(leader, base + '/topics/' + topic.post_id, undefined)).body, '保留');
+  } finally {
+    await pool.query('ALTER TABLE member_notifications DROP CONSTRAINT reject_redaction');
+  }
 });
 
 test('a failed notification rolls back the new forum topic', async () => {
@@ -198,6 +248,28 @@ test('verification accounts are excluded from member and forum lists and counts'
   assert.equal((await expectStatus(members[1], `/shares/${id}/forum/topics/${topic.post_id}`, undefined)).replies.items.length, 0);
 });
 
+test('the roster skips inactive members before paging and retains the object page leader', async () => {
+  const [leader, inactive, viewer] = members, base = '/shares/' + await object();
+  await expectStatus(inactive, base + '/group/join', {});
+  await expectStatus(viewer, base + '/group/join', {});
+  const { call } = await issue(viewer, ['read', 'react']);
+  await pool.query('UPDATE users SET active=false WHERE user_id=ANY($1)', [[inactive.user_id, leader.user_id]]);
+  try {
+    const overview = await expectStatus(viewer, base + '/community', undefined);
+    assert.equal(overview.leader.user_id, leader.user_id);
+    const page = await expectStatus(viewer, base + '/group/members?limit=1&offset=1', undefined);
+    assert.deepEqual(page.items.map((m: any) => m.user_id), [viewer.user_id]);
+    const roster = await expectStatus(viewer, base + '/group/members', undefined);
+    assert.deepEqual(roster.items.map((m: any) => m.user_id), [overview.leader.user_id, viewer.user_id]);
+    assert.equal(overview.group.member_count, 2);
+    assert.equal((await call(base + '/community')).data.group.member_count, 2);
+    assert.equal((await call(base + '/group/leave', {})).data.member_count, 1);
+    assert.equal((await call(base + '/group/join', {})).data.member_count, 2);
+  } finally {
+    await pool.query('UPDATE users SET active=true WHERE user_id=ANY($1)', [[inactive.user_id, leader.user_id]]);
+  }
+});
+
 test('stored blocks filter forum pages and counts both ways without limiting group participation', async () => {
   const [leader, viewer, third] = members, id = await object(), base = `/shares/${id}`, topics = base + '/forum/topics';
   const root = await expectStatus(third, topics, { title: '主題', body: '內容' }, 201);
@@ -213,6 +285,15 @@ test('stored blocks filter forum pages and counts both ways without limiting gro
     assert.equal(overview.forum.topic_count, 1);
     assert.equal(overview.group.member_count, 2);
     assert.equal(overview.leader.user_id, leader.user_id);
+    for (const member of [owner, target]) {
+      const roster = await expectStatus(member, base + '/group/members?limit=1', undefined);
+      assert.deepEqual(roster.items.map((m: any) => m.user_id), [member.user_id]);
+      assert.deepEqual((await expectStatus(member, base + '/group/members?offset=1', undefined)).items, []);
+      const { call } = await issue(member, ['read']);
+      assert.equal((await call(base + '/community')).data.group.member_count, 2);
+      assert.equal((await call(base + '/group/members')).status, 403);
+    }
+    assert.equal((await expectStatus(third, base + '/group/members', undefined)).items.length, 2);
     const page = await expectStatus(viewer, topics + '?limit=1', undefined);
     assert.equal(page.items[0].post_id, root.post_id);
     assert.equal(page.items[0].reply_count, 1);
@@ -229,6 +310,7 @@ test('stored blocks filter forum pages and counts both ways without limiting gro
     assert.deepEqual(await forumNotifications(id), before);
     await expectStatus(leader, topics + '/' + own.post_id, undefined, 404, 'forum_post_not_found');
     await expectStatus(viewer, base + '/forum/posts/' + own.post_id + '/remove', {});
+    assert.deepEqual(await forumNotifications(id), before);
     assert.deepEqual(await expectStatus(viewer, base + '/group/leave', {}), { joined: false, member_count: 1 });
     await pool.query("UPDATE member_interaction_blocks SET state='removed' WHERE owner_ref=$1 AND target_ref=$2", [owner.user_id, target.user_id]);
     assert.equal((await expectStatus(viewer, base + '/community', undefined)).forum.topic_count, 2);
