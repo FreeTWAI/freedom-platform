@@ -20,8 +20,9 @@ test('mission candidate preserves exact PR1170 schema195 ledger without treating
  assert.notEqual(next.ledger_digest,old.ledger_digest);
 });
 
-test('explicit231 scan accepts only complete catalog; historical230/229/228/227/226/225/224/223/222/221/220/219/218/217/216/215/214/213/212/211/210/209/208/207/206/205/204/203/202/201/200/199/198/197/196/195/194 profiles are not silently advanced',()=>{
- assert.equal(checkMigrations(root,profile(231)).ok,true);
+test('explicit232 scan accepts only complete catalog; historical231/230/229/228/227/226/225/224/223/222/221/220/219/218/217/216/215/214/213/212/211/210/209/208/207/206/205/204/203/202/201/200/199/198/197/196/195/194 profiles are not silently advanced',()=>{
+ assert.equal(checkMigrations(root,profile(232)).ok,true);
+ assert.equal(checkMigrations(root,profile(231)).ok,false);
  assert.equal(checkMigrations(root,profile(230)).ok,false);
  assert.equal(checkMigrations(root,profile(229)).ok,false);
  assert.equal(checkMigrations(root,profile(228)).ok,false);
@@ -59,7 +60,7 @@ test('explicit231 scan accepts only complete catalog; historical230/229/228/227/
  assert.equal(checkMigrations(root,profile(196)).ok,false);
  assert.equal(checkMigrations(root,profile(195)).ok,false);
  assert.equal(checkMigrations(root,profile(194)).ok,false);
- assert.throws(()=>resolveMigrationPlan(sources().filter(row=>row.name!=='195_event_helpers.sql'),profile(231)));
+ assert.throws(()=>resolveMigrationPlan(sources().filter(row=>row.name!=='195_event_helpers.sql'),profile(232)));
 });
 
 test('mission schema has no attendee, friend or Contribution write and clearing is not a hard-erasure claim',()=>{

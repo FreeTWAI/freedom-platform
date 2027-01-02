@@ -1827,6 +1827,36 @@
       "default_branch": "main",
       "kind": "author_source",
       "contribution_default_branch": "main"
+    },
+    {
+      "purpose": "整理一人的多重身分，依場合交換雙語名片。",
+      "current_scope": "線上設計器可下載 SVG 和公開 vCard，Web 名片夾在瀏覽器內掃描，桌面與自架版另有列印、備份和人臉比對。",
+      "future_scope": "以虛構名片核對不同手機通訊錄對雙語地址和多重身分的支援。",
+      "upstream": null,
+      "key_paths": [
+        "README.md",
+        "site/src/Designer.tsx",
+        "site/src/data/people.ts",
+        "skills/README.md"
+      ],
+      "validation_commands": [
+        "git diff --check"
+      ],
+      "validation_note": "在設計器將沐知嶼切到星砂海圖共創協會，核對 SVG 與 .vcf 的職稱、信箱及兩行地址。",
+      "guide_files": [
+        "README.md",
+        "README.en.md",
+        "site/src/Designer.tsx",
+        "site/src/data/people.ts",
+        "desktop/README.md",
+        "skills/README.md",
+        "LICENSE"
+      ],
+      "contribution_target": "https://github.com/TED-H-com/my-network",
+      "repository": "TED-H-com/my-network",
+      "default_branch": "main",
+      "kind": "author_source",
+      "contribution_default_branch": "main"
     }
   ]
 }

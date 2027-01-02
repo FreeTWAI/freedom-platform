@@ -9,6 +9,21 @@ import type {SkillBookGuide} from './skill-book-guides.js';
 // Pinned upstream documentation reviewed on each source's `reviewed` date; site demos do not certify self-hosted deployments.
 type AuthorSource={author:string;screenshots?:{file:string;width:number;height:number;caption:string}[];showByline?:boolean;previousSubmissionCommit?:string;relationship?:'author'|'maintainer'|'curator';repo:string;sha:string;title:string;reading:string;evidence:string[];guilds:string[];license:string;reviewed:string};
 const communityAuthorSourceList = {
+  'my-network':{
+    author:'Ted Huang',showByline:true,relationship:'author',repo:'TED-H-com/my-network',
+    sha:'d717182742e7fabce9920e62b53acdb3f0a35a28',title:'My Network 我的人脈：一人多身分的名片管理',
+    reading:'README.md',evidence:['README.md','README.en.md','site/src/Designer.tsx','site/src/data/people.ts','desktop/README.md','skills/README.md','LICENSE'],
+    guilds:[],license:'MIT',reviewed:'2027-01-02',
+    screenshots:[
+      {file:'company',width:2048,height:1280,caption:'先看公司名片。沐知嶼在潮弧光譜科技擔任產品總監，辦公室在潮鐘路 18 號。'},
+      {file:'association',width:2016,height:1805,caption:'換成星砂海圖共創協會。名字沒變，職稱換成理事。預覽下方的 vCard 有兩行 ADR，分別保留中文和英文地址。'},
+      {file:'review',width:2048,height:1280,caption:'Web 版核對名片時，把原圖和兩個姓名欄對著看。補掃背面只會填空欄，抄錯的字要手動改。'},
+      {file:'cards',width:2048,height:1280,caption:'安裝版的名片牆可以只看待確認的卡片。先點開原圖，比對職稱、組織與電話，再決定要連到誰。'},
+      {file:'my-card',width:2048,height:1280,caption:'換你遞名片。郁晨帆在工作室是共同創辦人，在協會是主編。兩張卡的手機相同，信箱和 QR code 各自對應一個身分。'},
+      {file:'print',width:2048,height:1280,caption:'要保留原本的設計，選「名片原圖列印」。範例使用 A4、90 × 54 公釐及裁切線，列印時選實際大小 100%。'},
+      {file:'export',width:2048,height:1280,caption:'「匯出與備份」把通訊錄檔和還原用的 ZIP 分開。整庫備份可能包含照片與私人備註，請另外妥善保管。'},
+    ],
+  },
   'hulansiao':{
     author:'Ted Huang',showByline:true,relationship:'author',repo:'TED-H-com/hulansiao',
     sha:'a9f5432ea7fd1850d4c6f12e6deedb98bd82ea5f',title:'唬爛洨 hulansiao：簡報數字查核',
@@ -282,6 +297,28 @@ const details:Record<Id,Details>={
     first_result:'一份「暫定答案 → 讀論證後的選擇 → 揭曉回看」練習紀錄，附選用提示層與單次樣本的限制。',
     contribution:'沿啪哩啪啦策展的原作 Issues 回饋可查證題目、誤導線索或螢幕閱讀器問題，附遊戲 seed 與重現步驟；保留原作作者與 MIT 資訊，不把遊玩比例寫成人格評分。',
     beginner:{category:'定位與社群',purpose:'先選自己的答案，再看主持人的論證；用遊玩紀錄挑適合自己的五階提示。',for_whom:'想練習辨識流暢卻錯誤論證的人、希望 AI 先提示、仍能隨時要完整答案的學習者。',make:'一份「暫定答案 → 讀論證後的選擇 → 揭曉回看」練習紀錄，附選用提示層與單次樣本的限制。',workshop_use:'和夥伴比較同一題中哪段論證影響選擇，討論提示層是否有幫助；回饋題目與可及性，不替彼此貼能力標籤。',next_step:'先讀 skill/README.md 的五階說明，挑一題寫下自己的暫定答案；不想裝遊戲可先閱讀繁中 dist 指引。'},
+  },
+  'my-network':{
+    format:'My Network 我的人脈 v0.3.0，含線上名片設計器、Web 名片夾、桌面版與 Docker 或 Node.js 自架版',
+    summary:'拿錯一張名片，約到競爭廠商，還多開了一場 Zoom。Ted Huang 把同一個人的新舊名片放回同一筆聯絡人。這次用沐知嶼的三個身分，試做一張只留協會聯絡方式的雙語名片。',
+    audience:['常跑展會、整理客戶名片或交接聯絡窗口的人','同時代表公司和協會，想分開遞名片的人'],
+    status:'線上設計器重新整理就會還原範例。Web 名片夾在瀏覽器內辨識，清除網站資料可能遺失紀錄，請保管好未加密的備份。安裝版可在本機比對人臉。啟用外部 AI 辨識會送出名片影像和 QR 內容，LINE 收圖及 Google 同步也會經過各自的服務。',
+    features:[
+      '每個身分各存組織、部門、現任與過去職稱、電話、信箱、地址和原始名片。原文與拉丁字母分欄，照卡面抄寫，讀不清的留空，拿本機解出的 QR 資料核對。',
+      '安裝版可匯入名片快手備份。可能重複的聯絡人交由你確認，符合條件的合併可以復原。Google 聯絡人雙向同步遇到衝突會列出差異，確認後再覆寫。原作這一版的 LINE 收圖和 Google 同步僅用模擬服務測試，實際帳戶仍待驗證。AI 呼叫次數與用量可設每月上限。',
+      '數位名片按身分排版，附公開 vCard QR code。資料太長時 QR 和下載檔可能精簡，請看預覽下方的提示。要按原尺寸列印名片照片，請用安裝版。',
+      '作者用第九天的唬爛洨自測 My Network，得到 33 分。回查後發現，多數提醒來自示範頁按鈕被判為功能不完整。可以到作者網站的設計器試一次下載。',
+    ],
+    prerequisites:['用瀏覽器開啟作者網站的「試做一張數位名片」，保留虛構資料即可。免安裝，也不用登入。'],
+    first_steps:[
+      '選沐知嶼 Mira Chihyu Mu。先看潮弧光譜科技的「產品總監」，把職稱、信箱和地址記成一列。她另有海圖協會和諮詢委員會兩個身分。',
+      '姓名保持不動，把「身分」切到星砂海圖共創協會，選「兩者並列」。在第二列填入理事 Director、協會信箱和月槳街 23 號，與公司的潮鐘路 18 號對照。',
+      '下載 SVG 和 .vcf。用文字編輯器開啟 .vcf，核對 EMAIL 只有協會信箱，兩行 ADR 分別有月槳街 23 號和 23 Moonoar St.。如果還看到公司地址，回去檢查選了哪個身分。',
+    ],
+    first_result:'一張沐知嶼的協會理事名片和一份只含該身分公開資料的 vCard。',
+    contribution:'若發現地址缺字或混入其他身分，請用虛構資料重現，附版本、使用方式、語言、所選身分和預期欄位。請勿附真實名片、人臉或備份。',
+    beginner:{category:'定位與社群',purpose:'從同一人的三個身分中挑對窗口，做一張雙語名片。',for_whom:'要交接客戶資料或常在不同場合交換名片的人。',make:'一張有 QR code 的協會名片和一份手機能讀的 .vcf。',workshop_use:'一人挑身分，另一人只看下載檔，說出校樣該寄到哪裡。',next_step:'打開作者網站，在「試做一張數位名片」選沐知嶼，再把公司切換成協會。'},
+    website_url:'https://ted-h-com.github.io/my-network/?lang=zh-TW#designer',
   },
   'hulansiao':{
     format:'唬爛洨 hulansiao 開源查核工具，含瀏覽器試用、範例報告和本機指令',

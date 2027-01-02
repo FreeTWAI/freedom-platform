@@ -49,6 +49,17 @@
       "mode": "rendered-share-card"
     },
     {
+      "id": "my-network",
+      "path": "apps/portal-web/public/brand/skill-illustrations/my-network.webp",
+      "width": 1200,
+      "height": 630,
+      "bytes": 43796,
+      "sha256": "a8d75cbaa6ee8f6e749e56d60cb855a3d25ca63423a0af7b1d8725ecb2753bd6",
+      "source_sha256": "855dfa6215dab0adf44c18420346775f92d8df87679cdbb3c1bf6fffca7093df",
+      "generated_at": "2027-01-02",
+      "mode": "rendered-share-card"
+    },
+    {
       "id": "hulansiao",
       "path": "apps/portal-web/public/brand/skill-illustrations/hulansiao.webp",
       "width": 1200,
@@ -698,5 +709,5 @@
       "mode": "rendered-share-card"
     }
   ],
-  "updated_at": "2027-01-01"
+  "updated_at": "2027-01-02"
 }
