@@ -53,7 +53,7 @@ test('guides keep working client, local demo, alpha and unimplemented service bo
   assert.match(skillBookGuides['social-post'].status,/未全面驗收/);
 });
 
-test('all 63 books expose distinct covers, original-author stars and the same beginner guidance in public formats',()=>{
+test('all 64 books expose distinct covers, original-author stars and the same beginner guidance in public formats',()=>{
   const covers=new Set<string>();
   for(const book of developmentMap().skill_books){
     const guide=book.guide!;
@@ -72,7 +72,7 @@ test('all 63 books expose distinct covers, original-author stars and the same be
     assert.ok(html.includes('href="#skill-start">開始用'),book.id);
     assert.ok(html.includes(`href="${book.upstream_url}/fork"`),book.id);
   }
-  assert.equal(covers.size,63);
+  assert.equal(covers.size,64);
   const external=communityCatalog.skill_books.find(book=>book.id==='social-post')!;
   assert.equal(external.repository_url,external.star_url);
   assert.equal(distinctCopyUrl(external.fork_url,external.star_url),null);
@@ -80,9 +80,9 @@ test('all 63 books expose distinct covers, original-author stars and the same be
   for(const book of skillBooksForGuild('guild_marketing'))assert.ok(book.cover_url&&book.star_url&&book.guide?.beginner);
 });
 
-test('all 63 books keep values checked by raw public HTML assertions unchanged by escapeHtml',()=>{
+test('all 64 books keep values checked by raw public HTML assertions unchanged by escapeHtml',()=>{
   const books=developmentMap().skill_books;
-  assert.equal(books.length,63);
+  assert.equal(books.length,64);
   for(const book of books){
     const guide=book.guide!;
     const fields={
@@ -219,4 +219,18 @@ test('hulansiao traces the sample deck to two sources and explains the limits of
   assert.match(guide.first_steps.join(' '),/80 分.*8 項.*第 5 頁.*3,800 萬.*2,950 萬.*850 萬.*第 9 頁.*Sheet1!B5.*130 萬/);
   assert.match(guide.status,/初查.*免 API 金鑰.*送出.*Gemini.*準確率尚未量測/);
   assert.match(guide.features.join(' '),/AI 雙審.*第二輪.*0\.6.*分數下限/);
+});
+
+test('My Network keeps the public card exercise separate from private storage and optional services',()=>{
+  const book=communityCatalog.skill_books.find(book=>book.id==='my-network')!;
+  assert.equal(book.repository_url,'https://github.com/TED-H-com/my-network');
+  assert.equal(book.source_commit,'d717182742e7fabce9920e62b53acdb3f0a35a28');
+  assert.equal(book.license_status,'MIT');
+  assert.deepEqual(skillBookUseMap[book.id],['文字','圖片']);
+  const guide=book.guide!;
+  assert.equal(guide.author_name,'Ted Huang');
+  assert.equal(guide.website_url,'https://ted-h-com.github.io/my-network/?lang=zh-TW#designer');
+  assert.match(guide.first_steps.join(' '),/沐知嶼.*星砂海圖共創協會.*理事.*潮鐘路 18 號.*\.vcf.*EMAIL.*ADR.*月槳街 23 號/);
+  assert.match(guide.status,/瀏覽器.*未加密.*外部 AI.*送出/);
+  assert.match(guide.features.join(' '),/Google.*模擬服務.*自測 My Network.*33 分/);
 });

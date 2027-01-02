@@ -367,3 +367,28 @@ for(const width of [390,1280])test(`hulansiao opens the original demo and shows 
   await expect(page.getByRole('link',{name:'從原作開始共創 ↗',exact:true})).toHaveAttribute('href','https://github.com/TED-H-com/hulansiao/fork');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+for(const width of [390,1280])test(`My Network links to the designer and shows both roles at ${width}px`,async({page})=>{
+  await page.setViewportSize({width,height:844});
+  const response=await page.goto('/development/skills/my-network');
+  expect(response?.status()).toBe(200);
+  await expect(page.getByRole('heading',{name:/My Network 我的人脈/,level:1})).toBeVisible();
+  await expect(page.locator('[data-skill-author]')).toContainText('Ted Huang');
+  await page.locator('.public-skill-entry').getByRole('link',{name:/^開始用/}).click();
+  const site=page.getByRole('link',{name:'前往作者網站 ↗',exact:true});
+  await expect(site).toBeInViewport();
+  await expect(site).toHaveAttribute('href','https://ted-h-com.github.io/my-network/?lang=zh-TW#designer');
+  const notes=page.locator('#skill-usage-notes');
+  await notes.locator('summary').first().click();
+  await expect(notes).toContainText('星砂海圖共創協會');
+  await expect(notes).toContainText('23 Moonoar St.');
+  const shots=notes.locator('.sp-example-grid img');
+  const order=['company','association','review','cards','my-card','print','export'];
+  await expect(shots).toHaveCount(order.length);
+  for(const [index,shot] of (await shots.all()).entries()){
+    await expect(shot).toHaveAttribute('src','/art/skills/my-network/'+order[index]+'.webp');
+    await shot.scrollIntoViewIfNeeded();
+    await expect.poll(()=>shot.evaluate(img=>(img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  }
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});

@@ -2,7 +2,7 @@
   "generated_at": "2026-09-23",
   "mode": "builtin-imagegen",
   "style_anchor": "apps/portal-web/public/brand/freedom-workshop.webp",
-  "description": "63 separately generated original skill-book covers. No original logo edits; only mechanical WebP encoding for delivery.",
+  "description": "64 separately generated original skill-book covers. No original logo edits; only mechanical WebP encoding for delivery.",
   "assets": [
     {
       "id": "career-guide",
@@ -749,7 +749,21 @@
       "source_path": "generated_images/01a2ce1f-e7fe-7422-bca3-2ede552aa01a/exec-fb4a253e-cb34-4e56-b841-d034093a9476.png",
       "attempts": 1,
       "source_note": "放大鏡核對長條圖，對應簡報與試算表的查核練習。10 張 4:5 圖卡由作者提供，出自社畜救星第九天繁中版，依原順序等比例轉為 WebP。專案評分條件與虛構對照見導讀。"
+    },
+    {
+      "id": "my-network",
+      "prompt": "Create one premium collectible 3D skill-book icon about one person with multiple business cards. Horizontal landscape 3:2 studio product shot. Center a single chunky closed book standing upright hovering just above its soft shadow at a subtle three-quarter angle showing left spine and top edge of silver pages. Fill 86% of image height, all book corners in frame. Deep ocean teal fine-grain leather with raised spine bands, a thin polished brass inset border with tiny round brass corner studs, bright orange silk ribbon bookmark draped over top at upper left. Midnight navy seamless studio backdrop softly lit cobalt under book, crisp cool rim light. The large central emblem built into the front cover is a tactile miniature stack of THREE fanned-out rounded rectangular business cards in raised enamel: cobalt at back, orange in middle, ivory on top, with a simple single teal head-and-shoulders user icon on the left of the front card and two short teal line marks on its right. The emblem should be very readable at thumbnail size, softly bevelled casting subtle shadows onto leather. No lettering, words, numbers, logos, watermark, real people, extra objects or scenery.",
+      "path": "apps/portal-web/public/art/skills/my-network.webp",
+      "width": 768,
+      "height": 512,
+      "bytes": 57830,
+      "sha256": "35e640df708b439af47c0e0d5c6fff6df9297101c8b57b540f8f627688c2875d",
+      "generated_at": "2027-01-02",
+      "mode": "builtin-imagegen",
+      "source_path": "generated_images/01a2d7e5-ec8b-72d1-b22c-a202bfee535e/exec-c05fbd4f-a568-4854-a2a2-344f1d008568.png",
+      "attempts": 1,
+      "source_note": "三張名片共用一個人像，呼應一人多重身分。操作圖使用作者提供的虛構範例，協會名片另擷取自原作線上設計器，等比例轉為 WebP。"
     }
   ],
-  "updated_at": "2027-01-01"
+  "updated_at": "2027-01-02"
 }
