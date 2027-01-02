@@ -101,10 +101,10 @@ export function CommunityPanel({ client, onNavigate }: { client: PortalClient; o
   const visibleProjects = (data?.project_links ?? []).filter(project => { try { return new URL(project.url).protocol === 'https:'; } catch { return false; } });
   return <section className="module-panel freedom-community">
     <header className="community-entry-hero">
-      <div className="community-entry-copy"><h2>加入社群</h2><p>Discord 與 LINE 找夥伴。</p></div>
+      <div className="community-entry-copy"><h2>加入社群</h2><p>在 Discord、LINE 或 Facebook 找夥伴。</p></div>
       <BrandPoster compact/>
     </header>
-    <CommunityLinks/>
+    <CommunityLinks collapsible/>
     <section className="card stack" aria-labelledby="community-hub-card-title">
       <h3 id="community-hub-card-title">{t('nav.community-hub')}</h3>
       <div className="actions"><button type="button" className="btn btn-secondary btn-small" onClick={()=>onNavigate('community-hub')}>{t('communityHub.open')}</button></div>

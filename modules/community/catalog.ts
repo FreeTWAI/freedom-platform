@@ -1,3 +1,4 @@
+import {catalogInvites} from '../community-hub/groups.js';
 import { skillBookGuides, type SkillBookGuide } from './skill-book-guides.js';
 import {communityAuthorBooks,communityAuthorSources} from './community-author-skills.js';
 import {memberSkillBooks} from './member-skill-books.js';
@@ -2473,25 +2474,25 @@ const communityCatalogBase = {
     {
       "id": "line_claude",
       "label": "LINE · Claude 社群",
-      "url": "https://line.me/ti/g2/DPTQR_XE6IYP8c5lBxsbRwsvEUsxI-70p1jWoA",
+      "url": catalogInvites.line_claude,
       "kind": "line"
     },
     {
       "id": "line_codex",
       "label": "LINE · Codex 社群",
-      "url": "https://line.me/ti/g2/qwiG-IhXAyEBMzVNt6J-I1ryqj6dKhNoyCTr2A",
+      "url": catalogInvites.line_codex,
       "kind": "line"
     },
     {
       "id": "line_grok",
       "label": "LINE · Grok 社群",
-      "url": "https://line.me/ti/g2/83dpd53WEvKWbgDROTV2t0z5hXnNSZTUTq17tg",
+      "url": catalogInvites.line_grok,
       "kind": "line"
     },
     {
       "id": "discord",
       "label": "Discord · 自由工坊",
-      "url": "https://discord.gg/MtccYqJxCx",
+      "url": catalogInvites.discord,
       "kind": "discord"
     },
     {

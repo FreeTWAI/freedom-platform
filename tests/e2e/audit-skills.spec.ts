@@ -174,8 +174,12 @@ for (const width of [1280, 390]) {
       await expect(failure).toHaveCount(0);
       await expect(page.locator('.community-metric').first()).toBeVisible();
       await expect(page.getByRole('link', { name: '查看社群開放資料 ↗', exact: true })).toBeVisible();
+      const disclosure = page.locator('.community-friends > summary');
+      await expect(disclosure).toHaveText('友站連結 (11)');
+      await expect(page.getByRole('navigation', { name: '自由工坊社群' })).toHaveCount(0);
+      await disclosure.press('Enter');
       const links = page.getByRole('navigation', { name: '自由工坊社群' }).getByRole('link');
-      await expect(links).toHaveCount(4);
+      await expect(links).toHaveCount(11);
       for (const box of await links.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height))) expect(box).toBeGreaterThanOrEqual(44);
       await developmentFooter(page);
       await noOverflow(page);

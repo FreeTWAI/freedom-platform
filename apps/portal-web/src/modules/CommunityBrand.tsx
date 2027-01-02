@@ -7,9 +7,22 @@ export function BrandPoster({ compact = false }: { compact?: boolean }) {
 
 export {communityLinks};
 
-export function CommunityLinks() {
+export function CommunityLinks({collapsible = false}: {collapsible?: boolean}) {
   const {t}=useLanguage();
-  return <footer className="community-footer"><div><strong>自由工坊</strong><p>{t('community.tagline')}</p></div><nav aria-label={t('community.links')} data-guide-anchor="community:links">{communityLinks.map(link => <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{link.label} <span aria-hidden="true">↗</span></a>)}</nav></footer>;
+  const links = <nav aria-label={t('community.links')} data-guide-anchor={collapsible ? undefined : 'community:links'}>
+    {communityLinks.map(link => <a key={link.url} href={link.url} aria-label={link.label+t('communityHub.newTab')}
+      target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">
+      {link.label} <span aria-hidden="true">↗</span>
+    </a>)}
+  </nav>;
+  if (collapsible) return <details className="card community-friends">
+    <summary data-guide-anchor="community:links">{t('communityHub.friends')} ({communityLinks.length})</summary>
+    <div className="community-footer">{links}</div>
+  </details>;
+  return <footer className="community-footer">
+    <div><strong>{t('communityHub.friends')}</strong><p>{t('community.tagline')}</p></div>
+    {links}
+  </footer>;
 }
 
 export function PolicyLinks({context}:{context:'join'|'footer'|'share'}){
