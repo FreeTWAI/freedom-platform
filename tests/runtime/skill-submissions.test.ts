@@ -800,3 +800,25 @@ test('F3 uploadSkillSubmission records agent provenance and enforces idempotency
  assert.equal(fillConflict.status,409);
  assert.equal(fillConflict.data.code,'idempotency_conflict');
 });
+
+test('single watched draft has the same owner-only effective grant projection as the private shelf',async()=>{
+ const owner=await login(),other=await login(DEMO_USERS[1].email),issued=await newKey(owner),draft=await agentDraft(issued.token),id=draft.submission.submission_id;
+ const path=`/me/skill-submissions/${id}`;
+ async function compare(){
+  const exact=await api(path,owner),list=await api('/me/skill-submissions',owner);
+  assert.equal(exact.status,200);assert.equal(list.status,200);
+  assert.deepEqual(exact.data,list.data.items.find((item:any)=>item.submission_id===id));
+  assert.equal(JSON.stringify(exact.data).includes(draft.upload_grant.token),false);
+  assert.equal(exact.data.status,'awaiting_upload');
+  return exact.data;
+ }
+ await compare();
+ const outsider=await api(path,other);
+ assert.equal(outsider.status,404);assert.equal(outsider.data.code,'not_found');
+ assert.equal(outsider.data.status,404);assert.equal(typeof outsider.data.type,'string');assert.equal(typeof outsider.data.title,'string');
+ await pool.query("UPDATE skill_upload_keys SET expires_at=clock_timestamp()+interval '200 milliseconds' WHERE key_id=$1",[issued.key.key_id]);
+ await pool.query('SELECT pg_sleep(GREATEST(0,EXTRACT(EPOCH FROM expires_at-clock_timestamp()))+0.05) FROM skill_upload_keys WHERE key_id=$1',[issued.key.key_id]);
+ const expired=await compare();assert.ok(Date.parse(expired.grant_expires_at)<=Date.now());
+ assert.equal((await api(`/me/skill-upload-keys/${issued.key.key_id}/revoke`,owner,{})).status,200);
+ const revoked=await compare();assert.ok(revoked.grant_revoked_at);
+});

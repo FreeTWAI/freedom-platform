@@ -1,5 +1,5 @@
 import { syntheticSkillPage } from './skill-page-content-fixture.js';
-import { navigate } from './navigation.js';
+import { navigate, signOut } from './navigation.js';
 import { test, expect, type Page, type Request } from './fixtures.js';
 
 // Synthetic credentials only; the browser endpoints are mocked so no real grant is minted.
@@ -526,4 +526,282 @@ test('an unfinished manual page opens its original form without an advanced publ
  await expect(panel.getByLabel('作品名稱',{exact:true})).toHaveValue('流程整理技能');
  await expect(panel.getByRole('button',{name:'預覽投稿',exact:true})).toBeVisible();
  await expect(panel.getByRole('button',{name:'確認並公開',exact:true})).toHaveCount(0);
+});
+
+test('visible Agent watch reads only one submission across three ticks and keeps unrelated drafts',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.clock.install();
+  const requests=await mockUploads(page);
+  const unrelated=Array.from({length:40},(_,index)=>{
+    const value=submission(`old-${index}`,'published',4,true);
+    return {...value,payload:{...value.payload!,title:`已公開舊書 ${index}`}};
+  });
+  const other=submission('sub-other','ready_for_review',3,true);other.payload!.title='另一份待預覽草稿';
+  let watched=submission('sub-new','awaiting_upload',1),fullCount=0,idCount=0,bytes=0;
+  await page.route(url=>['/api/v1/me/skill-submissions','/api/v1/me/skill-submissions/sub-new'].includes(url.pathname),async route=>{
+    if(route.request().method()!=='GET'){await route.fallback();return;}
+    const full=new URL(route.request().url()).pathname==='/api/v1/me/skill-submissions';
+    const hasGrant=requests.some(r=>r.method==='POST'&&r.path==='/me/skill-submissions');
+    const data=full?{items:[...(hasGrant?[watched]:[]),other,...unrelated]}:watched;
+    const body=JSON.stringify(data);await route.fulfill({contentType:'application/json',body});
+    bytes+=Buffer.byteLength(body);if(full)fullCount++;else idCount++;
+  });
+  await login(page);await navigate(page,'開源投稿');
+  const panel=page.getByRole('region',{name:'投稿開源工具',exact:true});
+  await openAgentUpload(page);
+  await expect(panel.getByLabel('給 Agent 的私人上傳指令',{exact:true})).toBeVisible();
+  const shelf=panel.getByRole('region',{name:'我的投稿草稿',exact:true});
+  await expect(shelf.getByRole('button',{name:'重新整理',exact:true})).toBeEnabled();
+  await expect(shelf.getByRole('button',{name:'預覽並公開：另一份待預覽草稿',exact:true})).toBeVisible();
+  const before={full:fullCount,id:idCount,bytes};
+  for(let tick=1;tick<=3;tick++){
+    await page.clock.runFor(10000);
+    await expect.poll(()=>fullCount+idCount-before.full-before.id).toBe(tick);
+  }
+  console.log(`three visible watch ticks: full=${fullCount-before.full} by-id=${idCount-before.id} decodedBytes=${bytes-before.bytes}`);
+  expect(fullCount-before.full).toBe(0);
+  expect(idCount-before.id).toBe(3);
+  await expect(shelf.getByRole('button',{name:'預覽並公開：另一份待預覽草稿',exact:true})).toBeVisible();
+  // Real user explicitly refreshes the whole shelf, never an automatic publish.
+  await shelf.getByRole('button',{name:'重新整理',exact:true}).click();
+  await expect.poll(()=>fullCount-before.full).toBe(1);
+  await expect(shelf.getByRole('button',{name:'重新整理',exact:true})).toBeEnabled();
+  watched=submission('sub-new','ready_for_review',2,true);watched.payload!.title='本次 Agent 上傳成果';
+  await page.clock.runFor(10000);
+  await expect(shelf.getByRole('button',{name:'預覽並公開：本次 Agent 上傳成果',exact:true})).toBeVisible();
+  await expect(panel.getByLabel('給 Agent 的私人上傳指令',{exact:true})).toHaveCount(0);
+  await expect(shelf.getByRole('button',{name:'預覽並公開：另一份待預覽草稿',exact:true})).toBeVisible();
+  expect(requests.filter(r=>r.path.endsWith('/publish'))).toHaveLength(0);
+  await expect(panel.getByRole('status').filter({hasText:'目前只有你能看'})).toBeVisible();
+  await panel.getByRole('button',{name:'預覽這份私人草稿',exact:true}).click();
+  await expect(panel.getByRole('heading',{name:'本次 Agent 上傳成果',exact:true})).toBeVisible();
+  await expect(panel.getByLabel('我同意公開這份作品介紹與來源關係',{exact:true})).not.toBeChecked();
+  expect(requests.filter(r=>r.path.endsWith('/publish'))).toHaveLength(0);
+});
+
+const watchProblem=(status:number,code:string)=>({status,type:`https://example.test/problems/${code}`,title:'合成問題',code});
+const watchedPath='/api/v1/me/skill-submissions/sub-new';
+async function beginWatch(page:Page){
+  await page.clock.install();
+  const requests=await mockUploads(page);
+  await login(page);await navigate(page,'開源投稿');
+  const panel=page.getByRole('region',{name:'投稿開源工具',exact:true});
+  await openAgentUpload(page);
+  const instruction=panel.getByLabel('給 Agent 的私人上傳指令',{exact:true});
+  await expect(instruction).toBeVisible();
+  const shelf=panel.getByRole('region',{name:'我的投稿草稿',exact:true});
+  await expect(shelf.getByRole('button',{name:'重新整理',exact:true})).toBeEnabled();
+  return {panel,instruction,shelf,requests};
+}
+
+test('Agent watcher handles transient and malformed reads, skips overlapping and hidden ticks, and fences a late row after a full refresh',async({page})=>{
+  const {panel,instruction,shelf,requests}=await beginWatch(page);
+  let reads=0,release!:()=>void,done!:()=>void;
+  const gate=new Promise<void>(resolve=>{release=resolve;}),settled=new Promise<void>(resolve=>{done=resolve;});
+  await page.route(url=>url.pathname===watchedPath,async route=>{
+    if(route.request().method()!=='GET'){await route.fallback();return;}
+    const read=++reads;
+    if(read===1){await route.fulfill({status:503,json:watchProblem(503,'unavailable')});return;}
+    if(read===2){await route.fulfill({json:submission('different-submission','ready_for_review',2,true)});return;}
+    if(read===3){
+      const stale=submission('sub-new','ready_for_review',2,true);stale.payload!.title='晚到且已失效的監看成果';
+      await gate;
+      try{await route.fulfill({json:stale});}catch{/* old request may be aborted */}finally{done();}
+      return;
+    }
+    await route.fulfill({json:submission('sub-new','awaiting_upload',1)});
+  });
+  try{
+    for(let tick=1;tick<=2;tick++){
+      await page.clock.runFor(10000);await expect.poll(()=>reads).toBe(tick);
+      await expect(instruction).toBeVisible();
+    }
+    // A hidden tab should cause no new poll at the next interval.
+    await page.evaluate(()=>Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'}));
+    await page.clock.runFor(10000);expect(reads).toBe(2);
+    await page.evaluate(()=>Object.defineProperty(document,'visibilityState',{configurable:true,value:'visible'}));
+    await page.clock.runFor(10000);await expect.poll(()=>reads).toBe(3);
+    await page.clock.runFor(10000);expect(reads).toBe(3);
+    await shelf.getByRole('button',{name:'重新整理',exact:true}).click();
+    await expect(shelf.getByRole('button',{name:'重新整理',exact:true})).toBeEnabled();
+    release();await settled;await page.clock.runFor(1);
+    await expect(instruction).toBeVisible();
+    await expect(panel.getByText('晚到且已失效的監看成果',{exact:false})).toHaveCount(0);
+    await page.clock.runFor(10000);await expect.poll(()=>reads).toBe(4);
+    await expect(instruction).toBeVisible();
+    expect(requests.filter(r=>r.path.endsWith('/publish'))).toHaveLength(0);
+  }finally{release();}
+});
+
+for(const terminal of ['revoked','expired','not-found','rotated','published'] as const)test(`Agent watch stops for ${terminal} without publishing or discarding another draft`,async({page})=>{
+  const {panel,instruction,shelf,requests}=await beginWatch(page);
+  let reads=0;
+  await page.route(url=>url.pathname===watchedPath,async route=>{
+    if(route.request().method()!=='GET'){await route.fallback();return;}
+    ++reads;
+    if(terminal==='not-found'){await route.fulfill({status:404,json:watchProblem(404,'not_found')});return;}
+    const row=submission('sub-new',terminal==='revoked'?'revoked':terminal==='published'?'published':'awaiting_upload',terminal==='rotated'||terminal==='revoked'||terminal==='published'?2:1);
+    if(terminal==='expired')row.grant_expires_at='2020-01-01T00:00:00Z';
+    await route.fulfill({json:row});
+  });
+  await page.clock.runFor(10000);await expect.poll(()=>reads).toBe(1);
+  await expect(instruction).toHaveCount(0);
+  await expect(shelf.getByRole('button',{name:'預覽並公開：流程整理技能',exact:true})).toBeVisible();
+  if(terminal==='expired')await expect(shelf.getByText('上傳憑證已過期',{exact:false})).toBeVisible();
+  if(terminal==='rotated')await expect(panel.getByRole('alert')).toContainText('憑證已更新');
+  await page.clock.runFor(20000);expect(reads).toBe(1);
+  expect(requests.filter(r=>r.path.endsWith('/publish'))).toHaveLength(0);
+});
+
+test('a previous Agent ticket response cannot stop a replacement grant on the same draft',async({page})=>{
+  const {panel,instruction}=await beginWatch(page);
+  let reads=0,release!:()=>void,done!:()=>void;
+  const gate=new Promise<void>(resolve=>{release=resolve;}),settled=new Promise<void>(resolve=>{done=resolve;});
+  await page.route(url=>url.pathname===watchedPath,async route=>{
+    if(route.request().method()!=='GET'){await route.fallback();return;}
+    reads++;
+    if(reads===1){
+      const stale=submission('sub-new','ready_for_review',2,true);stale.payload!.title='前一張票據成果';
+      await gate;
+      try{await route.fulfill({json:stale});}catch{/* previous request may be aborted */}finally{done();}
+    }else await route.fulfill({json:submission('sub-new','awaiting_upload',1)});
+  });
+  try{
+    await page.clock.runFor(10000);await expect.poll(()=>reads).toBe(1);
+    await panel.getByRole('button',{name:'返回選擇方式',exact:true}).click();
+    await expect(instruction).toHaveCount(0);
+    await panel.getByRole('button',{name:'用我的 Agent 上傳',exact:true}).click();
+    await expect(instruction).toBeVisible();
+    release();await settled;await page.clock.runFor(1);
+    await expect(instruction).toBeVisible();
+    await expect(panel.getByText('前一張票據成果',{exact:false})).toHaveCount(0);
+    await page.clock.runFor(10000);await expect.poll(()=>reads).toBe(2);
+    await expect(instruction).toBeVisible();
+  }finally{release();}
+});
+
+test('an actual 401 while watching removes the private instruction with the expired session',async({page})=>{
+  const {instruction,requests}=await beginWatch(page);
+  let reads=0;
+  await page.route(url=>url.pathname===watchedPath,async route=>{
+    if(route.request().method()!=='GET'){await route.fallback();return;}
+    reads++;await route.fulfill({status:401,json:watchProblem(401,'unauthenticated')});
+  });
+  await page.clock.runFor(10000);await expect.poll(()=>reads).toBe(1);
+  await expect(instruction).toHaveCount(0);
+  await expect(page.getByLabel('電子郵件',{exact:true})).toBeVisible();
+  await page.clock.runFor(20000);expect(reads).toBe(1);
+  expect(requests.filter(r=>r.path.endsWith('/publish'))).toHaveLength(0);
+});
+
+test('a capped full-list refresh cannot hide the watched draft and a waiting full read never overlaps a poll',async({page})=>{
+  const {instruction,shelf,requests}=await beginWatch(page);
+  const other=submission('sub-other','ready_for_review',3,true);other.payload!.title='還在列表中的另一份草稿';
+  let fullReads=0,idReads=0,release!:()=>void,ready=false;
+  const gate=new Promise<void>(resolve=>{release=resolve;});
+  await page.route(url=>url.pathname==='/api/v1/me/skill-submissions',async route=>{
+    if(route.request().method()!=='GET'){await route.fallback();return;}
+    fullReads++;await gate;await route.fulfill({json:{items:[other]}});
+  });
+  await page.route(url=>url.pathname===watchedPath,async route=>{
+    if(route.request().method()!=='GET'){await route.fallback();return;}
+    idReads++;
+    const row=submission('sub-new',ready?'ready_for_review':'awaiting_upload',ready?2:1,ready);
+    if(ready)row.payload!.title='列表上限之外的私人草稿';
+    await route.fulfill({json:row});
+  });
+  try{
+    await shelf.getByRole('button',{name:'重新整理',exact:true}).click();
+    await expect.poll(()=>fullReads).toBe(1);
+    await page.clock.runFor(10000);expect(idReads).toBe(0);
+    release();await expect(shelf.getByRole('button',{name:'重新整理',exact:true})).toBeEnabled();
+    await expect(instruction).toBeVisible();
+    ready=true;await page.clock.runFor(10000);
+    await expect(shelf.getByRole('button',{name:'預覽並公開：列表上限之外的私人草稿',exact:true})).toBeVisible();
+    await expect(shelf.getByRole('button',{name:'預覽並公開：還在列表中的另一份草稿',exact:true})).toBeVisible();
+    await expect(instruction).toHaveCount(0);
+    expect(idReads).toBe(1);expect(fullReads).toBe(1);
+    expect(requests.filter(r=>r.path.endsWith('/publish'))).toHaveLength(0);
+  }finally{release();}
+});
+
+
+test('late Agent watcher data from a signed-out member cannot appear in another account',async({page})=>{
+ const {instruction}=await beginWatch(page);
+ let reads=0,release!:()=>void,done!:()=>void;
+ const gate=new Promise<void>(resolve=>{release=resolve;}),settled=new Promise<void>(resolve=>{done=resolve;});
+ await page.route(url=>url.pathname===watchedPath,async route=>{
+  if(route.request().method()!=='GET'){await route.fallback();return;}
+  reads++;const row=submission('sub-new','ready_for_review',2,true);row.payload!.title='前一位會員的私人監看資料';
+  await gate;
+  try{await route.fulfill({json:row});}catch{/* old account may have aborted the read */}finally{done();}
+ });
+ try{
+  await page.clock.runFor(10000);await expect.poll(()=>reads).toBe(1);
+  await signOut(page);
+  await expect(instruction).toHaveCount(0);
+  await page.getByLabel('電子郵件',{exact:true}).fill('reviewer@local.test');
+  await page.getByLabel('密碼',{exact:true}).fill('freedom-local-demo');
+  await page.getByRole('button',{name:'登入',exact:true}).click();
+  await expect(page.locator('.shell')).toBeVisible();
+  await navigate(page,'開源投稿');
+  const panel=page.getByRole('region',{name:'投稿開源工具',exact:true});
+  await expect(panel).toBeVisible();
+  release();await settled;await page.clock.runFor(1);
+  await expect(panel.getByText('前一位會員的私人監看資料',{exact:false})).toHaveCount(0);
+  await expect(panel.locator('textarea[data-private]')).toHaveCount(0);
+  await page.clock.runFor(20000);expect(reads).toBe(1);
+ }finally{release();}
+});
+
+test('an older private draft outside the newest 100 can be regranted, watched and previewed',async({page})=>{
+  await page.clock.install();
+  await mockUploads(page);
+  await login(page);
+  const id='10000000-0000-4000-8000-000000000099';
+  const list='/api/v1/me/skill-submissions',path=list+'/'+id;
+  const old={...submission(id,'awaiting_upload',2),created_at:'2026-01-01T00:00:00Z'};
+  const unrelated=submission('unrelated','ready_for_review',2,true);
+  unrelated.payload!.title='較新的私人草稿';
+  const items=[unrelated,...Array.from({length:99},(_,i)=>submission('published-'+i,'published',5))];
+  let granted=false,ready=false,reads=0;
+  const writes:string[]=[];
+  await page.route(url=>url.pathname===list||url.pathname===path||url.pathname===path+'/grant',async route=>{
+    const request=route.request(),url=new URL(request.url());
+    if(request.method()==='GET'){
+      if(url.pathname===list)return route.fulfill({json:{items}});
+      reads++;
+      const uploaded=submission(id,'ready_for_review',4,true);
+      uploaded.payload!.title='舊稿已補上內容';
+      return route.fulfill({json:ready?{...uploaded,created_at:old.created_at}:{...old,aggregate_version:granted?3:2}});
+    }
+    writes.push(url.pathname);
+    expect(url.pathname).toBe(path+'/grant');
+    expect(request.headers()['if-match']).toBe('"2"');
+    granted=true;
+    return route.fulfill({json:{submission:{...old,aggregate_version:3},upload_grant:{token:GRANT,expires_at:old.grant_expires_at,submit_url:'/agent-api/v1/skill-submissions/'+id}}});
+  });
+  await page.goto('/#opensource?submission='+id);
+  const panel=page.getByRole('region',{name:'投稿開源工具',exact:true});
+  await panel.getByRole('button',{name:'建立上傳指令',exact:true}).click();
+  const instruction=panel.getByLabel('給 Agent 的私人上傳指令',{exact:true});
+  await expect(instruction).toBeVisible();
+  const refresh=panel.getByRole('button',{name:'重新整理',exact:true});
+  await expect(refresh).toBeEnabled();
+  const before=reads;
+  await page.clock.runFor(10000);await expect.poll(()=>reads).toBe(before+1);
+  await expect(instruction).toBeVisible();
+  ready=true;await page.clock.runFor(10000);
+  const preview=panel.getByRole('button',{name:'預覽並公開：舊稿已補上內容',exact:true});
+  await expect(preview).toBeVisible();
+  await expect(panel.getByRole('button',{name:'預覽並公開：較新的私人草稿',exact:true})).toBeVisible();
+  const completedReads=reads;
+  await refresh.click();
+  await expect.poll(()=>reads).toBe(completedReads+1);
+  await expect(refresh).toBeEnabled();
+  await expect(preview).toBeVisible();
+  await preview.click();
+  await expect(panel.getByRole('heading',{name:'舊稿已補上內容',exact:true})).toBeVisible();
+  await expect(panel.getByLabel('我同意公開這份作品介紹與來源關係',{exact:true})).not.toBeChecked();
+  expect(writes).toEqual([path+'/grant']);
 });

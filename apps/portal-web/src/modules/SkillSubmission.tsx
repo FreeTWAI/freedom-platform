@@ -1,6 +1,6 @@
 import { validSkillPageDraft, type SkillPageDraft } from '../../../../modules/skill-submissions/page-draft.js';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { requireItems, type PortalClient } from '../api';
+import { ApiError, requireItems, type PortalClient } from '../api';
 import { formatIsoLocal } from '../format';
 import { logConsoleEvent } from '../game-console-core';
 import { consoleChannel } from '../game-console-routing';
@@ -21,12 +21,51 @@ type Step = 'url' | 'choice' | 'manual' | 'agent';
 type Seed = Partial<ChatSkillSeed> & { title?: string; repository_url?: string };
 type UploadGrant = { token: string; expires_at: string; submit_url: string };
 type GrantResult = { submission: Submission; upload_grant?: UploadGrant | null };
-type AgentSecret = { submissionId: string; token: string; expiresAt: string; submitUrl: string; repositoryUrl: string; seed?: Seed | null };
+type AgentSecret = { submissionId: string; version: number; token: string; expiresAt: string; submitUrl: string; repositoryUrl: string; seed?: Seed | null };
 type UploadKey = { key_id: string; label: string; scope: 'skill:submit'; expires_at: string; revoked_at: string | null };
 type HeldGrant = { id: string; token: string; submitUrl: string; version: number };
 type Draft = { repository_url: string; title: string; description: string; use_notes: string; demo_url: string; relationship: Relationship; page?: ManualSkillPageFields };
 type SubmissionPayload = Omit<Draft, 'demo_url' | 'page'> & { demo_url: string | null; share_introductions?: string[]; page_content?: SkillPageContent; page_content_draft?: SkillPageDraft };
 type Submission = { project_id?: string | null; submission_id: string; status: string; can_edit?: boolean; aggregate_version: number | string; public_path: string | null; illustration_url?: string | null; grant_expires_at?: string | null; grant_revoked_at?: string | null; created_at?: string; updated_at?: string; seed?: Seed | null; upgrades_submission_id?: string | null; payload: SubmissionPayload | null };
+function activeSubmission(item: Submission) {
+  return item.status === 'awaiting_upload' || item.status === 'ready_for_review';
+}
+// The owner collection is capped at 100, including inactive books. Insert an
+// off-list item without reordering any rows already displayed by the shelf.
+function reconcileWatched(rows: Submission[], item: Submission) {
+  const index = rows.findIndex(row => row.submission_id === item.submission_id);
+  if (!activeSubmission(item)) return index < 0 ? rows : rows.filter((_, i) => i !== index);
+  if (index >= 0) {
+    if (comparable(rows[index]) === comparable(item)) return rows;
+    return rows.map((row, i) => i === index ? item : row);
+  }
+  const time = Date.parse(item.created_at ?? '') || 0;
+  const before = rows.findIndex(row => {
+    const other = Date.parse(row.created_at ?? '') || 0;
+    return other < time || (other === time && row.submission_id > item.submission_id);
+  });
+  const result = rows.slice();
+  result.splice(before < 0 ? rows.length : before, 0, item);
+  return result;
+}
+function watchedSubmission(value: unknown, id: string): Submission {
+  const item = value as Submission | null;
+  const validDate = (value: unknown) => value == null || typeof value === 'string' && Number.isFinite(Date.parse(value));
+  const payload = item?.payload;
+  const validPayload = !!payload && ['repository_url','title','description','use_notes'].every(field=>typeof payload[field as keyof SubmissionPayload]==='string')
+    && (payload.share_introductions===undefined || (Array.isArray(payload.share_introductions) && payload.share_introductions.every(value=>typeof value==='string')))
+    && (payload.page_content_draft===undefined || validSkillPageDraft(payload.page_content_draft))
+    && Object.hasOwn(relationshipLabels,payload.relationship) && (payload.demo_url===null||typeof payload.demo_url==='string');
+  if (!item || item.submission_id !== id || !['awaiting_upload','ready_for_review','published','revoked'].includes(item.status)
+      || !['number','string'].includes(typeof item.aggregate_version) || !Number.isSafeInteger(Number(item.aggregate_version)) || Number(item.aggregate_version)<1
+      || !validDate(item.grant_expires_at) || !validDate(item.grant_revoked_at) || !validDate(item.created_at)
+      || (item.seed!=null && (typeof item.seed!=='object' || (item.seed.title!=null && typeof item.seed.title!=='string') || (item.seed.repository_url!=null && typeof item.seed.repository_url!=='string')))
+      || (item.illustration_url!=null && typeof item.illustration_url!=='string')
+      || ((item.status==='ready_for_review'||payload!=null)&&!validPayload)) {
+    throw Error('私人投稿回應格式不符。');
+  }
+  return item;
+}
 function isExpired(iso: string | null | undefined) {
   if (!iso) return false;
   const ms = Date.parse(iso);
@@ -126,11 +165,28 @@ export function SkillSubmission({ client, userId, resumeId = null, resumeTrigger
       setCopied('');
     }
   }, [published?.project_id, withdrawnKey]);
-  const [drafts, setDrafts] = useState<Submission[]>([]), [loadingDrafts, setLoadingDrafts] = useState(false), [loadError, setLoadError] = useState('');
+  const [drafts, setDraftsState] = useState<Submission[]>([]), [loadingDrafts, setLoadingDrafts] = useState(false), [loadError, setLoadError] = useState('');
+  // One synchronous shelf revision fences delayed full-list snapshots and watched
+  // rows against confirmed local writes; React's rendered list is only its view.
+  const shelfRead = useRef({ rows: [] as Submission[], revision: 0, ticket: 0, pending: false });
+  function setDrafts(update: Submission[] | ((list: Submission[])=>Submission[])) {
+    const shelf = shelfRead.current;
+    shelf.rows = typeof update === 'function' ? update(shelf.rows) : update;
+    shelf.revision++;
+    setDraftsState(shelf.rows);
+  }
+  const sessionGeneration = client.sessionGeneration;
+  const shelfOwner = useRef({ client, userId, generation: sessionGeneration, active: true });
+  if (shelfOwner.current.client!==client || shelfOwner.current.userId!==userId || shelfOwner.current.generation!==sessionGeneration) {
+    shelfOwner.current = { client, userId, generation: sessionGeneration, active: true };
+  }
+  const ownsShelf = (owner: typeof shelfOwner.current) => owner===shelfOwner.current && owner.active && owner.client===client && owner.userId===userId && owner.generation===client.sessionGeneration && current();
   const [copied, setCopied] = useState('');
   const [agentSecret, setAgentSecret] = useState<AgentSecret | null>(null);
   const [agentIssue, setAgentIssue] = useState<string | null>(null);
-  const [agentNotice, setAgentNotice] = useState<string | null>(null);
+  const [agentNotice, setAgentNotice] = useState<string | { readyId: string } | null>(null);
+  const readyDraft = agentNotice && typeof agentNotice !== 'string'
+    ? drafts.find(item => item.submission_id === agentNotice.readyId && item.status === 'ready_for_review' && item.payload) : undefined;
   const [agentCopied, setAgentCopied] = useState('');
   const agentField = useRef<HTMLTextAreaElement>(null), agentHeading = useRef<HTMLHeadingElement>(null), agentEpoch = useRef(0);
   const [agentFocus, setAgentFocus] = useState(0);
@@ -142,6 +198,7 @@ export function SkillSubmission({ client, userId, resumeId = null, resumeTrigger
   const [chatRepo, setChatRepo] = useState(''), [chatJson, setChatJson] = useState('');
   const [chatError, setChatError] = useState<string | null>(null), [chatBusy, setChatBusy] = useState(false);
   const [chatCopied, setChatCopied] = useState(''), [chatTargetId, setChatTargetId] = useState<string | null>(null);
+  const chatFlight = useRef(false);
   const chatFile = useRef<HTMLInputElement>(null), heldRef = useRef<HeldGrant | null>(null), chatRepoInit = useRef(false);
   const [activeAgentDraft, setActiveAgentDraft] = useState<Submission | null>(null);
   const { mutate, busy, error, setError, lastFailureUnknown } = useModuleMutation(client, { userId, type: 'skill' });
@@ -201,19 +258,41 @@ export function SkillSubmission({ client, userId, resumeId = null, resumeTrigger
   }, [client, userId, resumeId, resumeTrigger, needsResume, resumeRetry, resumedId, pending, saveUnknown, publishUnknown]);
 
   async function loadDrafts() {
-    setLoadError('');
-    setLoadingDrafts(true);
-    try { const items = requireItems<Submission>(await client.get('/me/skill-submissions'), '投稿草稿'); if (current()) setDrafts(items.filter(item => item.status === 'awaiting_upload' || item.status === 'ready_for_review')); }
-    catch { if (current()) setLoadError('私人草稿暫時無法載入。'); }
-    finally { if (current()) setLoadingDrafts(false); }
+    const owner=shelfOwner.current,shelf=shelfRead.current;
+    if(!ownsShelf(owner))return;
+    const ticket=++shelf.ticket,revision=shelf.revision;
+    const live=()=>ownsShelf(owner)&&shelf.ticket===ticket;
+    shelf.pending=true;setLoadError('');setLoadingDrafts(true);
+    try {
+      const items=requireItems<Submission>(await client.get('/me/skill-submissions'),'投稿草稿');
+      if (!live() || shelf.revision !== revision) return;
+      let next = items.filter(activeSubmission);
+      // Explicit refresh must not erase the just-completed older upload simply
+      // because the full collection ends before it. Reconfirm, never assume.
+      if (readyDraft && items.length === 100 && !items.some(row => row.submission_id === readyDraft.submission_id)) {
+        const id = readyDraft.submission_id;
+        try {
+          const exact = watchedSubmission(await client.get<unknown>(`/me/skill-submissions/${encodeURIComponent(id)}`), id);
+          if (exact.status === 'ready_for_review' && Number(exact.aggregate_version) >= Number(readyDraft.aggregate_version)) {
+            next = reconcileWatched(next, exact);
+          }
+        } catch (cause) {
+          if (!(cause instanceof ApiError && cause.status === 404 && cause.code === 'not_found' && cause.definitiveResponse)) throw cause;
+        }
+      }
+      if (live() && shelf.revision === revision) setDrafts(next);
+    }catch{if(live()&&shelf.revision===revision)setLoadError('私人草稿暫時無法載入。');}
+    finally{if(live()){shelf.pending=false;setLoadingDrafts(false);}}
   }
   useEffect(() => {
+    const owner=shelfOwner.current;owner.active=true;
     agentEpoch.current += 1;
     setDrafts([]); setKeys([]); setKeysError(null); setIssuedKey(null); setKeyCopied('');
     setAgentSecret(null); setAgentIssue(null); setAgentNotice(null); setAgentCopied('');
     setActiveAgentDraft(null); setChatTargetId(null); setChatJson(''); setChatError(null); setChatCopied(''); heldRef.current = null;
     void loadDrafts();
-  }, [client, userId]);
+    return()=>{owner.active=false;shelfRead.current.ticket++;shelfRead.current.pending=false;agentEpoch.current++;};
+  }, [client, userId, sessionGeneration]);
   useEffect(() => {
     if (!agentSecret || typeof window === 'undefined') return;
     const timer = window.setInterval(() => {
@@ -226,32 +305,51 @@ export function SkillSubmission({ client, userId, resumeId = null, resumeTrigger
   }, [agentSecret]);
   useEffect(() => {
     if (activeStep !== 'agent' || !agentSecret || published || review || typeof window === 'undefined') return;
-    const watched = agentSecret.submissionId;
-    let stopped = false;
-    const timer = window.setInterval(() => {
-      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
-      void (async () => {
-        try {
-          const loaded = requireItems<Submission>(await client.get('/me/skill-submissions'), '投稿草稿');
-          if (stopped || !current()) return;
-          setDrafts(loaded.filter(item => item.status === 'awaiting_upload' || item.status === 'ready_for_review'));
-          const matched = loaded.find(item => item.submission_id === watched);
-          const expired = Boolean(matched?.grant_expires_at && isExpired(matched.grant_expires_at));
-          if (!matched || matched.status === 'revoked' || matched.grant_revoked_at || expired) {
-            setAgentSecret(curr => curr?.submissionId === watched ? null : curr);
-            if (!matched || matched.status === 'revoked') setActiveAgentDraft(curr => curr?.submission_id === watched ? null : curr);
-            return;
+    const watched=agentSecret.submissionId,owner=shelfOwner.current,epoch=agentEpoch.current,shelf=shelfRead.current;
+    let stopped=false,inFlight=false,controller:AbortController|null=null;
+    const live=()=>!stopped&&ownsShelf(owner)&&agentEpoch.current===epoch;
+    const writing=()=>lock.current||chatFlight.current||authoringDraftState(userId,'skill:working',false).read()
+      ||['skill','skill:agent','skill:upgrade','skill:keys'].some(type=>sharingMutationState({userId,type}).snapshot.busy);
+    function stopWatching(remove:boolean) {
+      stopped=true;window.clearInterval(timer);
+      setAgentSecret(curr=>curr===agentSecret?null:curr);
+      if(remove)setActiveAgentDraft(curr=>curr?.submission_id===watched?null:curr);
+    }
+    const timer=window.setInterval(()=>{
+      if(!live()||inFlight||shelf.pending||writing()||(typeof document!=='undefined'&&document.visibilityState!=='visible'))return;
+      inFlight=true;controller=new AbortController();
+      const request=controller,revision=shelf.revision,ticket=shelf.ticket;
+      const currentRead=()=>live()&&!request.signal.aborted&&!writing()&&!shelf.pending&&shelf.revision===revision&&shelf.ticket===ticket;
+      void (async()=>{
+        try{
+          const matched=watchedSubmission(await client.get<unknown>(`/me/skill-submissions/${encodeURIComponent(watched)}`,{signal:request.signal}),watched);
+          if(!currentRead())return;
+          const previous=shelf.rows.find(item=>item.submission_id===watched),version=Number(matched.aggregate_version);
+          if(version<agentSecret.version||(previous&&version<Number(previous.aggregate_version)))return;
+          const next = reconcileWatched(shelf.rows, matched);
+          if (next !== shelf.rows) setDrafts(next);
+          const expired=Boolean(matched.grant_expires_at&&isExpired(matched.grant_expires_at));
+          if(matched.status==='revoked'||matched.status==='published'){stopWatching(true);return;}
+          if(matched.status==='awaiting_upload'){
+            setActiveAgentDraft(curr=>curr?.submission_id===watched&&comparable(curr)!==comparable(matched)?matched:curr);
+            if(matched.grant_revoked_at||expired){stopWatching(false);return;}
+            // An awaiting row with a newer version means the old grant rotated.
+            if(version>agentSecret.version){stopWatching(false);setAgentIssue('一次性上傳憑證已更新，請重新建立指令。');}
+          }else if(matched.status==='ready_for_review'){
+            stopWatching(true);
+            if(!matched.grant_revoked_at&&!expired)setAgentNotice({readyId:watched});
           }
-          if (matched.status === 'ready_for_review') {
-            setAgentSecret(curr => curr?.submissionId === watched ? null : curr);
-            setActiveAgentDraft(curr => curr?.submission_id === watched ? null : curr);
-            setAgentNotice(`Agent 已上傳「${matched.payload?.title ?? ''}」，請在下方草稿預覽並公開。`);
+        }catch(cause){
+          // A transient or malformed response never removes a draft. Only the
+          // owner endpoint's authoritative not-found problem settles absence.
+          if(currentRead()&&cause instanceof ApiError&&cause.status===404&&cause.code==='not_found'&&cause.definitiveResponse){
+            setDrafts(list=>list.filter(item=>item.submission_id!==watched));stopWatching(true);
           }
-        } catch { /* Retry on next visible tick. */ }
+        }finally{inFlight=false;controller=null;}
       })();
-    }, 10_000);
-    return () => { stopped = true; window.clearInterval(timer); };
-  }, [activeStep, agentSecret, published, review, client]);
+    },10000);
+    return()=>{stopped=true;controller?.abort();window.clearInterval(timer);};
+  },[activeStep,agentSecret,published,review,client,userId,sessionGeneration]);
 
   function clearAgentState() {
     agentEpoch.current += 1;
@@ -270,8 +368,10 @@ export function SkillSubmission({ client, userId, resumeId = null, resumeTrigger
     if (!grant) { setAgentSecret(null); setAgentIssue('草稿已建立，但憑證只在第一次回應顯示。請重新建立指令。'); return; }
     if (!submitUrl) { setAgentSecret(null); setAgentIssue('上傳網址不是本站位址，已停止顯示憑證。請重新建立指令。'); return; }
     if (isExpired(grant.expires_at)) { setAgentSecret(null); setAgentIssue('一次性上傳憑證已過期，請重新建立指令。'); return; }
+    const version=Number(result.submission.aggregate_version);
+    if(!Number.isSafeInteger(version)||version<1){setAgentSecret(null);setAgentIssue('草稿版本無法確認，請重新建立指令。');return;}
     setAgentIssue(null); setAgentCopied('');
-    setAgentSecret({ submissionId: result.submission.submission_id, token: grant.token, expiresAt: grant.expires_at, submitUrl, repositoryUrl: result.submission.seed?.repository_url ?? repositoryUrl, seed: result.submission.seed ?? null });
+    setAgentSecret({ submissionId: result.submission.submission_id, version, token: grant.token, expiresAt: grant.expires_at, submitUrl, repositoryUrl: result.submission.seed?.repository_url ?? repositoryUrl, seed: result.submission.seed ?? null });
   }
   async function startAgent() {
     if (lock.current || pending || !current()) return;
@@ -415,7 +515,7 @@ export function SkillSubmission({ client, userId, resumeId = null, resumeTrigger
     const parsed = parseChatSkillJson(chatJson);
     if (!parsed.ok) { setChatError(parsed.message); return; }
     if (!validSkillPageContent(parsed.value.page_content)) { setChatError('請讓 AI 依說明補齊 page_content：一句主張、問題、運作原理、三個成果與三個操作步驟，再貼上完整 JSON。'); return; }
-    setChatBusy(true);
+    chatFlight.current=true;setChatBusy(true);
     try {
       let grant = await grantForPaste(parsed.value.repository_url);
       if (!current() || epoch !== agentEpoch.current) return;
@@ -441,7 +541,7 @@ export function SkillSubmission({ client, userId, resumeId = null, resumeTrigger
       if (uploaded?.payload && epoch === agentEpoch.current) resume(uploaded);
     } catch (cause) {
       if (current() && epoch === agentEpoch.current) setChatError(cause instanceof Error ? cause.message : '上傳沒有完成。');
-    } finally { if (current()) setChatBusy(false); }
+    } finally { chatFlight.current=false;if (current()) setChatBusy(false); }
   }
   async function loadChatFile(file: File) {
     setChatError(null);
@@ -629,7 +729,8 @@ export function SkillSubmission({ client, userId, resumeId = null, resumeTrigger
       {activeAgentDraft?.seed && <p className="status-note">正在補完：{activeAgentDraft.seed.title}</p>}
       {agentIssue && <p role="alert" className="banner banner-error">{agentIssue}</p>}
       {agentMutation.error && <p role="alert" className="banner banner-error">{agentMutation.error}</p>}
-      {agentNotice && <p role="status" className="status-note">{agentNotice}</p>}
+      {typeof agentNotice === 'string' && <p role="status" className="status-note">{agentNotice}</p>}
+      {readyDraft && <p role="status" className="status-note">Agent 已上傳「{readyDraft.payload?.title}」。目前只有你能看，確認後才會公開。</p>}
       {agentSecret ? <div className="skill-upload-secret">
         <label className="field">給 Agent 的私人上傳指令
           <textarea aria-label="給 Agent 的私人上傳指令" ref={agentField} readOnly rows={8} value={agentPrompt} spellCheck={false} autoComplete="off" data-private="true"/>
@@ -645,7 +746,8 @@ export function SkillSubmission({ client, userId, resumeId = null, resumeTrigger
         </div>
         {agentCopied && <p role="status" className="field-hint">{agentCopied}</p>}
       </div> : <div className="actions">
-        <button type="button" className="btn btn-primary" disabled={pending} onClick={() => activeAgentDraft ? void regrantDraft(activeAgentDraft) : void startAgent()}>{agentMutation.busy ? '產生中…' : activeAgentDraft && !agentIssue ? '建立上傳指令' : '重新建立指令'}</button>
+        {readyDraft && <button type="button" className="btn btn-primary" disabled={pending || chatBusy || saveUnknown || publishUnknown} onClick={() => resume(readyDraft)}>{readyDraft.payload?.page_content_draft ? '繼續編輯這份草稿' : '預覽這份私人草稿'}</button>}
+        <button type="button" className={readyDraft ? 'btn btn-ghost' : 'btn btn-primary'} disabled={pending} onClick={() => activeAgentDraft ? void regrantDraft(activeAgentDraft) : void startAgent()}>{agentMutation.busy ? '產生中…' : readyDraft ? '建立另一份指令' : activeAgentDraft && !agentIssue ? '建立上傳指令' : '重新建立指令'}</button>
         <a href={`${SKILL_UPLOAD_GUIDE}/SKILL.md`} target="_blank" rel="noopener noreferrer">Agent 說明 ↗</a>
         {activeAgentDraft?.status === 'awaiting_upload' && <button type="button" className="btn btn-ghost" disabled={pending} onClick={() => void revokeAgentDraft()}>撤銷這份草稿</button>}
         {draft.repository_url.trim()
