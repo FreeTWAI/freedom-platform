@@ -201,9 +201,10 @@ test('an agent upload while the private instruction is open opens the preview', 
   const panel = page.getByRole('region', { name: '投稿開源工具', exact: true });
   await expect(panel.getByText('尚未上傳內容').first()).toBeVisible();
   await expect(panel.getByLabel('給 Agent 的私人上傳指令', { exact: true })).toBeVisible();
+  await expect(panel.getByRole('button',{name:'重新整理',exact:true})).toBeEnabled();
   flip = true;
   await page.clock.fastForward(10_000);
-  await expect(panel.getByText('Agent 已上傳「流程整理技能」，請在下方草稿預覽並公開。', { exact: true })).toBeVisible();
+  await expect(panel.getByText('Agent 已上傳「流程整理技能」。目前只有你能看，確認後才會公開。', { exact: true })).toBeVisible();
   await expect(panel.getByLabel('給 Agent 的私人上傳指令', { exact: true })).toHaveCount(0);
   await panel.getByRole('button', { name: '預覽並公開：流程整理技能', exact: true }).click();
   await expect(panel.getByRole('heading', { name: '確認這樣分享，好嗎？', exact: true })).toBeVisible();
